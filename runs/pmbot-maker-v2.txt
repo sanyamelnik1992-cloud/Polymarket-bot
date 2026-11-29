@@ -1,37 +1,37 @@
 run: /home/pmbot/Polymarket-bot/data/journal-maker-v2/20261126-190612
-mode: paper  duration: 4315.5 min  events: {'mm_config': 1, 'start': 1, 'gc_freeze': 2, 'status': 8628, 'bn_strike': 862, 'strike': 857, 'fv': 20461, 'mm_quote': 43417, 'mm_cancel': 5711, 'mm_pull': 1781, 'fill': 1111, 'mm_fill': 1111, 'mm_markout': 2222, 'provisional': 476, 'settle': 476, 'mm_report': 72}
+mode: paper  duration: 4375.1 min  events: {'mm_config': 1, 'start': 1, 'gc_freeze': 2, 'status': 8748, 'bn_strike': 873, 'strike': 868, 'fv': 20752, 'mm_quote': 44309, 'mm_cancel': 5809, 'mm_pull': 1789, 'fill': 1130, 'mm_fill': 1130, 'mm_markout': 2260, 'provisional': 483, 'settle': 483, 'mm_report': 73}
 
-maker: quotes 43417 (moved 37146), pulls on a Binance jump 1781, cancels {'gate': 3567, 'too_low': 643, 'pause': 528, 'price': 445, 'time': 196, 'unpaired': 192}
-  fills 1111: 5015 shares, $2798.31
+maker: quotes 44309 (moved 37934), pulls on a Binance jump 1789, cancels {'gate': 3626, 'too_low': 663, 'pause': 531, 'price': 454, 'time': 199, 'unpaired': 194}
+  fills 1130: 5082 shares, $2830.95
   by our edge at the fill (fair - price):     fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
   -100..  +0 c                                   34      164   -2.87   -3.35   -6.86   -20.23 (164)
-    +0..  +1 c                                   74      322   +0.73   -2.10   -2.13    +3.46 (322)
-    +1..  +2 c                                  277     1262   +1.56   -1.44   -1.22    -1.93 (1262)
-    +2..  +3 c                                  289     1322   +2.38   -2.09   -4.08    -5.10 (1322)
+    +0..  +1 c                                   75      327   +0.72   -2.07   -2.57    +2.64 (327)
+    +1..  +2 c                                  281     1277   +1.56   -1.38   -1.16    -1.75 (1277)
+    +2..  +3 c                                  296     1349   +2.38   -2.04   -3.98    -4.49 (1349)
     +3..  +5 c                                  153      682   +3.86   -0.67   -0.31   +12.00 (682)
-    +5..+100 c                                  284     1263   +9.79   -1.93   -2.49    +6.82 (1263)
+    +5..+100 c                                  291     1283   +9.76   -1.95   -2.60    +6.79 (1283)
   by the Binance move of the 2 s before (bp): fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
-  against us (< -0.5)                            56      258   +1.46   -3.64   -3.93   -13.42 (258)
-  flat                                          823     3756   +3.71   -1.90   -2.47    +0.49 (3756)
-  toward us (> 0.5)                             232     1001   +5.54   -0.62   -1.80    +7.02 (1001)
-  all                                          1111     5015   +3.96   -1.74   -2.42    +1.08 (5015)
+  against us (< -0.5)                            57      263   +1.43   -3.57   -4.41   -14.11 (263)
+  flat                                          832     3791   +3.71   -1.90   -2.49    +0.59 (3791)
+  toward us (> 0.5)                             241     1028   +5.50   -0.55   -1.70    +7.41 (1028)
+  all                                          1130     5082   +3.96   -1.71   -2.44    +1.21 (5082)
   by side at the quote and second of the window: fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
-  favourite (model fair >= 0.5)                 992     4454   +3.55   -1.48   -2.20    +1.02 (4454)
-  underdog (model fair < 0.5)                    72      348  +10.15   -3.63   -5.37    +7.75 (348)
-  second 100-140                                436     1993   +3.55   -1.68   -3.05    +1.23 (1993)
-  second 140-180                                327     1462   +3.57   -1.64   -2.15    +1.76 (1462)
-  second 180-300                                348     1561   +4.85   -1.90   -1.48    +0.24 (1561)
-  windows settled 476: pnl +54.03 (won 279, lost 195, worst -5.73, best +4.25); shares paired 1644, unpaired 1728
+  favourite (model fair >= 0.5)                1007     4506   +3.55   -1.45   -2.17    +1.20 (4506)
+  underdog (model fair < 0.5)                    75      358  +10.13   -3.68   -5.69    +7.88 (358)
+  second 100-140                                444     2020   +3.54   -1.66   -3.13    +1.30 (2020)
+  second 140-180                                333     1482   +3.57   -1.57   -1.97    +2.36 (1482)
+  second 180-300                                353     1581   +4.86   -1.91   -1.68    +0.01 (1581)
+  windows settled 483: pnl +61.39 (won 284, lost 197, worst -5.73, best +4.25); shares paired 1669, unpaired 1745
 
-fills: 1111  shares: 5015  notional: $2798.31
+fills: 1130  shares: 5082  notional: $2830.95
        fills    shares  notional  avg_price  med_rel
 asset                                               
-btc     1111  5015.277  2798.309      0.558  153.613
+btc     1130  5082.129  2830.948      0.557  153.648
 
 settled windows:
-       windows     cost     pnl  pnl_ex_rebate  rebate  win_rate  worst  best    roi
-asset                                                                               
-btc        476  2798.31  54.031         54.031     0.0     0.586 -5.728  4.25  0.019
+       windows      cost     pnl  pnl_ex_rebate  rebate  win_rate  worst  best    roi
+asset                                                                                
+btc        483  2830.948  61.392         61.392     0.0     0.588 -5.728  4.25  0.022
 
-TOTAL pnl $+54.03 (ex-rebate $+54.03) on cost $2798.31 -> ROI +1.93%; windows 476, t-stat +1.21
-max drawdown $-30.20; hedged windows (both sides filled): 242
+TOTAL pnl $+61.39 (ex-rebate $+61.39) on cost $2830.95 -> ROI +2.17%; windows 483, t-stat +1.37
+max drawdown $-30.20; hedged windows (both sides filled): 246
