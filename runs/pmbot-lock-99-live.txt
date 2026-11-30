@@ -1,15 +1,15 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-99-live/20261126-190604
-mode: live  duration: 5095.0 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 10189, 'prewarm': 4076, 'lock_state': 43405, 'strike': 4072, 'order_rejected': 43, 'lock_miss': 43, 'prewarm_error': 2, 'order_filled': 33, 'fill': 33, 'lock_entry': 33, 'provisional': 33, 'settle': 33}
+mode: live  duration: 5156.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 10311, 'prewarm': 4124, 'lock_state': 43827, 'strike': 4120, 'order_rejected': 44, 'lock_miss': 44, 'prewarm_error': 2, 'order_filled': 33, 'fill': 33, 'lock_entry': 33, 'provisional': 33, 'settle': 33}
 
-lock orders: sent 76  filled 33  ask gone 43  errors 0
+lock orders: sent 77  filled 33  ask gone 44  errors 0
   signal -> exchange answer, ms: median 267  p90 930  max 1984
   exchange call alone, ms: median 266  p90 930  max 1983
   decision -> order sent, ms: median 1  p90 2  max 36
   GC pause per 30 s, ms: median 0  p90 5  max 110
-  market prewarm (2 lookups + signing), ms: median 118  max 5136  n 4076
+  market prewarm (2 lookups + signing), ms: median 118  max 5136  n 4124
   fill price minus the ask we saw, cents: mean -0.33  worst +2.0
   misses came 13-60 s before the end; model p 0.990-1.000
-  exchange rejections by code: {'fak_not_filled': 43}
+  exchange rejections by code: {'fak_not_filled': 44}
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
   <= 2.5 bp (the fixed pause allows too)       :   33 /   33 /   0 /    +6.96
@@ -17,9 +17,9 @@ entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled 
 
 окна, где модель была уверена (p >= 0.99): вход 31; без входа:
      3  сигнал был, но уже открыт вход (одно окно за раз)
-    40  заявка ушла, продажи уже не было
-  3064  фильтр Binance (движение против нас / скачок / пауза)
-    73  модель уверена, но продавца по нашей цене нет
+    41  заявка ушла, продажи уже не было
+  3101  фильтр Binance (движение против нас / скачок / пауза)
+    75  модель уверена, но продавца по нашей цене нет
     max_open: sol-1795839000 U p 0.995165 ask 0.99
     max_open: eth-1795841700 D p 0.995818 ask 0.99
     max_open: btc-1795906800 D p 0.994736 ask 0.98
