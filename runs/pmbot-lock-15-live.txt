@@ -1,13 +1,13 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261126-190610
-mode: live  duration: 5574.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 11147, 'prewarm': 1488, 'lock_state': 16068, 'strike': 1484, 'order_filled': 26, 'fill': 26, 'lock_entry': 26, 'provisional': 26, 'settle': 26, 'order_rejected': 10, 'lock_miss': 11, 'prewarm_error': 1, 'order_failed': 1, 'order_error': 1, 'window_blocked': 1}
+mode: live  duration: 5636.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 11271, 'prewarm': 1504, 'lock_state': 16315, 'strike': 1500, 'order_filled': 27, 'fill': 27, 'lock_entry': 27, 'provisional': 27, 'settle': 27, 'order_rejected': 10, 'lock_miss': 11, 'prewarm_error': 1, 'order_failed': 1, 'order_error': 1, 'window_blocked': 1}
 
-lock orders: sent 37  filled 26  ask gone 10  errors 1
-  signal -> exchange answer, ms: median 277  p90 1086  max 1980
-  exchange call alone, ms: median 276  p90 1082  max 1980
-  decision -> order sent, ms: median 1  p90 2  max 5
+lock orders: sent 38  filled 27  ask gone 10  errors 1
+  signal -> exchange answer, ms: median 275  p90 1086  max 1980
+  exchange call alone, ms: median 274  p90 1082  max 1980
+  decision -> order sent, ms: median 1  p90 2  max 10
   GC pause per 30 s, ms: median 0  p90 4  max 198
-  market prewarm (2 lookups + signing), ms: median 121  max 5256  n 1488
-  fill price minus the ask we saw, cents: mean -0.63  worst +1.0
+  market prewarm (2 lookups + signing), ms: median 121  max 5256  n 1504
+  fill price minus the ask we saw, cents: mean -0.60  worst +1.0
   misses came 15-60 s before the end; model p 0.931-0.993
   exchange rejections by code: {'fak_not_filled': 10}
   order_failed btc-1795791600: RequestRejectedError trading is disabled
@@ -15,22 +15,23 @@ lock orders: sent 37  filled 26  ask gone 10  errors 1
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
   <= 2.5 bp (the fixed pause allows too)       :   19 /   19 /   1 /    +5.07
-  > 2.5 bp (only the volatility pause)         :    7 /    7 /   0 /    +3.89
+  > 2.5 bp (only the volatility pause)         :    8 /    8 /   0 /    +4.54
 
-окна, где модель была уверена (p >= 0.9): вход 24; без входа:
-     3  сигнал был, но уже открыт вход (одно окно за раз)
+окна, где модель была уверена (p >= 0.9): вход 25; без входа:
+     4  сигнал был, но уже открыт вход (одно окно за раз)
     10  заявка ушла, продажи уже не было
-  1193  фильтр Binance (движение против нас / скачок / пауза)
+  1207  фильтр Binance (движение против нас / скачок / пауза)
    121  модель уверена, но продавца по нашей цене нет
     max_open: btc-1795819500 D p 0.990751 ask 0.92
     max_open: xrp-1796044500 D p 0.975389 ask 0.91
     max_open: btc-1796048100 U p 0.930368 ask 0.91
+    max_open: sol-1796056200 D p 0.934993 ask 0.9
 
-fills: 26  shares: 186  notional: $170.78
+fills: 27  shares: 196  notional: $180.08
        fills  shares  notional  avg_price  med_rel
 asset                                             
 btc       11  76.373    70.450      0.921  855.110
-eth        6  45.794    41.950      0.915  852.567
+eth        7  55.794    51.250      0.917  852.248
 sol        6  38.511    35.234      0.914  853.107
 xrp        3  25.357    23.150      0.919  841.971
 
@@ -38,9 +39,9 @@ settled windows:
        windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                              
 btc         11  70.826  0.221          0.221     0.0     0.909 -4.927  1.164  0.003
-eth          6  42.193  3.602          3.602     0.0     1.000  0.196  1.164  0.085
+eth          7  51.538  4.256          4.256     0.0     1.000  0.196  1.164  0.083
 sol          6  35.441  3.070          3.070     0.0     1.000  0.093  0.757  0.087
 xrp          3  23.290  2.067          2.067     0.0     1.000  0.248  1.164  0.089
 
-TOTAL pnl $+8.96 (ex-rebate $+8.96) on cost $171.75 -> ROI +5.22%; windows 26, t-stat +1.57
+TOTAL pnl $+9.61 (ex-rebate $+9.61) on cost $181.09 -> ROI +5.31%; windows 27, t-stat +1.68
 max drawdown $-4.93; hedged windows (both sides filled): 0
