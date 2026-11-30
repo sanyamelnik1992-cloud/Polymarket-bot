@@ -828,7 +828,7 @@ def test_l3_on_15m_is_the_live_rule_with_another_duration():
     assert l15.lock.tiers == [[0.99, 0.98], [0.97, 0.95], [0.95, 0.93], [0.93, 0.91]] and l15.lock.theta == 0.90
     assert l15.risk.max_open_entries == 1 and l3.risk.max_open_entries == 1                            # one entry at a time
     assert (l15.lock.shares, l15.lock.big_shares, l15.lock.big_shares_p, l15.lock.big_late_rel, l15.lock.big_calm_s) == \
-        (5.0, 10.0, 0.93, 0.0, 3.0)                              # reports/93: 10 shares on every tier, 5 right after a guard block
+        (5.0, 10.0, 0.99, 0.0, 3.0)                              # reports/98: 10 shares only at p >= 0.99 again (reports/93's rule)
     assert l15.lock.late_tier_rel == 0.0                               # every 15m tier still enters from second 240
     assert l15.risk.state_file not in ("", l3.risk.state_file) and l15.journal_dir != l3.journal_dir
 
@@ -1512,10 +1512,10 @@ def test_15m_buys_ten_shares_late_in_the_window_or_when_sure(tmp_path, monkeypat
              (270.0, 0.94, True, 260.0, 0.99, 5), (244.0, 0.995, True, 260.0, 0.99, 5),
              (270.0, 0.94, False, 0.0, 0.99, 5), (270.0, 0.975, False, 0.0, 0.99, 5),       # reports/76, 90: 10 only at p >= 0.99
              (270.0, 0.992, False, 0.0, 0.99, 10),
-             (244.0, 0.935, False, 0.0, None, 10), (270.0, 0.94, False, 0.0, None, 10),     # the configs as they are (reports/93):
-             (285.0, 0.96, False, 0.0, None, 10), (270.0, 0.975, False, 0.0, None, 10),     # every tier buys 10 ...
-             (270.0, 0.992, False, 0.0, None, 10), (270.0, 0.94, True, 0.0, None, 5),       # ... 5 right after a guard block
-             (244.0, 0.995, True, 0.0, None, 5))
+             (244.0, 0.935, False, 0.0, None, 5), (270.0, 0.94, False, 0.0, None, 5),       # the configs as they are (reports/98):
+             (285.0, 0.96, False, 0.0, None, 5), (270.0, 0.975, False, 0.0, None, 5),       # 5 below p 0.99 ...
+             (270.0, 0.992, False, 0.0, None, 10), (270.0, 0.94, True, 0.0, None, 5),       # ... 10 at p >= 0.99, 5 right after a
+             (244.0, 0.995, True, 0.0, None, 5))                                             # guard block
     for i, (rel, p_model, guard, late, bsp, want) in enumerate(cases):
         br = Br()
         lk = {"big_late_rel": late, **({"big_shares_p": bsp} if bsp else {})}
@@ -1658,19 +1658,20 @@ def test_missed_signal_breakdown_in_the_run_report():
         assert f"   1  " in text and name in text, name
 
 
-def test_15m_live_ten_shares_on_every_tier_on_the_owners_word():
-    """reports/93 (26 Nov, owner: "Деньги закину" after the proposal "10 shares on every 15m tier with a ~$200 wallet"; before it,
-    reports/90: 2 -> 5 below p 0.99): every entry of the 15m live bot buys 10 shares (big_shares_p at the lowest tier's p), 5 only
-    within 3 s of a Binance guard block. Evidence: 82 live entries on this rule since 17 Nov, 1 lost (1.2 % against 7.5 % priced in).
-    A 10-share loss (-$9.1..-9.6) stops a day without wins (the $9 day stop), a 5-share one does not. The Sniper is NOT raised:
-    at ~0.98 one loss = ~53 wins, a month of its profit."""
+def test_15m_live_ten_shares_only_on_the_top_tier():
+    """reports/93 (26 Nov, owner: "Деньги закину"): every entry of the 15m live bot bought 10 shares, with its own rule "back to 5
+    on every tier below 0.99 at 2 losses in 30 entries". reports/98 (30 Nov): 26 entries on that rule, 2 lost (XRP -$9.35 at 10,
+    BTC -$4.93 at 5) -> big_shares_p 0.99 again: 10 shares only on the top tier, 5 below it and within 3 s of a Binance guard
+    block. On a day without wins a 10-share loss or a second 5-share loss stops it (the $9 day stop), one 5-share loss does not.
+    The Sniper is NOT raised: at ~0.98 one loss = ~53 wins, a month of its profit."""
     live = load_lock_config(os.path.join(ROOT, "config", "lock15_live.toml"))
     sniper = load_lock_config(os.path.join(ROOT, "config", "lock_99_live.toml"))
     c, r = live.lock, live.risk
     assert c.big_shares == 10 and c.shares == 5 and c.big_calm_s == 3.0 and c.big_late_rel == 0.0
-    assert c.big_shares_p <= min(t[0] for t in c.tiers)                       # every tier is a 10-share tier
+    assert c.big_shares_p == 0.99 == max(t[0] for t in c.tiers)               # only the top tier is a 10-share tier
     assert r.max_usd_per_entry == 10.0 and r.max_open_usd == 10.0 and r.max_open_entries == 1 and r.daily_loss_limit == 9.0
-    big_loss_min = c.big_shares * min(t[1] for t in c.tiers)                   # the cheapest 10-share entry, 10 x 0.91
+    big_loss = c.big_shares * min(t[1] for t in c.tiers if t[0] >= c.big_shares_p)   # a 10-share top-tier entry, 10 x 0.98
     small_loss_max = c.shares * (max(t[1] for t in c.tiers) + 0.005)            # the dearest 5-share entry + fee
-    assert small_loss_max < r.daily_loss_limit <= big_loss_min
+    two_small_min = 2 * c.shares * min(t[1] for t in c.tiers)                   # two of the cheapest 5-share entries
+    assert small_loss_max < r.daily_loss_limit <= min(big_loss, two_small_min)
     assert sniper.lock.shares == 10 and sniper.risk.max_open_usd == 10.0

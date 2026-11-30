@@ -745,6 +745,14 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   v3 85 / +$21.77 (t 1.05; v3 fills only in windows where v2 fills too: there v3 +$21.77 vs v2 +$2.81). Day stop on the same paper
   path: -$5 -> +$22.14, -$15 (the LIVE_CAPS maximum) -> +$12.52, -$20 -> never fired. Proposed: paper to ~420 v2 windows (t ~2),
   then a live v2 retest at 5 shares with a -$15 day stop, judged window by window against the paper twin; owner's word.
+  **`reports/98_maker_3days_15m_size_back.md` (30 Nov)**: v2 after 3.5 days 554 windows / +$63.67 (t 1.33, +1.1 c a share; the 292
+  windows after 28 Nov 09:00 only +$12.51), v3 210 / +$14.24 (t 0.44): the section-9 criterion failed, NO live maker; v2 paper to
+  ~3-4 Dec then close if t < 2, v3 can go (/off). Day stop on that path: -$5 -> -$8.17 (3 of 5 days). v2 lost -$59.22 on the 210
+  windows where v3 also filled (sharp sweeps), +$122.89 on the rest; by Binance sigma before second 100 v2 earned in the volatile
+  third (+$55.5, t 2.1) and lost in the calm one (in sample; `reports/98_tools/maker_vol.py`). 15m Ступени: report 93's rule fired
+  (26 entries at 10 shares, 2 lost: XRP -$9.35, BTC -$4.93 at 5) -> PREPARED in the branch, main on the owner's word:
+  `big_shares_p` 0.93 -> 0.99 in `lock15_live.toml` + twins (10 only on the top tier, 5 below; day stop 9 kept); back to 10 on
+  every tier after 30 new entries with <= 1 lost. Real money 24-30 Nov +$15.83; early sniper 139 / 0 (review at 200 ~2 Dec).
   15m Ступени, 26 Nov 18:59 UTC: the first 10-share loss (-$9.33): XRP 18:45-19:00, Up 10 @ 0.93 at the 3rd second of the closing
   minute (model p >= 0.95) after a ~17 bp rally in ~70 s (the market Up 0.07 -> 0.95), faded 7 bp in the next 15 s: a spike-and-fade the
   10 s shock pause cannot see. XRP is the rule's weak coin (live, all time with it): 22 entries / 3 lost / -$9.86 vs BTC 66 / 2 / +$11.89,

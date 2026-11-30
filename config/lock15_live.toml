@@ -22,9 +22,10 @@ a_max = 0.98
 min_edge = 0.005
 rel_lo = 240.0
 rel_hi = 299.5
-shares = 5            # reports/93 (26 Nov): the size of an entry within 3 s of a Binance guard block (big_calm_s, reports/71);
-                      # every other entry buys big_shares = 10. History: 2 since 16 Nov (reports/76), 5 below p 0.99 since 24 Nov
-                      # (reports/90: at ~0.91 a win is ~+8 c a share and a loss ~-92 c, one loss = ~11 wins).
+shares = 5            # reports/98 (30 Nov): every entry below p 0.99 buys 5, so does every entry within 3 s of a Binance guard block
+                      # (big_calm_s, reports/71); 10 only at p >= big_shares_p. History: 2 since 16 Nov (reports/76), 5 below p 0.99
+                      # since 24 Nov (reports/90: at ~0.91 a win is ~+8 c a share and a loss ~-92 c, one loss = ~11 wins), 10 on
+                      # every tier 26-30 Nov (reports/93).
 max_entries_per_window = 1
 tiers = [[0.99, 0.98], [0.97, 0.95], [0.95, 0.93], [0.93, 0.91]]   # reports/75 (16 Nov): the bottom tier needs p >= 0.93 (was 0.90). At p 0.90-0.93 the market
                       # price is the real odds: 527 window states 10-16 Nov, 8.0 % lost against a ~0.906 cost; live 39 entries / 4 lost
@@ -35,11 +36,11 @@ floor_free_p = 0.99   # reports/55: when the unfloored model gives >= 0.99 it de
 shock_bp = 2.5        # reports/55: no entry within 10 s of a 3 s Binance move > 2.5 bp either way (stale sigma, snap-backs)
 shock_s = 10.0
 shock_sigmas = 3.0    # reports/58: the pause threshold is max(2.5 bp, 3 sigma of a 3 s move): in a volatile market 2.5 bp is not a shock
-big_shares = 10       # reports/93 (26 Nov, REAL MONEY, owner: "Деньги закину" = the wallet goes to ~$200 for the 10-share proposal):
-big_shares_p = 0.93   # EVERY tier buys 10 shares (the lowest tier needs p >= 0.93, so 0.93 = all entries). Evidence: since 17 Nov 82
-                      # live entries on this rule, 1 lost (1.2 % against 7.5 % priced in), +6.6 c a share. A 10-share loss is
-                      # -$9.1..-9.6, <= 5 % of a ~$195 wallet. Was 0.99 (reports/76: 10 shares only at p >= 0.99). Back to 5 on every
-                      # tier below 0.99 (big_shares_p = 0.99) at 2 losses in 30 entries.
+big_shares = 10       # 10 shares only on the top tier (p >= 0.99 at <= 0.98)
+big_shares_p = 0.99   # reports/98 (30 Nov, REAL MONEY, a size cut): back from 0.93 (reports/93: 10 on every tier) by that report's own rule
+                      # "back to 5 on every tier below 0.99 at 2 losses in 30 entries": 26 entries on the 10-share rule since 26 Nov
+                      # 13:18, 2 lost (XRP 26 Nov -$9.35 at 10 shares, BTC 29 Nov -$4.93 at 5), -$1.61; since 17 Nov 108 / 3 / +$13.62.
+                      # 10 on every tier again only after 30 new entries with <= 1 lost, on the owner's word.
 big_late_rel = 0.0    # reports/75: the "late = strong" half of reports/73 is off (late p 0.90-0.93 entries lose 8-10 % like early ones)
 big_calm_s = 3.0      # reports/71: within 3 s of a Binance guard block the entry buys `shares` (5), not 10
 
@@ -47,8 +48,8 @@ big_calm_s = 3.0      # reports/71: within 3 s of a Binance guard block the entr
 max_usd_per_entry = 10.0   # reports/73: a 10-share entry at <= 0.98 + fee; raised from 5 on the owner's word (15 Nov)
 max_open_usd = 10.0
 max_open_entries = 1    # still one entry at a time ($10 = one 10-share entry)
-daily_loss_limit = 9.0  # reports/93: a 10-share loss (-$9.1..-9.6) on a day without wins stops it until a human restarts it; after
-                        # some wins it goes on and the next loss stops it. Was 5 (reports/75), 10 for one day (reports/73).
+daily_loss_limit = 9.0  # reports/93, kept by reports/98: on a day without wins a 10-share loss (top tier, ~-$9.8) or a second 5-share
+                        # loss (~-$9.3 in all) stops it until a human restarts it; one 5-share loss does not. Was 5 (reports/75).
 state_file = "data/state/lock15_live.json"
 resume_next_day = false
 
