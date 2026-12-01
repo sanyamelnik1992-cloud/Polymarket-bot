@@ -773,6 +773,21 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   Binance bookTicker updates with unchanged best prices without json.loads (93 % of ~424 a second; one parsed every 100 ms per
   symbol, so history and sigma are unchanged; a skipped one still marks the feed alive), paper maker v3 PAUSED, the live maker pings
   its order connection every `live.ping_every_s` 15 s ("связь" in the Telegram report). Worst day if every stop hits ~-$65.
+  **`reports/101_competitors_nex_plan.md` (1 Dec, owner: "подумай как работают конкуренты и как нам их обогнать, сделаю всё для этого";
+  main = 928b9a7 was deployed on the owner's "Заливай в мейн" after a full check)**: fresh record of 608 wallets (`reports/101_tools`):
+  bid-side makers (class A, 19 wallets) +$218k / $16.1M volume = +1.36 % in 7 days (top ones 2.4 %; rebates 2.8 % of profit; the top 8 make
+  ~$100k a week, 86 % of days plus), takers B +1.41 % after $97k of fees; our paper v2 +2.4 % of notional = at their level but ~140x
+  less volume and ~15x fewer fills per window (they quote the WHOLE window, both sides in 63-100 % of windows, 93 % BTC, median clip $3.8).
+  Realized per share of their maker fills (outcomes): BTC 5m +1.2 c, BTC 15m +5.0 c (9 of 9 wallets plus), centre prices 0.4-0.6 lose,
+  0.2-0.4 and >= 0.9 earn; first-minute edge NOT robust (9 plus, 8 minus). Window sim (ranking only; absolute 3-4x paper): v2 with
+  seconds 30-260 + underdog bid 5 c under (instead of 10) = +43..57 % windows' profit, stop chance 13 % -> 2 %; BTC 15m v2 300-870 +2.9 c.
+  NEXT paper candidates (not built; the server has no CPU for them): v4 = v2 with those two changes, v2 on BTC 15m (relax the
+  `duration == 300` check of `_check_maker`), batch order posting (docs: up to 15 orders a request). **NEX** (docs, 1 Dec): Polymarket's new
+  exchange in Rust, drop-in CLOB API, "200x faster place-order", release aimed BEFORE THE END OF 2026, sandbox on Polygon Amoy by request
+  (form), best latency via AWS PrivateLink in eu-west-2 az euw2-az1; our order today ~150 ms, cancel ~190 ms, ping 25-30 ms, i.e. ~120 ms
+  is the old engine: after NEX network + our own loop (lags up to 0.5-2.9 s on the shared 2 vCPU) decide. Owner's to-dos: NEX form +
+  ask whether a London client is allowed for a Ukraine account (UK is close-only; `live.API_OK_COUNTRIES` stays {IE} until the exchange
+  says yes in writing; never route around a restriction), a dedicated-core server in Ireland + curl timing from both, capital by gates.
   15m Ступени, 26 Nov 18:59 UTC: the first 10-share loss (-$9.33): XRP 18:45-19:00, Up 10 @ 0.93 at the 3rd second of the closing
   minute (model p >= 0.95) after a ~17 bp rally in ~70 s (the market Up 0.07 -> 0.95), faded 7 bp in the next 15 s: a spike-and-fade the
   10 s shock pause cannot see. XRP is the rule's weak coin (live, all time with it): 22 entries / 3 lost / -$9.86 vs BTC 66 / 2 / +$11.89,
