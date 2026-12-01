@@ -137,7 +137,8 @@ def test_live_config_needs_the_live_mode_and_the_flag_and_stays_a_test():
     cfg, mm, lc = load_maker_live_config(LIVE, live_flag=True)
     assert cfg.execution.mode == "live" and cfg.lock.assets == ["btc"] and mm.ref == "min"
     assert (mm.shares, mm.max_side_shares, mm.max_unpaired) == (5, 10, 5) and lc.max_shares == 5
-    assert lc.max_resting_usd == 10.0 and cfg.risk.daily_loss_limit == 5.0 and cfg.risk.resume_next_day is False
+    assert lc.max_resting_usd == 10.0 and cfg.risk.resume_next_day is False
+    assert cfg.risk.daily_loss_limit == 15.0 == LIVE_CAPS["daily_loss_limit"]   # reports/99: the second test's day stop, the cap
     with pytest.raises(LiveGateError):
         load_maker_live_config(LIVE, live_flag=False)                     # the config says live, the flag is missing
     with pytest.raises(ValueError):

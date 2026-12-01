@@ -61,7 +61,9 @@ rebate_every_s = 3600.0     # the day's maker rebate of our address (journal mm_
 [risk]
 max_usd_per_entry = 5.0     # unused by the maker (each bid is 5 shares at <= p_hi)
 max_open_usd = 30.0         # worst case of open windows + every resting bid as if filled
-daily_loss_limit = 5.0      # REAL MONEY: the day stop of the plan (reports/91, step 2); the process exits, a human restarts it
+daily_loss_limit = 15.0     # REAL MONEY: the day stop of the second live test (reports/99; was 5 by reports/91 step 2). On the paper
+                            # twin's path of 26 Nov - 1 Dec a -$5 stop fired on 3 of 6 days (+$2 instead of +$105), -$15 once
+                            # (27 Nov 01:30, -$15.57). The process exits, a human restarts it. LIVE_CAPS allow at most 15.
 state_file = "data/state/maker_live.json"
 resume_next_day = false
 
