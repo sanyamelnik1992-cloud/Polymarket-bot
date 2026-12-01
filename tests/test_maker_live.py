@@ -899,3 +899,17 @@ def test_ping_times_the_order_connection_and_reports_it():
     assert MakerLiveCfg().ping_every_s == 15.0
     with pytest.raises(ValueError):
         load_maker_live_config(LIVE, live_flag=True, overrides={"live": {"ping_every_s": 2.0}})
+
+
+def test_ping_accepts_the_token_the_warm_loop_passes():
+    """reports/101: LockBot.warm_loop calls broker.ping(token); the maker's ping() took no argument and logged a TypeError every 8 s."""
+    class C(FakeClient):
+        async def get_midpoint(self, token_id):
+            self.calls.append(("mid", token_id))
+            return types.SimpleNamespace(mid="0.5")
+
+    c = C()
+    b = broker(client=c)
+    assert run(b.ping("t-given")) is not None and c.calls[-1] == ("mid", "t-given")
+    b.tokens["t-new"] = ("btc-2", "U", 400)
+    assert run(b.ping()) is not None and c.calls[-1] == ("mid", "t-new")

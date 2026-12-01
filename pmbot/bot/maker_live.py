@@ -288,10 +288,11 @@ class MakerLiveBroker:
             except Exception as e:  # noqa: BLE001
                 self.log("mm_live_error", where="upkeep", error=str(e)[:200])
 
-    async def ping(self):
+    async def ping(self, token=None):
         """reports/100: one cheap public request (the midpoint of a token we quote) on the SDK's own connection, timed like
-        place / cancel ("ping" in latency_report): the network's part of an order's time. None without a token or on an error."""
-        tok = next(reversed(self.tokens), None) if self.tokens else None
+        place / cancel ("ping" in latency_report): the network's part of an order's time. None without a token or on an error.
+        reports/101: LockBot.warm_loop calls broker.ping(token); the argument is optional so that call no longer raises."""
+        tok = token or (next(reversed(self.tokens), None) if self.tokens else None)
         if tok is None:
             return None
         t0 = time.perf_counter()
