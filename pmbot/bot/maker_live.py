@@ -265,9 +265,6 @@ class MakerLiveBroker:
             await asyncio.sleep(1.0)
             now = self.mono()
             try:
-                if self.lc.ping_every_s and now - last["ping"] >= self.lc.ping_every_s:
-                    last["ping"] = now
-                    await self.ping()
                 if self.suspect:
                     await self.resolve_suspect()
                 for oid in list(self._retry):
@@ -283,6 +280,9 @@ class MakerLiveBroker:
                 if now - last["reb"] >= self.lc.rebate_every_s:
                     last["reb"] = now
                     await self.rebates()
+                if self.lc.ping_every_s and not self._stopping and now - last["ping"] >= self.lc.ping_every_s:
+                    last["ping"] = now                 # last of the pass: a sweep or a reconcile never waits for it
+                    await self.ping()
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # noqa: BLE001
@@ -296,7 +296,7 @@ class MakerLiveBroker:
             return None
         t0 = time.perf_counter()
         try:
-            await self.client.get_midpoint(token_id=tok)
+            await asyncio.wait_for(self.client.get_midpoint(token_id=tok), timeout=3.0)   # never holds the upkeep loop for long
         except Exception:  # noqa: BLE001
             return None
         ms = round((time.perf_counter() - t0) * 1000, 1)
