@@ -24,7 +24,8 @@ VERDICT_WINDOWS = 300              # reports/94, 98, 100: windows with a positio
 TYPES = frozenset({"start", "mm_config", "settle", "mm_fill", "mm_markout", "order_placed", "order_cancelled", "mm_exec",
                    "order_rejected", "mm_report", "kill"})
 LAT_OPS = ("place", "cancel", "ping", "http_place", "http_cancel", "http_ping")
-EPS = 0.005                        # a window within half a cent of zero is "flat"
+# a window is won when its pnl > 0 and lost when it is < 0, exactly as the 30-minute report (makerreport.Interval) and the hourly server
+# report count them: a dust fill of 0.01 share that lost a tenth of a cent is a lost window there too, so the numbers agree everywhere
 
 
 # ---------------------------------------------------------------- reading journals
@@ -211,7 +212,7 @@ def stats(ev, hours=0.0):
         a[1] += p
     kills = [e for e in ev if e["type"] == "kill"]
     return {
-        "windows": len(pnls), "won": sum(p > EPS for p in pnls), "lost": sum(p < -EPS for p in pnls), "pnl": sum(pnls),
+        "windows": len(pnls), "won": sum(p > 0 for p in pnls), "lost": sum(p < 0 for p in pnls), "pnl": sum(pnls),
         "best": max(pnls) if pnls else None, "worst": min(pnls) if pnls else None,
         "paired": sum(1 for u, d in zip(ups, dns) if u > 1e-9 and d > 1e-9),
         "paired_shares": sum(min(u, d) for u, d in zip(ups, dns)), "unpaired_shares": sum(abs(u - d) for u, d in zip(ups, dns)),
@@ -256,7 +257,7 @@ def twin_compare(live_keys, live_pnl, twin=TWIN, t0=0.0, t1=None):
     if not seen:
         return None
     common = [k for k in live_keys if k in seen]
-    return {"windows": len(seen), "won": sum(p > EPS for p in seen.values()), "lost": sum(p < -EPS for p in seen.values()),
+    return {"windows": len(seen), "won": sum(p > 0 for p in seen.values()), "lost": sum(p < 0 for p in seen.values()),
             "pnl": sum(seen.values()), "common": len(common),
             "live": sum(live_pnl.get(k, 0.0) for k in common), "paper": sum(seen[k] for k in common)}
 

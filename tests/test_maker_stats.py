@@ -426,3 +426,17 @@ def test_the_hourly_server_report_carries_the_same_story_as_plain_text(tmp_path,
     assert "тест 2" in text and "+2.20$" in text
     monkeypatch.setattr(notify, "format_maker_since", lambda *a, **k: 1 / 0)
     assert server_report.maker_since().startswith("не удалось собрать: ZeroDivisionError")           # never costs the report
+
+
+def test_a_dust_window_counts_like_everywhere_else_won_above_zero_lost_below(tmp_path, monkeypatch):
+    """The 30-minute report and the hourly server report say "lost" for any pnl < 0: a 0.01-share leftover that cost a tenth of a cent
+    (1 Dec 19:20) is a lost window here too, or the same day would read +6/-5 in one message and +6/-6 in the next."""
+    fake_repo(tmp_path, monkeypatch, twin=False)
+    p = tmp_path / "data" / "jm" / "20261201-173752" / "events.jsonl"
+    rows = sorted([json.loads(x) for x in p.read_text().splitlines()]
+                  + [settle(f"btc-{K2 + 900}", -0.0011, 0.0, 0.01, cost=0.0011), settle(f"btc-{K2 + 1200}", 0.0, 0.0, 0.0, cost=0.0)],
+                  key=lambda e: e["t"])
+    p.write_text("\n".join(line(e) for e in rows) + "\n")
+    t2 = makerstats.build(now=K2 + 7300)["launches"][-1]
+    assert (t2["windows"], t2["won"], t2["lost"]) == (5, 2, 2) and t2["windows"] - t2["won"] - t2["lost"] == 1      # one exactly 0
+    assert "(+2/−2" in notify.format_maker_since(now=K2 + 7300)
