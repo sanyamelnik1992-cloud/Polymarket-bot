@@ -144,6 +144,12 @@ $68.7 тыс., $119.8 тыс., $89.6 тыс., $112.5 тыс. **Пул не сж�
    (ордера по обе стороны) и покупки решённых сторон на BTC / ETH / SOL / XRP 5 и 15 минут, Python SDK, ~10–20 запросов в секунду, 3–4 WebSocket». Подключение: PrivateLink
    (нужен AWS-аккаунт, 12 цифр, и возможность создать endpoint в `eu-west-2`, AZ `euw2-az1`). Контакт в Telegram. Адрес Amoy для тестовых pUSD. **В чате с командой спросить:**
    допустим ли клиент в Лондоне для аккаунта из Украины; остаётся ли задержка тейкера; лимиты; когда боевой запуск.
+   Готовый текст для поля «что вы хотите запускать» (по-английски, форма на английском):
+   `Market making and last-minute "already decided" strategies on BTC / ETH / SOL / XRP 5-minute and 15-minute Up/Down markets. Python (polymarket-client, asyncio),
+   about 10-20 requests per second, 3-4 WebSocket connections (market and user feeds). We would like to test latency over AWS PrivateLink (eu-west-2, euw2-az1).
+   Questions: (1) is a client hosted in London via PrivateLink allowed for an account holder in Ukraine, given that the UK is close-only? (2) does NEX keep the taker matching delay
+   (market.trading.secondsDelay) on these markets? (3) what are the order and cancel rate limits? (4) when is the production launch?`
+   Имя, почту и AWS-аккаунт вписывает владелец сам.
 2. **Сервер с выделенными ядрами в Ирландии** (AWS eu-west-1, 4 vCPU, ~$130 в месяц) и два замера с обоих серверов (текущий и новый), 20 раз каждый:
    `for i in $(seq 20); do curl -s -o /dev/null -w '%{time_connect} %{time_starttransfer}\n' https://clob.polymarket.com/time; done` . Результат пришлите, перенос сделаю я.
 3. **Поддержка Polymarket** (по желанию, support@polymarket.com): страница о маркет-мейкинге направляет на эту почту «для подключения маркет-мейкеров»: спросить про программу, лимиты запросов
