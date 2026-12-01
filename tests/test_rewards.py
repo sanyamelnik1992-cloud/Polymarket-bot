@@ -105,15 +105,21 @@ LASTS = {t + "-Y": 0.50 for t in "abcd"}                               # every t
 
 
 def test_candidates_filters():
+    import time
     rc = RewardsCfg()
+    # the deadline questions name dates that are always ahead (a fixed "by November 30?" became a passed date on 1 Dec 2026 and
+    # date_passed then dropped it even with the deadline filter off: the test failed, and with it every deploy of main)
+    ahead = time.gmtime(time.time() + 60 * 86400)
+    by_day = f"{time.strftime('%B', ahead)} {ahead.tm_mday}"           # e.g. "January 30": a date without a year, 60 days ahead
+    year = time.gmtime().tm_year + 1
     raw = [raw_market("ok"), raw_market("small", rate=2), raw_market("soon", days=1),
            raw_market("cheap", price=0.03), raw_market("sport", q="Lakers vs. Celtics"),
            raw_market("crypto", q="Bitcoin Up or Down on November 9?"),
            raw_market("big", min_size=200),                       # 200 shares a side = ~$200: over max_per_market_usd
            raw_market("crowded", rate=50, comp=40.0),             # 2000 points compete: our 6 points earn 15 cents a day
-           raw_market("deadline", q="US x Iran ceasefire by November 30?"),
-           raw_market("deadline2", q="Will the U.S. invade Iran before 2027?"),
-           raw_market("deadline3", q="Next Astra Model (6.1+) released by June 30, 2027?"),
+           raw_market("deadline", q=f"US x Iran ceasefire by {by_day}?"),
+           raw_market("deadline2", q=f"Will the U.S. invade Iran before {year + 1}?"),
+           raw_market("deadline3", q=f"Next Astra Model (6.1+) released by June 30, {year}?"),
            dict(raw_market("busy"), volume_24hr=2500.0)]          # $2500 traded in 24 h: fills cost more than rewards
     assert [c.slug for c in mk.candidates(raw, rc)] == ["ok"]
     # both filters can be switched off
