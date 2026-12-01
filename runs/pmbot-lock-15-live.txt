@@ -1,12 +1,12 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261126-190610
-mode: live  duration: 6535.2 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 13069, 'prewarm': 1744, 'lock_state': 19803, 'strike': 1740, 'order_filled': 30, 'fill': 30, 'lock_entry': 30, 'provisional': 30, 'settle': 30, 'order_rejected': 15, 'lock_miss': 16, 'prewarm_error': 1, 'order_failed': 1, 'order_error': 1, 'window_blocked': 1}
+mode: live  duration: 6594.2 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 13187, 'prewarm': 1760, 'lock_state': 19887, 'strike': 1756, 'order_filled': 30, 'fill': 30, 'lock_entry': 30, 'provisional': 30, 'settle': 30, 'order_rejected': 15, 'lock_miss': 16, 'prewarm_error': 1, 'order_failed': 1, 'order_error': 1, 'window_blocked': 1}
 
 lock orders: sent 46  filled 30  ask gone 15  errors 1
   signal -> exchange answer, ms: median 277  p90 566  max 1980
   exchange call alone, ms: median 276  p90 566  max 1980
   decision -> order sent, ms: median 1  p90 2  max 10
   GC pause per 30 s, ms: median 0  p90 5  max 198
-  market prewarm (2 lookups + signing), ms: median 121  max 5256  n 1744
+  market prewarm (2 lookups + signing), ms: median 121  max 5256  n 1760
   fill price minus the ask we saw, cents: mean -0.78  worst +1.0
   misses came 15-60 s before the end; model p 0.930-0.993
   exchange rejections by code: {'fak_not_filled': 15}
@@ -20,8 +20,8 @@ entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled 
 окна, где модель была уверена (p >= 0.9): вход 28; без входа:
      7  сигнал был, но уже открыт вход (одно окно за раз)
     15  заявка ушла, продажи уже не было
-  1420  фильтр Binance (движение против нас / скачок / пауза)
-   129  модель уверена, но продавца по нашей цене нет
+  1434  фильтр Binance (движение против нас / скачок / пауза)
+   130  модель уверена, но продавца по нашей цене нет
     max_open: btc-1795819500 D p 0.990751 ask 0.92
     max_open: xrp-1796044500 D p 0.975389 ask 0.91
     max_open: btc-1796048100 U p 0.930368 ask 0.91
