@@ -1073,7 +1073,7 @@ def test_l99_live_is_the_paper_rule_with_small_real_money_limits():
     l3 = load_lock_config(os.path.join(ROOT, "config", "lock_live.toml"))
     assert live.execution.mode == "live" and paper.execution.mode == "paper"
     assert live.lock == paper.lock, "L99 live must stay identical to its paper twin pmbot-lock-99"
-    assert live.lock.shares == 10 and live.risk.max_usd_per_entry <= 10.0 and live.risk.max_open_usd <= 10.0   # reports/82, 85
+    assert live.lock.shares == 15 and live.risk.max_usd_per_entry <= 15.0 and live.risk.max_open_usd <= 15.0   # reports/82, 85, 100
     assert live.risk.resume_next_day is False
     assert live.risk.daily_loss_limit < live.lock.shares * live.lock.a_min    # below the smallest possible loss: one loss = stop
     assert paper.risk.max_open_usd == live.risk.max_open_usd and paper.risk.daily_loss_limit == live.risk.daily_loss_limit
@@ -1673,4 +1673,4 @@ def test_15m_live_ten_shares_on_every_tier_on_the_owners_word():
     big_loss_min = c.big_shares * min(t[1] for t in c.tiers)                   # the cheapest 10-share entry, 10 x 0.91
     small_loss_max = c.shares * (max(t[1] for t in c.tiers) + 0.005)            # the dearest 5-share entry + fee
     assert small_loss_max < r.daily_loss_limit <= big_loss_min
-    assert sniper.lock.shares == 10 and sniper.risk.max_open_usd == 10.0
+    assert sniper.lock.shares == 15 and sniper.risk.max_open_usd == 15.0          # reports/100 (owner 1 Dec): 10 -> 15

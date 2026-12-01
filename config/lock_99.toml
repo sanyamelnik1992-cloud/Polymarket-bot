@@ -19,15 +19,16 @@ a_max = 0.99
 min_edge = 0.004
 rel_lo = 240.0
 rel_hi = 299.5
-shares = 10           # owner 20 Nov: back from 20 to 10 after the night of 19-20 Nov (reports/85); 19 Nov: 20 (reports/82)
+shares = 15           # owner 1 Dec (reports/100): "давай увеличим деньги в обороте для плюсовых позиций": 15 (a loss ~-$14.8, 4 % of
+                      # the $371 wallet; 49 / 0 at 10 since 20 Nov). 10 since 20 Nov (reports/85), 20 on 19 Nov (reports/82)
 max_entries_per_window = 1
 shock_bp = 2.5        # as live (reports/55)
 shock_s = 10.0
 
 [risk]
-max_usd_per_entry = 10.0
-max_open_usd = 10.0   # = live twin pmbot-lock-99-live: one entry at a time
-daily_loss_limit = 9.5
+max_usd_per_entry = 15.0
+max_open_usd = 15.0   # = live twin pmbot-lock-99-live: one entry at a time
+daily_loss_limit = 14.0
 state_file = "data/state/lock_99_paper.json"
 resume_next_day = true
 

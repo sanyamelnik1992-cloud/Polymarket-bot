@@ -206,10 +206,11 @@ def test_15m_early_live_is_its_paper_twin_with_real_money_limits():
     live = load_lock_config(os.path.join(ROOT, "config", "lock15_early_live.toml"))
     assert live.execution.mode == "live" and paper.execution.mode == "paper" and load_lock_config(EARLY5).execution.mode == "paper"
     assert live.lock == paper.lock, "the live early sniper must stay identical to its paper twin pmbot-lock-15-early"
-    # reports/92 (24 Nov, owner: "Давай"): back on money at 5 shares, two windows at most, the FIRST loss ends the day
-    assert live.lock.shares == 5 and live.risk.max_usd_per_entry == 5.0 and live.risk.max_open_entries == 2
-    assert live.risk.max_open_usd <= 2 * 5.0 and live.risk.resume_next_day is False
-    assert 0 < live.risk.daily_loss_limit < 5 * live.lock.ask_lo                                      # one loss stops it
+    # reports/92 (24 Nov, owner: "Давай"): back on money at 5 shares, two windows at most, the FIRST loss ends the day;
+    # reports/100 (1 Dec, owner: "давай увеличим деньги в обороте для плюсовых позиций"): 10 shares (166 / 0 at 5 since 24 Nov)
+    assert live.lock.shares == 10 and live.risk.max_usd_per_entry == 10.0 and live.risk.max_open_entries == 2
+    assert live.risk.max_open_usd <= 2 * 10.0 and live.risk.resume_next_day is False
+    assert 0 < live.risk.daily_loss_limit < 10 * live.lock.ask_lo                                     # one loss stops it
     assert (paper.risk.max_open_usd, paper.risk.max_open_entries) == (live.risk.max_open_usd, live.risk.max_open_entries)
     assert live.risk.state_file not in ("", paper.risk.state_file) and live.journal_dir != paper.journal_dir
     text = open(os.path.join(ROOT, "deploy", "pmbot-lock-15-early-live.service")).read()

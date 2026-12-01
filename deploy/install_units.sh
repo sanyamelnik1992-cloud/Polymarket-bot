@@ -72,11 +72,14 @@ done
 # reports/94 (26 Nov, the owner's "запускай"): the LIVE maker test (5 shares, $10 resting, -$5 day stop) is started once too.
 # reports/96 (26 Nov, the owner's "Давай бумажного мейкера"): the paper maker v3 (v2 with bids at least 1.5 x the fair value's 1 s move
 # under it) is started once too.
-START_ONCE="pmbot-feedrec pmbot-lock-99-sigma pmbot-maker-v2 pmbot-lock-15-early-live pmbot-maker-live pmbot-maker-v3"
-for u in $START_ONCE; do
+# An entry "unit@tag" starts a unit that already ran once ONCE MORE (its own marker .started-unit@tag): reports/100 (1 Dec, the owner:
+# "запустим на мейкера тест до -20$ только перед этим оптимизируй сервер") = the second live maker test, -$20 day stop.
+START_ONCE="pmbot-feedrec pmbot-lock-99-sigma pmbot-maker-v2 pmbot-lock-15-early-live pmbot-maker-live pmbot-maker-v3 pmbot-maker-live@test2"
+for e in $START_ONCE; do
+  u="${e%%@*}"
   [ -e "$REPO/deploy/$u.service" ] || continue
   grep -qw -- "$u" <<< "$RETIRED $PAUSED" && continue          # retired or paused: never started here
-  mark="$REPO/data/state/.started-$u"
+  mark="$REPO/data/state/.started-$e"
   [ -e "$mark" ] && continue
   mkdir -p "$REPO/data/state"
   systemctl is-active -q "$u" || systemctl --no-block start "$u" 2>/dev/null || true

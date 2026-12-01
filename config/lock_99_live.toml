@@ -26,15 +26,16 @@ a_max = 0.99
 min_edge = 0.004
 rel_lo = 240.0
 rel_hi = 299.5
-shares = 10           # owner 20 Nov: back from 20 to 10 after the night of 19-20 Nov (reports/85); 19 Nov: 20 (reports/82)
+shares = 15           # owner 1 Dec (reports/100): "давай увеличим деньги в обороте для плюсовых позиций": 15 (a loss ~-$14.8, 4 % of
+                      # the $371 wallet; 49 / 0 at 10 since 20 Nov). 10 since 20 Nov (reports/85), 20 on 19 Nov (reports/82)
 max_entries_per_window = 1
 shock_bp = 2.5        # as live (reports/55)
 shock_s = 10.0
 
 [risk]
-max_usd_per_entry = 10.0
-max_open_usd = 10.0          # one entry at a time (10 x 0.99 = $9.90)
-daily_loss_limit = 9.5          # a loss (~-$9.6..-9.9) stops it until a human restarts it (reports/85)
+max_usd_per_entry = 15.0     # reports/100: 15 shares at <= 0.99
+max_open_usd = 15.0          # one entry at a time (15 x 0.99 = $14.85)
+daily_loss_limit = 14.0         # below the smallest loss (15 x 0.96 = $14.40): one loss stops it until a human restarts it
 state_file = "data/state/lock_99_live.json"
 resume_next_day = false
 

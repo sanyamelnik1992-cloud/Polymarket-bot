@@ -138,7 +138,7 @@ def test_live_config_needs_the_live_mode_and_the_flag_and_stays_a_test():
     assert cfg.execution.mode == "live" and cfg.lock.assets == ["btc"] and mm.ref == "min"
     assert (mm.shares, mm.max_side_shares, mm.max_unpaired) == (5, 10, 5) and lc.max_shares == 5
     assert lc.max_resting_usd == 10.0 and cfg.risk.resume_next_day is False
-    assert cfg.risk.daily_loss_limit == 15.0 == LIVE_CAPS["daily_loss_limit"]   # reports/99: the second test's day stop, the cap
+    assert cfg.risk.daily_loss_limit == 20.0 == LIVE_CAPS["daily_loss_limit"]   # reports/100: the owner's -$20 of the second test
     with pytest.raises(LiveGateError):
         load_maker_live_config(LIVE, live_flag=False)                     # the config says live, the flag is missing
     with pytest.raises(ValueError):
@@ -150,7 +150,7 @@ def test_live_config_needs_the_live_mode_and_the_flag_and_stays_a_test():
     for bad in ({"maker": {"shares": 10, "max_side_shares": 20}, "live": {"max_shares": 10}},
                 {"maker": {"max_side_shares": 20}}, {"maker": {"max_unpaired": 15, "max_side_shares": 15}},
                 {"live": {"max_resting_usd": 20.0}}, {"live": {"max_resting_usd": 7.0}},
-                {"risk": {"daily_loss_limit": 20.0}}, {"risk": {"max_open_usd": 50.0}}, {"risk": {"resume_next_day": True}},
+                {"risk": {"daily_loss_limit": 25.0}}, {"risk": {"max_open_usd": 50.0}}, {"risk": {"resume_next_day": True}},
                 {"live": {"reserve_usd": 10.0}}, {"lock": {"assets": ["btc", "eth"]}}, {"live": {"max_orders_hour": 6000}},
                 {"live": {"heartbeat_s": 10.0}}, {"live": {"ttl_s": 100}}, {"live": {"typo": 1}}, {"risk": {"kill_file": ""}}):
         with pytest.raises(ValueError):
@@ -184,7 +184,9 @@ def test_unit_is_live_and_started_once_on_the_owners_word():
     assert "pmbot-maker-live" in ops.BOT_UNITS and "pmbot-maker-live" in notify.BOTS
     inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
     assert " pmbot-maker-live " in inst                                   # Telegram may start / stop it
-    assert "pmbot-maker-live" in inst.split("START_ONCE=")[1].splitlines()[0].replace('"', " ").split()
+    start_once = inst.split("START_ONCE=")[1].splitlines()[0].replace('"', " ").split()
+    assert "pmbot-maker-live" in start_once and "pmbot-maker-live@test2" in start_once     # reports/100: the second test
+    assert 'u="${e%%@*}"' in inst and 'mark="$REPO/data/state/.started-$e"' in inst      # its own marker, the same unit
     assert "pmbot-maker-live" not in inst.split("RETIRED=")[1].splitlines()[0].replace('"', " ").split()
     assert "systemctl enable " not in inst
     assert " pmbot-maker-live " in open(os.path.join(ROOT, "deploy", "autoupdate.sh")).read()

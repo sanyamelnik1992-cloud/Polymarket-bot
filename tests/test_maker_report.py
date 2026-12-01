@@ -102,7 +102,7 @@ def test_report_record_counts_what_the_maker_did_and_resets(tmp_path):
     assert rec["pnl"] == pytest.approx(5 - 5 * up["price"], abs=1e-4)
     assert rec["total"] == pytest.approx(rec["pnl"], abs=1e-4) and rec["days"] == 1
     assert rec["open"] == {"windows": 0, "up": 0.0, "dn": 0.0, "worst": 0.0, "bids": 0}
-    assert rec["broker"]["rejected"] == 1 and rec["broker"]["cancel_late"] == 1 and rec["day_limit"] == 15.0
+    assert rec["broker"]["rejected"] == 1 and rec["broker"]["cancel_late"] == 1 and rec["day_limit"] == 20.0
     assert rec["lat"] == {} and rec["balance"] is None              # the fake broker keeps no latency or balance
     json.dumps(rec)
     again = bot.report_record(time.time() + 10)                         # the next interval starts at the report

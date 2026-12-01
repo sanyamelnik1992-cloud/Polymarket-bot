@@ -22,14 +22,15 @@ jump_bp = 5.0
 a_min = 0.95
 a_max = 0.99
 ask_lo = 0.985
-shares = 5            # 24 Nov (owner: "Давай", reports/92): back on real money at 5 shares (15 on 19-20 Nov, reports/82, 85)
+shares = 10           # owner 1 Dec (reports/100): "давай увеличим деньги в обороте для плюсовых позиций": 10 (166 / 0 at 5 since
+                      # 24 Nov; a loss ~-$9.9, 2.7 % of the wallet). 5 from 24 Nov (reports/92), 15 on 19-20 Nov (reports/82, 85)
 max_entries_per_window = 1
 
 [risk]
-max_usd_per_entry = 5.0      # 5 shares at <= 0.99 (fee on top in fak_budget)
-max_open_usd = 10.0          # two windows at most: the worst moment is two losses, ~-$9.9
+max_usd_per_entry = 10.0     # 10 shares at <= 0.99 (fee on top in fak_budget)
+max_open_usd = 20.0          # two windows at most: the worst moment is two losses, ~-$19.8
 max_open_entries = 2   # = live twin (reports/92: 3 until 24 Nov)
-daily_loss_limit = 3.0       # reports/92: the FIRST loss (~-$4.95) ends the day; a human restarts it
+daily_loss_limit = 3.0       # reports/92, 100: the FIRST loss (~-$9.9) ends the day; a human restarts it
 state_file = "data/state/lock15_early_live.json"
 resume_next_day = false
 

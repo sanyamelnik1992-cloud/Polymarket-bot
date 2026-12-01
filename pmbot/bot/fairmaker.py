@@ -129,7 +129,7 @@ def load_maker_config(path=None, overrides=None):
 
 # The live maker is a TEST at the exchange minimum (reports/94): these caps cannot be raised from a config. Growing it into a
 # bot is the owner's decision and a change of this code, reviewed like every real-money change.
-LIVE_CAPS = {"shares": 5.0, "max_side_shares": 15.0, "max_unpaired": 10.0, "max_resting_usd": 10.0, "daily_loss_limit": 15.0,
+LIVE_CAPS = {"shares": 5.0, "max_side_shares": 15.0, "max_unpaired": 10.0, "max_resting_usd": 10.0, "daily_loss_limit": 20.0,
              "max_open_usd": 40.0, "max_orders_hour": 5000, "min_reserve_usd": 40.0}
 
 
