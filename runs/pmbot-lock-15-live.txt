@@ -1,12 +1,12 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261126-190610
-mode: live  duration: 6835.2 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 13669, 'prewarm': 1824, 'lock_state': 20430, 'strike': 1820, 'order_filled': 34, 'fill': 34, 'lock_entry': 34, 'provisional': 34, 'settle': 33, 'order_rejected': 16, 'lock_miss': 17, 'prewarm_error': 1, 'order_failed': 1, 'order_error': 1, 'window_blocked': 1}
+mode: live  duration: 6895.3 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 13789, 'prewarm': 1840, 'lock_state': 20596, 'strike': 1836, 'order_filled': 34, 'fill': 34, 'lock_entry': 34, 'provisional': 34, 'settle': 34, 'order_rejected': 16, 'lock_miss': 17, 'prewarm_error': 1, 'order_failed': 1, 'order_error': 1, 'window_blocked': 1}
 
 lock orders: sent 51  filled 34  ask gone 16  errors 1
   signal -> exchange answer, ms: median 280  p90 742  max 1980
   exchange call alone, ms: median 280  p90 741  max 1980
   decision -> order sent, ms: median 1  p90 2  max 10
   GC pause per 30 s, ms: median 0  p90 5  max 198
-  market prewarm (2 lookups + signing), ms: median 121  max 5256  n 1824
+  market prewarm (2 lookups + signing), ms: median 121  max 5256  n 1840
   fill price minus the ask we saw, cents: mean -1.16  worst +1.0
   misses came 15-60 s before the end; model p 0.930-0.993
   exchange rejections by code: {'fak_not_filled': 16}
@@ -14,13 +14,13 @@ lock orders: sent 51  filled 34  ask gone 16  errors 1
   order_error btc-1795791600:  trading is disabled
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
-  <= 2.5 bp (the fixed pause allows too)       :   25 /   24 /   2 /    -0.80
+  <= 2.5 bp (the fixed pause allows too)       :   25 /   25 /   2 /    +0.04
   > 2.5 bp (only the volatility pause)         :    9 /    9 /   0 /    +4.87
 
 окна, где модель была уверена (p >= 0.9): вход 32; без входа:
      7  сигнал был, но уже открыт вход (одно окно за раз)
     15  заявка ушла, продажи уже не было
-  1482  фильтр Binance (движение против нас / скачок / пауза)
+  1498  фильтр Binance (движение против нас / скачок / пауза)
    136  модель уверена, но продавца по нашей цене нет
     max_open: btc-1795819500 D p 0.990751 ask 0.92
     max_open: xrp-1796044500 D p 0.975389 ask 0.91
@@ -41,10 +41,10 @@ xrp        3   25.357    23.150      0.919  841.971
 settled windows:
        windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                              
-btc         13  84.958  1.426          1.426     0.0     0.923 -4.927  1.164  0.017
+btc         14  94.115  2.268          2.268     0.0     0.929 -4.927  1.164  0.024
 eth          8  60.785 -4.990         -4.990     0.0     0.875 -9.246  1.164 -0.082
 sol          9  58.655  5.562          5.562     0.0     1.000  0.093  1.510  0.095
 xrp          3  23.290  2.067          2.067     0.0     1.000  0.248  1.164  0.089
 
-TOTAL pnl $+4.06 (ex-rebate $+4.06) on cost $227.69 -> ROI +1.78%; windows 33, t-stat +0.36
+TOTAL pnl $+4.91 (ex-rebate $+4.91) on cost $236.84 -> ROI +2.07%; windows 34, t-stat +0.43
 max drawdown $-9.25; hedged windows (both sides filled): 0
