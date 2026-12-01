@@ -762,6 +762,17 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   row. Early sniper 166 / 0 since 24 Nov but 188 / 2 with 19-20 Nov (about zero at 5 shares): size unchanged until after the maker
   test. FIXED a test time bomb: test_rewards::test_candidates_filters failed in main from 1 Dec ("by November 30?" had passed),
   so any deploy would have rolled back; its dates are now relative to today. Test dates must never be fixed calendar days.
+  **`reports/100_more_money_maker_test2_latency.md` (1 Dec, owner: "ты точно думаешь что ступени бесперспективны? ... давай увеличим
+  деньги в обороте для плюсовых позиций и запустим на мейкера тест до -20$ только перед этим оптимизируй сервер"; REAL MONEY)**:
+  15m Ступени KEEP 10 shares on every tier (the prepared cut of report 98 was undone, never in main; new review: >= 4 lost in the next
+  40 entries -> propose 0.99). Sniper 5m (`lock_99_live` + twins) 15 shares, $15 / $15 / day stop 14 (one loss); early sniper 15m
+  (`lock15_early_live` + twin) 10 shares, $10 / $20 open (two windows) / day stop 3 (first loss ends the day). Live maker test 2:
+  `daily_loss_limit` 20 (`LIVE_CAPS` 15 -> 20), the rest as test 1, started ONCE by `install_units.sh` `START_ONCE` entry
+  `pmbot-maker-live@test2` (an "unit@tag" entry starts a unit once more with its own marker `.started-unit@tag`). Latency: the
+  order's ~150 ms is mostly the exchange (ping 25-30 ms); done: every bot socket `compression=None`, `feeds.BookTickerGate` skips
+  Binance bookTicker updates with unchanged best prices without json.loads (93 % of ~424 a second; one parsed every 100 ms per
+  symbol, so history and sigma are unchanged; a skipped one still marks the feed alive), paper maker v3 PAUSED, the live maker pings
+  its order connection every `live.ping_every_s` 15 s ("связь" in the Telegram report). Worst day if every stop hits ~-$65.
   15m Ступени, 26 Nov 18:59 UTC: the first 10-share loss (-$9.33): XRP 18:45-19:00, Up 10 @ 0.93 at the 3rd second of the closing
   minute (model p >= 0.95) after a ~17 bp rally in ~70 s (the market Up 0.07 -> 0.95), faded 7 bp in the next 15 s: a spike-and-fade the
   10 s shock pause cannot see. XRP is the rule's weak coin (live, all time with it): 22 entries / 3 lost / -$9.86 vs BTC 66 / 2 / +$11.89,
