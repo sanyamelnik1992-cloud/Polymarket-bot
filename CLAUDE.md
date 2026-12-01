@@ -810,6 +810,20 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   (`live.API_OK_COUNTRIES = {"IE"}`; docs "Geographic Restrictions": the exchange's primary servers are in eu-west-2 (London), the closest
   non-restricted region is eu-west-1 (Ireland), the UK and Germany are close-only on the frontend AND the API; direct co-location in
   eu-west-2 exists for traders on their own account and makers by a KYC/KYB form), e.g. AWS eu-west-1.
+  **`reports/102_maker_since_launch.md` (1 Dec evening, owner: "Что там мейкер на реальных деньгах? Сделай отчет чисто от начала запуска
+  реальных денег в тг а то не сильно понятно по цифрам"; PREPARED in the branch, main only on the owner's word)**: live maker by launch at 19:00 UTC:
+  test 1 (26 Nov, old rule then v2) 10 windows 5 / 5 / -$5.25 (-2.9 c a share), test 2 (1 Dec 17:38, v2) 6 windows 3 / 3 / +$2.27 (+3.3 c), all 16
+  windows -$2.98; paper twin v2 over test 2: 7 windows +$2.55; 6 of ~300 windows: too early, a window is -$3..+$2.5. Latency regression
+  (place 335 / p95 1522 ms, cancel 401 / 2061 vs 152 / 668 and 187 / 786 on 26 Nov, which was US Thanksgiving: exchange load is a candidate; loop lag
+  746 ms; 10 of 15 fills while a cancel was in flight): cause open. Built: `pmbot/makerstats.py` (reads the live maker's journals in the control
+  bot, never in the live process: launches by the `.started-<unit>[@tag]` markers, money by launch and by UTC day, orders / fills / pairs, exact
+  place / cancel percentiles, the paper twin on the same windows, windows left to the ~300 of the verdict; a big journal is entered by a binary
+  search on the line time), `notify.format_maker_since`, `/makerall` (viewers too) and the same message after every digest (06 / 12 / 18 UTC) while the
+  maker runs or traded in the last day (`Watcher.maker_total`); the 30-minute report ends with "/makerall". Timing: the live broker hands the
+  SDK a record-only logger (`maker_live.HttpTimes`, `sdk_logger`, no propagation, nothing written) and keeps the HTTP time of `POST /order`,
+  `DELETE /orders`, `GET /midpoint` as `http_place` / `http_cancel` / `http_ping` next to place / cancel / ping (`latency_report`, `mm_report.lat`,
+  Telegram "из них сам запрос к бирже", `report_journal.py` "ping ms" / "HTTP of the SDK"): place minus http_place = our code, http_place minus
+  ping = the exchange. Limits, rules and orders are untouched.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

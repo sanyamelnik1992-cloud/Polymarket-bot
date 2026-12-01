@@ -296,6 +296,20 @@ def maker_live_report(ev):
     print(f"\nmaker LIVE: orders placed {len(placed)}, filled at least partly {len(filled)} "
           f"({100 * len(filled) / len(placed):.1f} %), shares {sum(e['size'] for e in execs):.0f}")
     print(f"  place ms median {q(pl, 0.5)} p90 {q(pl, 0.9)}; cancel ms median {q(cl, 0.5)} p90 {q(cl, 0.9)}")
+
+    def reported(op):
+        """(n, mean of the interval medians, mean of the interval p95) of an op over the maker's own `mm_report` records."""
+        rows = [x for e in ev if e["type"] == "mm_report" for x in [(e.get("lat") or {}).get(op)] if x and x.get("n")]
+        n = sum(x["n"] for x in rows)
+        return (n, sum(x["n"] * x["med"] for x in rows) / n, sum(x["n"] * x["p95"] for x in rows) / n) if n else None
+
+    ping, hp, hc = reported("ping"), reported("http_place"), reported("http_cancel")
+    if ping:                                   # reports/100, 102: the network's part of an order's time
+        print(f"  ping ms {ping[1]:.0f} (p95 {ping[2]:.0f}) over {ping[0]} requests: the network; place / cancel minus this is the "
+              f"exchange plus our own code")
+    if hp or hc:                               # the SDK's own HTTP timing (the request alone, after the order is built and signed)
+        print("  HTTP of the SDK: " + ", ".join(f"{name} {x[1]:.0f} ms" for name, x in (("place", hp), ("cancel", hc)) if x)
+              + " (place / cancel minus this = our own code: building, signing, the event loop)")
     print(f"  refused by the exchange {dict(rej)}; by our own limits (records, 1 per 10 s) {dict(refused)}")
     late = sum(1 for e in ev if e["type"] == "order_cancelled" and e.get("not_canceled"))
     src = Counter("adopted" if e.get("adopted") else ("record" if e.get("status") == "RECONCILED" else "stream") for e in execs)

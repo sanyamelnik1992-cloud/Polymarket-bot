@@ -8,7 +8,7 @@ import os
 import time
 from datetime import datetime, timezone
 
-from . import ops
+from . import makerstats, ops
 
 # unit -> (icon, letter, short name). Paired bots share a colour: C is A + strict filter, D is B + strict filter.
 BOTS = {
@@ -238,10 +238,15 @@ def maker_report(rec, unit="pmbot-maker-live"):
             bad.append(f"пауз цикла >0.1 с {rec['lag_over_100ms']}")
         if rec.get("balance") is not None:
             bad.append(f"кошелёк {rec['balance']:.2f}$")
+        http = [f"{name} {x['med']:.0f} мс" for name, key in (("заявка", "http_place"), ("снятие", "http_cancel"))
+                if (x := lat.get(key)) and x.get("n")]
         if calls or bad:
             out += ["", "<b>Связь</b> · " + " · ".join(calls)] if calls else ["", "<b>Связь</b>"]
+            if http:                           # reports/102: the SDK's own HTTP time; the rest of "поставить" / "снять" is our code
+                out.append("из них сам запрос к бирже: " + " · ".join(http))
             if bad:
                 out.append(" · ".join(bad))
+        out += ["", "<i>Весь итог с первого запуска на реальные деньги: /makerall</i>"]
     return "\n".join(out)
 
 
@@ -302,6 +307,157 @@ def format_maker_paper(units=PAPER_MAKERS, max_age_s=900, now=None):
     t0, t1 = min(t0s), max(t1s)
     return "\n".join([f"📄 <b>Мейкеры на бумаге</b> · за {round((t1 - t0) / 60)} мин ({hhmm(t0)}–{hhmm(t1)} UTC), без денег"] + lines
                      + ["<i>v2 = правило живого теста, v3 = заявки шире, когда цена быстро движется (отчёт 96). Подробно: /maker</i>"])
+
+
+# ---------------------------------------------------------------- the live maker since its first real-money launch (reports/102)
+MONTHS_RU = ("янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек")
+
+
+def _stamp(ts):
+    """'26 ноя 14:17' (UTC)."""
+    d = datetime.fromtimestamp(ts, timezone.utc)
+    return f"{d.day} {MONTHS_RU[d.month - 1]} {d:%H:%M}"
+
+
+def _day_ru(day):
+    """'2026-11-26' -> '26 ноя'."""
+    d = datetime.strptime(day, "%Y-%m-%d")
+    return f"{d.day} {MONTHS_RU[d.month - 1]}"
+
+
+def _dur(hours):
+    m = int(round(hours * 60))
+    if m < 60:
+        return f"{m} мин"
+    if m < 48 * 60:
+        return f"{m // 60} ч {m % 60:02d} мин"
+    return f"{m // 1440} дн. {m % 1440 // 60} ч"
+
+
+def _ms(x):
+    return f"{x['med']:.0f} мс (p95 {x['p95']:.0f})"
+
+
+def format_maker_since(unit="pmbot-maker-live", data=None, now=None):
+    """/makerall (reports/102): the live maker's whole story since its first real-money launch, from its journals: the money by launch
+    and by day, what the orders did, how fast the exchange answered, the paper twin on the same windows and how far the test is from
+    its verdict. `data` = pmbot.makerstats.build(); the 30-minute report (`maker_report`) is one interval, this is the sum."""
+    now = now or time.time()
+    d = data if data is not None else makerstats.build(unit, now=now)
+    if not d:
+        return f"{label(unit, False)} 💰 · журнала мейкера ещё нет, считать нечего."
+    tot, launches = d["total"], d["launches"]
+    last = launches[-1]
+    state, _ = ops.unit_state(unit)
+    rep = d.get("last")
+    fresh = rep is not None and now - float(rep.get("t") or 0) < 7200
+    if state == "active":
+        where = MAKER_STATE_RU.get(rep.get("state"), "⚠️ " + esc(rep.get("state"))) if fresh else ops.STATE_RU["active"]
+    else:
+        where = ops.STATE_RU.get(state, esc(state)) + f" · запуск: /restart {unit}"
+    cfg = ops.unit_config(unit)
+    conf = ops.load_toml(cfg) if cfg else {}
+    day_limit = (conf.get("risk") or {}).get("daily_loss_limit")
+    out = ["🏦 <b>Мейкер · реальные деньги · с самого начала</b>",
+           f"с {_stamp(d['first_t'])} UTC · сейчас {where}"]
+    lim = limits(unit)
+    if lim:
+        out.append(f"лимиты: {lim}")
+
+    flat = tot["windows"] - tot["won"] - tot["lost"]
+    out += ["", "<b>Итог за всё время</b>",
+            f"{dot(tot['pnl'])} <b>{money(tot['pnl'])}</b> · окон {tot['windows']} (+{tot['won']}/−{tot['lost']}"
+            + (f", ровно 0: {flat}" if flat else "") + ")"]
+    if tot["windows"]:
+        out.append(f"лучшее окно {money(tot['best'])} · худшее {money(tot['worst'])}")
+    if fresh and (rep.get("open") or {}).get("windows"):
+        o = rep["open"]
+        out.append(f"сейчас в позиции окон {o['windows']}: Up {o.get('up', 0):g} · Down {o.get('dn', 0):g} · худший случай "
+                   f"{money(-(o.get('worst') or 0))}")
+    wallet = ops.wallet_line()
+    if wallet:
+        out.append(wallet)
+
+    out += ["", "<b>По запускам</b> (тест = один запуск на реальные деньги)"]
+    for l in launches:
+        running = l is last and state in RUNNING
+        rules = " → ".join(l["rules"])
+        out.append(f"<b>тест {l['n']}</b> · с {_stamp(l['t0'])} · {'идёт' if running else 'работал'} {_dur(l['hours'])}"
+                   + (f" · правило {rules}" if rules else ""))
+        row = f"{dot(l['pnl'])} {money(l['pnl'], True)} · окон {l['windows']} (+{l['won']}/−{l['lost']})"
+        if l["per_share_c"] is not None:
+            row += f" · {_cents(l['per_share_c'])} на акцию"
+        stops = [k for k in l["kills"] if "daily loss" in str(k["reason"])]
+        if stops:
+            row += f" · ⛔ дневной стоп {_stamp(stops[-1]['t'])}"
+        out.append(row)
+
+    out += ["", "<b>По дням (UTC)</b>"]
+    for day, n, pnl in d["days"][-7:]:
+        tail = ""
+        if day == d["today"]:
+            tail = " ← сегодня" + (f" (стоп при −{day_limit:g}$)" if day_limit else "")
+        out.append(f"{_day_ru(day)}  {money(pnl)} · окон {n}{tail}")
+    if d["today"] not in {x[0] for x in d["days"]}:
+        out.append(f"{_day_ru(d['today'])}  закрытых окон пока нет" + (f" (стоп при −{day_limit:g}$)" if day_limit else ""))
+
+    l = last
+    out += ["", f"<b>Тест {l['n']} подробно</b>"]
+    if l["orders"]:
+        out.append(f"заявок поставлено {l['orders']} → исполнено {l['filled_orders']} ({100 * l['filled_orders'] / l['orders']:.1f}%)")
+    if l["fills"]:
+        out.append(f"куплено {l['shares']:g} акций по {l['avg_price']:.2f} на {l['notional']:.2f}$ (исполнений {l['fills']})")
+    if l["windows"]:
+        out.append(f"окон с парой Up+Down {l['paired']} из {l['windows']} · акций в паре {l['paired_shares']:.0f}, без пары "
+                   f"{l['unpaired_shares']:.0f}")
+        out.append(f"итог на 1 акцию: {_cents(l['per_share_c'])} ({money(l['pnl'])} на {l['shares']:g} акций)")
+    else:
+        out.append("закрытых окон с позицией пока нет")
+    mo = l["markout_c"]
+    if mo:
+        out.append("цена стороны после покупки (минус = против нас): " + ", ".join(f"через {h} с {_cents(v)}" for h, v in mo.items()))
+    if l["rejected"]:
+        out.append("отказы биржи: " + ", ".join(f"{esc(k)} {v}" for k, v in sorted(l["rejected"].items())))
+
+    speed = [f"{name} {_ms(l[key])}" for name, key in (("поставить", "place_ms"), ("снять", "cancel_ms")) if l.get(key)]
+    rm = l["reported_ms"]
+    if rm.get("ping"):
+        speed.append(f"связь {rm['ping']['med']:.0f} мс")
+    if speed:
+        out += ["", f"<b>Скорость биржи</b> (тест {l['n']}, медиана и p95 за всё время)", " · ".join(speed)]
+        http = [f"{name} {rm[key]['med']:.0f} мс" for name, key in (("заявка", "http_place"), ("снятие", "http_cancel")) if rm.get(key)]
+        if http:
+            out.append("из них сам запрос к бирже: " + " · ".join(http) + " (остальное — наш код)")
+        if l["cancel_calls"]:
+            out.append(f"не успели снять {l['cancel_late']} из {l['cancel_calls']} раз: заявку уже исполнили")
+        prev = [x for x in launches[:-1] if x.get("place_ms")]
+        if prev:
+            p = prev[-1]
+            out.append(f"в тесте {p['n']} было: поставить {p['place_ms']['med']:.0f} мс"
+                       + (f" · снять {p['cancel_ms']['med']:.0f} мс" if p.get("cancel_ms") else ""))
+
+    tw = d.get("twin")
+    if tw:
+        out += ["", f"<b>Бумажный близнец</b> (то же правило без денег) за время теста {l['n']}",
+                f"окон {tw['windows']} (+{tw['won']}/−{tw['lost']}) · {money(tw['pnl'])}"]
+        if tw["common"]:
+            out.append(f"в одних и тех же {tw['common']} окнах: живой {money(tw['live'])}, бумага {money(tw['paper'])}")
+
+    g = d["gate"]
+    out += ["", "<b>Что это значит</b>"]
+    row = f"окон {g['have']} из ~{g['need']} нужных для вывода ({100 * g['have'] / g['need']:.0f}%)"
+    if g.get("eta_days") is not None:
+        row += f" · темп {g['rate_per_h']:.1f} окна в час, пока котирует; ещё ~{g['eta_days']:.1f} дня"
+    out.append(row)
+    if l["windows"] >= 2:
+        out.append(f"одно окно дало от {money(l['worst'])} до {money(l['best'])}: на малом числе окон это шум, не результат")
+    stops = [k for k in l["kills"] if "daily loss" in str(k["reason"])]
+    out.append(f"дневных стопов в тесте {l['n']}: {len(stops)}" + (f" (стоп при −{day_limit:g}$)" if day_limit else ""))
+    out.append(f"остановим тест, если на ~{g['need']} окнах итог на акцию ниже нуля при плюсовой бумаге или дневной стоп сработает два дня подряд")
+    out += ["", "<i>Окно = один 5-минутный рынок BTC. Результат окна = 1$ за каждую акцию выигравшей стороны минус цена всех купленных "
+                "акций (комиссии у мейкера нет). Правило «старое» = заявки на обе стороны вровень, v2 = фаворит ближе к цене, аутсайдер "
+                "дальше, с фильтром по движению Binance.</i>"]
+    return "\n".join(out)
 
 
 def group_of(unit, mode):

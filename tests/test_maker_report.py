@@ -261,7 +261,9 @@ def test_the_live_broker_reports_latency_per_interval():
     assert rep["place"]["n"] == 2 and rep["cancel"]["n"] == 1
     assert 0 <= rep["place"]["med"] <= rep["place"]["p95"] <= rep["place"]["max"]       # the fake exchange answers at once: ~0 ms
     assert b.latency_report() == {"place": {"n": 0}, "cancel": {"n": 0},     # reading starts the next interval
-                                  "ping": {"n": 0}}                         # reports/100: the connection ping too
+                                  "ping": {"n": 0},                         # reports/100: the connection ping too
+                                  "http_place": {"n": 0}, "http_cancel": {"n": 0},      # reports/102: the SDK's HTTP time alone
+                                  "http_ping": {"n": 0}}
     assert b.stats["place_ms"] is not None                                   # the status line's rolling median is separate
 
 
@@ -365,6 +367,6 @@ def test_the_maker_command_before_the_first_report(tmp_path, monkeypatch):
 
 def test_the_command_is_wired_into_the_telegram_bot():
     src = open(os.path.join(os.path.dirname(__file__), "..", "scripts", "tg_bot.py")).read()
-    assert '"/maker": lambda a: notify.format_maker()' in src and '"/maker"}' in src      # a read-only command for viewers too
+    assert '"/maker": lambda a: notify.format_maker()' in src and '"/maker", "/makerall"}' in src      # read-only commands for viewers too
     assert "/maker —" in src and '("/maker",' in src                                        # in /help and in the command menu
     assert '"type":"mm_report"' in open(os.path.join(os.path.dirname(__file__), "..", "pmbot", "ops.py")).read()

@@ -29,7 +29,7 @@ CHAT = os.environ.get("PMBOT_TG_CHAT", "").strip().replace(" ", "")      # every
 CHATS = [c for c in CHAT.split(",") if c]
 OWNER = CHATS[0] if CHATS else ""
 VIEWER_COMMANDS = {"/start", "/help", "/status", "/trades", "/server", "/chart", "/review", "/r", "/rewards",
-                   "/rhow", "/rlive", "/maker"}   # read-only
+                   "/rhow", "/rlive", "/maker", "/makerall"}   # read-only
 _reply_chat = None   # chat of the command being handled (cmd_chart sends its picture there)
 DIGEST_HOURS = sorted({int(h) % 24 for h in os.environ.get("PMBOT_TG_DIGEST_HOURS", "6,12,18").replace(" ", "").split(",")
                         if h.isdigit()})
@@ -44,6 +44,7 @@ HELP = """🤖 <b>pmbot — команды</b>
 🎁 /r — бот «Награды»: заработал, потерял, итог по дням · /rhow — как он работает
 🧪 /rlive — живой тест «Наград» на реальные деньги: доля и начисления по данным биржи
 🏦 /maker — Мейкер: последний отчёт живого теста и бумажных v2 / v3 (живой сам шлёт отчёт в :00 и :30 UTC, бумажные — раз в час одним сообщением)
+💰 /makerall — Мейкер на реальные деньги: итог С САМОГО ПЕРВОГО запуска (по запускам и дням, скорость биржи, бумажный близнец); сам приходит со сводкой в 06 / 12 / 18 UTC
 🖥 /server — CPU, RAM, диск
 📜 /log [юнит] — последние строки лога
 
@@ -196,6 +197,7 @@ COMMANDS = {
     "/rhow": lambda a: notify.REWARDS_HOW,
     "/rlive": lambda a: notify.format_rewards_live(),
     "/maker": lambda a: notify.format_maker(),
+    "/makerall": lambda a: notify.format_maker_since(),
     "/trades": lambda a: notify.format_trades(), "/server": lambda a: notify.format_server(),
     "/chart": cmd_chart, "/review": cmd_review,
     "/log": cmd_log, "/stop": cmd_stop, "/resume": cmd_resume, "/update": cmd_update, "/restart": cmd_restart, "/off": cmd_off,
@@ -305,6 +307,26 @@ class Watcher:
         msg = notify.format_digest(since, (slot - since) / 3600)
         if msg:
             send(msg)
+        self.maker_total()
+
+    def maker_total(self, now=None):
+        """reports/102: after each digest the live maker's whole story since its first real-money launch, while it runs (or traded in
+        the last day). A fault here never reaches the digest or the watcher loop: it is logged and the message is skipped."""
+        now = now or time.time()
+        try:
+            unit = "pmbot-maker-live"
+            if ops.unit_state(unit)[0] not in notify.RUNNING:
+                journal = ops.bot_paths(unit)[0]
+                rec = ops.last_event(journal, "mm_report") if journal else None
+                if not rec or now - float(rec.get("t") or 0) > 86400:
+                    return None
+            msg = notify.format_maker_since(unit, now=now)
+            if msg:
+                send(msg)
+            return msg
+        except Exception:  # noqa: BLE001
+            log.exception("the maker's total report failed")
+            return None
 
 
 def main():
@@ -315,7 +337,7 @@ def main():
         requests.post(f"{API}/setMyCommands", timeout=15, json={"commands": [
             {"command": c.strip("/"), "description": d} for c, d in [
                 ("/status", "статус и PnL"), ("/chart", "график PnL"), ("/review", "разбор и вердикт"),
-                ("/trades", "последние сделки"), ("/r", "бот «Награды»: деньги"), ("/rhow", "как работает «Награды»"), ("/rlive", "живой тест «Наград»"), ("/maker", "отчёт Мейкера"),
+                ("/trades", "последние сделки"), ("/r", "бот «Награды»: деньги"), ("/rhow", "как работает «Награды»"), ("/rlive", "живой тест «Наград»"), ("/maker", "отчёт Мейкера"), ("/makerall", "Мейкер: итог с начала"),
                 ("/server", "сервер"), ("/log", "лог"), ("/stop", "АВАРИЙНЫЙ СТОП"), ("/resume", "снять стоп"),
                 ("/update", "обновить код"), ("/restart", "перезапустить юнит"), ("/help", "помощь")]]})
     except requests.RequestException:

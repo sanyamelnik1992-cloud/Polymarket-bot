@@ -59,6 +59,41 @@ class MakerLiveCfg:
                                          # order's time: place / cancel minus the ping = the exchange's own time)
 
 
+class HttpTimes(logging.Handler):
+    """reports/102: a record-only handler for the SDK's own request log. `AsyncSecureClient.create(logger=...)` makes the SDK log every
+    HTTP call as DEBUG "polymarket http METHOD PATH -> STATUS in MSms", timed around the HTTP request alone (after the order is built
+    and signed). The maker's own place / cancel time minus this one is OUR part of an order's time; the rest is the network and the
+    exchange. Only the numbers of the calls we care about are kept (`note(op, ms)`); the logger does not propagate, so no line reaches
+    the console or the journal. It must never disturb an order: any fault is swallowed."""
+    KEYS = {("POST", "/order"): "http_place", ("DELETE", "/orders"): "http_cancel", ("DELETE", "/order"): "http_cancel",
+            ("GET", "/midpoint"): "http_ping"}
+
+    def __init__(self, note):
+        super().__init__(level=logging.DEBUG)
+        self.note = note
+
+    def emit(self, record):
+        try:
+            msg = record.msg
+            if not isinstance(msg, str) or not msg.startswith("polymarket http ") or " -> " not in msg:
+                return                                  # a failure line or another SDK message: nothing to time
+            method, path, _status, ms = record.args
+            op = self.KEYS.get((method, str(path).split("?", 1)[0]))
+            if op:
+                self.note(op, round(float(ms), 1))
+        except Exception:  # noqa: BLE001
+            pass
+
+
+def sdk_logger(note):
+    """The logger passed to the SDK: DEBUG, not propagated, one HttpTimes handler (also after a second start in the same process)."""
+    lg = logging.getLogger("pmbot.sdk_http")
+    lg.setLevel(logging.DEBUG)
+    lg.propagate = False
+    lg.handlers = [HttpTimes(note)]
+    return lg
+
+
 class LiveOrder:
     """One of our orders as the broker believes it."""
     __slots__ = ("token", "key", "side", "price", "size", "remaining", "t", "exp")
@@ -107,8 +142,9 @@ class MakerLiveBroker:
         self._retry = set()               # order ids whose get_order is read again by the upkeep loop
         self.stats = {"placed": 0, "rejected": 0, "crossed": 0, "cancels": 0, "cancel_late": 0, "fills": 0,
                       "adopted": 0, "reconciled": 0, "failed": 0, "place_ms": None, "cancel_ms": None}
-        self._lat = {"place": [], "cancel": [], "ping": []}
-        self._lat_iv = {"place": [], "cancel": [], "ping": []}   # every call since the last latency_report() (the report's interval)
+        ops_ = ("place", "cancel", "ping", "http_place", "http_cancel", "http_ping")    # http_*: the SDK's own HTTP timing (HttpTimes)
+        self._lat = {op: [] for op in ops_}
+        self._lat_iv = {op: [] for op in ops_}           # every call since the last latency_report() (the report's interval)
 
     def log(self, kind, **kw):
         if self.journal:
@@ -122,7 +158,8 @@ class MakerLiveBroker:
         if self.client is None:
             from polymarket import AsyncSecureClient      # lazily: tests and paper do not need the SDK
             self.client = await AsyncSecureClient.create(private_key=self._env["PMBOT_PRIVATE_KEY"],
-                                                         wallet=self._env.get("PMBOT_WALLET") or None)
+                                                         wallet=self._env.get("PMBOT_WALLET") or None,
+                                                         logger=sdk_logger(self._note_lat))
         self.wallet = str(getattr(self.client, "wallet", None) or self._env.get("PMBOT_WALLET") or "").lower()
         await self.read_balance()
         need = self.lc.max_resting_usd + self.lc.reserve_usd
@@ -369,8 +406,9 @@ class MakerLiveBroker:
             del iv[:10000]
 
     def latency_report(self, reset=True):
-        """The exchange calls of the interval since the last report: {"place": {"n", "med", "p95", "max"}, "cancel": {...}} in ms
-        ({"n": 0} when there was none). The status line's place_ms / cancel_ms are medians of the last 100-200 calls only."""
+        """The exchange calls of the interval since the last report: {"place": {"n", "med", "p95", "max"}, "cancel": {...}, "ping": {...},
+        "http_place" / "http_cancel" / "http_ping": the SDK's HTTP time alone} in ms ({"n": 0} when there was none). The status
+        line's place_ms / cancel_ms are medians of the last 100-200 calls only."""
         out = {}
         for op, xs in self._lat_iv.items():
             s = sorted(xs)
