@@ -224,7 +224,8 @@ def maker_report(rec, unit="pmbot-maker-live"):
         out += ["", f"<b>Заявок снято или переставлено</b> {sum(cs.values())}: " + " · ".join(parts)]
     if live:
         lat, b = rec.get("lat") or {}, rec.get("broker") or {}
-        calls = [f"{name} {x['med']:.0f} мс (p95 {x['p95']:.0f})" for name, key in (("поставить", "place"), ("снять", "cancel"))
+        calls = [f"{name} {x['med']:.0f} мс (p95 {x['p95']:.0f})"
+                 for name, key in (("поставить", "place"), ("снять", "cancel"), ("связь", "ping"))
                  if (x := lat.get(key)) and x.get("n")]
         bad = []
         if b.get("cancel_late"):

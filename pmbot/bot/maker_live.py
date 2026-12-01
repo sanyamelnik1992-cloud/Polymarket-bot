@@ -55,6 +55,8 @@ class MakerLiveCfg:
     balance_every_s: float = 60.0        # how often the collateral is read
     reconcile_every_s: float = 20.0      # get_order for each resting order (a fill the stream missed)
     rebate_every_s: float = 3600.0       # the exchange's maker rebate of the day (get_current_rebates)
+    ping_every_s: float = 15.0           # reports/100: one public CLOB request on the order connection (the network's part of an
+                                         # order's time: place / cancel minus the ping = the exchange's own time)
 
 
 class LiveOrder:
@@ -105,8 +107,8 @@ class MakerLiveBroker:
         self._retry = set()               # order ids whose get_order is read again by the upkeep loop
         self.stats = {"placed": 0, "rejected": 0, "crossed": 0, "cancels": 0, "cancel_late": 0, "fills": 0,
                       "adopted": 0, "reconciled": 0, "failed": 0, "place_ms": None, "cancel_ms": None}
-        self._lat = {"place": [], "cancel": []}
-        self._lat_iv = {"place": [], "cancel": []}     # every call since the last latency_report() (the Telegram report's interval)
+        self._lat = {"place": [], "cancel": [], "ping": []}
+        self._lat_iv = {"place": [], "cancel": [], "ping": []}   # every call since the last latency_report() (the report's interval)
 
     def log(self, kind, **kw):
         if self.journal:
@@ -258,11 +260,14 @@ class MakerLiveBroker:
 
     async def _upkeep_loop(self):
         """Balance, the exchange's record of resting orders, unknown-order sweeps and the day's maker rebate."""
-        last = {"bal": self.mono(), "rec": self.mono(), "reb": self.mono() - self.lc.rebate_every_s + 300}
+        last = {"bal": self.mono(), "rec": self.mono(), "reb": self.mono() - self.lc.rebate_every_s + 300, "ping": self.mono()}
         while not self._stopping:
             await asyncio.sleep(1.0)
             now = self.mono()
             try:
+                if self.lc.ping_every_s and now - last["ping"] >= self.lc.ping_every_s:
+                    last["ping"] = now
+                    await self.ping()
                 if self.suspect:
                     await self.resolve_suspect()
                 for oid in list(self._retry):
@@ -282,6 +287,21 @@ class MakerLiveBroker:
                 raise
             except Exception as e:  # noqa: BLE001
                 self.log("mm_live_error", where="upkeep", error=str(e)[:200])
+
+    async def ping(self):
+        """reports/100: one cheap public request (the midpoint of a token we quote) on the SDK's own connection, timed like
+        place / cancel ("ping" in latency_report): the network's part of an order's time. None without a token or on an error."""
+        tok = next(reversed(self.tokens), None) if self.tokens else None
+        if tok is None:
+            return None
+        t0 = time.perf_counter()
+        try:
+            await self.client.get_midpoint(token_id=tok)
+        except Exception:  # noqa: BLE001
+            return None
+        ms = round((time.perf_counter() - t0) * 1000, 1)
+        self._note_lat("ping", ms)
+        return ms
 
     async def resolve_suspect(self):
         """Sweep the tokens where an order may rest unknown to us; quoting resumes once the exchange shows none of ours there.

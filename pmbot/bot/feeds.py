@@ -88,7 +88,7 @@ class ClobFeed:
         while self.alive():
             try:
                 async with websockets.connect(WS_CLOB_MARKET, open_timeout=15, max_size=2**24,
-                                              ping_interval=None, max_queue=None) as ws:
+                                              ping_interval=None, max_queue=None, compression=None) as ws:
                     self.ws = ws
                     want = sorted(self.wanted())
                     await ws.send(json.dumps({"assets_ids": want, "type": "market"}))
@@ -194,15 +194,58 @@ async def polybolt_feed(st: State, alive=lambda: True, client=None, env=None):
             await asyncio.sleep(2)
 
 
+def _between(msg, key):
+    """The text after `key` up to the next double quote, None when `key` is not in `msg` (two string finds, ~1 us)."""
+    i = msg.find(key)
+    if i < 0:
+        return None
+    i += len(key)
+    j = msg.find('"', i)
+    return msg[i:j] if j > i else None
+
+
+class BookTickerGate:
+    """reports/100: Binance sends ~600 bookTicker updates a second for the four coins, most of them size-only (the best bid and ask
+    prices unchanged). Such an update is skipped without json.loads (two string finds instead of ~15 us of parsing, in every bot
+    that reads Binance), but one is still parsed every `refresh_ms` per symbol: AssetPrices.on_binance keeps an unchanged mid
+    only every 250 ms anyway, so the price history and the per-second sigma see the same as before. A skipped update still
+    proves the feed is alive (feed_alive, bn_last_rx); st.on_tick is not called for it: the mid did not move."""
+
+    def __init__(self, refresh_ms=100):
+        self.refresh_ms = refresh_ms
+        self.last = {}                     # symbol -> (bid text, ask text, rx of the last parsed update)
+
+    def skip(self, msg, rx):
+        """The symbol of an update that can be skipped, None when it must be parsed."""
+        sym, b, a = _between(msg, '"s":"'), _between(msg, '"b":"'), _between(msg, '"a":"')
+        if sym is None or b is None or a is None:
+            return None
+        prev = self.last.get(sym)
+        if prev is not None and prev[0] == b and prev[1] == a and rx - prev[2] < self.refresh_ms:
+            return sym
+        self.last[sym] = (b, a, rx)
+        return None
+
+
 async def binance_feed(st: State, alive=lambda: True):
     streams = "/".join(f"{BINANCE_SYMBOL[a].lower()}@bookTicker" for a in st.assets)
     rev = {BINANCE_SYMBOL[a]: a for a in st.assets}
     while alive():
         try:
-            async with websockets.connect(f"{WS_BINANCE}?streams={streams}", open_timeout=15) as ws:
+            # compression=None (reports/100): Binance negotiates permessage-deflate by default and inflating every frame cost
+            # ~25 % of the feed's CPU in every bot (reports/87 section 7: 46 -> 35 us a message)
+            async with websockets.connect(f"{WS_BINANCE}?streams={streams}", open_timeout=15, compression=None) as ws:
+                gate = BookTickerGate()
                 while alive():
                     msg = await asyncio.wait_for(ws.recv(), timeout=30)
                     rx = now_ms()
+                    sym = gate.skip(msg, rx)
+                    if sym is not None:                              # size-only: the mid did not move
+                        a = rev.get(sym)
+                        if a:
+                            st.feed_alive["binance"] = rx
+                            st.prices[a].bn_last_rx = rx
+                        continue
                     d = json.loads(msg)["data"]
                     a = rev.get(d["s"])
                     if a:
@@ -222,7 +265,7 @@ async def binance_futures_feed(st: State, alive=lambda: True, url=WS_BINANCE_FUT
     rev = {BINANCE_SYMBOL[a]: a for a in st.assets}
     while alive():
         try:
-            async with websockets.connect(f"{url}?streams={streams}", open_timeout=15) as ws:
+            async with websockets.connect(f"{url}?streams={streams}", open_timeout=15, compression=None) as ws:
                 while alive():
                     msg = await asyncio.wait_for(ws.recv(), timeout=30)
                     rx = now_ms()

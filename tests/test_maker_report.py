@@ -260,7 +260,8 @@ def test_the_live_broker_reports_latency_per_interval():
     rep = b.latency_report()
     assert rep["place"]["n"] == 2 and rep["cancel"]["n"] == 1
     assert 0 <= rep["place"]["med"] <= rep["place"]["p95"] <= rep["place"]["max"]       # the fake exchange answers at once: ~0 ms
-    assert b.latency_report() == {"place": {"n": 0}, "cancel": {"n": 0}}      # reading starts the next interval
+    assert b.latency_report() == {"place": {"n": 0}, "cancel": {"n": 0},     # reading starts the next interval
+                                  "ping": {"n": 0}}                         # reports/100: the connection ping too
     assert b.stats["place_ms"] is not None                                   # the status line's rolling median is separate
 
 
@@ -291,6 +292,8 @@ def test_a_quiet_interval_and_a_paused_maker_are_said_plainly():
     assert "⚠️ new<b>x</b>" not in notify.maker_report(sample(state="new<b>x</b>"))           # an unknown state is escaped
     trouble = notify.maker_report(sample(cancels={"requote": 1, "trouble": 2}, broker={"failed": 1}))
     assert "⚠️ сбои 2" in trouble and "⚠️ сделок не прошло 1" in trouble and balanced(trouble)
+    pinged = notify.maker_report(sample(lat={**sample()["lat"], "ping": {"n": 120, "med": 28.0, "p95": 41.0, "max": 90}}))
+    assert "связь 28 мс (p95 41)" in pinged                                 # reports/100: the connection's own time
     paper = notify.maker_report(sample(mode="paper", lat={}, broker={}, balance=None), "pmbot-maker-v2")
     assert "(paper)" in paper and "Связь" not in paper and "💰" not in paper and "Мейкер v2" in paper
 

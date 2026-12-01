@@ -159,9 +159,10 @@ def load_maker_live_config(path, live_flag=False, overrides=None):
         raise ValueError("live maker: resume_next_day = false (a human restarts it), a kill file and a state file")
     if not (lc.reserve_usd >= k["min_reserve_usd"] and 1 <= lc.max_orders_hour <= k["max_orders_hour"]
             and 2 <= lc.heartbeat_s <= 6 and 181 <= lc.ttl_s <= 600 and 0 <= lc.cross_pause_ms <= 5000
-            and 1 <= lc.reconcile_every_s <= 120):
+            and 1 <= lc.reconcile_every_s <= 120 and (lc.ping_every_s == 0 or 5 <= lc.ping_every_s <= 300)):
         raise ValueError("live maker: reserve_usd >= 40, 1 <= max_orders_hour <= 5000, 2 <= heartbeat_s <= 6, "
-                         "181 <= ttl_s <= 600, 0 <= cross_pause_ms <= 5000, 1 <= reconcile_every_s <= 120")
+                         "181 <= ttl_s <= 600, 0 <= cross_pause_ms <= 5000, 1 <= reconcile_every_s <= 120, "
+                         "ping_every_s 0 (off) or 5..300")
     return cfg, mm, lc
 
 

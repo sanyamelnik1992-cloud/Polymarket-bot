@@ -866,3 +866,34 @@ def test_an_order_that_cannot_be_read_three_times_is_forgotten_without_an_alert(
     assert oid not in b.orders and not b._retry and len(j.of("mm_get_order_giveup")) == 1 and b.stats["get_order_errors"] == 3
     assert not j.of("mm_live_error") and not b.is_resting(oid)
     assert b.health() == (True, "")                                     # a failed read never stops the maker
+
+
+def test_ping_times_the_order_connection_and_reports_it():
+    """reports/100: the network's part of an order's time. The broker asks the midpoint of the newest token it quotes on the SDK's
+    own connection every live.ping_every_s and reports it as "ping" next to place / cancel; no token or an error -> no sample."""
+    class C(FakeClient):
+        def __init__(self):
+            super().__init__()
+            self.fail = False
+
+        async def get_midpoint(self, token_id):
+            self.calls.append(("mid", token_id))
+            if self.fail:
+                raise RuntimeError("down")
+            return types.SimpleNamespace(mid="0.5")
+
+    c = C()
+    b = broker(client=c)
+    assert run(b.ping()) is None and not [x for x in c.calls if x[0] == "mid"]        # nothing quoted yet: no request
+    b.tokens["t-old"] = ("btc-1", "U", 100)
+    b.tokens["t-new"] = ("btc-2", "U", 400)
+    ms = run(b.ping())
+    assert ms is not None and ms >= 0 and c.calls[-1] == ("mid", "t-new")             # the newest token
+    c.fail = True
+    assert run(b.ping()) is None
+    rep = b.latency_report()
+    assert rep["ping"]["n"] == 1 and rep["place"] == {"n": 0} and rep["cancel"] == {"n": 0}
+    assert b.latency_report()["ping"] == {"n": 0}                                       # reset with the report
+    assert MakerLiveCfg().ping_every_s == 15.0
+    with pytest.raises(ValueError):
+        load_maker_live_config(LIVE, live_flag=True, overrides={"live": {"ping_every_s": 2.0}})

@@ -43,7 +43,9 @@ STOP_LIVE="pmbot-lock-fair-live"
 # RESUME_ONCE. Paper units only (tests/test_ops.py checks it): a live unit here is skipped.
 # 26 Nov evening (owner: "Давай бумажного мейкера, по деньгам не поднимай пока что"): pmbot-maker-v2 is back, next to its improved variant
 # pmbot-maker-v3 (reports/96); the live maker stays stopped after its day stop.
-PAUSED="pmbot-lock-15-early pmbot-lock-99-sigma"
+# 1 Dec (reports/100, owner: "... запустим на мейкера тест до -20$ только перед этим оптимизируй сервер что бы задержка была
+# минимальная"): the paper maker v3 is paused too (~11 % of a core): the live maker test comes first, its paper twin v2 stays.
+PAUSED="pmbot-lock-15-early pmbot-lock-99-sigma pmbot-maker-v3"
 RESUME_ONCE="pmbot-maker-v2"
 for u in $PAUSED; do
   f="$REPO/deploy/$u.service"
