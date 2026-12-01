@@ -258,6 +258,21 @@ def maker_report(ev):
                       ("toward us (> 0.5)", lambda v: v > 0.5)):
         row(f"{name:42s}", [f for f in fills if f.get("bn2") is not None and sel(f["bn2"])])
     row(f"{'all':42s}", fills)
+    # reports/103 (live): fills of an order whose cancel was already on its way (the exchange matched first, `order_cancelled.not_canceled`)
+    # against the others: what a faster cancel (a closer or less loaded server) would have saved
+    late = {oid for e in ev if e["type"] == "order_cancelled" for oid in (e.get("not_canceled") or {})}
+    if late:
+        oid_of, pend = {}, None
+        for e in ev:
+            if e["type"] == "fill":
+                pend = e
+            elif e["type"] == "mm_fill" and pend is not None:
+                if (pend.get("key"), pend.get("side"), pend.get("price"), pend.get("size")) == (e["key"], e["side"], e["price"], e["size"]):
+                    oid_of[id(e)] = pend.get("order_id")
+                pend = None
+        print(f"  by the cancel (live):                       {hdr}")
+        row(f"{'filled while our cancel was on its way':42s}", [f for f in fills if oid_of.get(id(f)) in late])
+        row(f"{'all other fills':42s}", [f for f in fills if oid_of.get(id(f)) not in late])
     # reports/95: where the edge lives. Side at the quote = the model's fair value of the side (the favourite has >= 0.5); the
     # tape study says a symmetric bid loses on the underdog and the first 100 s of a window do not pay
     print(f"  by side at the quote and second of the window: {hdr}")

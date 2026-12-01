@@ -1,6 +1,7 @@
 """Every public taker trade of BTC 5m windows as a MAKER fill, with our Binance fair value, outcome and context -> table.npz
 
-  python tape_table.py TAPE_DIR BN1S.npz OUT.npz [asset=btc] [duration_s=300]   (TAPE_DIR from fetch_tape.py, BN1S from bn_fetch.py)
+  python tape_table.py TAPE_DIR BN1S.npz OUT.npz [asset=btc] [duration_s=300] [rel_lo=20] [rel_hi=duration-70]
+                                                                   (TAPE_DIR from fetch_tape.py, BN1S from bn_fetch.py)
 
 A taker SELL of O at p = a maker bought O at p; a taker BUY of O at p = a maker bought the other side at 1 - p (the books are
 mirrors). So every row is a long position of a bid-only maker: side d (+1 Up / -1 Down), price pl, size n.
@@ -126,5 +127,7 @@ for s in np.unique(st_o):
 out["mL"] = np.where(d == 1, mU, 1 - mU)
 out["mN"] = mN
 np.savez_compressed(OUT, **out)
-ok = (out["rel"] >= 20) & (out["rel"] <= DUR - 70) & np.isfinite(out["fL"])
-print("trades", len(t), "in rel 20..230 with a fair value", int(ok.sum()), "days", np.unique(out["day"]))
+REL_LO = int(sys.argv[6]) if len(sys.argv) > 6 else 20            # reports/103: the whole window (e.g. 5 .. DUR - 15) for quoting from second 0
+REL_HI = int(sys.argv[7]) if len(sys.argv) > 7 else DUR - 70
+ok = (out["rel"] >= REL_LO) & (out["rel"] <= REL_HI) & np.isfinite(out["fL"])
+print("trades", len(t), f"in rel {REL_LO}..{REL_HI} with a fair value", int(ok.sum()), "days", np.unique(out["day"]))

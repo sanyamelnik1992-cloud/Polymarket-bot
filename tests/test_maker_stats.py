@@ -440,3 +440,22 @@ def test_a_dust_window_counts_like_everywhere_else_won_above_zero_lost_below(tmp
     t2 = makerstats.build(now=K2 + 7300)["launches"][-1]
     assert (t2["windows"], t2["won"], t2["lost"]) == (5, 2, 2) and t2["windows"] - t2["won"] - t2["lost"] == 1      # one exactly 0
     assert "(+2/−2" in notify.format_maker_since(now=K2 + 7300)
+
+
+def test_the_server_report_splits_the_fills_a_late_cancel_could_not_stop(capsys):
+    """reports/103: 28 of the live test's first 61 fills came while our cancel was on its way; the run report shows what they earned."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import report_journal as rj
+    k = "btc-1796148600"
+    ev = [{"t": 1.0, "type": "mm_quote"},
+          {"t": 2.0, "type": "fill", "key": k, "side": "U", "price": 0.5, "size": 5.0, "order_id": "late1"},
+          {"t": 2.0, "type": "mm_fill", "key": k, "side": "U", "price": 0.5, "size": 5.0, "edge": -0.02},
+          {"t": 2.1, "type": "order_cancelled", "order_ids": [], "not_canceled": {"late1": "matched"}},
+          {"t": 3.0, "type": "fill", "key": k, "side": "D", "price": 0.4, "size": 5.0, "order_id": "ok1"},
+          {"t": 3.0, "type": "mm_fill", "key": k, "side": "D", "price": 0.4, "size": 5.0, "edge": 0.03},
+          {"t": 9.0, "type": "settle", "key": k, "winner": "Down", "up": 5.0, "down": 5.0, "pnl": 0.5}]
+    rj.maker_report(ev)
+    out = capsys.readouterr().out
+    late = next(x for x in out.splitlines() if "filled while our cancel was on its way" in x)
+    other = next(x for x in out.splitlines() if "all other fills" in x)
+    assert "-2.00" in late and "-50.00 (5)" in late and "+3.00" in other and "+60.00 (5)" in other

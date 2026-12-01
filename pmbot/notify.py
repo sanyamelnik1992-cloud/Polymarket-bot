@@ -46,6 +46,8 @@ BOTS = {
                        "со 100-й секунды окна: бумажный близнец живого теста (отчёт 95)"),
     "pmbot-maker-v3": ("🏦", "Мейкер v3 · 5 мин", "v2, но заявка не ближе к справедливой цене, чем она проходит за 1.5 секунды (в конце окна и в "
                        "беспокойные минуты шире): меньше сделок, меньше проигрышей (paper, отчёт 96)"),
+    "pmbot-maker-v4": ("🏦", "Мейкер v4 · 5 мин", "v2 с 30-й секунды, аутсайдер на 5 ц под ценой, до 50 акций на сторону при тех же 5 без пары: "
+                       "много пар Up+Down за окно, как у крупных мейкеров (paper, отчёт 103)"),
     "pmbot-maker-live": ("🏦", "Мейкер · живой тест", "заявки на обе стороны BTC 5 мин на минимуме биржи: сколько реально "
                          "исполняется и сколько платит биржа мейкеру; тест 2 со стопом −$20 (отчёты 94, 100)"),
     "pmbot-lock-live": ("🪜", "Ступени · L3", "решённая сторона в последнюю минуту, только уверенность от 99% по цене до 0.98 (10 акций; страховка при развороте; стоп −$5/день)"),
@@ -272,7 +274,7 @@ def format_maker(unit="pmbot-maker-live"):
 
 # The paper makers (reports/96): their hourly `mm_report` records come as ONE Telegram message from the control bot (scripts/tg_bot.py,
 # a couple of minutes past the hour), not one message per bot.
-PAPER_MAKERS = ("pmbot-maker-v2", "pmbot-maker-v3")
+PAPER_MAKERS = ("pmbot-maker-v2", "pmbot-maker-v3", "pmbot-maker-v4")
 
 
 def maker_paper_line(rec, unit):
@@ -306,7 +308,8 @@ def format_maker_paper(units=PAPER_MAKERS, max_age_s=900, now=None):
         return None
     t0, t1 = min(t0s), max(t1s)
     return "\n".join([f"📄 <b>Мейкеры на бумаге</b> · за {round((t1 - t0) / 60)} мин ({hhmm(t0)}–{hhmm(t1)} UTC), без денег"] + lines
-                     + ["<i>v2 = правило живого теста, v3 = заявки шире, когда цена быстро движется (отчёт 96). Подробно: /maker</i>"])
+                     + ["<i>v2 = правило живого теста; v4 = v2 с 30-й секунды, аутсайдер на 5 ц, до 50 акций на сторону (отчёт 103). "
+                        "Подробно: /maker</i>"])
 
 
 # ---------------------------------------------------------------- the live maker since its first real-money launch (reports/102)

@@ -824,6 +824,24 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   `DELETE /orders`, `GET /midpoint` as `http_place` / `http_cancel` / `http_ping` next to place / cancel / ping (`latency_report`, `mm_report.lat`,
   Telegram "из них сам запрос к бирже", `report_journal.py` "ping ms" / "HTTP of the SDK"): place minus http_place = our code, http_place minus
   ping = the exchange. The hourly server report README has the same text as a section (`server_report.maker_since`). Limits, rules and orders are untouched.
+  **`reports/103_maker_scale_v4.md` (1 Dec night, owner: "давай зальем со следующими правками. Посмотри еще раз на нашего мейкера ...
+  посмотри еще раз те кошельки которые зарабатывают на этом и как они это делают"; main on that word, PAPER only, live rule and money
+  unchanged)**: live test 2 to 21:00 = 20 windows -$2.70 vs paper twin -$2.99 (22); on 17 common windows live -$5.45 / paper -$9.28 with
+  MORE live shares (225 vs 129): live execution is not worse than paper. Maker tape with maker rows (`reports/103_tools/maker_tape.py`,
+  `makers_how.py`; 180 BTC 5m windows 30 Nov - 1 Dec, 8.7 M maker shares): the 10 biggest makers +0.61 c a share, edge +0.97 c vs our
+  model, toxic ratio 0.86 (fills right after a Binance move against them vs the market's 27 %), quote 120-180 of 180 windows, both
+  sides 96-100 %, 40-90 fills a window, clips 10-55 shares, 22-47 % of fills in the first minute; some sell split pairs, some only bid;
+  the most profitable (+2..3 c) buy ~55 shares below the touch. Ours: toxic ratio 0.57, edge +2.4 c, but 1-2 fills a window. The
+  limit is `max_side_shares` 10 (2 bids a side, then the side is silent). Tape sim 10 days (18 Nov - 1 Dec, `sim_variants.py`, grid in
+  the report): v4 = second 30-230, underdog 5 c, 50 a side, 5 unpaired = $2 816 / $2 119 vs v2 $912 / $811 (at / thru), every day
+  plus, worst intraday drawdown -$33 / -$47 vs -$21 / -$26; sim / paper ~4-5x -> v4 paper expected ~$50-70 a day at 5 shares.
+  BTC 15m on fresh days is weak (+0.4..+1.2 c sim, big makers +0.6 c): report 101's "15m strongest" did not hold, not built.
+  Built: PAPER unit `pmbot-maker-v4` = `config/maker_v4.toml` (v2 + rel_lo 30, dog_spread 0.05, max_side_shares 50; tests/test_maker_v4.py
+  keeps the rest equal to v2; START_ONCE; `notify.PAPER_MAKERS`), `report_journal.maker_report` splits live fills "while our cancel was on
+  its way" (`order_cancelled.not_canceled`) from the others. Gates: live on v4 (`LIVE_CAPS.max_side_shares` 15 -> 50, owner's word) after
+  ~1 day with v4 >= 2x v2's money and intraday drawdown <= 2x; server move (AWS eu-west-1, dedicated cores) if late-cancel fills cost
+  > ~$5 a day, our code + network >= 100 ms of an order (HTTP time vs place) or loop pauses > 0.5 s more than hourly; size 5 -> 10 -> 20
+  after 200+ live v4 windows (pairs tie ~$110 of capital at 5 shares, ~$220 at 10, ~$450 at 20 until redemption).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
