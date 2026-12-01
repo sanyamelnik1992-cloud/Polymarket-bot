@@ -823,7 +823,7 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   SDK a record-only logger (`maker_live.HttpTimes`, `sdk_logger`, no propagation, nothing written) and keeps the HTTP time of `POST /order`,
   `DELETE /orders`, `GET /midpoint` as `http_place` / `http_cancel` / `http_ping` next to place / cancel / ping (`latency_report`, `mm_report.lat`,
   Telegram "из них сам запрос к бирже", `report_journal.py` "ping ms" / "HTTP of the SDK"): place minus http_place = our code, http_place minus
-  ping = the exchange. Limits, rules and orders are untouched.
+  ping = the exchange. The hourly server report README has the same text as a section (`server_report.maker_since`). Limits, rules and orders are untouched.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

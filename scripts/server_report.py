@@ -11,7 +11,9 @@ No secrets: only journals, risk state files, system stats and data/state/wallet.
 scripts/wallet_balance.py, which alone runs with the secrets env) are read.
 """
 import csv
+import html
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -20,6 +22,16 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from pmbot import ops  # noqa: E402
+
+
+def maker_since():
+    """The text of /makerall (reports/102) without the HTML tags: the live maker's whole story since its first real-money launch, in the
+    hourly report too, so it can be read from the repository. A fault here must never cost the whole report."""
+    try:
+        from pmbot import notify
+        return html.unescape(re.sub(r"</?(b|i|code|pre)>", "", notify.format_maker_since()))
+    except Exception as e:  # noqa: BLE001
+        return f"не удалось собрать: {type(e).__name__}: {e}"
 
 
 def main(out):
@@ -31,6 +43,7 @@ def main(out):
           "## Bots", "```", ops.format_status(), "```", "",
           "## PnL by day", "```", ops.format_pnl(days=30), "```", "",
           "## Quality, last 24 h (markout, pairs, latency, wallet)", "```", ops.format_quality(24), "```", "",
+          "## Live maker since its first real-money launch (what /makerall sends)", "```", maker_since(), "```", "",
           "## Liquidity rewards (paper, estimates)", "```", ops.format_rewards() or "не запускался", "```", "",
           "## Liquidity rewards LIVE TEST (real money)", "```", ops.format_rewards_live() or "не запускался", "```", "",
           "## Last 30 settled windows", "```", ops.format_trades(30), "```", "",

@@ -8,14 +8,13 @@ import logging
 import os
 import sys
 import time
-import types
 
 import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from pmbot import makerstats, notify, ops  # noqa: E402
 from pmbot.bot.maker_live import HttpTimes, sdk_logger  # noqa: E402
-from test_maker_live import ENV, OK_GEO, FakeClient, broker, run  # noqa: E402
+from test_maker_live import ENV, OK_GEO, FakeClient, run  # noqa: E402
 from test_notify import balanced  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
@@ -416,3 +415,14 @@ def test_the_server_report_shows_the_ping_and_the_http_time(capsys):
     rj.maker_live_report(ev)
     out = capsys.readouterr().out
     assert "ping ms 40 (p95 62)" in out and "HTTP of the SDK: place 290 ms, cancel 380 ms" in out
+
+
+def test_the_hourly_server_report_carries_the_same_story_as_plain_text(tmp_path, monkeypatch):
+    fake_repo(tmp_path, monkeypatch)
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import server_report
+    text = server_report.maker_since()
+    assert "Мейкер · реальные деньги · с самого начала" in text and "<b>" not in text and "<i>" not in text
+    assert "тест 2" in text and "+2.20$" in text
+    monkeypatch.setattr(notify, "format_maker_since", lambda *a, **k: 1 / 0)
+    assert server_report.maker_since().startswith("не удалось собрать: ZeroDivisionError")           # never costs the report
