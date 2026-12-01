@@ -753,6 +753,15 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   (26 entries at 10 shares, 2 lost: XRP -$9.35, BTC -$4.93 at 5) -> PREPARED in the branch, main on the owner's word:
   `big_shares_p` 0.93 -> 0.99 in `lock15_live.toml` + twins (10 only on the top tier, 5 below; day stop 9 kept); back to 10 on
   every tier after 30 new entries with <= 1 lost. Real money 24-30 Nov +$15.83; early sniper 139 / 0 (review at 200 ~2 Dec).
+  **`reports/99_decisions_1dec.md` (1 Dec)**: 15m Ступени third 10-share-rule loss (ETH 1 Dec -$9.25, a FAK filled at 0.78 = far below
+  the seen ask, 11.8 shares): 37 entries / 3 lost / -$3.64 -> the 0.99 change of report 98 is still the proposal. Maker paper after 6
+  days: v2 750 windows / +$104.74 (t 1.86 by window, 2.02 by 6-h block, every UTC day plus; its money comes from fills after a Binance
+  move TOWARD the side, +7.6 c on 1830 shares, while fills after a move against it lose 13.8 c), v3 279 / +$46.74. PREPARED (branch,
+  owner's word): a second live test of v2 with `daily_loss_limit` 15 (the LIVE_CAPS maximum; -$5 fired on 3 of 6 paper days), started
+  by /restart pmbot-maker-live; stop it if live < 0 c a share by outcome over ~300 windows with a positive twin, or 2 day stops in a
+  row. Early sniper 166 / 0 since 24 Nov but 188 / 2 with 19-20 Nov (about zero at 5 shares): size unchanged until after the maker
+  test. FIXED a test time bomb: test_rewards::test_candidates_filters failed in main from 1 Dec ("by November 30?" had passed),
+  so any deploy would have rolled back; its dates are now relative to today. Test dates must never be fixed calendar days.
   15m Ступени, 26 Nov 18:59 UTC: the first 10-share loss (-$9.33): XRP 18:45-19:00, Up 10 @ 0.93 at the 3rd second of the closing
   minute (model p >= 0.95) after a ~17 bp rally in ~70 s (the market Up 0.07 -> 0.95), faded 7 bp in the next 15 s: a spike-and-fade the
   10 s shock pause cannot see. XRP is the rule's weak coin (live, all time with it): 22 entries / 3 lost / -$9.86 vs BTC 66 / 2 / +$11.89,
