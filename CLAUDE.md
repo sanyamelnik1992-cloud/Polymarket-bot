@@ -777,7 +777,7 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   main = 928b9a7 was deployed on the owner's "Заливай в мейн" after a full check)**: fresh record of 608 wallets (`reports/101_tools`):
   bid-side makers (class A, 19 wallets) +$218k / $16.1M volume = +1.36 % in 7 days (top ones 2.4 %; rebates 2.8 % of profit; the top 8 make
   ~$100k a week, 86 % of days plus), takers B +1.41 % after $97k of fees; our paper v2 +2.4 % of notional = at their level but ~140x
-  less volume and ~15x fewer fills per window (they quote the WHOLE window, both sides in 63-100 % of windows, 93 % BTC, median clip $3.8).
+  less volume and ~10x fewer fills per window, 14x per day (they quote the WHOLE window, both sides in 75 % of windows vs our 52 %, 93 % BTC, median clip $3.8).
   Realized per share of their maker fills (outcomes): BTC 5m +1.2 c, BTC 15m +5.0 c (9 of 9 wallets plus), centre prices 0.4-0.6 lose,
   0.2-0.4 and >= 0.9 earn; first-minute edge NOT robust (9 plus, 8 minus). Window sim (ranking only; absolute 3-4x paper): v2 with
   seconds 30-260 + underdog bid 5 c under (instead of 10) = +43..57 % windows' profit, stop chance 13 % -> 2 %; BTC 15m v2 300-870 +2.9 c.
