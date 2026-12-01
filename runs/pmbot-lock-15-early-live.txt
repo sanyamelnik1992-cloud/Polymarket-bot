@@ -1,12 +1,12 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261126-190614
-mode: live  duration: 7014.0 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 14025, 'prewarm': 1872, 'lock_state': 14349, 'strike': 1868, 'order_filled': 116, 'fill': 116, 'lock_entry': 116, 'provisional': 116, 'settle': 116, 'order_rejected': 37, 'lock_miss': 37, 'prewarm_error': 2}
+mode: live  duration: 7074.5 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 14146, 'prewarm': 1888, 'lock_state': 14450, 'strike': 1884, 'order_filled': 116, 'fill': 116, 'lock_entry': 116, 'provisional': 116, 'settle': 116, 'order_rejected': 37, 'lock_miss': 37, 'prewarm_error': 2}
 
 lock orders: sent 153  filled 116  ask gone 37  errors 0
   signal -> exchange answer, ms: median 255  p90 388  max 3383
   exchange call alone, ms: median 255  p90 389  max 3384
   decision -> order sent, ms: median 1  p90 2  max 7
   GC pause per 30 s, ms: median 0  p90 5  max 97
-  market prewarm (2 lookups + signing), ms: median 115  max 5598  n 1872
+  market prewarm (2 lookups + signing), ms: median 115  max 5598  n 1888
   fill price minus the ask we saw, cents: mean -0.01  worst +0.5
   misses came 121-300 s before the end; model p 0.000-0.000
   exchange rejections by code: {'fak_not_filled': 37}
@@ -14,7 +14,7 @@ lock orders: sent 153  filled 116  ask gone 37  errors 0
 окна, где модель была уверена (p >= 0.99): вход 95; без входа:
     19  сигнал был, но уже открыт вход (одно окно за раз)
     16  заявка ушла, продажи уже не было
-   331  фильтр Binance (движение против нас / скачок / пауза)
+   334  фильтр Binance (движение против нас / скачок / пауза)
     max_open: btc-1795922100 D p None ask 0.988
     max_open: eth-1795939200 D p None ask 0.99
     max_open: eth-1795993200 D p None ask 0.99
