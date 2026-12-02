@@ -1,0 +1,28 @@
+run: /home/pmbot/Polymarket-bot/data/journal-maker-v5/20261202-080505
+mode: paper  duration: 56.1 min  events: {'mm_config': 1, 'start': 1, 'gc_freeze': 2, 'status': 112, 'bn_strike': 11, 'strike': 6, 'fv': 178, 'mm_quote': 446, 'mm_cancel': 76, 'strike_check': 4, 'mm_pull': 11, 'fill': 2, 'mm_fill': 2, 'mm_markout': 4, 'provisional': 1, 'settle': 1, 'mm_report': 1}
+
+maker: quotes 446 (moved 369), pulls on a Binance jump 11, cancels {'gate': 44, 'centre': 16, 'price': 9, 'pause': 4, 'time': 2, 'unpaired': 1}
+  fills 2: 5 shares, $3.25
+  by our edge at the fill (fair - price):     fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
+    +1..  +2 c                                    2        5   +1.70   -8.20  +27.60   +35.00 (5)
+  by the Binance move of the 2 s before (bp): fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
+  flat                                            2        5   +1.70   -8.20  +27.60   +35.00 (5)
+  all                                             2        5   +1.70   -8.20  +27.60   +35.00 (5)
+  by side at the quote and second of the window: fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
+  favourite (model fair >= 0.5)                   2        5   +1.70   -8.20  +27.60   +35.00 (5)
+  second 180-300                                  2        5   +1.70   -8.20  +27.60   +35.00 (5)
+  price 0.60-0.80                                 2        5   +1.70   -8.20  +27.60   +35.00 (5)
+  windows settled 1: pnl +1.75 (won 1, lost 0, worst +1.75, best +1.75); shares paired 0, unpaired 5
+
+fills: 2  shares: 5  notional: $3.25
+       fills  shares  notional  avg_price  med_rel
+asset                                             
+btc        2     5.0      3.25       0.65  183.347
+
+settled windows:
+       windows  cost   pnl  pnl_ex_rebate  rebate  win_rate  worst  best    roi
+asset                                                                          
+btc          1  3.25  1.75           1.75     0.0       1.0   1.75  1.75  0.538
+
+TOTAL pnl $+1.75 (ex-rebate $+1.75) on cost $3.25 -> ROI +53.85%; windows 1, t-stat +nan
+max drawdown $0.00; hedged windows (both sides filled): 0
