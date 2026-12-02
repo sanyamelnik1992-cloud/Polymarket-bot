@@ -132,6 +132,7 @@ class MakerLiveBroker:
         self.stream_ok = False
         self.hb_ok_at = 0.0
         self._hb_id = ""
+        self._hb_fail = 0                 # heartbeats failed in a row (reports/104: one failure alone is not an alert)
         self._tasks = []
         self._counted = {}                # (trade id, order id) -> shares counted for it
         self._stopping = False
@@ -251,13 +252,22 @@ class MakerLiveBroker:
             self.hb_ok_at = self.mono()
 
     async def _heartbeat_loop(self):
+        """Every heartbeat_s. A failure is journalled with `n` = failures in a row (the alert waits for the second one: a single
+        failed request is retried 4 s later, and the exchange cancels our orders only after ~10 s without a heartbeat); the first
+        success after an alarmed streak (n >= 2) is journalled as `heartbeat_ok` (the all-clear)."""
         while not self._stopping:
             await asyncio.sleep(self.lc.heartbeat_s)
             try:
                 await self._heartbeat_once()
             except Exception as e:  # noqa: BLE001
+                self._hb_fail += 1
                 self.note_error("heartbeat", e)
-                self.log("heartbeat_error", error=str(e)[:200])
+                self.log("heartbeat_error", error=str(e)[:200], n=self._hb_fail)
+                continue
+            if self._hb_fail:
+                if self._hb_fail >= 2:
+                    self.log("heartbeat_ok", after=self._hb_fail)
+                self._hb_fail = 0
 
     def health(self):
         """(ok, reason). Not ok = no new order (the maker pulls what rests)."""

@@ -533,7 +533,7 @@ ERROR_RU = {
     "api_error": "ошибка API биржи (пауза в котировании на несколько секунд)",
     "reset_failed": "не получилось снять все заявки после ошибки (повторяю)",
     "broker_fatal": "⛔ биржа отказала в доступе (401/403): бот остановлен",
-    "heartbeat_error": "ошибка heartbeat (биржа снимет заявки через 10 с тишины)",
+    "heartbeat_error": "нет связи с биржей: heartbeat не проходит (котирование на паузе; без heartbeat биржа сама снимает наши заявки через 10 с)",
     "user_stream_error": "оборвался поток исполнений",
     "settle_timeout": "окно не рассчиталось за 30 мин",
     "order_failed": "заявка: биржа не ответила или ответила ошибкой, исход неизвестен (в этом окне больше не торгую)",
@@ -544,7 +544,7 @@ ERROR_RU = {
 
 
 def _who(unit, prefix):
-    return label(unit) if unit else f"<b>{esc(prefix)}</b>"
+    return label(unit, False) if unit else f"<b>{esc(prefix)}</b>"      # the short name: the description made alerts 5 lines long
 
 
 def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window=False):
@@ -600,6 +600,8 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
         return (f"🏁 {who} — итог запуска: {money(rec.get('pnl'), True)}"
                 + (f" (ребейты {rec.get('rebates', 0):.2f}$)" if rec.get("rebates") else "")
                 + (f"\n⚠️ не рассчитано окон: {unres}" if unres else ""))
+    if kind == "heartbeat_ok":                # reports/104: the all-clear after an alarmed heartbeat streak
+        return f"✅ {who}: связь с биржей восстановилась (не проходило {rec.get('after', '?')} heartbeat подряд), котирование продолжается"
     if kind in ERROR_RU:
         details = {k: v for k, v in rec.items() if k not in ("t", "type", "mode", "token")}
         where = window_name(details.pop("key")) if "key" in details else ""

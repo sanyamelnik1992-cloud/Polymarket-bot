@@ -14,7 +14,7 @@ import time
 
 import requests
 
-ALERT_TYPES = {"start", "kill", "pause", "order_rejected", "cancel_failed", "heartbeat_error", "user_stream_error",
+ALERT_TYPES = {"start", "kill", "pause", "order_rejected", "cancel_failed", "heartbeat_error", "heartbeat_ok", "user_stream_error",
                "broker_fatal", "api_error", "reset_failed", "settle_timeout", "existing_position", "final", "settle", "geoblock_ok", "balance",
                "order_failed", "order_pending", "lock_hedge",
                "rlive_market", "rlive_fill", "rlive_done", "rlive_no_market",       # the live rewards test
@@ -26,6 +26,19 @@ RATE_LIMITED = {"order_rejected", "cancel_failed", "heartbeat_error", "user_stre
 # the book moved during our latency: routine, not an alert (a maker's post-only bid would cross; a taker's FAK found
 # its ask already gone). The hourly report counts them ("продажи уже не было")
 NORMAL_REJECTS = {"post_only_would_cross", "fak_not_filled", "fok_not_filled"}
+
+
+def quiet_glitch(kind, rec):
+    """reports/104 (2 Dec, two alarming messages for ONE failed heartbeat request that the next heartbeat 4 s later fixed): a heartbeat
+    failure is an alert only from the second one in a row (`n`; records without `n`, of the other brokers, alert as before), its
+    `api_error` twin (op = heartbeat) never, and the all-clear `heartbeat_ok` only after such an alarmed streak."""
+    if kind == "heartbeat_error":
+        return (rec.get("n") or 2) < 2
+    if kind == "api_error":
+        return rec.get("op") == "heartbeat"
+    if kind == "heartbeat_ok":
+        return (rec.get("after") or 0) < 2
+    return False
 ERROR_EVERY_S = 600
 QUIET_EVERY_S = 3600      # a unit of notify.QUIET_SETTLES: one summary of its closed windows an hour, not one message each
 
@@ -60,6 +73,8 @@ class TelegramAlerts:
             return None
         if kind == "order_rejected" and rec.get("code") in NORMAL_REJECTS:
             return None
+        if quiet_glitch(kind, rec):
+            return None                          # before the rate limit: a skipped glitch must not use up the slot of a real alert
         if kind in LIVE_ONLY and self.mode != "live" and not (kind == "settle" and self.per_window):
             return None
         if kind == "settle" and not self.per_window:

@@ -14,7 +14,7 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from pmbot import makerstats, notify, ops  # noqa: E402
 from pmbot.bot.maker_live import HttpTimes, sdk_logger  # noqa: E402
-from test_maker_live import ENV, OK_GEO, FakeClient, run  # noqa: E402
+from test_maker_live import ENV, OK_GEO, FakeClient, broker, run  # noqa: E402
 from test_notify import balanced  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
@@ -459,3 +459,43 @@ def test_the_server_report_splits_the_fills_a_late_cancel_could_not_stop(capsys)
     late = next(x for x in out.splitlines() if "filled while our cancel was on its way" in x)
     other = next(x for x in out.splitlines() if "all other fills" in x)
     assert "-2.00" in late and "-50.00 (5)" in late and "+3.00" in other and "+60.00 (5)" in other
+
+
+# ---------------------------------------------------------------- reports/104: one failed heartbeat is not an alarm
+def test_one_failed_heartbeat_is_not_an_alert_two_in_a_row_are_and_the_all_clear_follows():
+    from pmbot.bot.alerts import TelegramAlerts
+    a = TelegramAlerts(token="", chat="", config_path="config/maker_live.toml", mode="live")
+    assert a.render("api_error", {"op": "heartbeat", "err": "TransportError", "error": "Request failed", "backoff_s": 2.0}) is None
+    assert a.render("heartbeat_error", {"error": "Request failed", "n": 1}) is None
+    msg = a.render("heartbeat_error", {"error": "Request failed", "n": 2})      # the skipped one did not use up the rate limit
+    assert msg and "нет связи с биржей" in msg and "n=2" in msg and balanced(msg)
+    assert "заявки на обе стороны" not in msg and "Мейкер · живой тест" in msg      # the short name in the header
+    ok = a.render("heartbeat_ok", {"after": 3})
+    assert ok.startswith("✅") and "3 heartbeat подряд" in ok and balanced(ok)
+    assert a.render("heartbeat_ok", {"after": 1}) is None
+    assert a.render("api_error", {"op": "place", "err": "TransportError", "error": "x", "backoff_s": 2.0})   # other calls still alert
+    b = TelegramAlerts(token="", chat="", config_path="config/lock_99_live.toml", mode="live")
+    assert b.render("heartbeat_error", {"error": "other brokers log no n"})                                   # unchanged for them
+
+
+def test_the_live_broker_counts_failed_heartbeats_in_a_row_and_logs_the_all_clear():
+    import asyncio
+    from test_maker_live import J
+    j = J()
+    b = broker(journal=j)
+    calls = {"n": 0}
+    script = [RuntimeError("Request failed"), RuntimeError("Request failed"), None, RuntimeError("x"), None]
+
+    async def hb():
+        r = script[calls["n"]]
+        calls["n"] += 1
+        if r is not None:
+            raise r
+        if calls["n"] >= len(script):
+            b._stopping = True
+    b._heartbeat_once = hb
+    b.lc.heartbeat_s = 0.0
+    asyncio.run(b._heartbeat_loop())
+    errs = j.of("heartbeat_error")
+    assert [e["n"] for e in errs] == [1, 2, 1] and [e["after"] for e in j.of("heartbeat_ok")] == [2]
+    assert [e["op"] for e in j.of("api_error")] == ["heartbeat"] * 3 and b._hb_fail == 0
