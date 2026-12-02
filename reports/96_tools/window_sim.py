@@ -32,13 +32,14 @@ def phi(z):
     return np.exp(-0.5 * z * z) / np.sqrt(2 * np.pi)
 
 
-def simulate(A, rule, fill="at"):
+def simulate(A, rule, fill="at", fills=None):
     """rule: dict of hf, hd, fav, rel_lo, rel_hi, pmin, pmax, gate, gate_col, max_side, max_unp, skew, shares, repl_s,
     k_time (time-scaled spread), pair_stop, late_rel (from this second only bids that do not grow the imbalance),
     vol_ratio (the time-scaled spread times max(1, 10-min sigma / 1-h sigma)), calm (> 0: no bid while the 10-min sigma is above
     calm x the 1-h sigma), cool_s (after ANY fill of a side, no bid on that side for this many seconds), skip_lo / skip_hi (reports/104:
     no bid while the side's reference is strictly inside this band, e.g. the centre 0.40-0.60), gate_hold (after the gate fired on a
-    side, that side stays silent this many seconds)."""
+    side, that side stays silent this many seconds). fills: a list to append every fill to as (window start, second, side, price,
+    shares, outcome - price, the gate column's value): the price-band view of reports/105."""
     r = dict(hf=0.015, hd=0.10, fav=0.5, rel_lo=100, rel_hi=230, pmin=0.10, pmax=0.80, gate=0.5, gate_col="pre_03",
              max_side=10, max_unp=5, skew=0.01, shares=5, repl_s=1, k_time=0.0, pair_stop=False, late_rel=999, ref="min",
              vol_ratio=False, calm=0.0, cool_s=0, skip_lo=0.0, skip_hi=0.0, gate_hold=0)
@@ -100,6 +101,8 @@ def simulate(A, rule, fill="at"):
             if not ok:
                 continue
             q = min(n[i], left[s])
+            if fills is not None:
+                fills.append((st[lo], rel[i], s, b, q, won[i] - b, gc[i]))
             have[s] += q
             cost += q * b
             pnl += q * (won[i] - b)

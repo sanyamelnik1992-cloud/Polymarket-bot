@@ -1,0 +1,64 @@
+# Мейкер v6 — PAPER, "только фаворит" (reports/105; owner 2 Dec: "глянь что там конкуренты на мейкере, как у них дела и сравни их с нашей
+# бумагой, может выйдет что то улучшить"). The tape of every BTC 5m window of 1 Dec 12:00 - 2 Dec 11:00 (maker rows of 2 643 wallets): the
+# 171 wallets with >= 15 000 shares earn on the FAVOURITE side (bought at 0.60-0.80 +3.6 c a share, at 0.80-0.90 +5.4 c) and lose on the
+# cheap one (0-0.20 -0.8 c, 0.20-0.40 -0.3 c; the centre 0.40-0.60 -1.1 c, but +2.9 c for the ten best); wallets of the "favourite" profile
+# (>= 45 % of the shares at 0.65 and above): 59 wallets +$28.5k in 24 h, 48 in plus; "cheap" 50, +$15.6k, 36; mixed 61, +$9.0k, 40.
+# Over 14 days (18 Nov - 1 Dec, every 6th window + 30 Nov - 1 Dec, ALL wallets, `reports/105_tools/band_days.py`) the same split is weaker
+# and not steady: favourite zone 0.6-0.9 +2.05 c a share (10 of 14 days plus, days from -6.8 to +7.9), cheap side below 0.4 -1.03 c (8 of
+# 14 days minus), the difference +2.9 c a share, t 1.7 by day. Ours, 2 Dec 08:05-11:00 (the paper twins overlap: about ONE sample):
+# cheap fills -10.9 c a share on 192 shares (v2 + v4 + v5); the centre was +1..+4 c for the paper twins and -9.3 c for the live maker
+# (live -6.5 c on the bad night). v6 = v5 with the underdog bid switched off (dog_spread 0.5 puts it below the minimum price), the favourite
+# 1 c under min(fair, book mid) (v5: 1.5 c), and room for 15 unpaired shares (v5: 5), because nothing pairs a favourite fill any more.
+# Tape sim 18 Nov - 2 Dec (11 days, `reports/96_tools/window_sim.py` skip_lo / skip_hi / gate_hold): +5.0 c a share vs v5's +3.5, every
+# day positive, worst intraday drawdown -$64 / -$75 vs -$26 / -$38 (the price of the direction: the favourite edge flips for days:
+# 23, 26, 28, 29 Nov were -1..-7 c). The sim runs 4-5x above paper and gave v2 +$23..34 on the bad stretch where paper lost: only the order of
+# the rules is trusted. Everything else = v5 (no bid in the centre 0.40-0.60, up to 0.90, a gated side silent 3 s, seconds 30-230, 5 shares,
+# 50 a side).
+journal_dir = "data/journal-maker-v6"
+
+[lock]
+assets = ["btc"]
+zone = "fair"               # the Binance fair value (strike, BlockSigma), not the taker rule: FairMaker decides
+rel_lo = 30.0               # window seconds 30..230 (v2: 100; reports/103: the big makers quote from the first seconds)
+rel_hi = 230.0
+fair_sigma_s = 3600.0
+fair_min_sigma_s = 1800.0
+fair_react_bp = 0.3         # a 0.3 bp Binance move wakes the quote loop at once
+tick_ms = 200
+
+[maker]
+half_spread = 0.01          # the favourite: bid = min(fair, book mid) - 1 c, down to the 0.01 grid (v2 / v4 / v5: 1.5 c)
+dog_spread = 0.5            # NO underdog bid: 50 c under its reference is below the minimum price (reports/105: cheap fills lose)
+fav_p = 0.5
+gate_bp = 0.5               # no bid on a side while Binance moved against it by more than 0.5 bp over the last gate_s seconds
+gate_s = 3.0
+ref = "min"
+shares = 5
+max_side_shares = 50        # up to 50 shares a side and window (v2: 10): pairs, not direction (the unpaired cap stays 5)
+max_unpaired = 15           # three 5-share fills of the favourite per window (v5: 5): nothing pairs them now
+skew_c = 0.01
+requote_c = 0.01
+pull_bp = 1.5               # pull both bids for pause_s after a Binance move of max(1.5 bp, 2.5 sigma * sqrt(2 s)) within 2 s
+pull_sigmas = 2.5
+pull_s = 2.0
+pause_s = 2.0
+p_lo = 0.10
+p_hi = 0.90                 # up to 0.90 (v4: 0.80; reports/104: 0.80-0.90 is the profitable makers' best band, +5 c a share)
+skip_lo = 0.40              # reports/104: no bid while the side's reference is inside 0.40-0.60 (the centre: they earn ~0, we lost)
+skip_hi = 0.60
+gate_hold_s = 3.0           # reports/104: after the Binance gate blocked a side it stays silent 3 s
+markout_s = [5, 30]
+report_every_s = 3600        # paper: one mm_report an hour; the Telegram bot sends the paper makers in ONE message (reports/96)
+
+[risk]
+max_usd_per_entry = 5.0     # unused by the maker (each bid is `shares` at <= p_hi)
+max_open_usd = 45.0         # worst case of open windows + every resting bid as if filled (15 unpaired shares ~ $11 a window)
+daily_loss_limit = 60.0     # paper: a stop, then the next UTC day (2x v2's: more fills a window, the drawdowns run up to ~1.8x)
+state_file = "data/state/maker_v6.json"
+resume_next_day = true
+
+[execution]
+mode = "paper"
+paper_place_ms = 150        # a bid is live 150 ms after the decision: the live test measured place 152 ms (p95 668) in its first 44 minutes
+paper_cancel_ms = 190       # and gone 190 ms after its cancel (live: median 187, p95 786 ms): with the old 60 / 50 the paper twin was too kind
+cl_feed = "both"            # Chainlink prints only for the provisional result after each window

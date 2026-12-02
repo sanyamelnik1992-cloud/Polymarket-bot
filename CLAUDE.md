@@ -857,6 +857,22 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   Also: one failed heartbeat is not an alert (`alerts.quiet_glitch`: heartbeat_error from n = 2, its api_error twin never, `heartbeat_ok`
   all-clear after an alarm; alert headers use the short bot name); the run report splits maker fills by price band. Money on a maker again
   only on the owner's word, after a paper rule is >= 2 days plus, beats v2 on the same hours and shows no centre losses.
+  **`reports/105_competitor_makers_vs_our_paper.md` (2 Dec, owner: "глянь что там конкуренты на мейкере, как у них дела и сравни их с нашей
+  бумагой, может выйдет что то улучшить"; analysis + a PAPER unit, live unchanged)**: the 27 profitable makers (exchange `user-pnl`): 7 of 7
+  days plus (+0.56 .. +2.33 % of volume; 1 Dec +2.33 %, 2 Dec to 11:00 +0.73 %), 1 Dec 12:00 - 2 Dec 11:00 +$41.3k / $2.78M = +1.48 %, 18 of
+  23 hours plus. Ours over 1 Dec 17:00 - 2 Dec 11:01 (they +1.37 %): live -$19.06 (109 windows), paper v2 -$11.99, v4 -$12.59, v5 -$3.00 (16
+  windows); hourly correlation with them -0.34 (v2, 23 h, noise); the hour's Binance sigma explains neither (+0.28 / +0.11). Their buys
+  (24 h tape, 170 wallets >= 15 000 shares): 0.6-0.8 +3.6 c, 0.8-0.9 +5.4 c, cheap < 0.4 -0.3 .. -0.8 c, centre -1.1 c (+2.9 for the best
+  ten); the best ten trade ~160 000 shares a day, our live wallet 1 304 (125x less). 14 days all wallets (`105_tools/band_days.py`): favourite
+  0.6-0.9 +2.05 c (10 of 14 days plus), cheap -1.03 c, difference +2.9 c, t 1.7; by 6-hour block the two are mirror images (+10.7 / -4.7 vs
+  -4.5 / +3.8): a favourite-only rule is a bet on trend continuation. Ours 08:05-11:00: cheap fills (v2 + v4 + v5, one overlapping
+  sample) -10.9 c on 192 shares; live centre -9.3 c, paper centre +1..+4 c; 43 of 67 live fills came while our cancel was in flight (23
+  fills bought above the model's value); no case for a server move. PAPER `pmbot-maker-v6` = `config/maker_v6.toml` (v5 + no underdog bid
+  [`dog_spread` 0.5], favourite 1 c under, `max_unpaired` 15, `max_open_usd` 45; tests/test_maker_v6.py keeps the rest equal to v5; START_ONCE);
+  `pmbot-maker-v4` PAUSED (failed its gate: -$12.59 vs v2 -$8.59, no better drawdown). Sim 11 days: v6 +5.0 c a share, $1 515 / $1 204 vs v5
+  +3.5 c, $1 304 / $974, worst day drawdown -$64 / -$75 vs -$26 / -$38 (the sim runs 4-5x above paper). Not built: a pair lock on the held
+  favourite. Gate for money on v6 (owner's word only): >= 150 windows over >= 2 UTC days, >= +1.5 c a share by outcome, more money than v2
+  and v5 on the same hours, no paper day stop. Tools: `reports/105_tools` (`band_days.py`, `makers_vs_us.py`), `103_tools/makers_ranked.py`.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

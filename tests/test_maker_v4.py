@@ -60,7 +60,8 @@ def test_the_paper_unit_is_registered_and_starts_once():
     inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
     start_once = re.search(r'(?m)^START_ONCE="([^"]*)"', inst).group(1).split()
     paused = re.search(r'(?m)^PAUSED="([^"]*)"', inst).group(1).split()
-    assert "pmbot-maker-v4" in start_once and "pmbot-maker-v4" not in paused and " pmbot-maker-v4 " in inst
+    assert "pmbot-maker-v4" in start_once and " pmbot-maker-v4 " in inst
+    assert "pmbot-maker-v4" in paused                                                # 2 Dec (reports/105): paused, v6 takes its CPU
     assert " pmbot-maker-v4 " in open(os.path.join(ROOT, "deploy", "autoupdate.sh")).read()
     assert "pmbot-maker-v4" in ops.BOT_UNITS and not ops.unit_is_live("pmbot-maker-v4")
     assert ops.bot_paths("pmbot-maker-v4") == ("data/journal-maker-v4", "data/state/maker_v4.json", "paper")

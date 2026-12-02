@@ -50,6 +50,8 @@ BOTS = {
                        "много пар Up+Down за окно, как у крупных мейкеров (paper, отчёт 103)"),
     "pmbot-maker-v5": ("🏦", "Мейкер v5 · 5 мин", "как у прибыльных мейкеров: v4 без центра 0.40–0.60, заявки до 0.90, сторона молчит 3 с "
                        "после рывка Binance против неё (paper, отчёт 104)"),
+    "pmbot-maker-v6": ("🏦", "Мейкер v6 · 5 мин", "только фаворит: заявки на сторону, которую рынок и модель ценят от 0.60 до 0.90, без андердога "
+                       "и центра книги, до 15 акций без пары (paper, отчёт 105)"),
     "pmbot-maker-live": ("🏦", "Мейкер · живой тест", "заявки на обе стороны BTC 5 мин на минимуме биржи: сколько реально "
                          "исполняется и сколько платит биржа мейкеру; тест 2 со стопом −$20 (отчёты 94, 100)"),
     "pmbot-lock-live": ("🪜", "Ступени · L3", "решённая сторона в последнюю минуту, только уверенность от 99% по цене до 0.98 (10 акций; страховка при развороте; стоп −$5/день)"),
@@ -276,7 +278,7 @@ def format_maker(unit="pmbot-maker-live"):
 
 # The paper makers (reports/96): their hourly `mm_report` records come as ONE Telegram message from the control bot (scripts/tg_bot.py,
 # a couple of minutes past the hour), not one message per bot.
-PAPER_MAKERS = ("pmbot-maker-v2", "pmbot-maker-v3", "pmbot-maker-v4", "pmbot-maker-v5")
+PAPER_MAKERS = ("pmbot-maker-v2", "pmbot-maker-v3", "pmbot-maker-v4", "pmbot-maker-v5", "pmbot-maker-v6")
 
 
 def maker_paper_line(rec, unit):
@@ -311,7 +313,8 @@ def format_maker_paper(units=PAPER_MAKERS, max_age_s=900, now=None):
     t0, t1 = min(t0s), max(t1s)
     return "\n".join([f"📄 <b>Мейкеры на бумаге</b> · за {round((t1 - t0) / 60)} мин ({hhmm(t0)}–{hhmm(t1)} UTC), без денег"] + lines
                      + ["<i>v2 = правило бывшего живого теста; v4 = v2 с 30-й секунды, аутсайдер на 5 ц, до 50 акций на сторону (отчёт 103); "
-                        "v5 = v4 как у прибыльных: без центра книги, до 0.90, пауза стороны после рывка (отчёт 104). Подробно: /maker</i>"])
+                        "v5 = v4 как у прибыльных: без центра книги, до 0.90, пауза стороны после рывка (отчёт 104); "
+                        "v6 = только фаворит 0.60–0.90 (отчёт 105). Подробно: /maker</i>"])
 
 
 # ---------------------------------------------------------------- the live maker since its first real-money launch (reports/102)

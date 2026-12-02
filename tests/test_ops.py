@@ -161,10 +161,11 @@ def test_quality_shows_lock_orders_misses_and_latency(tmp_path, monkeypatch):
 
 KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbot-tg", "pmbot-lock-15-early-live", "pmbot-maker-live",
               "pmbot-maker-v2",      # 26 Nov evening (reports/96): the paper maker v2 is back (the live maker test's twin)
-              "pmbot-maker-v4",      # 1 Dec evening (reports/103): v2 with more pairs a window, paper
-              "pmbot-maker-v5"}      # 2 Dec (reports/104): v4 with the profitable makers' profile, paper
+              "pmbot-maker-v5",      # 2 Dec (reports/104): v4 with the profitable makers' profile, paper
+              "pmbot-maker-v6"}      # 2 Dec (reports/105): favourite only, paper
 PAUSED_UNITS = {"pmbot-lock-15-early", "pmbot-lock-99-sigma",   # 26 Nov: the server is too small for them
-                "pmbot-maker-v3"}                               # 1 Dec (reports/100): the CPU goes to the live maker test
+                "pmbot-maker-v3",                               # 1 Dec (reports/100): the CPU goes to the live maker test
+                "pmbot-maker-v4"}                               # 2 Dec (reports/105): lost to v2, its CPU goes to v6
 # the current lineup (24 Nov: the interceptor retired, live 23 Nov and its paper twin 24 Nov, reports/86-87; the two paper
 # makers of reports/89 added); every other unit is retired
 
