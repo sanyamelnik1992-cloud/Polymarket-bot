@@ -893,6 +893,16 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   stop). PREPARED in the branch (live code: main only on the owner's word): `fairmaker.LATE_HOLD_MS` = 6000 (a side stays silent after a late
   cancel until its shares grow or 6 s; journal `mm_late_hold`, cancel reason `late_fill`, live only), run report line "fill known after" (lag of
   `mm_fill.lag_ms`), `reports/96_tools/live_fills.py` takes the best-matching wallet (the lock bots share it). Unverified: the real stream lag.
+  **`reports/106_paper_vs_live_gap.md` (2 Dec 13:40, owner: "постоянно выходит что на бумаге нормальная стратегия а когда переводим на реальные
+  деньги то сразу минуса")**: analysis + a PROPOSED go-live checklist (not adopted until the owner says so). Pairs on the same windows: maker v2 live
+  -$37.11 / 128 windows (-2.3 c) vs paper +$99.72 / 873 (+1.1 c) vs tape sim +4.5..+7.7 c; on 101 common windows live -$45.03 vs paper -$26.43
+  (test 2 about equal, test 3 -$19.88 vs +$1.42 on 25); interceptor live -$26.4 vs paper +$560 (fills 20 % vs 49 %); L3 5m replay +$46.7 -> twin
+  +$1.82 -> live -$15.96; early sniper 15m paper = live on common windows (-$25.26 vs -$25.04: variance, not a paper lie). Causes: fills by
+  better-informed / faster traders (adverse selection), latency tails and stream lag, exchange-only bugs (the cap leak), rare big losses on small
+  samples, picking the best of several paper variants. Only rules that buy an already decided outcome (Sniper +$13.09 / 59 of 59 since 18 Nov, 15m
+  Ступени +$13.93 / 108 of 111) held up live. Proposal: frozen rule + >= 300 windows (>= 100 entries) at t >= 2.5 after the freeze, a "honest paper"
+  (latency tails, delayed fill accounting, fills only through our price, live fill ratio) also positive, a first live stage that is a MEASUREMENT
+  (minimum size, a loss budget fixed in advance, live >= 60 % of paper per share after 40 windows or stop), size only after >= 100 live entries.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
