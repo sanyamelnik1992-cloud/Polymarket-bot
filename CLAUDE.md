@@ -848,8 +848,9 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   before +2.22 %), while live lost -$16.48 (84 windows), paper v2 -$21.65 (81), v4 -$7.68 (71): the RULE lost, not the market. Same 228
   BTC 5m windows (maker rows): ours -1.6 c a share vs theirs +1.0 c at the SAME edge vs our model (+0.5 c); 33 % of our shares right
   after a Binance move against the side vs 22 %; their calm fills +2.0 c, ours -0.9 c; 44 % of ours bought at 0.40-0.60 (-6.5 c) vs
-  20 % (~0); 0 % at 0.80-0.90 vs 8 % (+5 c); favourite 73 % vs 48 %. Live maker STOPPED (`pmbot-maker-live` in RETIRED + STOP_LIVE;
-  live tests -$20.98 by closed windows at 07:00). PAPER `pmbot-maker-v5` = `config/maker_v5.toml` = v4 + `maker.skip_lo/skip_hi` 0.40 / 0.60
+  20 % (~0); 0 % at 0.80-0.90 vs 8 % (+5 c); favourite 73 % vs 48 %. Live maker stopped by a3c9832 (RETIRED + STOP_LIVE; live tests
+  -$20.98 by closed windows at 07:00) and BACK the same morning on the owner's word ("Живой мейкер на реальных деньгах пусть работает"):
+  not retired, START_ONCE `pmbot-maker-live@test3`, same v2 rule and limits (day stop -$20). PAPER `pmbot-maker-v5` = `config/maker_v5.toml` = v4 + `maker.skip_lo/skip_hi` 0.40 / 0.60
   (no bid while the side's reference is in the centre; `bid_target` -> "centre", a "limits" cancel) + `p_hi` 0.90 + `maker.gate_hold_s` 3
   (`FairMaker.gate_blocks` keeps a gated side silent, `_gate_until`); tests/test_maker_v5.py. Tape sim (window_sim got skip_lo / skip_hi /
   gate_hold) said v2 +$23-34 on the bad stretch while paper lost: its absolute numbers are not trusted there, v5 follows the real fills.

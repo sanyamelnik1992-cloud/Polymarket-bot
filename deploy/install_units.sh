@@ -27,16 +27,16 @@ systemctl daemon-reload
 # day stop started the old makers A and C, L2 and the 5m early bot, still enabled at boot, next to the live bots. A paper unit
 # of this list is also stopped; a live one only disabled, unless it is in STOP_LIVE. Bring one back by hand: /restart <unit>
 # (it stays off at boot).
-RETIRED="pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-early pmbot-lock-fair-fut pmbot-hourly pmbot-hourly-last pmbot-arb pmbot-weather-rec pmbot-rewards pmbot-rewards-live pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-15-fair pmbot-maker pmbot-maker-safe pmbot-maker-live"
+RETIRED="pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-early pmbot-lock-fair-fut pmbot-hourly pmbot-hourly-last pmbot-arb pmbot-weather-rec pmbot-rewards pmbot-rewards-live pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-15-fair pmbot-maker pmbot-maker-safe"
 # Live units of RETIRED that are stopped too (a graceful stop: open windows settle first). reports/86 (23 Nov): the live
 # interceptor lost on the fills it can actually get (33 fills, 6 won where the prices paid implied 8.3). 24 Nov (owner: "выключай
 # перехватчика"): its paper twin pmbot-lock-fair is retired too (reports/87 section 7: no price source beats Binance).
 # 26 Nov (reports/94): the paper maker pmbot-maker ("fair" reference) makes room on the 2 vCPU for the live maker; the
 # live test runs the rule of reports/95, whose paper twin is pmbot-maker-v2 (the old symmetric "min" rule, pmbot-maker-safe, is retired
 # too: two paper makers + the live one do not fit the 2 vCPU; its paper result and the tape simulation stay in reports/94 and 95).
-# 2 Dec (reports/104, owner: "Давай так и сделаем и глянем что будет на бумаге"): the live maker test stops; its rule (v2) lost
-# -$21.7 while the profitable makers earned +1.95 % of their volume in the same hours. Paper v2 / v4 / v5 go on.
-STOP_LIVE="pmbot-lock-fair-live pmbot-maker-live"
+# 2 Dec (reports/104): the live maker test was stopped by a3c9832 and is back the same morning on the owner's word ("Живой мейкер на
+# реальных деньгах пусть работает"): not retired, started once more by START_ONCE "pmbot-maker-live@test3" (same rule and limits).
+STOP_LIVE="pmbot-lock-fair-live"
 # PAUSED (26 Nov, owner: "Если сервер перегружен то давай его разгрузим для нормальной работы, можем остановить пока что бумагу на время
 # что бы мейкер нормально работал, а если все ок то просто куплю более мощный сервер"): PAPER units stopped and disabled like the retired
 # ones, for as long as the 2 vCPU are too small for them. Live bots come first: in the live maker's first hour place / cancel took
@@ -78,7 +78,7 @@ done
 # "запустим на мейкера тест до -20$ только перед этим оптимизируй сервер") = the second live maker test, -$20 day stop.
 # 1 Dec evening (reports/103, owner: "посмотри еще раз на нашего мейкера и подумай как его можно улучшить"): the paper maker v4 (v2 from
 # second 30, underdog 5 c, up to 50 shares a side with the same 5 unpaired) next to v2 and the live test (~10 % of a core).
-START_ONCE="pmbot-feedrec pmbot-lock-99-sigma pmbot-maker-v2 pmbot-lock-15-early-live pmbot-maker-live pmbot-maker-v3 pmbot-maker-live@test2 pmbot-maker-v4 pmbot-maker-v5"
+START_ONCE="pmbot-feedrec pmbot-lock-99-sigma pmbot-maker-v2 pmbot-lock-15-early-live pmbot-maker-live pmbot-maker-v3 pmbot-maker-live@test2 pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-live@test3"
 for e in $START_ONCE; do
   u="${e%%@*}"
   [ -e "$REPO/deploy/$u.service" ] || continue
