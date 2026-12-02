@@ -273,6 +273,13 @@ def maker_report(ev):
         print(f"  by the cancel (live):                       {hdr}")
         row(f"{'filled while our cancel was on its way':42s}", [f for f in fills if oid_of.get(id(f)) in late])
         row(f"{'all other fills':42s}", [f for f in fills if oid_of.get(id(f)) not in late])
+    # reports/105 section 9 (live): how long after the exchange's match we learn of a fill. A bid placed in that time is sized on a stale
+    # position: 2 Dec 12:23 and 1 Dec 23:33 two such bids made 15 shares on a side under a 10-share cap; the side now waits for its fill.
+    lags = sorted(f["lag_ms"] for f in fills if f.get("lag_ms") is not None)
+    if lags and any(e["type"] == "order_placed" for e in ev):
+        holds = sum(1 for e in ev if e["type"] == "mm_late_hold")
+        print(f"  fill known after (ms from the exchange's match): median {lags[len(lags) // 2]:.0f}, p90 {lags[min(len(lags) - 1, int(0.9 * len(lags)))]:.0f}, "
+              f"max {lags[-1]:.0f}; over 1 s {sum(1 for x in lags if x > 1000)} of {len(lags)}; sides held after a late cancel: {holds}")
     # reports/95: where the edge lives. Side at the quote = the model's fair value of the side (the favourite has >= 0.5); the
     # tape study says a symmetric bid loses on the underdog and the first 100 s of a window do not pay
     print(f"  by side at the quote and second of the window: {hdr}")

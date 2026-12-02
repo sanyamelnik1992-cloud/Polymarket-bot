@@ -13,7 +13,7 @@ the places where those things happen and adds the rest of the record (counters b
 # inventory, open risk), "trouble" = something is wrong with a feed or the exchange (a human should look)
 GROUPS = ("requote", "pause", "gate", "end", "limits", "trouble")
 _END = {"time", "window_gone", "stop"}
-_LIMITS = {"price", "side_full", "unpaired", "too_low", "centre"}
+_LIMITS = {"price", "side_full", "unpaired", "too_low", "centre", "late_fill"}
 
 
 def cancel_group(why):

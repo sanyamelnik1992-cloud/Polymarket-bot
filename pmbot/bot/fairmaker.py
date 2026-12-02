@@ -53,6 +53,10 @@ log = logging.getLogger("pmbot.maker")
 MIN_BID = 0.05             # the live broker refuses bids under 0.05 (MakerLiveBroker.PRICE_LO): paper does not quote them either
 REPORT_COUNTERS = ("quotes", "requotes", "pulls", "guard", "lag_over_100ms", "skipped_risk")   # mm_report: by difference
 REPORT_BROKER = ("placed", "rejected", "crossed", "cancel_late", "failed", "adopted", "reconciled")
+LATE_HOLD_MS = 6000        # live: a side whose cancel found its order already matched is not bid again until that fill is counted
+                           # (the shares of the side grow) or this long: the fill reaches us from the user stream / get_order 1-3 s
+                           # later and a bid placed in between is sized on a stale position (2 Dec 12:23 Down 5 + 5 + 5 under a
+                           # 10-share cap, -$7.15; 1 Dec 23:33 the same, -$5.05; reports/105 section 9)
 UP_HYST = 0.003            # a resting bid is raised only when the raw target is this far past the next cent (a fair value that
                            # flickers around a cent boundary would re-place the bid back and forth and lose its queue place);
                            # it is lowered at once (that is the side where a stale bid gets picked off)
@@ -275,6 +279,7 @@ class FairMaker(LockBot):
         self._guard_busy = {}      # asset -> an urgent guard task is cancelling (live)
         self._guard_mid = {}       # asset -> the Binance mid of the guard's last look (it looks again after a 0.1 bp move)
         self._gate_until = {}      # (asset, side) -> ms: the side stays gated until then (maker.gate_hold_s, reports/104)
+        self._late = {}            # (window key, side) -> (ms until, shares of the side counted when its cancel found the order matched)
         self.marks = []            # pending markouts: (due ms, key, side, h, price, size, fair value at the fill)
         self._fv_t = {}            # window key -> ms of the last "fv" record (the hourly report's markout-60 reads the book mid)
         self.iv = Interval(time.time())    # the report interval in progress (pmbot/bot/makerreport.py)
@@ -362,6 +367,21 @@ class FairMaker(LockBot):
         return r if side == "U" else -r
 
     # ---------------------------------------------------------------- orders
+    def _side_held(self, key, side):
+        up, dn = self.held(key)
+        return up if side == "U" else dn
+
+    def _hold_late(self, key, bs, late, before):
+        """Live: a cancel that found its order already matched. The fill is counted from the exchange's record at once when
+        get_order can read it, and else (a matched order is no longer an open one) by the user stream a second or more later; a bid
+        placed in between is sized on a stale position and overshoots the side cap. The side stays silent until its shares grow
+        (the fill is counted) or LATE_HOLD_MS pass."""
+        now = now_ms()
+        for s, b in bs:
+            if b["oid"] in late and self._side_held(key, s) <= before[s] + 1e-9:
+                self._late[(key, s)] = (now + LATE_HOLD_MS, before[s])
+                self.j.log("mm_late_hold", key=key, side=s, have=before[s], hold_ms=LATE_HOLD_MS)
+
     async def _cancel_sides(self, key, sides, now, why):
         """Cancel our bids of a window's sides in ONE call (a Binance jump pulls both at once: in live every call is a
         round trip). Returns (ok, late): ok = False when the cancel itself failed (the bids are kept and tried again next
@@ -373,6 +393,7 @@ class FairMaker(LockBot):
                 bs.append((s, b))
         if not bs:
             return True, False
+        before = {s: self._side_held(key, s) for s, _ in bs}
         try:
             late = await self.broker.cancel([b["oid"] for _, b in bs], now)
         except Exception as e:  # noqa: BLE001  (live: still resting as far as we know, the next pass cancels again)
@@ -385,6 +406,8 @@ class FairMaker(LockBot):
             self._note("cancel", why)
             if why != "requote":
                 self.j.log("mm_cancel", key=key, side=s, why=why, price=b["price"])
+        if late and self.live:
+            self._hold_late(key, bs, late, before)
         return True, bool(late)
 
     async def _mm_cancel(self, key, side, now, why):
@@ -549,6 +572,12 @@ class FairMaker(LockBot):
                 tgt, why = bid_target(m, ref, have, long_by, ask[0] if ask else None, fav, floor)
                 if tgt is not None and self.gate_blocks(w.asset, side):
                     tgt, why = None, "gate"
+                hold = self._late.get((key, side))
+                if hold is not None:
+                    if have > hold[1] + 1e-9 or now >= hold[0]:
+                        self._late.pop((key, side), None)         # the late fill is counted, or the hold ran out
+                    elif tgt is not None:
+                        tgt, why = None, "late_fill"              # the position is not up to date: no bid on this side yet
                 cur = self.mm_bids.get((key, side))
                 resting = getattr(self.broker, "is_resting", None)
                 if cur and resting and not resting(cur["oid"]):   # live: gone at the exchange (a heartbeat lapse, expiry)
@@ -589,6 +618,8 @@ class FairMaker(LockBot):
                            fl=round(floor, 4))
         for key, side in [k for k in self.mm_bids if k[0] not in self.st.windows]:
             await self._mm_cancel(key, side, now, "window_gone")
+        for k in [k for k in self._late if k[0] not in self.st.windows]:
+            self._late.pop(k, None)
         gc_ = getattr(self.broker, "gc", None)
         if gc_:
             gc_(now)

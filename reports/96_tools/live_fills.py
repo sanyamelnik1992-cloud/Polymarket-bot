@@ -5,7 +5,8 @@
 
 1. the unit's settled windows of DATE from settles.csv (key, Up and Down shares held);
 2. every trade row of those windows (data-api v2 with taker_only=false: taker AND maker rows) and the winner (Gamma);
-3. our wallet = the one wallet whose BUY rows match the Up / Down shares of EVERY window (kept in memory, never printed or written);
+3. our wallet = the wallet whose BUY rows match the Up / Down shares of (almost) every window (kept in memory, never printed or written;
+   the lock bots share it, so a window or two may differ: they are listed);
 4. each of our fills: time, second of the window, side, shares, price, the model's fair value of that side (Binance 1 s close of the
    second before, strike = mean of [T-62, T-3], sigma = RMS of 10 s returns over 1 h), edge = fair - price, the Binance move of the 3 s
    before toward the side (bp), the fair value's expected 1 s move phi(z) / sqrt(tau0 + 19.5), the outcome; and the counterparty
@@ -61,17 +62,27 @@ def main():
             held[int(r["key"].rsplit("-", 1)[1])] = (float(r["up"]), float(r["down"]), float(r["pnl"]))
     with ThreadPoolExecutor(10) as ex:
         W = dict(ex.map(window, sorted(held)))
-    me = None
+    # reports/105: the wallet is shared with the lock bots, which buy in some of the same windows (2 Dec 12:00: Down 15 more at 0.98 from the
+    # Sniper), so "matches in EVERY window" can come out empty: take the wallet that matches almost all windows, say which ones differ
+    hits = defaultdict(int)
     for st, w in W.items():
         agg = defaultdict(lambda: [0.0, 0.0])
         for r in w["rows"]:
             if r["side"] == "BUY":
                 agg[r["proxy_wallet"].lower()][0 if r["outcome"] == "Up" else 1] += float(r["size"])
-        hit = {a for a, (u, d) in agg.items() if abs(u - held[st][0]) < 0.01 and abs(d - held[st][1]) < 0.01}
-        me = hit if me is None else me & hit
-    if not me or len(me) != 1:
-        sys.exit(f"the wallet is not unique: {len(me or [])} candidates")
-    me = me.pop()
+        for a, (u, d) in agg.items():
+            if abs(u - held[st][0]) < 0.01 and abs(d - held[st][1]) < 0.01:
+                hits[a] += 1
+    ranked = sorted(hits.items(), key=lambda x: -x[1])
+    if not ranked or ranked[0][1] < 0.9 * len(W) or (len(ranked) > 1 and ranked[1][1] > 0.5 * ranked[0][1]):
+        sys.exit(f"the wallet is not clear: best matches {[n for _, n in ranked[:3]]} of {len(W)} windows")
+    me = ranked[0][0]
+    for st, w in sorted(W.items()):
+        got = [sum(float(r["size"]) for r in w["rows"] if r["proxy_wallet"].lower() == me and r["side"] == "BUY" and r["outcome"] == o)
+               for o in ("Up", "Down")]
+        if abs(got[0] - held[st][0]) > 0.01 or abs(got[1] - held[st][1]) > 0.01:
+            print(f"note: window {st} the exchange shows Up {got[0]:.2f} / Down {got[1]:.2f}, the unit's books Up {held[st][0]:.2f} / "
+                  f"Down {held[st][1]:.2f} (another unit of the shared wallet?)")
     B = np.load(bn)
     PX, T0 = B["BTCUSDT"].astype(float), int(B["t0"])
     LP = np.log(PX)

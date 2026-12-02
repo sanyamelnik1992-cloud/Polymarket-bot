@@ -885,6 +885,14 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   v2; START_ONCE; not in `notify.TWINS` (the live twin stays v2). Verdict after ~3 days / >= 150 windows: >= +1 c a share and t >= 2 and a 30 s
   markout >= 1 c better = speed pays (AWS eu-west-1 dedicated cores measured with curl, NEX sandbox form, London only on the exchange's written
   word, all on the owner's word); < 0.5 c or t < 1 = the rule is the problem, no server spending.
+  Section 9 (2 Dec 13:10, owner: "там в2 достиг дневного убытка и выключился"): that was the LIVE maker: today -$22.09 / 86 windows, kill switch
+  at -$20 (all-time -$37.11), it stays off until the owner's /restart pmbot-maker-live (a deploy does not wake it). Two of its 128 windows had 15
+  shares on a side under a 10-share cap (1 Dec 23:30 Down 5+5+5 -$5.05; 2 Dec 12:20 Down 5+5+5 -$7.15, paper v2 +$1.30 there; paper 1 of 874): a
+  cancel that finds its order already matched leaves the position stale for 1-3 s (get_order cannot read a matched order, the user stream is
+  late) and the next pass bids again on it; the extra orders cost -$2.75 and -$2.45, without the first one the day would have been -$19.34 (no
+  stop). PREPARED in the branch (live code: main only on the owner's word): `fairmaker.LATE_HOLD_MS` = 6000 (a side stays silent after a late
+  cancel until its shares grow or 6 s; journal `mm_late_hold`, cancel reason `late_fill`, live only), run report line "fill known after" (lag of
+  `mm_fill.lag_ms`), `reports/96_tools/live_fills.py` takes the best-matching wallet (the lock bots share it). Unverified: the real stream lag.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

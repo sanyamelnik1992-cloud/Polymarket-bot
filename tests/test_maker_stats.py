@@ -459,6 +459,24 @@ def test_the_server_report_splits_the_fills_a_late_cancel_could_not_stop(capsys)
     late = next(x for x in out.splitlines() if "filled while our cancel was on its way" in x)
     other = next(x for x in out.splitlines() if "all other fills" in x)
     assert "-2.00" in late and "-50.00 (5)" in late and "+3.00" in other and "+60.00 (5)" in other
+    assert "fill known after" not in out                                      # paper journals (no placed orders) print no such line
+
+
+def test_the_server_report_shows_how_late_a_live_fill_is_known_and_the_holds_it_caused(capsys):
+    """reports/105 section 9: the delay between the exchange's match and our count of it is what let two 5-share bids follow a fill
+    that was not counted yet (Down 15 under a 10-share cap)."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import report_journal as rj
+    k = "btc-1796148600"
+    ev = [{"t": 1.0, "type": "order_placed", "order_id": "a"}]
+    for i, lag in enumerate((120, 300, 900, 2600)):
+        ev.append({"t": 2.0 + i, "type": "mm_fill", "key": k, "side": "D", "price": 0.5, "size": 5.0, "edge": 0.01, "lag_ms": lag})
+    ev += [{"t": 7.0, "type": "mm_late_hold", "key": k, "side": "D", "have": 5.0, "hold_ms": 6000},
+           {"t": 9.0, "type": "settle", "key": k, "winner": "Down", "up": 0.0, "down": 20.0, "pnl": 10.0}]
+    rj.maker_report(ev)
+    out = capsys.readouterr().out
+    line = next(x for x in out.splitlines() if "fill known after" in x)
+    assert "median 900" in line and "max 2600" in line and "over 1 s 1 of 4" in line and "held after a late cancel: 1" in line
 
 
 # ---------------------------------------------------------------- reports/104: one failed heartbeat is not an alarm

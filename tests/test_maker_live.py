@@ -11,7 +11,7 @@ import types
 import pytest
 
 from pmbot import notify, ops
-from pmbot.bot.fairmaker import (LIVE_CAPS, FairMaker, load_maker_config, load_maker_live_config)
+from pmbot.bot.fairmaker import (LATE_HOLD_MS, LIVE_CAPS, FairMaker, load_maker_config, load_maker_live_config)
 from pmbot.bot.live import CONFIRM_PHRASE, LiveGateError
 from pmbot.bot.lock import LockBot
 from pmbot.bot.maker_live import MakerLiveBroker, MakerLiveCfg
@@ -459,18 +459,80 @@ def test_a_jump_pulls_both_sides_in_one_call(tmp_path):
     assert br.calls[0] == ("cancel", ("x1", "x2")) and not bot.mm_bids and j.of("mm_pull")
 
 
-def test_no_rebid_in_the_pass_where_the_cancel_found_a_fill(tmp_path):
+def late_cancel(tmp_path, count_the_fill=False):
+    """A live maker whose Up bid is moved and whose cancel finds the order already matched; count_the_fill = the cancel's own
+    get_order read counts that fill at once (else only the user stream will, a while later)."""
     bot, j, br, w, now = live_bot(tmp_path)
     run(bot.decide_once(now))
     up = bot.mm_bids[(w.key, "U")]["oid"]
     br.late.add(up)
     bot.mm_bids[(w.key, "U")]["price"] = 0.30                            # far from the target: the next pass moves it
+    if count_the_fill:
+        plain = br.cancel
+
+        async def cancel(oids, now_ms):
+            bot._on_mm_fill({"order_id": up, "key": w.key, "side": "U", "price": 0.30, "size": 5.0, "ts": now_ms})
+            return await plain(oids, now_ms)
+        br.cancel = cancel
     br.calls.clear()
     run(bot.decide_once(now + 200))
-    assert ("cancel", (up,)) in br.calls and not any(c[0] == "place" and c[2] == "U" for c in br.calls)
+    return bot, j, br, w, now, up
+
+
+def placed_up(br):
+    return any(c[0] == "place" and c[2] == "U" for c in br.calls)
+
+
+def pass_at(bot, br, now, dt_ms):
+    """One decision pass dt_ms after `now` with the feeds still alive; returns whether it placed an Up bid."""
+    t = now + dt_ms
+    bot.st.feed_alive["clob"]["btc"] = t
+    bot.st.feed_alive["binance"] = t
     br.calls.clear()
-    run(bot.decide_once(now + 400))                                        # the pass after: bid again
-    assert any(c[0] == "place" and c[2] == "U" for c in br.calls)
+    run(bot.decide_once(t))
+    return placed_up(br)
+
+
+def test_no_rebid_in_the_pass_where_the_cancel_found_a_fill(tmp_path):
+    bot, j, br, w, now, up = late_cancel(tmp_path)
+    assert ("cancel", (up,)) in br.calls and not placed_up(br)
+    assert j.of("mm_late_hold")[0]["side"] == "U" and j.of("mm_late_hold")[0]["have"] == 0.0
+
+
+def test_the_side_stays_silent_until_the_fill_that_beat_the_cancel_is_counted(tmp_path):
+    """reports/105 section 9: a matched order is not an open one, get_order may not read it and the user stream is a second or more
+    late: the pass after a late cancel used to bid on the stale position (2 Dec 12:23 Down 5 + 5 + 5 under a 10-share cap, -$7.15;
+    1 Dec 23:33 the same, -$5.05). Now the side waits for its fill (or for LATE_HOLD_MS)."""
+    bot, j, br, w, now, up = late_cancel(tmp_path)
+    for dt_ms in (400, 1500, 4000):                                      # the fill is not counted yet: no bid on that side
+        assert not pass_at(bot, br, now, dt_ms), dt_ms
+        assert any(c[0] == "place" and c[2] == "D" for c in br.calls) or (w.key, "D") in bot.mm_bids   # the other side is quoted
+    assert bot._late[(w.key, "U")][1] == 0.0
+    assert pass_at(bot, br, now, 200 + LATE_HOLD_MS + 100)               # nothing came: the hold ran out, bid again
+    assert (w.key, "U") not in bot._late
+
+
+def test_the_hold_ends_when_the_late_fill_is_counted(tmp_path):
+    bot, j, br, w, now, up = late_cancel(tmp_path)
+    bot.mm = dc.replace(bot.mm, max_unpaired=10.0)                       # so that 5 Up shares still leave room for a bid
+    assert not pass_at(bot, br, now, 400)
+    bot._on_mm_fill({"order_id": up, "key": w.key, "side": "U", "price": 0.30, "size": 5.0, "ts": now + 450})   # the stream arrives
+    assert pass_at(bot, br, now, 500) and (w.key, "U") not in bot._late  # sized on the new position: 10 - 5 = 5 shares
+    assert [c[4] for c in br.calls if c[0] == "place" and c[2] == "U"] == [5]
+
+
+def test_no_hold_when_the_cancel_itself_counted_the_fill_or_in_paper(tmp_path):
+    bot, j, br, w, now, up = late_cancel(tmp_path, count_the_fill=True)
+    assert bot.held(w.key)[0] == 5.0 and not j.of("mm_late_hold") and (w.key, "U") not in bot._late
+    (tmp_path / "paper").mkdir()
+    bot2, j2, br2, w2, now2 = live_bot(tmp_path / "paper")              # its own state file: the first bot saved a fill
+    run(bot2.decide_once(now2))
+    up2 = bot2.mm_bids[(w2.key, "U")]["oid"]
+    br2.late.add(up2)
+    bot2.live = False                                                    # paper: its cancel answers are never "matched"
+    bot2.mm_bids[(w2.key, "U")]["price"] = 0.30
+    run(bot2.decide_once(now2 + 200))
+    assert not j2.of("mm_late_hold") and not bot2._late
 
 
 def test_a_failed_cancel_keeps_the_bid_and_tries_again(tmp_path):
