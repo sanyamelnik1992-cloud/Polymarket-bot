@@ -218,3 +218,209 @@ def test_15m_early_live_is_its_paper_twin_with_real_money_limits():
     assert "pmbot-lock-15-early-live" in ops.BOT_UNITS and notify.TWINS["pmbot-lock-15-early"] == "pmbot-lock-15-early-live"
     for f in ("autoupdate.sh", "install_units.sh"):
         assert " pmbot-lock-15-early-live " in open(os.path.join(ROOT, "deploy", f)).read(), f
+
+
+# ------------------------------------------------------------------------------------------------ hourly markets (reports/108)
+EARLY1H = os.path.join(ROOT, "config", "lock_1h_early.toml")
+EARLY15_LIVE = os.path.join(ROOT, "config", "lock15_early_live.toml")
+
+
+def _fake_hour_event(slug):
+    """A Gamma event of an hourly Up/Down market as parse_event reads it."""
+    import json
+    return {"slug": slug, "id": "ev-" + slug, "markets": [{
+        "conditionId": "0x" + slug, "clobTokenIds": json.dumps(["up-" + slug, "dn-" + slug]), "outcomes": json.dumps(["Up", "Down"]),
+        "outcomePrices": json.dumps(["0.5", "0.5"]), "endDate": "2026-12-02T21:00:00Z", "closed": False, "volume": "1000",
+        "orderPriceMinTickSize": 0.01}]}
+
+
+def _hour_bot(tmp_path, assets=None):
+    over = {"risk": {"state_file": str(tmp_path / "s.json"), "kill_file": ""}}
+    if assets:
+        over["lock"] = {"assets": assets}
+    cfg = load_lock_config(EARLY1H, overrides=over)
+    return cfg, LockBot(cfg, _J(), broker=PaperTaker(State(cfg.lock.assets)))
+
+
+def test_1h_early_config_is_the_15m_rule_on_hourly_markets():
+    """reports/108 (owner 2 Dec: "Давай, делай бумажный юнит на часовые"): the early sniper on the hourly Up/Down markets, paper. The rule is the
+    15m early sniper's (z, ask band, guards, sigma, size); the window length, the coins, the decision zone (900-62 s before the end), the strike
+    tolerance (priceToBeat is published DURING an hourly window) and the open limits (7 coins) are what differs."""
+    import re
+    from pmbot import notify, ops
+    h, q = load_lock_config(EARLY1H), load_lock_config(EARLY15)
+    assert h.execution.mode == "paper" and h.lock.zone == "early" and h.lock.duration == 3600
+    assert (h.lock.rel_lo, h.lock.rel_hi) == (-600.0, 238.0)                     # 900 .. 62 s before the end (the early zone allows -600 at most)
+    assert h.lock.assets == ["btc", "eth", "sol", "xrp", "bnb", "doge", "hype"]
+    for f in ("z_min", "z_agree", "a_min", "a_max", "ask_lo", "sigma_window_s", "min_sigma_s", "adv1_bp", "adv3_bp", "jump_bp", "shares",
+              "max_entries_per_window", "shock_bp", "tiers", "hedge_p", "big_shares", "entry", "cl_max_age_ms"):
+        assert getattr(h.lock, f) == getattr(q.lock, f), f
+    assert not h.lock.tiers and not h.lock.hedge_p and not h.lock.big_shares
+    assert h.lock.strike_tol_bp == 5.0
+    assert h.risk.max_usd_per_entry >= h.lock.shares * h.lock.a_max               # one entry fits its dollars
+    assert h.risk.max_open_entries == len(h.lock.assets) and h.risk.max_open_usd == len(h.lock.assets) * h.risk.max_usd_per_entry
+    assert h.risk.resume_next_day is True                                          # paper: the day stop lifts at 00:00 UTC
+    assert h.journal_dir not in ("", q.journal_dir) and h.risk.state_file not in ("", q.risk.state_file)
+    # wiring: the unit file, the update's restart list, the installer, Telegram
+    text = open(os.path.join(ROOT, "deploy", "pmbot-lock-1h-early.service")).read()
+    assert "--config config/lock_1h_early.toml" in text and "--live" not in text and "CPUWeight=20" in text
+    assert "pmbot-lock-1h-early" in ops.BOT_UNITS and "pmbot-lock-1h-early" in notify.BOTS
+    for f in ("autoupdate.sh", "install_units.sh"):
+        assert " pmbot-lock-1h-early " in open(os.path.join(ROOT, "deploy", f)).read(), f
+    inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
+    assert "pmbot-lock-1h-early" in re.search(r'(?m)^START_ONCE="([^"]*)"', inst).group(1).split()     # started once on its first deploy
+    assert "pmbot-lock-1h-early" not in re.search(r'(?m)^RETIRED="([^"]*)"', inst).group(1).split()
+
+
+def test_hourly_windows_are_paper_only():
+    """reports/108: real money trades 5m / 15m windows only; the hourly markets stay a paper test until the owner says otherwise."""
+    live = load_lock_config(EARLY15_LIVE)
+    assert live.execution.mode == "live" and live.lock.duration == 900
+    with pytest.raises(ValueError, match="paper only"):
+        load_lock_config(EARLY15_LIVE, overrides={"lock": {"duration": 3600}})
+    with pytest.raises(ValueError, match="paper only"):                         # the paper config with live switched on, nothing else wrong
+        load_lock_config(EARLY1H, overrides={"execution": {"mode": "live"}, "risk": {"resume_next_day": False},
+                                             "lock": {"assets": ["btc", "eth"]}})
+    assert load_lock_config(EARLY15, overrides={"lock": {"duration": 3600}}).lock.duration == 3600      # paper takes it
+
+
+def test_hourly_slug_anchor_and_end():
+    from pmbot.gamma import slug_for, window_start
+    start = window_start(T + 4321, 3600)
+    assert start % 3600 == 0 and start <= T + 4321 < start + 3600
+    assert slug_for("hype", start, "1h") == f"hype-updown-1h-{start}" and slug_for("btc", start, "15m") == f"btc-updown-15m-{start}"
+    cfg = load_lock_config(EARLY1H)
+    bot = LockBot(cfg, _J(), broker=PaperTaker(State(["btc"])))
+    assert bot.dur == 3600 and bot.tag == "1h"
+    assert bot.anchor(start) == start + 3300 and bot.end_of(f"btc-{start}") == start + 3600     # the closing TWAP is [end - 62, end - 3]
+
+
+def test_hourly_early_zone_is_900_to_62_s_before_the_end():
+    c = load_lock_config(EARLY1H).lock
+    Tc = T + 3300                                                  # the anchor of a window that started at T: end - 300
+    sig, ctx = decide_early(c, **_inputs(rel=-600.0, Tc=Tc, lead_bp=130.0))        # 900 s before the end: the first moment
+    assert sig and sig["side"] == "U" and ctx["tau0"] == pytest.approx(838.0), ctx
+    assert ctx["z"] == pytest.approx(130 / math.sqrt(838 + 19.5), rel=1e-3)
+    sig, ctx = decide_early(c, **_inputs(rel=-601.0, Tc=Tc, lead_bp=130.0))
+    assert sig is None and ctx["why"] == "time"
+    sig, ctx = decide_early(c, **_inputs(rel=238.0, Tc=Tc, lead_bp=130.0))         # 62 s before the end: the closing TWAP starts
+    assert sig and ctx["tau0"] == pytest.approx(0.0), ctx
+    sig, ctx = decide_early(c, **_inputs(rel=239.0, Tc=Tc, lead_bp=130.0))
+    assert sig is None and ctx["why"] == "time"
+    sig, ctx = decide_early(c, **_inputs(rel=-600.0, Tc=Tc, lead_bp=100.0))        # 100 bp = z 3.4 with 838 s to go: not decided yet
+    assert sig is None and ctx["why"] == "z"
+
+
+def test_hourly_windows_are_added_920_s_before_the_end(tmp_path, monkeypatch):
+    """The books of an hourly window are subscribed 20 s before the early zone starts (rel -600 = 2700 s into the hour), not for the whole hour:
+    seven coins x two token books for 3600 s would be most of the unit's CPU."""
+    import time as _t
+    from pmbot.gamma import window_start
+    cfg, _ = _hour_bot(tmp_path)
+    start = window_start(int(_t.time()), 3600)
+
+    def discover_at(at):
+        _, bot = _hour_bot(tmp_path)
+        seen = []
+        with monkeypatch.context() as m:
+            m.setattr("pmbot.bot.lock.fetch_event", lambda slug: (seen.append(slug), _fake_hour_event(slug))[1])
+            m.setattr(_t, "time", lambda: float(at))
+
+            async def go():
+                t = asyncio.create_task(bot.discover_loop())
+                await asyncio.sleep(0.5)
+                t.cancel()
+                try:
+                    await t
+                except asyncio.CancelledError:
+                    pass
+            asyncio.run(go())
+        return bot, seen
+
+    bot, seen = discover_at(start + 2600)                                          # 1000 s before the end: too early
+    assert not bot.st.windows
+    assert sorted(seen) == sorted(f"{a}-updown-1h-{s}" for a in cfg.lock.assets for s in (start, start + 3600))   # events of this and the next hour
+    bot, _ = discover_at(start + 2700)                                             # 900 s before the end: the books are there
+    assert sorted(bot.st.windows) == sorted(f"{a}-{start}" for a in cfg.lock.assets)
+    w = bot.st.windows[f"hype-{start}"]
+    assert w.end == start + 3600 and w.token_up == f"up-hype-updown-1h-{start}" and w.condition_id == f"0xhype-updown-1h-{start}"
+    assert f"btc-{start + 3600}" in bot.meta and f"btc-{start + 3600}" not in bot.st.windows      # the next hour is known, not subscribed
+
+
+def test_hourly_bot_enters_once_on_a_running_hour(tmp_path):
+    """The whole decision path on an hourly window: 600 s before the end the leader is bought at 0.99, 10 shares, once."""
+    import time as _t
+    cfg, bot = _hour_bot(tmp_path, assets=["btc"])
+    j = bot.j = _J()
+    st = State(["btc"])
+    bot.st = st
+    bot.broker = PaperTaker(st, exec_ms=0)
+    now_s = int(_t.time())
+    start = now_s - 3000                                # anchor (end - 300) is 300 s ahead: rel -300, inside -600 .. 238
+    w = Window(asset="btc", start=start, slug="s", condition_id="c", token_up="tu", token_down="td", end=start + 3600)
+    st.add_window(w)
+    key = w.key
+    K = 100.0
+    for s in range(start - 70, start):
+        st.prices["btc"].cl_by_sec[s] = K
+    bot.strikes[key] = K
+    v = K * math.exp(110e-4)                            # 110 bp ahead, sigma 1 bp / s, 538 s to the closing prints: z = 110 / 23.6 = 4.7
+    px = st.prices["btc"]
+    px.cl_by_sec[now_s - 1] = v
+    px.cl_last = (v, (now_s - 1) * 1000, now_s * 1000 - 300)
+    for k in range(40):
+        px.bn_hist.append((now_s * 1000 - 4000 + k * 100, 75000.0))
+    st.feed_alive["binance"] = now_s * 1000
+    h = bot.hsig["btc"]
+    h.last_sec, h.last_v = now_s - 1, v
+    h.buckets = {(now_s - 1) // 60: [3600 * 1e-8, 3600]}
+    from pmbot.bot.state import Book
+    st.books["tu"] = Book()
+    st.books["tu"].asks = {0.99: 300.0}
+    st.books["td"] = Book()
+    st.books["td"].asks = {0.02: 300.0}
+    st.feed_alive["clob"]["btc"] = now_s * 1000
+
+    async def go():
+        await bot.decide_once(now_s * 1000)
+        await asyncio.sleep(0.02)
+        await bot.decide_once(now_s * 1000 + 50)
+        await asyncio.sleep(0.02)
+    asyncio.run(go())
+    es = bot.entries.get(key)
+    assert es and len(es) == 1 and es[0]["side"] == "U" and es[0]["price"] == 0.99 and es[0]["shares"] == 10, j.ev[-3:]
+    assert any(k == "lock_entry" for k, _ in j.ev)
+
+
+def test_strike_mismatch_with_the_published_price_to_beat_blocks_the_window(tmp_path, monkeypatch):
+    """An hourly window shows priceToBeat while it runs (5m / 15m: Gamma has it only after the end), so the strike check fires there. A strike
+    further than strike_tol_bp from the published one stops the window for good: the old code set it to None and strike() recomputed the same
+    value from the same prints on the next pass, so the window was traded anyway."""
+    import time as _t
+    cfg, bot = _hour_bot(tmp_path, assets=["btc", "eth"])
+    j = bot.j = _J()
+    start = int(_t.time()) - 2800                        # a running hourly window
+    K = 2500.0
+    published = {"eth": K * (1 + 1e-4), "btc": K * (1 + 12e-4)}      # eth: 1 bp from our strike (fine), btc: 12 bp (> 5 bp)
+    keys = {}
+    for a in ("eth", "btc"):
+        for s in range(start - 70, start):
+            bot.st.prices[a].cl_by_sec[s] = K
+        keys[a] = f"{a}-{start}"
+        bot.meta[keys[a]] = {"slug": f"{a}-updown-1h-{start}"}
+        assert bot.strike(keys[a], a, start) == pytest.approx(K)
+    monkeypatch.setattr("pmbot.bot.lock.fetch_event",
+                        lambda slug: {"eventMetadata": {"priceToBeat": published[slug.split("-")[0]]}})
+
+    async def go():
+        try:
+            await asyncio.wait_for(bot.strike_check_loop(), 0.6)         # one pass, then it sleeps 10 s
+        except asyncio.TimeoutError:
+            pass
+    asyncio.run(go())
+    checks = {kw["key"]: kw["diff_bp"] for k, kw in j.ev if k == "strike_check"}
+    assert checks == {keys["eth"]: pytest.approx(1.0, abs=0.01), keys["btc"]: pytest.approx(12.0, abs=0.01)}
+    assert [kw["key"] for k, kw in j.ev if k == "strike_mismatch"] == [keys["btc"]]
+    assert bot.strike(keys["eth"], "eth", start) == pytest.approx(K)       # within the tolerance: traded as before
+    assert bot.strike(keys["btc"], "btc", start) is None and bot.strike(keys["btc"], "btc", start) is None      # blocked, and it stays blocked
+    assert keys["btc"] in bot.strike_bad and keys["eth"] not in bot.strike_bad

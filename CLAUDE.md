@@ -926,6 +926,19 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   `pmbot-hourly-last` (other rule) lost 2 of 12. Next, on the owner's word only: paper units for 1h (then 4h / 1d after the zone fix; 15m alts as a config
   on `lock15_early.toml`, NOT the old `lock15_alt.toml`); CPU is needed (the idle live maker burns ~11 %). Tools: `reports/107_tools` (`fetch_tape.py` windows +
   trades for 5m / 15m / 1h / 4h / 1d, atomic saves; `bn_fetch.py`, `early_rows.py`, `early_grid.py`, `summary.py`).
+- **`reports/108_hourly_early_paper.md` (2 Dec night, owner: "Давай, делай бумажный юнит на часовые"; PAPER, built in the branch, main only on the
+  owner's word)**: unit `pmbot-lock-1h-early` = `config/lock_1h_early.toml` (the rule of the 15m early sniper on the hourly Up/Down markets
+  `<coin>-updown-1h-<UTC hour>`, 7 coins BTC ETH SOL XRP BNB DOGE HYPE, `lock.duration = 3600`, decisions 900-62 s before the end = `rel_lo -600` .. `rel_hi 238`,
+  z 4 / 3.5, asks 0.985-0.99 only, 10 shares, one entry per window, up to 7 windows / $70 open, day stop $100 on paper, `strike_tol_bp` 5). `lock.DURATIONS[3600]`,
+  `lock.LIVE_DURATIONS = (300, 900)`: the loader REFUSES live mode for hourly windows (go-live only on the owner's word, after the report-106 gates: rule frozen, >= 100 paper
+  entries at <= ~1.1 % lost, an "honest" paper, a first live stage that is a measurement). Replay (report 107, public trades 17 Nov - 1 Dec): ~150 entries (10 a day) / 0 lost /
+  +1 c a share, 0 of 150 = [0, 2.4 %]; books are thin (median 27 shares in 5 s). FIXED: `strike_check_loop` set a mismatching strike to None and `strike()` recomputed it
+  from the same prints, so the window was traded anyway (never reached on 5m / 15m: Gamma publishes `priceToBeat` after the end; on hourly markets it is published DURING the
+  window) -> `LockBot.strike_bad`. Journal `strike_check` (our strike vs the published one, bp) is the by-product measurement. `START_ONCE` starts the unit once on its first deploy
+  (~10-15 % of a core, ~100 MB: the server has 2 vCPU, 747 MB free, swap 256 MB used; unload `pmbot-maker-v5` / `pmbot-maker-v2f` first if load > ~1.9); a restart in the middle of an
+  hour skips that hour (the strike comes from the bot's own Chainlink prints; idea: the published `priceToBeat` as a fallback). The legacy RTDS socket answers 400 "moved to PolyBolt":
+  the whole fleet reads Chainlink through PolyBolt only (CLOB credentials). Not built: 4h / 1d (need `-600 <= rel_lo` lifted and the 01 / 05 UTC and 17:00 UTC window offsets in
+  `window_start`), 15m alts as a config on `lock15_early.toml`.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

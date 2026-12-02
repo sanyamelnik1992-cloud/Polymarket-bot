@@ -41,7 +41,8 @@ log = logging.getLogger("pmbot.lock")
 
 
 # ------------------------------------------------------------------------------------------------ config
-DURATIONS = {300: "5m", 900: "15m"}     # window length -> slug tag (btc-updown-15m-<start>)
+DURATIONS = {300: "5m", 900: "15m", 3600: "1h"}     # window length -> slug tag (btc-updown-15m-<start>); 1h = paper only (reports/108)
+LIVE_DURATIONS = (300, 900)             # the window lengths real money may trade: the hourly markets are a paper test (reports/107-108)
 PAPER_ASSETS = ("doge", "bnb", "hype")  # 15m / 5m Up/Down markets exist for them too; no model tables of their own yet
                                         # (Tables.surv falls back to the first asset's tails): paper until measured (reports/73)
 PROV_MIN_BP = 0.5        # provisional result with forward-filled prints: |TWAP / strike - 1| must be at least this (bp)
@@ -73,7 +74,8 @@ class LockCfg:
     strike_tol_bp: float = 0.3           # published priceToBeat vs our [T-62, T-3] mean: skip the window if further
     tables: str = "config/lock_tables.npz"
     tick_ms: int = 50
-    duration: int = 300                  # window length in s: 300 (5m markets) or 900 (15m markets)
+    duration: int = 300                  # window length in s: 300 (5m markets), 900 (15m) or 3600 (1h; paper only, reports/108). The decision
+                                         # times stay "seconds after end - 300": a 1h window is decided from rel_lo = -600 (900 s before the end)
     entry: str = "taker"                 # "taker": FAK at the ask (L); "maker": resting bid for the decided side (LM)
     tiers: list = field(default_factory=list)   # [[p_min, ask_max], ...]: the lower the model probability, the cheaper the ask must
                                          # be (L3, reports/47). Empty = the plain rule (p >= theta, ask <= min(a_max, p - edge - fee))
@@ -261,6 +263,9 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("lock.shares must be >= 1")
     if c.duration not in DURATIONS:
         raise ValueError(f"lock.duration must be one of {sorted(DURATIONS)}")
+    if e.mode == "live" and c.duration not in LIVE_DURATIONS:
+        # reports/107-108: the hourly markets (same Chainlink 60 s TWAP rule, 0-1 losses per sample) are measured on paper first
+        raise ValueError(f"live: lock.duration must be one of {list(LIVE_DURATIONS)} (the 1h markets are paper only, reports/108)")
     if not 0 <= c.sigma_floor_bp <= 5:
         raise ValueError("lock.sigma_floor_bp must be in [0, 5] (bp of a 1 s return)")
     if c.floor_free_p and not 0.9 <= c.floor_free_p < 1:
@@ -767,6 +772,7 @@ class LockBot:
                       for a in c.assets}
         self.meta = {}             # window key -> parsed market (from Gamma, fetched ahead)
         self.strikes = {}          # window key -> K
+        self.strike_bad = set()    # window keys whose published priceToBeat disagreed with our strike (never traded; reports/108)
         self.entries = {}          # window key -> list of entry dicts (open until settled)
         self.busy = set()          # window keys with an order in flight
         self.pending = {}          # window key -> $ of an order in flight (counted in the open-risk limit)
@@ -938,6 +944,7 @@ class LockBot:
                 if rel > self.dur + 600 and key not in self.entries:
                     self.meta.pop(key, None)
                     self.strikes.pop(key, None)
+                    self.strike_bad.discard(key)
                     self.warmed.discard(key)
                     self.next_try.pop(key, None)
                     self.guard_t.pop(key, None)
@@ -1086,6 +1093,8 @@ class LockBot:
         return K
 
     def strike(self, key, asset, T):
+        if key in self.strike_bad:
+            return None
         K = self.strikes.get(key)
         if K is None:
             K = strike_from_prints(self.st.prices[asset].cl_by_sec, T)
@@ -1115,6 +1124,8 @@ class LockBot:
                     self.j.log("strike_check", key=key, ours=K, published=float(v), diff_bp=round(diff, 4))
                     if diff > self.cfg.lock.strike_tol_bp:
                         self.strikes[key] = None          # unknown strike: never trade this window
+                        self.strike_bad.add(key)          # (without this strike() recomputed K from the same prints and traded it anyway;
+                                                          # the check never fired on 5m / 15m, Gamma has no priceToBeat before the end)
                         self.j.log("strike_mismatch", key=key, diff_bp=round(diff, 4))
             await asyncio.sleep(10)
 
