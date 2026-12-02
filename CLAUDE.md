@@ -911,6 +911,21 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   a stop at the start of `run()` for any bot with `resume_next_day = false` started on the day of its kill (journal `kill_restart`); until it is in
   main the owner stops the unit by hand (/off pmbot-maker-live) or by RETIRED + STOP_LIVE in `deploy/install_units.sh`. Rule for deploys: an update restarts
   every ACTIVE unit, also one that is stopping after a day stop - check the live units' state before a push.
+- **`reports/107_more_windows.md` (2 Dec evening, owner: "как можно увеличить количество окон за день на всех стратегиях ... конкурент зарабатывает больше
+  нас на одной стратегии"; analysis + `reports/107_tools`, no code, no config, nothing changed)**: our three live "decided outcome" units already take ~37
+  windows a day (early 15m ~24, Ступени 15m ~8, Sniper 5m ~4.4) = the competitor's ~30; he earns more on SIZE (100-130 shares at ~+0.4 c a share, one loss ~$99),
+  not on windows. Real money at 20:00 UTC: Sniper +$15.15 (20 d), Ступени +$29.82 (22 d), early 15m -$16.67 (11 d; 189 entries / 0 lost since 24 Nov) = ~$1.3 a day;
+  size is capped by the 5 % rule at the $346 wallet (~17 shares at 0.99). Markets with the same Chainlink 60 s TWAP rule exist beyond 5m / 15m: 1h, 4h (start
+  01 / 05 / ... UTC), 1d (start 17:00 UTC), on 7 coins (btc eth sol xrp bnb doge hype; zec too on 5m / 15m / 4h), fee `fd.r` 0.01 on 1h. Replay on public
+  trades (9 Nov - 1 Dec; Binance z >= 3.5 on 1h / 4h / 1d; a Binance z 3.25 matched the live early 15m rate, Chainlink z 4): NEW windows with a clean sample:
+  1h 7 coins 150 entries (10 a day) 0 lost +0.96 c at ask .985-.99 (9-16 Nov, 4 coins: 110 / 1 lost / +0.05 c), 4h 98 (6.5 a day) 0 lost but 65 % of them
+  further than 900 s from the end, 1d 48 (3.2 a day) 0 lost (79 % beyond 900 s; the early-zone validation caps x at 900 s, `-600 <= rel_lo`), 15m alts BNB / HYPE /
+  DOGE 71 (4.7 a day) 0 lost: ~24 a day, ~+$3 a day at 10 shares if every window were taken (half realistic). A wider 15m zone (x 600, ask from .90) has NO
+  edge on its new windows (68 entries at >= .985: 1 lost, -0.52 c). 5m replay 9-16 Nov z >= 4.5: 204 / 1 lost, but the paper 5m early units lost 4 of 167 -> not
+  proposed. Caveats: the tape shows what others bought, Binance stands in for Chainlink, 0-1 losses per sample (break-even ~1 %), the old paper
+  `pmbot-hourly-last` (other rule) lost 2 of 12. Next, on the owner's word only: paper units for 1h (then 4h / 1d after the zone fix; 15m alts as a config
+  on `lock15_early.toml`, NOT the old `lock15_alt.toml`); CPU is needed (the idle live maker burns ~11 %). Tools: `reports/107_tools` (`fetch_tape.py` windows +
+  trades for 5m / 15m / 1h / 4h / 1d, atomic saves; `bn_fetch.py`, `early_rows.py`, `early_grid.py`, `summary.py`).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
