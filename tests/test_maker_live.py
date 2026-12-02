@@ -187,7 +187,9 @@ def test_unit_is_live_and_started_once_on_the_owners_word():
     start_once = inst.split("START_ONCE=")[1].splitlines()[0].replace('"', " ").split()
     assert "pmbot-maker-live" in start_once and "pmbot-maker-live@test2" in start_once     # reports/100: the second test
     assert 'u="${e%%@*}"' in inst and 'mark="$REPO/data/state/.started-$e"' in inst      # its own marker, the same unit
-    assert "pmbot-maker-live" not in inst.split("RETIRED=")[1].splitlines()[0].replace('"', " ").split()
+    # 2 Dec (reports/104): the test is stopped on the owner's word: retired (off at boot) AND in STOP_LIVE (stopped on the deploy)
+    assert "pmbot-maker-live" in inst.split("RETIRED=")[1].splitlines()[0].replace('"', " ").split()
+    assert "pmbot-maker-live" in inst.split("\nSTOP_LIVE=")[1].splitlines()[0].replace('"', " ").split()
     assert "systemctl enable " not in inst
     assert " pmbot-maker-live " in open(os.path.join(ROOT, "deploy", "autoupdate.sh")).read()
 

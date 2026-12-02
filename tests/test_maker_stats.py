@@ -499,3 +499,19 @@ def test_the_live_broker_counts_failed_heartbeats_in_a_row_and_logs_the_all_clea
     errs = j.of("heartbeat_error")
     assert [e["n"] for e in errs] == [1, 2, 1] and [e["after"] for e in j.of("heartbeat_ok")] == [2]
     assert [e["op"] for e in j.of("api_error")] == ["heartbeat"] * 3 and b._hb_fail == 0
+
+
+def test_the_run_report_splits_maker_fills_by_price_band(capsys):
+    """reports/104: the centre of the book (0.40-0.60) is where our fills lost; the hourly report shows every maker's fills by price."""
+    sys.path.insert(0, os.path.join(ROOT, "scripts"))
+    import report_journal as rj
+    k = "btc-1796148600"
+    ev = [{"t": 1.0, "type": "mm_quote"},
+          {"t": 2.0, "type": "mm_fill", "key": k, "side": "U", "price": 0.5, "size": 5.0, "edge": 0.01},
+          {"t": 3.0, "type": "mm_fill", "key": k, "side": "D", "price": 0.85, "size": 5.0, "edge": 0.02},
+          {"t": 9.0, "type": "settle", "key": k, "winner": "Down", "up": 5.0, "down": 5.0, "pnl": -0.35}]
+    rj.maker_report(ev)
+    out = capsys.readouterr().out
+    centre = next(x for x in out.splitlines() if "price 0.40-0.60" in x)
+    top = next(x for x in out.splitlines() if "price 0.80-1.00" in x)
+    assert "-50.00 (5)" in centre and "+15.00 (5)" in top

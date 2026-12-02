@@ -842,6 +842,20 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   ~1 day with v4 >= 2x v2's money and intraday drawdown <= 2x; server move (AWS eu-west-1, dedicated cores) if late-cancel fills cost
   > ~$5 a day, our code + network >= 100 ms of an order (HTTP time vs place) or loop pauses > 0.5 s more than hourly; size 5 -> 10 -> 20
   after 200+ live v4 windows (pairs tie ~$110 of capital at 5 shares, ~$220 at 10, ~$450 at 20 until redemption).
+  **`reports/104_makers_bad_night_v5.md` (2 Dec, owner: "как дела за этот период у тех кто на этом зарабатывает", then "Давай так и сделаем
+  и глянем что будет на бумаге, копируй ихнюю стратегию"; main on that word)**: over our bad stretch (1 Dec 17:00 - 2 Dec 07:00 UTC) the 27
+  profitable makers earned +$28.9k = +1.95 % of $1.48M volume, 23 of 27 plus (exchange `user-pnl`, interval 1w, fidelity 1h; the day
+  before +2.22 %), while live lost -$16.48 (84 windows), paper v2 -$21.65 (81), v4 -$7.68 (71): the RULE lost, not the market. Same 228
+  BTC 5m windows (maker rows): ours -1.6 c a share vs theirs +1.0 c at the SAME edge vs our model (+0.5 c); 33 % of our shares right
+  after a Binance move against the side vs 22 %; their calm fills +2.0 c, ours -0.9 c; 44 % of ours bought at 0.40-0.60 (-6.5 c) vs
+  20 % (~0); 0 % at 0.80-0.90 vs 8 % (+5 c); favourite 73 % vs 48 %. Live maker STOPPED (`pmbot-maker-live` in RETIRED + STOP_LIVE;
+  live tests -$20.98 by closed windows at 07:00). PAPER `pmbot-maker-v5` = `config/maker_v5.toml` = v4 + `maker.skip_lo/skip_hi` 0.40 / 0.60
+  (no bid while the side's reference is in the centre; `bid_target` -> "centre", a "limits" cancel) + `p_hi` 0.90 + `maker.gate_hold_s` 3
+  (`FairMaker.gate_blocks` keeps a gated side silent, `_gate_until`); tests/test_maker_v5.py. Tape sim (window_sim got skip_lo / skip_hi /
+  gate_hold) said v2 +$23-34 on the bad stretch while paper lost: its absolute numbers are not trusted there, v5 follows the real fills.
+  Also: one failed heartbeat is not an alert (`alerts.quiet_glitch`: heartbeat_error from n = 2, its api_error twin never, `heartbeat_ok`
+  all-clear after an alarm; alert headers use the short bot name); the run report splits maker fills by price band. Money on a maker again
+  only on the owner's word, after a paper rule is >= 2 days plus, beats v2 on the same hours and shows no centre losses.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

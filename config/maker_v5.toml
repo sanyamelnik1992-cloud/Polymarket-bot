@@ -1,0 +1,57 @@
+# Мейкер v5 — PAPER, "как у прибыльных мейкеров" (reports/104; owner 2 Dec: "Давай так и сделаем и глянем что будет на бумаге, копируй
+# ихнюю стратегию"). On our bad stretch (1 Dec 17:00 - 2 Dec 07:00 UTC) the 27 profitable makers earned +1.95 % of their volume while
+# our v2 lost; on the same BTC 5m windows their maker fills made +1.0 c a share, ours -1.6 c. What differed (the public tape with maker
+# rows, reports/103_tools): 44 % of our shares were bought at 0.40-0.60 (-6.5 c a share; theirs 20 %, ~0), none at 0.80-0.90 (theirs
+# 8 %, +5 c), 33 % right after a Binance move against the side (theirs 22 %). v5 = v4 plus the three things they do:
+#   * no bid while the side's reference is inside 0.40-0.60 (the centre of the book: they earn ~0 there, we lost);
+#   * bids up to a reference of 0.90 (v2 / v4: 0.80): the 0.80-0.90 band is their best one;
+#   * after the Binance gate blocked a side, the side stays silent 3 s (fewer fills right after a move against it).
+# Everything else = v4 (30-230 s, favourite 1.5 c / underdog 5 c under min(fair, book mid), 50 a side, 5 unpaired).
+journal_dir = "data/journal-maker-v5"
+
+[lock]
+assets = ["btc"]
+zone = "fair"               # the Binance fair value (strike, BlockSigma), not the taker rule: FairMaker decides
+rel_lo = 30.0               # window seconds 30..230 (v2: 100; reports/103: the big makers quote from the first seconds)
+rel_hi = 230.0
+fair_sigma_s = 3600.0
+fair_min_sigma_s = 1800.0
+fair_react_bp = 0.3         # a 0.3 bp Binance move wakes the quote loop at once
+tick_ms = 200
+
+[maker]
+half_spread = 0.015         # the favourite: bid = min(fair, book mid) - 1.5 c, down to the 0.01 grid
+dog_spread = 0.05           # the underdog (model fair < fav_p): 5 c under the reference (v2: 10 c)
+fav_p = 0.5
+gate_bp = 0.5               # no bid on a side while Binance moved against it by more than 0.5 bp over the last gate_s seconds
+gate_s = 3.0
+ref = "min"
+shares = 5
+max_side_shares = 50        # up to 50 shares a side and window (v2: 10): pairs, not direction (the unpaired cap stays 5)
+max_unpaired = 5            # = v2: one 5-share bid of directional risk per window at most
+skew_c = 0.01
+requote_c = 0.01
+pull_bp = 1.5               # pull both bids for pause_s after a Binance move of max(1.5 bp, 2.5 sigma * sqrt(2 s)) within 2 s
+pull_sigmas = 2.5
+pull_s = 2.0
+pause_s = 2.0
+p_lo = 0.10
+p_hi = 0.90                 # up to 0.90 (v4: 0.80; reports/104: 0.80-0.90 is the profitable makers' best band, +5 c a share)
+skip_lo = 0.40              # reports/104: no bid while the side's reference is inside 0.40-0.60 (the centre: they earn ~0, we lost)
+skip_hi = 0.60
+gate_hold_s = 3.0           # reports/104: after the Binance gate blocked a side it stays silent 3 s
+markout_s = [5, 30]
+report_every_s = 3600        # paper: one mm_report an hour; the Telegram bot sends the paper makers in ONE message (reports/96)
+
+[risk]
+max_usd_per_entry = 5.0     # unused by the maker (each bid is `shares` at <= p_hi)
+max_open_usd = 30.0         # worst case of open windows + every resting bid as if filled
+daily_loss_limit = 60.0     # paper: a stop, then the next UTC day (2x v2's: more fills a window, the drawdowns run up to ~1.8x)
+state_file = "data/state/maker_v5.json"
+resume_next_day = true
+
+[execution]
+mode = "paper"
+paper_place_ms = 150        # a bid is live 150 ms after the decision: the live test measured place 152 ms (p95 668) in its first 44 minutes
+paper_cancel_ms = 190       # and gone 190 ms after its cancel (live: median 187, p95 786 ms): with the old 60 / 50 the paper twin was too kind
+cl_feed = "both"            # Chainlink prints only for the provisional result after each window

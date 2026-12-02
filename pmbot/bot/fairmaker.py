@@ -88,6 +88,9 @@ class MakerCfg:
                                          # quoting (the live v2 test bid 1.5 c under fair and was picked off when the price moved 3-6 c
                                          # in one second; on the tape of 18-26 Nov k 1.5 earns +9..+12 c a share instead of +3..+6)
     vol_ratio: bool = False              # ... times max(1, sigma of the last 10 min / sigma of the hour): wider in a turbulent spell
+    skip_lo: float = 0.0                 # reports/104: no bid while the side's reference is strictly inside (skip_lo, skip_hi): the
+    skip_hi: float = 0.0                 # centre of the book, where the profitable makers earn ~0 and our fills lost (0 / 0 = off)
+    gate_hold_s: float = 0.0             # reports/104: after the Binance gate blocked a side, that side stays silent this many seconds
     markout_s: list = field(default_factory=lambda: [5, 30])    # mm_markout: the side's fair value this many s after a fill
     report_every_s: float = 1800.0       # one `mm_report` record (Telegram in live) every this many s, at wall-clock multiples; 0 = off
 
@@ -192,6 +195,8 @@ def _check_maker(cfg, mm):
         raise ValueError("maker.markout_s: whole seconds in [1, 120]")
     if not 0 <= mm.k_time <= 5:
         raise ValueError("maker.k_time must be in [0, 5]")
+    if not (0 <= mm.skip_lo <= mm.skip_hi < 1 and 0 <= mm.gate_hold_s <= 60):
+        raise ValueError("maker: 0 <= skip_lo <= skip_hi < 1 and 0 <= gate_hold_s <= 60")
     if not (mm.report_every_s == 0 or 300 <= mm.report_every_s <= 7200):
         raise ValueError("maker.report_every_s: 0 (off) or 300..7200 seconds")
     if cfg.risk.max_open_usd < 2 * mm.shares * mm.p_hi:
@@ -220,6 +225,8 @@ def bid_target(mm: MakerCfg, p, have, long_by, best_ask, fav=True, floor=0.0):
     favourite (its base spread is half_spread, the underdog's dog_spread), floor = the least distance under p (FairMaker.spread_floor)."""
     if not mm.p_lo <= p <= mm.p_hi:
         return None, "price"
+    if mm.skip_hi > mm.skip_lo and mm.skip_lo < p < mm.skip_hi:
+        return None, "centre"
     if have >= mm.max_side_shares - 1e-9:
         return None, "side_full"
     if long_by >= mm.max_unpaired - 1e-9:
@@ -267,6 +274,7 @@ class FairMaker(LockBot):
         self.pause_until = {}      # asset -> ms: no bids until then (a Binance jump)
         self._guard_busy = {}      # asset -> an urgent guard task is cancelling (live)
         self._guard_mid = {}       # asset -> the Binance mid of the guard's last look (it looks again after a 0.1 bp move)
+        self._gate_until = {}      # (asset, side) -> ms: the side stays gated until then (maker.gate_hold_s, reports/104)
         self.marks = []            # pending markouts: (due ms, key, side, h, price, size, fair value at the fill)
         self._fv_t = {}            # window key -> ms of the last "fv" record (the hourly report's markout-60 reads the book mid)
         self.iv = Interval(time.time())    # the report interval in progress (pmbot/bot/makerreport.py)
@@ -422,8 +430,13 @@ class FairMaker(LockBot):
         m = self.mm
         if m.gate_bp <= 0:
             return False
+        now = now_ms()
         mv = self.move_toward_bp(asset, side, int(m.gate_s * 1000))
-        return mv is not None and mv < -m.gate_bp
+        if mv is not None and mv < -m.gate_bp:
+            if m.gate_hold_s > 0:                    # reports/104: and the side stays silent a while after the move
+                self._gate_until[(asset, side)] = now + int(m.gate_hold_s * 1000)
+            return True
+        return now < self._gate_until.get((asset, side), 0)
 
     # ---------------------------------------------------------------- the urgent guard (live)
     def _on_tick(self, asset):

@@ -280,6 +280,9 @@ def maker_report(ev):
     row(f"{'underdog (model fair < 0.5)':42s}", [f for f in fills if f.get("p_quote") is not None and f["p_quote"] < 0.5])
     for lo, hi in ((0, 100), (100, 140), (140, 180), (180, 300)):
         row(f"{f'second {lo}-{hi}':42s}", [f for f in fills if f.get("rel") is not None and lo <= f["rel"] < hi])
+    # reports/104: the profitable makers earn ~0 in the centre of the book and most at 0.80-0.90; ours lost in the centre
+    for lo, hi in ((0.0, 0.4), (0.4, 0.6), (0.6, 0.8), (0.8, 1.01)):
+        row(f"{f'price {lo:.2f}-{min(hi, 1.0):.2f}':42s}", [f for f in fills if lo <= f["price"] < hi])
     ws = [e for e in win.values()]
     if ws:
         pnl = [e["pnl"] for e in ws]

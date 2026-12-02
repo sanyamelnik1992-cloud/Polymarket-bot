@@ -36,10 +36,12 @@ def simulate(A, rule, fill="at"):
     """rule: dict of hf, hd, fav, rel_lo, rel_hi, pmin, pmax, gate, gate_col, max_side, max_unp, skew, shares, repl_s,
     k_time (time-scaled spread), pair_stop, late_rel (from this second only bids that do not grow the imbalance),
     vol_ratio (the time-scaled spread times max(1, 10-min sigma / 1-h sigma)), calm (> 0: no bid while the 10-min sigma is above
-    calm x the 1-h sigma), cool_s (after ANY fill of a side, no bid on that side for this many seconds)."""
+    calm x the 1-h sigma), cool_s (after ANY fill of a side, no bid on that side for this many seconds), skip_lo / skip_hi (reports/104:
+    no bid while the side's reference is strictly inside this band, e.g. the centre 0.40-0.60), gate_hold (after the gate fired on a
+    side, that side stays silent this many seconds)."""
     r = dict(hf=0.015, hd=0.10, fav=0.5, rel_lo=100, rel_hi=230, pmin=0.10, pmax=0.80, gate=0.5, gate_col="pre_03",
              max_side=10, max_unp=5, skew=0.01, shares=5, repl_s=1, k_time=0.0, pair_stop=False, late_rel=999, ref="min",
-             vol_ratio=False, calm=0.0, cool_s=0)
+             vol_ratio=False, calm=0.0, cool_s=0, skip_lo=0.0, skip_hi=0.0, gate_hold=0)
     unknown = set(rule) - set(r)
     if unknown:
         raise KeyError(f"unknown rule keys {sorted(unknown)}")
@@ -56,6 +58,7 @@ def simulate(A, rule, fill="at"):
         nf = 0
         left = {1: r["shares"], -1: r["shares"]}        # what is left of the resting order of each side
         dead = {1: -1, -1: -1}                          # no bid on the side until this second (after a full fill)
+        gated = {1: -1, -1: -1}                         # no bid on the side until this second (gate_hold after the gate fired)
         stop = False
         for i in range(lo, hi):
             if stop:
@@ -69,7 +72,13 @@ def simulate(A, rule, fill="at"):
             ref = min(f, mL[i]) if (r["ref"] == "min" and np.isfinite(mL[i])) else f
             if not (r["pmin"] <= ref <= r["pmax"]):
                 continue
+            if r["skip_hi"] > r["skip_lo"] and r["skip_lo"] < ref < r["skip_hi"]:
+                continue
             if r["gate"] and gc[i] < -r["gate"]:
+                if r["gate_hold"]:
+                    gated[s] = t[i] + r["gate_hold"]
+                continue
+            if t[i] < gated[s]:
                 continue
             if r["calm"] and vr[i] > r["calm"]:
                 continue
