@@ -234,10 +234,13 @@ def _fake_hour_event(slug):
         "orderPriceMinTickSize": 0.01}]}
 
 
-def _hour_bot(tmp_path, assets=None):
+def _hour_bot(tmp_path, assets=None, **lock_over):
     over = {"risk": {"state_file": str(tmp_path / "s.json"), "kill_file": ""}}
+    lock = dict(lock_over)
     if assets:
-        over["lock"] = {"assets": assets}
+        lock["assets"] = assets
+    if lock:
+        over["lock"] = lock
     cfg = load_lock_config(EARLY1H, overrides=over)
     return cfg, LockBot(cfg, _J(), broker=PaperTaker(State(cfg.lock.assets)))
 
@@ -256,7 +259,7 @@ def test_1h_early_config_is_the_15m_rule_on_hourly_markets():
               "max_entries_per_window", "shock_bp", "tiers", "hedge_p", "big_shares", "entry", "cl_max_age_ms"):
         assert getattr(h.lock, f) == getattr(q.lock, f), f
     assert not h.lock.tiers and not h.lock.hedge_p and not h.lock.big_shares
-    assert h.lock.strike_tol_bp == 5.0
+    assert h.lock.strike_tol_bp == 5.0 and h.lock.strike_block is True
     assert h.risk.max_usd_per_entry >= h.lock.shares * h.lock.a_max               # one entry fits its dollars
     assert h.risk.max_open_entries == len(h.lock.assets) and h.risk.max_open_usd == len(h.lock.assets) * h.risk.max_usd_per_entry
     assert h.risk.resume_next_day is True                                          # paper: the day stop lifts at 00:00 UTC
@@ -392,18 +395,11 @@ def test_hourly_bot_enters_once_on_a_running_hour(tmp_path):
     assert any(k == "lock_entry" for k, _ in j.ev)
 
 
-def test_strike_mismatch_with_the_published_price_to_beat_blocks_the_window(tmp_path, monkeypatch):
-    """An hourly window shows priceToBeat while it runs (5m / 15m: Gamma has it only after the end), so the strike check fires there. A strike
-    further than strike_tol_bp from the published one stops the window for good: the old code set it to None and strike() recomputed the same
-    value from the same prints on the next pass, so the window was traded anyway."""
-    import time as _t
-    cfg, bot = _hour_bot(tmp_path, assets=["btc", "eth"])
-    j = bot.j = _J()
-    start = int(_t.time()) - 2800                        # a running hourly window
-    K = 2500.0
-    published = {"eth": K * (1 + 1e-4), "btc": K * (1 + 12e-4)}      # eth: 1 bp from our strike (fine), btc: 12 bp (> 5 bp)
+def _strike_check_pass(bot, monkeypatch, start, K, published):
+    """One pass of strike_check_loop over running windows of the bot's coins whose strike is K and whose published priceToBeat is
+    published[coin]; returns {key: coin}."""
     keys = {}
-    for a in ("eth", "btc"):
+    for a in published:
         for s in range(start - 70, start):
             bot.st.prices[a].cl_by_sec[s] = K
         keys[a] = f"{a}-{start}"
@@ -418,9 +414,50 @@ def test_strike_mismatch_with_the_published_price_to_beat_blocks_the_window(tmp_
         except asyncio.TimeoutError:
             pass
     asyncio.run(go())
+    return keys
+
+
+def test_strike_mismatch_with_the_published_price_to_beat_blocks_the_window(tmp_path, monkeypatch):
+    """The paper hourly unit (lock.strike_block): a strike further than strike_tol_bp from the published priceToBeat stops the window for good.
+    The old code set it to None and strike() recomputed the same value from the same prints on the next pass, so the window was traded anyway."""
+    import time as _t
+    cfg, bot = _hour_bot(tmp_path, assets=["btc", "eth"])
+    assert cfg.lock.strike_block
+    j = bot.j = _J()
+    start = int(_t.time()) - 2800                        # a running hourly window
+    K = 2500.0
+    keys = _strike_check_pass(bot, monkeypatch, start, K, {"eth": K * (1 + 1e-4), "btc": K * (1 + 12e-4)})   # eth: 1 bp (fine), btc: 12 bp (> 5 bp)
     checks = {kw["key"]: kw["diff_bp"] for k, kw in j.ev if k == "strike_check"}
     assert checks == {keys["eth"]: pytest.approx(1.0, abs=0.01), keys["btc"]: pytest.approx(12.0, abs=0.01)}
     assert [kw["key"] for k, kw in j.ev if k == "strike_mismatch"] == [keys["btc"]]
     assert bot.strike(keys["eth"], "eth", start) == pytest.approx(K)       # within the tolerance: traded as before
     assert bot.strike(keys["btc"], "btc", start) is None and bot.strike(keys["btc"], "btc", start) is None      # blocked, and it stays blocked
     assert keys["btc"] in bot.strike_bad and keys["eth"] not in bot.strike_bad
+
+
+def test_strike_mismatch_does_not_block_without_strike_block(tmp_path, monkeypatch):
+    """Every other unit, the live ones included (the live 5m / 15m journals have `strike_check` since 1 Dec: 1076 checks, 0 mismatches at 0.3 bp):
+    the mismatch is journalled and nothing else changes, strike() recomputes K from the prints and the window is traded as it always was."""
+    import time as _t
+    cfg, bot = _hour_bot(tmp_path, assets=["btc"], strike_block=False)
+    assert not cfg.lock.strike_block
+    j = bot.j = _J()
+    start = int(_t.time()) - 2800
+    K = 2500.0
+    keys = _strike_check_pass(bot, monkeypatch, start, K, {"btc": K * (1 + 12e-4)})
+    assert [kw["key"] for k, kw in j.ev if k == "strike_mismatch"] == [keys["btc"]]            # journalled ...
+    assert bot.strike(keys["btc"], "btc", start) == pytest.approx(K)                           # ... and the window keeps its strike
+    assert not bot.strike_bad
+
+
+def test_strike_block_is_on_only_in_the_hourly_unit_config():
+    """The flag changes what a unit trades: no config but the paper hourly one may carry it (a live unit gets it only on the owner's word)."""
+    import glob
+    import tomllib
+    on = []
+    for path in sorted(glob.glob(os.path.join(ROOT, "config", "*.toml"))):
+        with open(path, "rb") as f:
+            d = tomllib.load(f)
+        if (d.get("lock") or {}).get("strike_block"):
+            on.append(os.path.basename(path))
+    assert on == ["lock_1h_early.toml"]

@@ -61,8 +61,8 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   `lock_entry` / `lock_miss` are journalled at last; paper units `pmbot-lock-15-tier` (L3 on 15m) and `pmbot-lock-maker3` (LM3) exist,
   not started. Facts to remember: the exchange averages [T-62, T-3] / [T+238, T+297] in 2/3 of the windows and ONE SECOND LATER in
   1/3 (806 windows; flips ~0.2 % of outcomes when the price moves fast), so recorder extractions labelled by our own rule
-  (`prep_day.py`) must take close windows from Gamma (`reports/52_tools/gamma_outcomes.py`); Gamma publishes `priceToBeat` only after
-  the window ended, so `strike_check_loop` never fires. Rule research on recordings: `reports/52_tools` (`grid.py`, `sim.py`,
+  (`prep_day.py`) must take close windows from Gamma (`reports/52_tools/gamma_outcomes.py`); Gamma published `priceToBeat` only after
+  the window ended, so `strike_check_loop` never fired (it does since 1 Dec, in part of the windows: report 108 section 1). Rule research on recordings: `reports/52_tools` (`grid.py`, `sim.py`,
   `floor_scan.py`); review rule after 50 live entries: report 52 section 6.
   **Full review (`reports/53_full_review.md`, tapes of 1-9 Nov in `reports/53_tools`; the LM3 / L3-15 config comments call it reports/52)**:
   the L3 edge is thin and lives in fresh signals (a signal of the same second +4.5c a share and 2.2 % lost, one already 1 s old
@@ -932,9 +932,11 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   z 4 / 3.5, asks 0.985-0.99 only, 10 shares, one entry per window, up to 7 windows / $70 open, day stop $100 on paper, `strike_tol_bp` 5). `lock.DURATIONS[3600]`,
   `lock.LIVE_DURATIONS = (300, 900)`: the loader REFUSES live mode for hourly windows (go-live only on the owner's word, after the report-106 gates: rule frozen, >= 100 paper
   entries at <= ~1.1 % lost, an "honest" paper, a first live stage that is a measurement). Replay (report 107, public trades 17 Nov - 1 Dec): ~150 entries (10 a day) / 0 lost /
-  +1 c a share, 0 of 150 = [0, 2.4 %]; books are thin (median 27 shares in 5 s). FIXED: `strike_check_loop` set a mismatching strike to None and `strike()` recomputed it
-  from the same prints, so the window was traded anyway (never reached on 5m / 15m: Gamma publishes `priceToBeat` after the end; on hourly markets it is published DURING the
-  window) -> `LockBot.strike_bad`. Journal `strike_check` (our strike vs the published one, bp) is the by-product measurement. `START_ONCE` starts the unit once on its first deploy
+  +1 c a share, 0 of 150 = [0, 2.4 %]; books are thin (median 27 shares in 5 s). FIXED for this unit only: `strike_check_loop` set a mismatching strike to None and `strike()`
+  recomputed it from the same prints, so the window was traded anyway -> `lock.strike_block` (off by default, on only in `lock_1h_early.toml`, a test keeps it out of every other
+  config) + `LockBot.strike_bad`. The live 5m / 15m units run the same check since 1 Dec (Gamma shows `priceToBeat` in part of their windows while they run, on hourly
+  markets in all: 1076 live checks, 0 mismatches at 0.3 bp) but only journal it, as before; blocking there is the owner's decision (report 108 section 1, correction).
+  Journal `strike_check` (our strike vs the published one, bp) is the by-product measurement. `START_ONCE` starts the unit once on its first deploy
   (~10-15 % of a core, ~100 MB: the server has 2 vCPU, 747 MB free, swap 256 MB used; unload `pmbot-maker-v5` / `pmbot-maker-v2f` first if load > ~1.9); a restart in the middle of an
   hour skips that hour (the strike comes from the bot's own Chainlink prints; idea: the published `priceToBeat` as a fallback). The legacy RTDS socket answers 400 "moved to PolyBolt":
   the whole fleet reads Chainlink through PolyBolt only (CLOB credentials). Not built: 4h / 1d (need `-600 <= rel_lo` lifted and the 01 / 05 UTC and 17:00 UTC window offsets in

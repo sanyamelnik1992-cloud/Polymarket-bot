@@ -37,7 +37,9 @@ shares = 10
 max_entries_per_window = 1
 strike_tol_bp = 5.0   # an hourly window's priceToBeat is published during the window: our strike must agree within 5 bp (a gross error
                       # only; the early rule's lead is >= ~50 bp, a 1 bp difference is 2 % of it). The difference of every window is journalled
-                      # (`strike_check`): that is the measurement. 5m / 15m never reach this check (Gamma publishes after the end).
+                      # (`strike_check`): that is the measurement. The live 5m / 15m units run the same check since 1 Dec (Gamma shows
+                      # priceToBeat in part of their windows too) but only journal it: `strike_block` is off there (reports/108 section 1).
+strike_block = true   # a window past the tolerance is really never traded (the old code recomputed the strike from the same prints and traded it)
 
 [risk]
 max_usd_per_entry = 10.0     # 10 shares at <= 0.99 (fee on top in fak_budget)

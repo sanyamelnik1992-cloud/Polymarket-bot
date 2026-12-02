@@ -72,6 +72,10 @@ class LockCfg:
     book_max_age_ms: int = 4000
     min_sigma_prints: int = 900          # 15 min of Chainlink prints before sigma is trusted (restored after restarts)
     strike_tol_bp: float = 0.3           # published priceToBeat vs our [T-62, T-3] mean: skip the window if further
+    strike_block: bool = False           # True: such a window is really never traded (strike() stays None; only the paper hourly unit, reports/108).
+                                         # False (every other unit, live included): the mismatch is journalled (`strike_mismatch`) and strike()
+                                         # recomputes K from the same prints, so the window is traded as it always was. 1-2 Dec: 1076 live checks,
+                                         # 0 mismatches at 0.3 bp. Switching it on for real money is the owner's decision (reports/108 section 1)
     tables: str = "config/lock_tables.npz"
     tick_ms: int = 50
     duration: int = 300                  # window length in s: 300 (5m markets), 900 (15m) or 3600 (1h; paper only, reports/108). The decision
@@ -772,7 +776,7 @@ class LockBot:
                       for a in c.assets}
         self.meta = {}             # window key -> parsed market (from Gamma, fetched ahead)
         self.strikes = {}          # window key -> K
-        self.strike_bad = set()    # window keys whose published priceToBeat disagreed with our strike (never traded; reports/108)
+        self.strike_bad = set()    # window keys whose published priceToBeat disagreed with our strike, with lock.strike_block (never traded; reports/108)
         self.entries = {}          # window key -> list of entry dicts (open until settled)
         self.busy = set()          # window keys with an order in flight
         self.pending = {}          # window key -> $ of an order in flight (counted in the open-risk limit)
@@ -1123,9 +1127,9 @@ class LockBot:
                     diff = abs(float(v) / K - 1) * 1e4
                     self.j.log("strike_check", key=key, ours=K, published=float(v), diff_bp=round(diff, 4))
                     if diff > self.cfg.lock.strike_tol_bp:
-                        self.strikes[key] = None          # unknown strike: never trade this window
-                        self.strike_bad.add(key)          # (without this strike() recomputed K from the same prints and traded it anyway;
-                                                          # the check never fired on 5m / 15m, Gamma has no priceToBeat before the end)
+                        self.strikes[key] = None          # unknown strike ...
+                        if self.cfg.lock.strike_block:    # ... and strike() must not recompute it: never trade this window (paper hourly unit)
+                            self.strike_bad.add(key)      # without the flag strike() recomputes K from the same prints and the window is traded
                         self.j.log("strike_mismatch", key=key, diff_bp=round(diff, 4))
             await asyncio.sleep(10)
 
