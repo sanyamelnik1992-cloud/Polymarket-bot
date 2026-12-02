@@ -903,6 +903,14 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   Ступени +$13.93 / 108 of 111) held up live. Proposal: frozen rule + >= 300 windows (>= 100 entries) at t >= 2.5 after the freeze, a "honest paper"
   (latency tails, delayed fill accounting, fills only through our price, live fill ratio) also positive, a first live stage that is a MEASUREMENT
   (minimum size, a loss budget fixed in advance, live >= 60 % of paper per share after 40 windows or stop), size only after >= 100 live entries.
+  **Owner 2 Dec 19:00: "Мейкера на живые деньги не запускай и завтра тоже"**: do NOT start or propose /restart for `pmbot-maker-live` on 2-3 Dec.
+  Report 105 section 10: paper makers 12:30-19:00 UTC v2 +$28.88 / v2f +$23.09 / v5 +$33.63 / v6 +$40.43 (+6..+7 c a share, v6 drawdown -$14.50; v2f - v2
+  on 39 common windows +$0.62, t 0.11) while the maker field earned -1.1..+1.7 c in those hours (paper too kind, see report 106). FOUND: the live maker
+  process stayed alive after its day stop (the 12:28 deploy restarted it while it was stopping: killed_day = today, `can_enter` says "killed", `_stop` is
+  not set) and would have un-killed itself at 00:00 UTC. PREPARED in the branch (live code, main only on the owner's word): `LockBot.killed_for_good()` +
+  a stop at the start of `run()` for any bot with `resume_next_day = false` started on the day of its kill (journal `kill_restart`); until it is in
+  main the owner stops the unit by hand (/off pmbot-maker-live) or by RETIRED + STOP_LIVE in `deploy/install_units.sh`. Rule for deploys: an update restarts
+  every ACTIVE unit, also one that is stopping after a day stop - check the live units' state before a push.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

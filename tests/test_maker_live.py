@@ -388,6 +388,13 @@ class FakeBroker:
         self.calls.append(("cancel", tuple(oids)))
         return {o for o in oids if o in self.late}
 
+    async def start(self):
+        self.started = getattr(self, "started", 0) + 1
+        return True
+
+    async def stop(self):
+        self.stopped = getattr(self, "stopped", 0) + 1
+
     async def quiesce(self, why="stop"):
         self.quiesced += 1
         return 0
@@ -533,6 +540,28 @@ def test_no_hold_when_the_cancel_itself_counted_the_fill_or_in_paper(tmp_path):
     bot2.mm_bids[(w2.key, "U")]["price"] = 0.30
     run(bot2.decide_once(now2 + 200))
     assert not j2.of("mm_late_hold") and not bot2._late
+
+
+def test_a_live_bot_started_on_the_day_of_its_day_stop_stops_instead_of_idling(tmp_path):
+    """reports/105 section 10: on 2 Dec 12:30 an update restarted the live maker while it was stopping after its day stop; the new process
+    idled alive with killed_day = today and would have quoted again at 00:00 UTC. Started on that day it must stop at once."""
+    bot, j, br, w, now = live_bot(tmp_path)
+    assert not bot.cfg.risk.resume_next_day and not bot.killed_for_good()
+    bot.risk["killed_day"], bot.risk["kill_reason"] = bot.today(), "daily loss limit 20.0 reached"
+    assert bot.killed_for_good()
+    run(bot.run())                                                       # returns at once: no feeds, no loops, nothing placed
+    assert br.started == 1 and br.stopped == 1 and not [c for c in br.calls if c[0] == "place"]
+    rec = j.of("kill_restart")[0]
+    assert rec["reason"] == "daily loss limit 20.0 reached" and not bot.mm_bids
+
+
+def test_the_restart_stop_applies_only_to_the_day_of_the_kill_and_to_stops_that_do_not_lift(tmp_path):
+    bot, j, br, w, now = live_bot(tmp_path)
+    bot.risk["killed_day"], bot.risk["kill_reason"] = "2026-12-01", "daily loss limit 20.0 reached"
+    assert not bot.killed_for_good()                                     # the owner starts it on another day: it runs
+    bot.risk["killed_day"] = bot.today()
+    bot.cfg.risk.resume_next_day = True                                  # a paper bot: its stop lifts at 00:00 UTC by itself
+    assert not bot.killed_for_good()
 
 
 def test_a_failed_cancel_keeps_the_bid_and_tries_again(tmp_path):

@@ -884,6 +884,13 @@ class LockBot:
             return False, "killed"
         return True, ""
 
+    def killed_for_good(self):
+        """True for a bot whose day stop does not lift by itself (risk.resume_next_day = false: every live unit) when it is STARTED again on the
+        UTC day of that stop. reports/105 section 10: on 2 Dec 12:30 an update restarted the live maker while it was stopping after its -$20
+        day stop; the new process loaded killed_day = today, idled alive and would have quoted again at 00:00 UTC (killed_day != today), against
+        the owner's order not to run it. Such a start stops instead; a human starts the unit on another day (/restart)."""
+        return self.risk.get("killed_day") == self.today() and not self.cfg.risk.resume_next_day
+
     def _kill(self, reason):
         if self.risk.get("killed_day") == self.today():
             return
@@ -1654,6 +1661,12 @@ class LockBot:
     async def run(self):
         await self.broker.start()
         self.j.log("start", mode=self.broker.mode, config=asdict(self.cfg))
+        if self.killed_for_good():
+            self.j.log("kill_restart", reason=self.risk.get("kill_reason"), pnl_day=round(self.day_pnl(), 4))
+            log.error("started on the day of its day stop (%s): stopping, a human starts it on another day", self.risk.get("kill_reason"))
+            self._save_state()
+            await self.broker.stop()
+            return
         self.j.log("gc_freeze", frozen=freeze_gc())       # the SDK and modules are loaded: no more full-GC pauses on them
         self._bg.add(asyncio.get_running_loop().create_task(self._refreeze()))
         feed = self.cfg.execution.cl_feed
