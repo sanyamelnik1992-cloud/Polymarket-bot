@@ -872,7 +872,19 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   `pmbot-maker-v4` PAUSED (failed its gate: -$12.59 vs v2 -$8.59, no better drawdown). Sim 11 days: v6 +5.0 c a share, $1 515 / $1 204 vs v5
   +3.5 c, $1 304 / $974, worst day drawdown -$64 / -$75 vs -$26 / -$38 (the sim runs 4-5x above paper). Not built: a pair lock on the held
   favourite. Gate for money on v6 (owner's word only): >= 150 windows over >= 2 UTC days, >= +1.5 c a share by outcome, more money than v2
-  and v5 on the same hours, no paper day stop. Tools: `reports/105_tools` (`band_days.py`, `makers_vs_us.py`), `103_tools/makers_ranked.py`.
+  and v5 on the same hours, no paper day stop. Tools: `reports/105_tools` (`band_days.py`, `makers_vs_us.py`, `ab_speed.py`), `103_tools/makers_ranked.py`.
+  Section 8 (owner: "а мы можем просто повторить рабочую стратегию конкурентов и запариться с сервером что бы уменьшить время по максимуму, разве это
+  не сработает?" - "Давай"): the clearest measured gap to the big makers is toxicity, not price alone: fills right after a Binance move against
+  the side 35 % of ours (1.46 x the market's 23.8 %) vs 20 % for the 10 biggest (0.85); 30 s markout -1.91 c vs -0.16 c; live 43 of 67 fills came
+  while a cancel was in flight (30 s markout -3.95 c vs +0.42 c for the rest). Speed budget (distance estimates, not measured): order ~175 ms of
+  which ~145 ms is the exchange, same for everyone; a London server would win ~35 ms, AWS Ireland ~10 ms; London needs the exchange's written
+  word. PAPER `pmbot-maker-v2f` = `config/maker_v2f.toml` = v2 to the last number with `paper_place_ms` 40 / `paper_cancel_ms` 40 (v2 and live
+  150 / 190): the CEILING of what the order path's speed is worth for the live rule; it does not change the Binance feed delay, and the paper
+  broker re-bids after the cancel is confirmed (340 ms vs 80 ms), so it also sits in the book longer: read it in c a share, markout 30 s and
+  paired by window (`105_tools/ab_speed.py SETTLES.csv pmbot-maker-v2f pmbot-maker-v2`). tests/test_maker_v2f.py keeps everything else equal to
+  v2; START_ONCE; not in `notify.TWINS` (the live twin stays v2). Verdict after ~3 days / >= 150 windows: >= +1 c a share and t >= 2 and a 30 s
+  markout >= 1 c better = speed pays (AWS eu-west-1 dedicated cores measured with curl, NEX sandbox form, London only on the exchange's written
+  word, all on the owner's word); < 0.5 c or t < 1 = the rule is the problem, no server spending.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
