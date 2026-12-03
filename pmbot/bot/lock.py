@@ -41,8 +41,11 @@ log = logging.getLogger("pmbot.lock")
 
 
 # ------------------------------------------------------------------------------------------------ config
-DURATIONS = {300: "5m", 900: "15m", 3600: "1h"}     # window length -> slug tag (btc-updown-15m-<start>); 1h = paper only (reports/108)
+DURATIONS = {300: "5m", 900: "15m", 3600: "1h",     # window length -> slug tag (btc-updown-15m-<start>); 1h = paper only (reports/108)
+             86400: "1d"}                           # 1d: ONLY the daily "<coin> above K" markets of AboveBot (zone "above", reports/109);
+                                                    # their slugs are "bitcoin-above-on-december-3-2026", not <coin>-updown-1d-...
 LIVE_DURATIONS = (300, 900)             # the window lengths real money may trade: the hourly markets are a paper test (reports/107-108)
+ABOVE_ASSETS = ("btc", "eth", "sol", "xrp")   # coins with daily "above K" events (pmbot/bot/above.py; SOL / XRP trade little)
 PAPER_ASSETS = ("doge", "bnb", "hype")  # 15m / 5m Up/Down markets exist for them too; no model tables of their own yet
                                         # (Tables.surv falls back to the first asset's tails): paper until measured (reports/73)
 PROV_MIN_BP = 0.5        # provisional result with forward-filled prints: |TWAP / strike - 1| must be at least this (bp)
@@ -155,7 +158,10 @@ class LockCfg:
                                          # paper at the live delay 22 Nov: decided < 0.1 s after the tick +$23 on 58, older -$9 on 41)
     fair_gap_s: float = 0.0              # seconds after a fill before the next entry of the same window (max_entries_per_window > 1):
                                          # a new lag, not the rest of the same stale ask (reports/83 section 12: on 18-21 Nov the 2nd and
-                                         # 3rd entries 15 s apart earned like the first, +34 % / +43 % of the money)
+                                         # 3rd entries 15 s apart earned like the first, +34 % / +43 % of the money). Zone "above": the
+                                         # seconds between the entries of one strike (60 in the replay of reports/109)
+    slow_sigma_h: float = 6.0            # zone "above" (reports/109): sigma = max(the 60 s Binance returns of the last slow_sigma_h hours,
+                                         # the 1 s ones of sigma_window_s); the daily markets look up to 2 h ahead, 1 s returns understate that
 
 
 @dataclass
@@ -224,8 +230,29 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("lock: 0.5 < agree <= theta < 1")
     if not 0 < c.a_min < c.a_max < 1:
         raise ValueError("lock: 0 < a_min < a_max < 1")
-    if c.zone not in ("close", "early", "fair"):
-        raise ValueError("lock.zone must be 'close', 'early' or 'fair'")
+    if c.zone not in ("close", "early", "fair", "above"):
+        raise ValueError("lock.zone must be 'close', 'early', 'fair' or 'above'")
+    if c.zone == "above":
+        # reports/109: the daily "<coin> above K on <date>" markets (pmbot/bot/above.py AboveBot, scripts/run_lock.py), PAPER only
+        if e.mode != "paper":
+            raise ValueError("lock.zone = 'above' is paper only (reports/109)")
+        if c.duration != 86400:
+            raise ValueError("lock.zone = 'above': lock.duration must be 86400 (one window per strike and day)")
+        if not -21300 <= c.rel_lo < c.rel_hi <= 295:
+            raise ValueError("lock.zone = 'above': -21300 <= rel_lo < rel_hi <= 295 (seconds after end - 300: at most 6 h before the end)")
+        if not (2 <= c.z_min <= 10 and c.a_min <= c.ask_lo <= c.a_max):
+            raise ValueError("lock.zone = 'above': 2 <= z_min <= 10 and a_min <= ask_lo <= a_max")
+        if not (600 <= c.sigma_window_s <= 7200 and 60 <= c.min_sigma_s <= c.sigma_window_s and 1 <= c.slow_sigma_h <= 24):
+            raise ValueError("lock.zone = 'above': 600 <= sigma_window_s <= 7200, 60 <= min_sigma_s <= sigma_window_s, "
+                             "1 <= slow_sigma_h <= 24")
+        if c.tiers or c.hedge_p or c.big_shares or c.entry != "taker" or not 1 <= c.max_entries_per_window <= 10:
+            raise ValueError("lock.zone = 'above': taker entries (1-10 per strike and day), no tiers / insurance / big_shares")
+        if not 0 <= c.fair_gap_s <= 3600 or (c.max_entries_per_window > 1 and c.fair_gap_s < 5):
+            raise ValueError("lock.zone = 'above': 0 <= fair_gap_s <= 3600, and >= 5 when max_entries_per_window > 1")
+        if any(a not in ABOVE_ASSETS for a in c.assets):
+            raise ValueError(f"lock.zone = 'above': assets must be in {list(ABOVE_ASSETS)}")
+    elif c.duration == 86400:
+        raise ValueError("lock.duration = 86400 is for the daily 'above' markets only (lock.zone = 'above')")
     if c.zone == "fair":
         if not -600 <= c.rel_lo < c.rel_hi <= 238:
             raise ValueError("lock.zone = 'fair': -600 <= rel_lo < rel_hi <= 238 (decisions end when the closing TWAP starts)")

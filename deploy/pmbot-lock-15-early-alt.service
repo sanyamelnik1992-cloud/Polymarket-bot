@@ -1,0 +1,24 @@
+[Unit]
+Description=pmbot TWAP-lock early sniper on the 15m markets of BNB / DOGE / HYPE (config/lock15_early_alt.toml: the live early rule on three more coins; paper)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# PAPER ONLY (the config loader refuses doge / bnb / hype in a live config). reports/109: the rule of the live 15m early sniper on three
+# more coins, measured on paper before any real money.
+ExecStart=__REPO__/.venv/bin/python scripts/run_lock.py --config config/lock15_early_alt.toml
+# CPU priority: paper bots yield to the live bots when the 2 vCPU are busy
+Nice=10
+CPUWeight=20
+Restart=on-failure
+RestartSec=30
+KillSignal=SIGINT
+TimeoutStopSec=960
+
+[Install]
+WantedBy=multi-user.target

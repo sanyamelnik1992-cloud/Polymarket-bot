@@ -461,3 +461,27 @@ def test_strike_block_is_on_only_in_the_hourly_unit_config():
         if (d.get("lock") or {}).get("strike_block"):
             on.append(os.path.basename(path))
     assert on == ["lock_1h_early.toml"]
+
+
+def test_15m_early_alt_is_the_live_rule_on_three_more_coins():
+    """reports/109 (owner 3 Dec: "увеличиваем количество входов и монет"): the live early 15m rule on BNB / DOGE / HYPE, paper; every
+    [lock] number equal to the paper twin of the live bot except the coins, so its paper result is the rule's result on new coins."""
+    import re
+    from dataclasses import replace
+    from pmbot import notify, ops
+    alt = load_lock_config(os.path.join(ROOT, "config", "lock15_early_alt.toml"))
+    twin = load_lock_config(EARLY15)
+    assert alt.execution.mode == "paper" and alt.lock.assets == ["bnb", "doge", "hype"]
+    assert alt.lock == replace(twin.lock, assets=["bnb", "doge", "hype"])
+    assert alt.journal_dir not in (twin.journal_dir, load_lock_config(EARLY15_LIVE).journal_dir)
+    assert alt.risk.state_file not in ("", twin.risk.state_file)
+    with pytest.raises(ValueError):                                   # live needs the owner's word and a loader change
+        load_lock_config(os.path.join(ROOT, "config", "lock15_early_alt.toml"),
+                         overrides={"execution": {"mode": "live"}, "risk": {"resume_next_day": False}})
+    text = open(os.path.join(ROOT, "deploy", "pmbot-lock-15-early-alt.service")).read()
+    assert "--config config/lock15_early_alt.toml" in text and "--live" not in text and "CPUWeight=20" in text
+    assert "pmbot-lock-15-early-alt" in ops.BOT_UNITS and "pmbot-lock-15-early-alt" in notify.BOTS
+    for f in ("autoupdate.sh", "install_units.sh"):
+        assert " pmbot-lock-15-early-alt " in open(os.path.join(ROOT, "deploy", f)).read() + " ", f
+    inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
+    assert "pmbot-lock-15-early-alt" in re.search(r'(?m)^START_ONCE="([^"]*)"', inst).group(1).split()

@@ -1,0 +1,25 @@
+[Unit]
+Description=pmbot daily "above K" markets, BTC + ETH (config/above.toml: the decided side in the last 2 h at 0.95-0.99, z >= 3; paper)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# PAPER ONLY (the config loader refuses live mode for lock.zone = "above"). reports/109: the "decided outcome" rule on the daily
+# "<coin> above K on <date>" markets, measured on paper before any real money.
+ExecStart=__REPO__/.venv/bin/python scripts/run_lock.py --config config/above.toml
+# CPU priority: paper bots yield to the live bots when the 2 vCPU are busy
+Nice=10
+CPUWeight=20
+Restart=on-failure
+RestartSec=30
+KillSignal=SIGINT
+# open entries stay in the state file and are settled after the next start (a daily market resolves hours later)
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

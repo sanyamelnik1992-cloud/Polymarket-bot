@@ -35,7 +35,11 @@ def main():
                         handlers=[logging.StreamHandler(), logging.FileHandler(os.path.join(run_dir, "bot.log"))])
     logging.getLogger("websockets").setLevel(logging.WARNING)
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    bot = LockBot(cfg, journal)
+    if cfg.lock.zone == "above":                 # the daily "<coin> above K" markets (reports/109, paper only)
+        from pmbot.bot.above import AboveBot
+        bot = AboveBot(cfg, journal)
+    else:
+        bot = LockBot(cfg, journal)
 
     async def runner():
         loop = asyncio.get_running_loop()

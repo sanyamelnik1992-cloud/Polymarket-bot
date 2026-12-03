@@ -1,0 +1,46 @@
+# "Дневной порог" — the daily "<coin> above K on <date>" markets, BTC + ETH — PAPER (reports/109, owner 3 Dec: "по возможности тестируем и
+# добавляем новые модели заработка"). pmbot/bot/above.py: every day ~11 strikes per coin resolve by the close of the Binance 1-minute candle
+# that closes at 12:00 ET (endDate 17:00 UTC in winter): Yes iff close > K (616 of 616 resolved markets of 5 Nov - 2 Dec matched). In the last
+# 2 hours buy the leading side when z = ln(S / K) / (sigma * sqrt(tau)) >= 3 at an ask of 0.95-0.99 (FAK capped at 0.99), up to 5 entries per
+# strike 60 s apart, held to resolution. Fee: rate 0.01 (not the 0.07 of the 5m / 15m markets).
+# Evidence (reports/109, all public taker buys of 28 days, the first ones that met the rule = we would have to be first): 161 entries on
+# 77 strike-days, 0 lost, +1.49 c a share after fees (asks 0.95-0.989 only: 128 / 60 / 0 lost / +1.58 c); earlier than 2 h before the end
+# the same z lost money on crash days. 0 of 77 strike-days cannot tell 0 % from ~4 % lost (break-even at 0.97 ~3 %, at 0.99 ~1 %).
+# What the paper answers: entries a day, the share of the 100 shares the book really gives at <= 0.99 (paper takes its own earlier fills
+# out of an unchanged ask level), the loss rate. Real money only on the owner's word after the reports/106 gates (the loader refuses live).
+journal_dir = "data/journal-above"
+
+[lock]
+duration = 86400
+zone = "above"
+assets = ["btc", "eth"]
+rel_lo = -6900.0             # 2 h before the end (rel is measured from end - 300)
+rel_hi = 290.0               # 10 s before the end
+z_min = 3.0
+sigma_window_s = 3600.0      # the 1 s Binance sigma of the last hour (the bot's own feed) ...
+min_sigma_s = 1800.0
+slow_sigma_h = 6.0           # ... or the 60 s one of the last 6 h (Binance 1m klines), whichever is larger
+adv1_bp = 5.0                # guards against a Binance move against the side right now: a lead of 3 sigma over 2 h is ~250 bp,
+adv3_bp = 10.0               # but in the last minutes it is a few bp
+jump_bp = 15.0
+a_min = 0.95
+ask_lo = 0.95
+a_max = 0.99
+shares = 100                 # paper: how much the book gives (the live size would follow the 5 % rule of the wallet)
+max_entries_per_window = 5   # one window = one strike of one day
+fair_gap_s = 60.0            # seconds between the entries of one strike
+tick_ms = 200
+bn_max_age_ms = 3000
+book_max_age_ms = 6000
+
+[risk]
+max_usd_per_entry = 100.0
+max_open_usd = 3000.0        # paper: see every signal of the day (a loss of one strike with 5 entries is ~-$490)
+max_open_entries = 0
+daily_loss_limit = 5000.0
+state_file = "data/state/above_paper.json"
+resume_next_day = true
+
+[execution]
+mode = "paper"
+paper_exec_ms = 300

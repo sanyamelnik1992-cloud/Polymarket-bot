@@ -1,0 +1,40 @@
+# Early sniper 15 min on the ALT coins BNB / DOGE / HYPE — PAPER (reports/109, owner 3 Dec: "увеличиваем количество входов и монет на
+# которых мы работаем"). Exactly the [lock] rule of the live early sniper (config/lock15_early_live.toml and its paper twin
+# config/lock15_early.toml; a test keeps every number equal except the coins) on the 15m Up/Down markets of the three coins Polymarket
+# lists besides BTC / ETH / SOL / XRP. Replay on public trades 17 Nov - 1 Dec (reports/107, Chainlink z 4): 71 entries (4.7 a day), 0 lost.
+# Paper first: their Binance ticks are coarser (DOGE / HYPE 1.5-1.7 bp, reports/73), the books thinner. This zone does not read the lock
+# tables, so no tails of their own are needed. To money only after >= 100 paper entries with <= 1 lost, on the owner's word (the loader
+# refuses doge / bnb / hype in a live config: lock.PAPER_ASSETS).
+journal_dir = "data/journal-lock-15-early-alt"
+
+[lock]
+duration = 900
+assets = ["bnb", "doge", "hype"]     # paper-only coins (lock.PAPER_ASSETS)
+zone = "early"
+rel_lo = 0.0          # 300 s before the end (rel is measured from the anchor end - 300)
+rel_hi = 180.0        # 120 s before the end
+z_min = 4.0           # Chainlink z, as the live early sniper
+z_agree = 3.5
+sigma_window_s = 3600.0
+min_sigma_s = 1800.0
+adv1_bp = 1.0
+adv3_bp = 2.0
+jump_bp = 5.0
+a_min = 0.95
+a_max = 0.99
+ask_lo = 0.985
+shares = 10           # = the live early sniper (a test keeps it equal)
+max_entries_per_window = 1
+
+[risk]
+max_usd_per_entry = 10.0
+max_open_usd = 30.0          # paper: one window of each of the three coins
+max_open_entries = 3
+daily_loss_limit = 50.0      # paper: see the whole day
+state_file = "data/state/lock15_early_alt_paper.json"
+resume_next_day = true
+
+[execution]
+mode = "paper"
+paper_exec_ms = 300
+cl_feed = "both"
