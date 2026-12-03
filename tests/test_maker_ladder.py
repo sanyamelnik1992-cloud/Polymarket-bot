@@ -26,11 +26,13 @@ def run(coro):
     return asyncio.run(coro)
 
 
-def ladder_bot(tmp_path, lead_bp=10.0, rel=120):
+def ladder_bot(tmp_path, lead_bp=10.0, rel=120, maker=None):
     """A window 120 s old, the perpetual 10 bp over its strike (Up ~0.79 by the model), the Up book's mid 0.725 and the Down book's
     0.17 (both under the model: the reference of each side is its book mid). The fair value's one-second move is ~2.3 c, so the
     rungs rest at their minimum depths 3 / 5 / 7 c: Up 0.69 / 0.67 / 0.65, Down 0.14 / 0.12 / 0.10."""
     over = {"risk": {"state_file": str(tmp_path / "s.json"), "kill_file": str(tmp_path / "STOP")}, "journal_dir": str(tmp_path / "j")}
+    if maker:
+        over["maker"] = maker
     cfg, mm = load_maker_config(V7, overrides=over)
     j = J()
     bot = LadderMaker(cfg, mm, j)
@@ -73,7 +75,7 @@ def test_v7_is_a_paper_ladder_on_the_honest_broker_with_the_futures_signal(tmp_p
     cfg, mm = load_maker_config(V7)
     assert cfg.execution.mode == "paper" and cfg.execution.paper_honest and cfg.lock.fair_feed == "futures" and cfg.lock.assets == ["btc"]
     assert mm.ladder_k == [1.0, 1.75, 2.5] and mm.ladder_min == [0.03, 0.05, 0.07] and cfg.lock.rel_lo == 20.0
-    assert (mm.gate_bp, mm.gate_s, mm.max_side_shares, mm.max_unpaired, mm.shares) == (0.3, 1.0, 20, 15, 5)
+    assert (mm.gate_bp, mm.ladder_look_s, mm.max_side_shares, mm.max_unpaired, mm.shares) == (0.0, 1.0, 20, 15, 5)
     bot, j, w, now, calls = ladder_bot(tmp_path)
     assert isinstance(bot.broker, HonestPaperBroker) and bot.timed and not bot.live and bot.fut
     # the ladder needs the honest broker, cannot be live, and the old makers are not ladders
@@ -97,14 +99,14 @@ def test_three_rungs_a_side_are_placed_once_at_their_depths(tmp_path):
     assert [round(x, 4) for x in bot.depths(0.05)] == [0.05, 0.0875, 0.125]   # a fast market: 1.0 / 1.75 / 2.5 one-second moves
     run(bot.decide_once(now))
     assert prices(bot, w, "U") == [0.69, 0.67, 0.65] and prices(bot, w, "D") == [0.14, 0.12, 0.10]
-    assert len(calls["sleep"]) == 6 and not calls["cancel"]              # six orders, each waited for the exchange's answer
+    assert len(calls["sleep"]) == 2 and not calls["cancel"]              # six bids in two requests: one a side
     q = j.of("mm_quote")
     assert [(r["side"], r["rung"], r["depth"]) for r in q] == [("U", 0, 0.03), ("U", 1, 0.05), ("U", 2, 0.07),
                                                               ("D", 0, 0.03), ("D", 1, 0.05), ("D", 2, 0.07)]
     assert all(bot.broker.is_resting(b["oid"]) for b in bot.mm_bids.values()) and bot.stats["rungs"] == 6
     oids = {k: b["oid"] for k, b in bot.mm_bids.items()}
     run(bot.decide_once(now + 200))                                      # nothing changed: nothing is sent
-    assert {k: b["oid"] for k, b in bot.mm_bids.items()} == oids and len(calls["sleep"]) == 6
+    assert {k: b["oid"] for k, b in bot.mm_bids.items()} == oids and len(calls["sleep"]) == 2
 
 
 def test_the_rungs_rest_while_the_price_wiggles_inside_their_band(tmp_path):
@@ -150,8 +152,32 @@ def test_a_rung_left_behind_follows_only_after_the_wait(tmp_path):
     assert len(prices(bot, w, "U")) == 3 and 0.75 <= prices(bot, w, "U")[0] <= 0.78 and prices(bot, w, "D") == [0.14, 0.12, 0.10]
 
 
-def test_the_gate_pulls_the_whole_side_with_one_call_and_the_other_side_rests(tmp_path):
+def test_a_fast_move_against_a_side_pulls_its_rungs_before_the_price_is_there(tmp_path):
+    """The perpetual fell 2 bp within the last second: ~4.7 c of Up's fair value at this moment of the window. The book has not moved
+    yet, but the move is taken as still coming: Up's rungs (3 / 5 / 7 c under the book) go in ONE call; Down, which the move favours,
+    rests. A slow drift of the same size would not touch them (test_the_rungs_rest_while_the_price_wiggles...)."""
     bot, j, w, now, calls = ladder_bot(tmp_path)
+    run(bot.decide_once(now))
+    up = [bot.mm_bids[(w.key, "U", i)]["oid"] for i in range(3)]
+    px = bot.sig_px("btc")
+    t = int(time.time() * 1000)
+    px.bn_hist.append((t - 50, px.bn_hist[-1][1] * math.exp(-2e-4)))
+    assert not bot.gate_blocks("btc", "U") and bot.jump_bp("btc", t) < bot.pull_limit_bp("btc")     # no fixed gate, not a jump
+    run(bot.decide_once(t))
+    assert calls["cancel"] == [up] and not prices(bot, w, "U") and prices(bot, w, "D") == [0.14, 0.12, 0.10]
+    assert {(r["side"], r["why"]) for r in j.of("mm_cancel")} == {("U", "near")}
+    # a 0.3 bp tick (0.7 c) does nothing: the first smoke run's fixed gate pulled resting rungs on every such tick
+    bot2, j2, w2, now2, calls2 = ladder_bot(tmp_path / "b")
+    run(bot2.decide_once(now2))
+    px2 = bot2.sig_px("btc")
+    t2 = int(time.time() * 1000)
+    px2.bn_hist.append((t2 - 50, px2.bn_hist[-1][1] * math.exp(-0.3e-4)))
+    run(bot2.decide_once(t2))
+    assert not calls2["cancel"] and prices(bot2, w2, "U") == [0.69, 0.67, 0.65]
+
+
+def test_a_configured_gate_still_pulls_the_whole_side_with_one_call(tmp_path):
+    bot, j, w, now, calls = ladder_bot(tmp_path, maker={"gate_bp": 0.3, "gate_s": 1.0, "gate_hold_s": 2.0})
     run(bot.decide_once(now))
     up = [bot.mm_bids[(w.key, "U", i)]["oid"] for i in range(3)]
     px = bot.sig_px("btc")
@@ -161,6 +187,23 @@ def test_the_gate_pulls_the_whole_side_with_one_call_and_the_other_side_rests(tm
     run(bot.decide_once(t))
     assert calls["cancel"] == [up] and not prices(bot, w, "U") and prices(bot, w, "D") == [0.14, 0.12, 0.10]
     assert {(r["side"], r["why"]) for r in j.of("mm_cancel")} == {("U", "gate")}
+
+
+def test_the_honest_broker_takes_several_bids_in_one_request():
+    slept = []
+    now = [1_000_000]
+
+    async def sleep(s):
+        slept.append(s)
+        now[0] += int(round(s * 1000))
+    asks = {"UP": 0.60}
+    br = HonestPaperBroker(seed=4, sleep=sleep, clock=lambda: now[0], ask=lambda tok: asks.get(tok))
+    oids = run(br.place_many([("UP", "btc-1", "U", 0.50, 5, 100.0), ("UP", "btc-1", "U", 0.48, 5, 0.0), ("UP", "btc-1", "U", 0.60, 5, 0.0)], now[0]))
+    assert len(slept) == 1 and oids[0] and oids[1] and oids[2] is None    # one answer time; the bid at the ask was refused
+    assert br.orders[oids[0]].live_from == br.orders[oids[1]].live_from and br.is_resting(oids[0]) and br.stats["crossed"] == 1
+    assert run(br.place_many([("UP", "btc-1", "U", 0.47, 5, 0.0)], now[0])) == [None]      # the token pauses 300 ms after a refusal
+    with pytest.raises(ValueError):
+        run(br.place_many([], now[0]))
 
 
 def test_a_fill_is_booked_to_its_rung_which_then_cools(tmp_path):

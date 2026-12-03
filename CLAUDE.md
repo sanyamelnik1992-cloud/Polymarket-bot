@@ -1029,7 +1029,9 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   `maker.ladder_k` / `ladder_min` (3 rungs a side, depth = max(ladder_min[i], ladder_k[i] x the fair value's one-second move) under
   min(fair, book mid)), placed once from second 20 and RESTING (pulled when the reference came within `ladder_in` x depth, brought nearer only
   after `ladder_up_s` beyond (1 + `ladder_out`) x depth, `ladder_refill_s` after a fill or a near pull), ONE cancel call per pull,
-  `lock.fair_feed = "futures"` (Binance perpetuals reach the server: 117 ms, like spot), gate 0.3 bp / 1 s. `mm_bids` is keyed (key, side, rung)
+  `lock.fair_feed = "futures"` (Binance perpetuals reach the server: 117 ms, like spot); no fixed gate (0.3 bp / 1 s pulled resting rungs every few
+  seconds in the smoke run): the side's reference is lowered by the signal's move against it over `ladder_look_s` (in fair-value terms), so a fast move
+  pulls early and a drift does not; a side's missing rungs go out in one `HonestPaperBroker.place_many` call. `mm_bids` is keyed (key, side, rung)
   there; the loader allows the ladder only with `execution.paper_honest` (so never live: the live broker holds one order a token);
   `scripts/run_maker.py` picks the class; `tests/test_maker_ladder.py`. The honest broker draws answer times from the live tables whatever the
   signal, so it cannot show whether an earlier pull is answered faster: v7's paper result is the cautious estimate; the zero-risk latency probe
@@ -1038,6 +1040,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   given to the owner: buy capacity, not speed: the same hoster in Dublin (is*hosting), plan Elite 6 vCPU / 16 GB (or Premium 4 / 8), as an
   UPGRADE of the present VPS that keeps the IP; **after the reboot no bot starts by itself** (only pmbot-tg and the timers are enabled): start each
   with /restart, the live ones only on the owner's word.
+  **State 3 Dec 15:00 UTC: v7 is NOT started and `pmbot-maker-v2h` / `pmbot-maker-v3h` were STOPPED at 14:39 UTC** (systemctl stop, by the author of report 110): with 12 bot
+  processes on 2 shared vCPU the load was 6, steal 19-28 %, the LIVE bots' loop lag rose from ~25 to ~70 ms (median of the 30 s maxima) and the paper bots' to 0.2-0.7 s.
+  All three honest units start together after the server upgrade (`systemctl start`, they are in START_ONCE but their markers exist or the unit is new); the 300-window
+  count starts then. Do not start them on the 2-vCPU box next to the whole fleet.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

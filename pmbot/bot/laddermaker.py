@@ -14,11 +14,15 @@ so the ladder is wide where and when the price moves fast (the centre of the boo
 where it is slow. A resting rung is NOT moved while the reference stays inside its band:
     pulled at once   when the reference came closer than ladder_in x depth_i (the price came to us: that fill is the toxic one);
     re-placed nearer only after the reference stayed farther than (1 + ladder_out) x depth_i for ladder_up_s seconds (no chasing).
-A rung that was filled or pulled as too close is not placed again for ladder_refill_s seconds. A side is pulled whole (one call)
-by the gate (the signal moved against it by more than gate_bp over gate_s; silent gate_hold_s more), by a jump (both sides, pause_s),
-at its inventory limits (max_side_shares counts the resting rungs too, max_unpaired) and outside [p_lo, p_hi] / [rel_lo, rel_hi].
-Bids are `shares` each, post-only, never above the best ask - 1 c, never two at one price. Fills, markouts, settlement, risk and the
-journal are FairMaker's; `mm_quote` carries `rung` and `depth`, `mm_cancel` carries `rung` and `why` ("near" / "far" are requotes).
+"The reference" in both rules is lowered first by what the signal moved AGAINST the side over the last ladder_look_s seconds, in
+fair-value terms (a move that is still coming: our pull needs up to a second): a fast move pulls the rungs before the price is there,
+a slow drift does not touch them, and the measure scales with the market by itself. A fixed gate (maker.gate_bp, off in v7) pulled
+resting rungs every few seconds in the first smoke run. A rung that was filled or pulled as too close is not placed again for
+ladder_refill_s seconds. A side is pulled whole (one call) by a jump (both sides, pause_s), by the gate when gate_bp > 0, at its
+inventory limits (max_side_shares counts the resting rungs too, max_unpaired) and outside [p_lo, p_hi] / [rel_lo, rel_hi].
+Bids are `shares` each, post-only, never above the best ask - 1 c, never two at one price; the missing rungs of a side go out in ONE
+request (broker.place_many). Fills, markouts, settlement, risk and the journal are FairMaker's; `mm_quote` carries `rung` and `depth`,
+`mm_cancel` carries `rung` and `why` ("near" / "far" are requotes).
 """
 import math
 
@@ -158,10 +162,13 @@ class LadderMaker(FairMaker):
                 await self._mm_pull(key, now, "pause")
                 continue
             depths = self.depths(self.one_sec_move(w.asset, z, tau0))
+            sg = self.bsig[w.asset].sigma(c.fair_min_sigma_s)
+            # fair value per bp of the signal: phi(z) / (sigma_bp x sqrt(tau0 + 19.5))
+            dp_bp = (math.exp(-0.5 * z * z) / math.sqrt(2 * math.pi) / math.sqrt(max(tau0, 0.0) + EARLY_AVG_VAR) / (sg * 1e4)) if sg else 0.0
             up, dn = self.held(key)
             for side, p, token, other, have, long_by in (("U", pu, w.token_up, w.token_down, up, up - dn),
                                                          ("D", 1.0 - pu, w.token_down, w.token_up, dn, dn - up)):
-                await self._side(key, w, side, p, token, other, have, long_by, depths, rel, now)
+                await self._side(key, w, side, p, token, other, have, long_by, depths, dp_bp, rel, now)
         for key in sorted({k[0] for k in self.mm_bids if k[0] not in self.st.windows}):
             await self._mm_pull(key, now, "window_gone")
         for store in (self._late, self._cool, self._far):
@@ -171,7 +178,7 @@ class LadderMaker(FairMaker):
         if gc_:
             gc_(now)
 
-    async def _side(self, key, w, side, p, token, other, have, long_by, depths, rel, now):
+    async def _side(self, key, w, side, p, token, other, have, long_by, depths, dp_bp, rel, now):
         m = self.mm
         ask = self._book_ask(token)
         ref = p
@@ -207,8 +214,10 @@ class LadderMaker(FairMaker):
                 await self._cancel_sides(key, (side,), now, block)
             return
         skew = m.skew_c * max(0.0, long_by) / m.shares         # the long side bids lower, like FairMaker.discount
-        # 1. the price came to a rung: pull it now, in one call with the others it came to
-        near = [i for i, b in mine.items() if ref - b["price"] < m.ladder_in * depths[i]]
+        mv = self.move_toward_bp(w.asset, side, int(m.ladder_look_s * 1000)) if m.ladder_look_s > 0 else None
+        eff = ref - dp_bp * max(0.0, -(mv or 0.0))             # the reference less the move against the side that is still coming
+        # 1. the price came to a rung (or is coming fast): pull it now, in one call with the others it came to
+        near = [i for i, b in mine.items() if eff - b["price"] < m.ladder_in * depths[i]]
         if near:
             self.stats["near"] += len(near)
             for i in near:
@@ -229,36 +238,42 @@ class LadderMaker(FairMaker):
             self.stats["far"] += len(far)
             await self._cancel_sides(key, (side,), now, "far", only=set(far))
             return
-        # 3. the missing rungs
+        # 3. the missing rungs, in one request
         room = m.max_side_shares - have - sum(b["size"] for b in mine.values())
         taken = {round(b["price"], 2) for b in mine.values()}
         book = self.st.books.get(token)
+        todo = []
         for i, depth in enumerate(depths):
             if i in mine or now < self._cool.get((key, side, i), 0):
                 continue
             if room < m.shares - 1e-9:
                 break
-            b = round(tick_floor(ref - depth - skew, 0.01), 2)
+            b = round(tick_floor(eff - depth - skew, 0.01), 2)
             if ask and b >= ask[0] - 1e-9:
                 b = round(tick_floor(ask[0] - 0.01, 0.01), 2)
-            if b < MIN_BID or b in taken or ref - b < m.ladder_in * depth:
+            if b < MIN_BID or b in taken or eff - b < m.ladder_in * depth:
                 continue
-            if self.exposure() + b * m.shares > self.cfg.risk.max_open_usd + 1e-9:
+            if self.exposure() + (len(todo) + 1) * b * m.shares > self.cfg.risk.max_open_usd + 1e-9:
                 self.stats["skipped_risk"] += 1
                 break
-            if self.gate_blocks(w.asset, side) or now_ms() < self.pause_until.get(w.asset, 0):
-                break                                          # the signal moved while the rungs before this one were being placed
-            q_ahead = book.bids.get(b, 0.0) if book else 0.0
-            oid = await self.broker.place(token, key, side, b, m.shares, now, queue_ahead=q_ahead, end_s=w.end)
+            todo.append((i, depth, b, book.bids.get(b, 0.0) if book else 0.0))
+            taken.add(b)
+            room -= m.shares
+        if not todo:
+            return
+        many = getattr(self.broker, "place_many", None)
+        if many:
+            oids = await many([(token, key, side, b, m.shares, q) for _, _, b, q in todo], now)
+        else:
+            oids = [await self.broker.place(token, key, side, b, m.shares, now, queue_ahead=q, end_s=w.end) for _, _, b, q in todo]
+        up, dn = self.held(key)
+        for (i, depth, b, q), oid in zip(todo, oids):
             if oid is None:
                 continue
             self.mm_bids[(key, side, i)] = {"oid": oid, "price": b, "size": m.shares, "token": token, "p": p, "t": now}
-            taken.add(b)
-            room -= m.shares
             self.stats["quotes"] += 1
             self.stats["rungs"] += 1
             self._note("quote", key)
             self.j.log("mm_quote", key=key, side=side, rung=i, depth=round(depth, 4), price=b, size=m.shares, p=round(p, 4),
-                       ref=round(ref, 4), q=round(q_ahead, 1), bb=book.best_bid() if book is not None else None,
-                       ba=ask[0] if ask else None, rel=round(rel, 1), up=self.held(key)[0], dn=self.held(key)[1], re=False,
-                       fav=bool(p >= m.fav_p), fl=0.0)
+                       ref=round(ref, 4), eff=round(eff, 4), q=round(q, 1), bb=book.best_bid() if book is not None else None,
+                       ba=ask[0] if ask else None, rel=round(rel, 1), up=up, dn=dn, re=False, fav=bool(p >= m.fav_p), fl=0.0)

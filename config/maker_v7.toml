@@ -2,10 +2,10 @@
 # успевать?" - "брат делай"). pmbot/bot/laddermaker.py. Three things the live maker lacked (reports/110):
 #   * the signal: Binance perpetuals instead of spot (they moved ~0.3 s earlier around our bad fills): fair_feed = "futures";
 #   * bids that REST: three rungs a side, placed once from window second 20, each at least ladder_k x the fair value's one-second move
-#     and at least ladder_min under min(fair value, book mid); a rung is pulled when the price came within half its depth and
-#     brought nearer only after the price stayed more than twice its depth away for 3 s (the live maker's bids rested 0.4 s and
-#     half of its shares were bought within a second of an order's answer);
-#   * one cancel call for everything a pull takes.
+#     and at least ladder_min under min(fair value, book mid); a rung is pulled when the price came within half its depth
+#     (counting the move of the last second as still coming) and brought nearer only after the price stayed more than twice its
+#     depth away for 3 s (the live maker's bids rested 0.4 s and half of its shares were bought within a second of an order's answer);
+#   * one cancel call for everything a pull takes, one request for all the rungs a side lays.
 # Verdict (reports/112): >= 300 windows with fills on the honest broker, the fair value 30 s after a fill minus the price paid
 # >= +1 c a share with t >= 2.5 and a plus by outcome -> a real-money probe ONLY on the owner's word; below zero = closed.
 journal_dir = "data/journal-maker-v7"
@@ -34,9 +34,9 @@ shares = 5
 max_side_shares = 20        # filled + resting on a side
 max_unpaired = 15           # one sweep can take all three rungs of a side
 skew_c = 0.01               # the long side bids 1 c deeper per 5 shares it is long
-gate_bp = 0.3               # no bid on a side while the perpetual moved against it by more than 0.3 bp over the last second
-gate_s = 1.0                # (that gate would have stopped 46 % of the live maker's instant fills, reports/110 section 4)
-gate_hold_s = 2.0
+ladder_look_s = 1.0         # what the perpetual moved against a side over the last second is taken as still coming: the side's
+                            # reference is lowered by it before a rung is judged or placed (a fast move pulls early, a drift does not)
+gate_bp = 0.0               # no fixed gate: 0.3 bp / 1 s pulled resting rungs every few seconds (first smoke run, reports/112)
 pull_bp = 1.5
 pull_sigmas = 2.5
 pull_s = 2.0

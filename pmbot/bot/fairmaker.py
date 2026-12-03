@@ -106,6 +106,9 @@ class MakerCfg:
     ladder_out: float = 1.0              # ... and re-placed nearer only once it is farther than (1 + ladder_out) x its depth
     ladder_up_s: float = 3.0             # for this many seconds (no chasing)
     ladder_refill_s: float = 10.0        # a rung that was filled or pulled as too close is not placed again this long
+    ladder_look_s: float = 1.0           # the signal's move AGAINST a side over this many seconds is taken as still coming: the side's
+                                         # reference is lowered by it (in fair-value terms) before the rules above (0 = off). It scales
+                                         # with the market by itself; a fixed gate_bp pulled resting rungs every few seconds (smoke run)
     markout_s: list = field(default_factory=lambda: [5, 30])    # mm_markout: the side's fair value this many s after a fill
     report_every_s: float = 1800.0       # one `mm_report` record (Telegram in live) every this many s, at wall-clock multiples; 0 = off
 
@@ -225,8 +228,10 @@ def _check_maker(cfg, mm):
         if not (ks == sorted(ks) and los == sorted(los) and len(set(los)) == len(los) and 0 <= ks[0] and ks[-1] <= 10
                 and 0.01 <= los[0] and los[-1] <= 0.30):
             raise ValueError("maker.ladder_k (0..10) and maker.ladder_min (0.01..0.30, all different) must rise from rung to rung")
-        if not (0.1 <= mm.ladder_in <= 0.9 and 0.2 <= mm.ladder_out <= 5 and 0 <= mm.ladder_up_s <= 60 and 0 <= mm.ladder_refill_s <= 300):
-            raise ValueError("maker: 0.1 <= ladder_in <= 0.9, 0.2 <= ladder_out <= 5, 0 <= ladder_up_s <= 60, 0 <= ladder_refill_s <= 300")
+        if not (0.1 <= mm.ladder_in <= 0.9 and 0.2 <= mm.ladder_out <= 5 and 0 <= mm.ladder_up_s <= 60 and 0 <= mm.ladder_refill_s <= 300
+                and 0 <= mm.ladder_look_s <= 10):
+            raise ValueError("maker: 0.1 <= ladder_in <= 0.9, 0.2 <= ladder_out <= 5, 0 <= ladder_up_s <= 60, 0 <= ladder_refill_s <= 300, "
+                             "0 <= ladder_look_s <= 10")
         if not cfg.execution.paper_honest:
             raise ValueError("the ladder (maker.ladder_k) is paper only and runs on the honest paper broker: execution.paper_honest = true")
         if cfg.risk.max_open_usd < 2 * len(ks) * mm.shares * mm.p_hi:

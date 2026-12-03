@@ -233,6 +233,40 @@ class HonestPaperBroker(PaperBroker):
         self.believed.add(oid)
         return oid
 
+    async def place_many(self, orders, now_ms):
+        """ONE request for several bids (the exchange takes up to 15 a call): one answer time for all of them. orders = [(token, key,
+        side, price, size, queue_ahead)]; returns their ids in the same order (None = refused, as `place` does)."""
+        if not 1 <= len(orders) <= 15:
+            raise ValueError("place_many: 1 to 15 orders a call")
+        now = self.clock()
+        lat = self.latency(HONEST_PLACE_MS, orders[0][1])
+        made = []
+        for token, key, side, price, size, q in orders:
+            if now < self.pause.get(token, 0):
+                made.append(None)
+                continue
+            o = PaperOrder(f"h{next(self._ids)}", token, key, side, price, size, size, int(now + max(20, lat - HONEST_NET_MS)),
+                           q_ahead=float(q or 0.0))
+            self.orders[o.id] = o
+            made.append(o)
+            self.stats["placed"] += 1
+        self.stats["place_ms"] = round(lat)
+        await self.sleep(lat / 1000.0)
+        out = []
+        for o in made:
+            if o is None:
+                out.append(None)
+                continue
+            self._arrive(o)
+            if o.dead:
+                self.orders.pop(o.id, None)
+                self.pause[o.token] = self.clock() + HONEST_CROSS_PAUSE_MS
+                out.append(None)
+            else:
+                self.believed.add(o.id)
+                out.append(o.id)
+        return out
+
     def _arrive(self, o):
         """The post-only check at arrival (once): a bid at or over the ask of that moment is refused."""
         if o.checked:
