@@ -207,10 +207,12 @@ def test_15m_early_live_is_its_paper_twin_with_real_money_limits():
     assert live.execution.mode == "live" and paper.execution.mode == "paper" and load_lock_config(EARLY5).execution.mode == "paper"
     assert live.lock == paper.lock, "the live early sniper must stay identical to its paper twin pmbot-lock-15-early"
     # reports/92 (24 Nov, owner: "Давай"): back on money at 5 shares, two windows at most, the FIRST loss ends the day;
-    # reports/100 (1 Dec, owner: "давай увеличим деньги в обороте для плюсовых позиций"): 10 shares (166 / 0 at 5 since 24 Nov)
-    assert live.lock.shares == 10 and live.risk.max_usd_per_entry == 10.0 and live.risk.max_open_entries == 2
-    assert live.risk.max_open_usd <= 2 * 10.0 and live.risk.resume_next_day is False
-    assert 0 < live.risk.daily_loss_limit < 10 * live.lock.ask_lo                                     # one loss stops it
+    # reports/100 (1 Dec, owner: "давай увеличим деньги в обороте для плюсовых позиций"): 10 shares (166 / 0 at 5 since 24 Nov);
+    # reports/109 (3 Dec, owner: "поднимаем лимиты для стратегий", "увеличиваем количество входов"): 15 shares, three windows
+    # (212 / 0 since 24 Nov; a loss ~-$14.9 = 4.2 % of the $352 wallet)
+    assert live.lock.shares == 15 and live.risk.max_usd_per_entry == 15.0 and live.risk.max_open_entries == 3
+    assert live.risk.max_open_usd <= 3 * 15.0 and live.risk.resume_next_day is False
+    assert 0 < live.risk.daily_loss_limit < 15 * live.lock.ask_lo                                     # one loss stops it
     assert (paper.risk.max_open_usd, paper.risk.max_open_entries) == (live.risk.max_open_usd, live.risk.max_open_entries)
     assert live.risk.state_file not in ("", paper.risk.state_file) and live.journal_dir != paper.journal_dir
     text = open(os.path.join(ROOT, "deploy", "pmbot-lock-15-early-live.service")).read()
@@ -247,7 +249,7 @@ def _hour_bot(tmp_path, assets=None, **lock_over):
 
 def test_1h_early_config_is_the_15m_rule_on_hourly_markets():
     """reports/108 (owner 2 Dec: "Давай, делай бумажный юнит на часовые"): the early sniper on the hourly Up/Down markets, paper. The rule is the
-    15m early sniper's (z, ask band, guards, sigma, size); the window length, the coins, the decision zone (900-62 s before the end), the strike
+    15m early sniper's (z, ask band, guards, sigma; the size stays 10 shares on paper); the window length, the coins, the decision zone (900-62 s before the end), the strike
     tolerance (priceToBeat is published DURING an hourly window) and the open limits (7 coins) are what differs."""
     import re
     from pmbot import notify, ops
@@ -255,9 +257,10 @@ def test_1h_early_config_is_the_15m_rule_on_hourly_markets():
     assert h.execution.mode == "paper" and h.lock.zone == "early" and h.lock.duration == 3600
     assert (h.lock.rel_lo, h.lock.rel_hi) == (-600.0, 238.0)                     # 900 .. 62 s before the end (the early zone allows -600 at most)
     assert h.lock.assets == ["btc", "eth", "sol", "xrp", "bnb", "doge", "hype"]
-    for f in ("z_min", "z_agree", "a_min", "a_max", "ask_lo", "sigma_window_s", "min_sigma_s", "adv1_bp", "adv3_bp", "jump_bp", "shares",
+    for f in ("z_min", "z_agree", "a_min", "a_max", "ask_lo", "sigma_window_s", "min_sigma_s", "adv1_bp", "adv3_bp", "jump_bp",
               "max_entries_per_window", "shock_bp", "tiers", "hedge_p", "big_shares", "entry", "cl_max_age_ms"):
         assert getattr(h.lock, f) == getattr(q.lock, f), f
+    assert h.lock.shares == 10            # the hourly paper unit keeps measuring at 10 shares (the 15m live went to 15 on 3 Dec, reports/109)
     assert not h.lock.tiers and not h.lock.hedge_p and not h.lock.big_shares
     assert h.lock.strike_tol_bp == 5.0 and h.lock.strike_block is True
     assert h.risk.max_usd_per_entry >= h.lock.shares * h.lock.a_max               # one entry fits its dollars

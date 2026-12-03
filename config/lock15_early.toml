@@ -27,13 +27,13 @@ jump_bp = 5.0
 a_min = 0.95
 a_max = 0.99
 ask_lo = 0.985
-shares = 10           # = live twin pmbot-lock-15-early-live (reports/100; 5 from 24 Nov, reports/92; 15 until 24 Nov)
+shares = 15           # = live twin pmbot-lock-15-early-live (reports/109; 10 from 1 Dec, reports/100; 5 from 24 Nov, reports/92)
 max_entries_per_window = 1
 
 [risk]
-max_usd_per_entry = 10.0     # 10 shares at <= 0.99 (fee on top in fak_budget)
-max_open_usd = 20.0          # two windows at most: the worst moment is two losses, ~-$19.8
-max_open_entries = 2   # = live twin (reports/92: 3 until 24 Nov)
+max_usd_per_entry = 15.0     # 15 shares at <= 0.99 (fee on top in fak_budget)
+max_open_usd = 45.0          # three windows at most (= live twin)
+max_open_entries = 3   # = live twin (reports/109; 2 from 24 Nov, reports/92)
 daily_loss_limit = 50.0      # paper: see the whole day
 state_file = "data/state/lock15_early_paper.json"
 resume_next_day = true

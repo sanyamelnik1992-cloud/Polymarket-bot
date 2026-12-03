@@ -1,8 +1,11 @@
 # Early sniper on 15m windows — LIVE (REAL MONEY since 19 Nov, reports/82). Owner, 19 Nov: "проанализируй всю бумагу ... забери
 # убыточные стратегии, а те что плюсовые переводи на реальные деньги и еще давай увеличим реальные деньги, можешь использовать все
 # что на кошельке". The rule of its paper twin pmbot-lock-15-early (config/lock15_early.toml, a test keeps [lock] equal): paper
-# 17-19 Nov 51 entries / 0 lost / +$4.74; trades 1-16 Nov at this threshold 521 / 2 lost (reports/81). 15 shares (a loss ~-$14.9),
-# up to 3 windows at once ($45), the day stops after two losses and stays stopped until a human starts it (/restart).
+# 17-19 Nov 51 entries / 0 lost / +$4.74; trades 1-16 Nov at this threshold 521 / 2 lost (reports/81). Real money: 19-20 Nov 2 lost
+# at 15 shares; since 24 Nov 212 windows / 0 lost / +$12.41 at 5 and then 10 shares. 3 Dec (reports/109, owner: "поднимаем лимиты для
+# стратегий что бы приносили больше дохода", "увеличиваем количество входов"): 15 shares (a loss ~-$14.9 = 4.2 % of the $352 wallet),
+# up to 3 windows at once ($45; a loss in all three at once ~-$44.6 = 12.7 %), the FIRST loss ends the day and it stays stopped until a
+# human starts it (/restart). Back to 10 shares / 2 windows at the first loss in the next 100 entries.
 journal_dir = "data/journal-lock-15-early-live"
 
 [lock]
@@ -22,15 +25,16 @@ jump_bp = 5.0
 a_min = 0.95
 a_max = 0.99
 ask_lo = 0.985
-shares = 10           # owner 1 Dec (reports/100): "давай увеличим деньги в обороте для плюсовых позиций": 10 (166 / 0 at 5 since
-                      # 24 Nov; a loss ~-$9.9, 2.7 % of the wallet). 5 from 24 Nov (reports/92), 15 on 19-20 Nov (reports/82, 85)
+shares = 15           # owner 3 Dec (reports/109): 212 / 0 since 24 Nov = the reports/92 rule "<= 1 lost in 160 -> grow with the wallet";
+                      # a loss ~-$14.9 = 4.2 % of the wallet (5 % rule: <= 17 shares at $352). 10 from 1 Dec (reports/100), 5 from
+                      # 24 Nov (reports/92), 15 on 19-20 Nov (reports/82, 85)
 max_entries_per_window = 1
 
 [risk]
-max_usd_per_entry = 10.0     # 10 shares at <= 0.99 (fee on top in fak_budget)
-max_open_usd = 20.0          # two windows at most: the worst moment is two losses, ~-$19.8
-max_open_entries = 2   # = live twin (reports/92: 3 until 24 Nov)
-daily_loss_limit = 3.0       # reports/92, 100: the FIRST loss (~-$9.9) ends the day; a human restarts it
+max_usd_per_entry = 15.0     # 15 shares at <= 0.99 (fee on top in fak_budget)
+max_open_usd = 45.0          # three windows at most: the worst moment is three losses at once, ~-$44.6
+max_open_entries = 3   # reports/109: 2 blocked 4 signals in 14.6 h (2 Dec 21:24 - 3 Dec 12:00; 18 entries); 2 from 24 Nov, 3 before
+daily_loss_limit = 3.0       # reports/92, 100, 109: the FIRST loss (~-$14.9) ends the day; a human restarts it
 state_file = "data/state/lock15_early_live.json"
 resume_next_day = false
 

@@ -23,12 +23,12 @@ jump_bp = 5.0
 a_min = 0.95
 a_max = 0.99
 ask_lo = 0.985
-shares = 10           # = the live early sniper (a test keeps it equal)
+shares = 15           # = the live early sniper (a test keeps it equal)
 max_entries_per_window = 1
 
 [risk]
-max_usd_per_entry = 10.0
-max_open_usd = 30.0          # paper: one window of each of the three coins
+max_usd_per_entry = 15.0
+max_open_usd = 45.0          # paper: one window of each of the three coins
 max_open_entries = 3
 daily_loss_limit = 50.0      # paper: see the whole day
 state_file = "data/state/lock15_early_alt_paper.json"
