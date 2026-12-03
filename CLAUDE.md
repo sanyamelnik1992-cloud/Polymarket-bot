@@ -1015,6 +1015,13 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   `reports/109_tools/paper_mo.py` (30 s value minus price, per bot). Next rule if v3h is near zero or better: a resting ladder of several deep bids a
   side placed early and moved rarely, with a futures trigger (needs more than one bid a side in FairMaker). No server move for speed before NEX and
   the answer whether the taker delay stays.
+  **`reports/110_maker_chances_and_plan.md` (3 Dec, owner: "заливай все на сервер ... распиши все есть ли у нас шансы ... детально напиши все что делать")**:
+  the owner's word for the deploy of report 109's paper units; the chances as estimates (a small steady maker plus about 1 in 3-4, "like the big makers"
+  about 1 in 10-20 and only with capital and sub-second cancels) and the step plan: wait ~300 windows of v2h / v3h; the NEX form and the question
+  whether the 250 ms taker delay stays (owner); unload the server (pause plain-paper v2f / v5 / v6 after 5 Dec, keep v2 as the pair of v2h: the brother
+  decides) or a 4-core plan; next builds on the honest broker only: v7 resting ladder (several bids a side), Binance futures trigger, the wide rule on
+  15m, batch place / cancel-by-market; a zero-risk latency probe with far-away bids and the gates to real money ($20 total loss budget, live >= 60 % of
+  the honest twin a share, size steps 5 -> 10 -> 20 -> 50 after >= 200 live windows each) ONLY on the owner's word; when to close the maker for good.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
