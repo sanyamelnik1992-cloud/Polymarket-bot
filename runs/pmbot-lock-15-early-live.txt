@@ -1,6 +1,29 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261203-141155
-mode: live  duration: 229.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 64, 'lock_state': 303, 'status': 458, 'strike': 65, 'strike_check': 60, 'strike_mismatch': 5}
+mode: live  duration: 290.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 80, 'lock_state': 821, 'status': 581, 'strike': 82, 'strike_check': 76, 'strike_mismatch': 6, 'order_rejected': 3, 'lock_miss': 3, 'order_filled': 1, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'settle': 1}
 
-окна, где модель была уверена (p >= 0.99): вход 0; без входа:
-     8  фильтр Binance (движение против нас / скачок / пауза)
-no fills
+lock orders: sent 4  filled 1  ask gone 3  errors 0
+  signal -> exchange answer, ms: median 276  p90 351  max 351
+  exchange call alone, ms: median 275  p90 345  max 345
+  decision -> order sent, ms: median 1  p90 10  max 10
+  GC pause per 30 s, ms: median 3  p90 18  max 132
+  market prewarm (2 lookups + signing), ms: median 145  max 326  n 80
+  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+  misses came 164-201 s before the end; model p 0.000-0.000
+  exchange rejections by code: {'fak_not_filled': 3}
+
+окна, где модель была уверена (p >= 0.99): вход 1; без входа:
+     1  заявка ушла, продажи уже не было
+    12  фильтр Binance (движение против нас / скачок / пауза)
+
+fills: 1  shares: 15  notional: $14.85
+       fills  shares  notional  avg_price  med_rel
+asset                                             
+sol        1    15.0     14.85       0.99  700.812
+
+settled windows:
+       windows   cost   pnl  pnl_ex_rebate  rebate  win_rate  worst  best    roi
+asset                                                                           
+sol          1  14.86  0.14           0.14     0.0       1.0   0.14  0.14  0.009
+
+TOTAL pnl $+0.14 (ex-rebate $+0.14) on cost $14.86 -> ROI +0.94%; windows 1, t-stat +nan
+max drawdown $0.00; hedged windows (both sides filled): 0
