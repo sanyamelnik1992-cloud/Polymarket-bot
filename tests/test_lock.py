@@ -205,6 +205,8 @@ def test_units_wire_the_configs():
                             ("pmbot-lock-15-early", "config/lock15_early.toml", False),
                             ("pmbot-lock-15-early-live", "config/lock15_early_live.toml", True),
                             ("pmbot-lock-1h-early", "config/lock_1h_early.toml", False),   # reports/108, paper only
+                            ("pmbot-lock-4h-early", "config/lock_4h_early.toml", False),   # reports/113, paper only
+                            ("pmbot-lock-1d-early", "config/lock_1d_early.toml", False),   # reports/113, paper only
                             ("pmbot-above", "config/above.toml", False),                  # reports/109, paper only
                             ("pmbot-lock-15-early-alt", "config/lock15_early_alt.toml", False),   # reports/109, paper
                             ("pmbot-lock-fair", "config/lock_fair.toml", False),            # reports/83

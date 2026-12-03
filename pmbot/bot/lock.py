@@ -27,7 +27,9 @@ import time
 import tomllib
 from collections import deque
 from dataclasses import asdict, dataclass, field, fields, replace
+from datetime import datetime, timedelta
 from statistics import NormalDist
+from zoneinfo import ZoneInfo
 
 from ..fees import fee_per_share
 from ..gamma import fetch_event, parse_event, slug_for, window_start
@@ -42,12 +44,50 @@ log = logging.getLogger("pmbot.lock")
 
 # ------------------------------------------------------------------------------------------------ config
 DURATIONS = {300: "5m", 900: "15m", 3600: "1h",     # window length -> slug tag (btc-updown-15m-<start>); 1h = paper only (reports/108)
-             86400: "1d"}                           # 1d: ONLY the daily "<coin> above K" markets of AboveBot (zone "above", reports/109);
-                                                    # their slugs are "bitcoin-above-on-december-3-2026", not <coin>-updown-1d-...
+             14400: "4h",                           # 4h Up/Down "<coin>-updown-4h-<start>": paper only (reports/113)
+             86400: "1d"}                           # 1d: the daily Up/Down markets "<coin>-updown-1d-<start>" (zone "early", paper, reports/113)
+                                                    # and the daily "<coin> above K" markets of AboveBot (zone "above", reports/109; their
+                                                    # own slugs "bitcoin-above-on-december-3-2026")
+ET_ANCHORED = (14400, 86400)            # window lengths whose windows start at New York hours, not at multiples of the length (updown_start)
 LIVE_DURATIONS = (300, 900)             # the window lengths real money may trade: the hourly markets are a paper test (reports/107-108)
 ABOVE_ASSETS = ("btc", "eth", "sol", "xrp")   # coins with daily "above K" events (pmbot/bot/above.py; SOL / XRP trade little)
 PAPER_ASSETS = ("doge", "bnb", "hype")  # 15m / 5m Up/Down markets exist for them too; no model tables of their own yet
                                         # (Tables.surv falls back to the first asset's tails): paper until measured (reports/73)
+_ET = ZoneInfo("America/New_York")
+
+
+def updown_start(ts, dur):
+    """Start (unix s) of the Up/Down window of length `dur` that holds `ts`. The 5m / 15m / 1h windows start at multiples of their length;
+    the 4h ones at 00 / 04 / 08 / 12 / 16 / 20 New York time (01 / 05 / ... UTC in winter) and the daily ones at 12:00 New York time
+    (17:00 UTC in winter): Gamma, 3 Dec: btc-updown-4h-1796331600 = 3 Dec 21:00 UTC (end 4 Dec 01:00), btc-updown-1d-1796317200 = 3 Dec
+    17:00 UTC (end 4 Dec 17:00). On a daylight-saving day such a window is an hour shorter or longer: discover_loop skips it (its end is
+    checked against start + dur)."""
+    if dur not in ET_ANCHORED:
+        return window_start(ts, dur)
+    lt = datetime.fromtimestamp(int(ts), _ET)
+    if dur == 14400:
+        st = lt.replace(hour=lt.hour - lt.hour % 4, minute=0, second=0, microsecond=0)
+    else:
+        st = lt.replace(hour=12, minute=0, second=0, microsecond=0)
+        if st > lt:
+            st = (lt - timedelta(days=1)).replace(hour=12, minute=0, second=0, microsecond=0)
+    return int(st.timestamp())
+
+
+def next_updown_start(start, dur):
+    """Start of the window after the one that starts at `start`. Asked half a window past its end, so a daylight-saving day (a 23 h /
+    25 h "1d", a 3 h / 5 h "4h") cannot fold it back onto `start`: on 1 Nov 2026 updown_start(start + 86400) is `start` itself."""
+    return updown_start(start + dur + (dur // 2 if dur in ET_ANCHORED else 0), dur)
+
+
+def _iso_ts(s):
+    """Gamma's ISO time ("2026-12-04T01:00:00Z") -> unix s, or None."""
+    try:
+        return datetime.fromisoformat(str(s).replace("Z", "+00:00")).timestamp()
+    except (TypeError, ValueError):
+        return None
+
+
 PROV_MIN_BP = 0.5        # provisional result with forward-filled prints: |TWAP / strike - 1| must be at least this (bp)
 MIN_BUY_USD = 1.05       # the exchange refuses a marketable BUY under $1 ("invalid amount ... min size: 1"): the insurance of 12 Nov 07:24
                          # (5 shares at 0.11 = $0.55) was refused and the window lost -$4.68 instead of ~0 (reports/69)
@@ -79,10 +119,16 @@ class LockCfg:
                                          # False (every other unit, live included): the mismatch is journalled (`strike_mismatch`) and strike()
                                          # recomputes K from the same prints, so the window is traded as it always was. 1-2 Dec: 1076 live checks,
                                          # 0 mismatches at 0.3 bp. Switching it on for real money is the owner's decision (reports/108 section 1)
+    strike_published: bool = False       # True: a window whose [T-62, T-3] prints this process did not see (it started later: an update
+                                         # restart, or a feed gap there) takes the exchange's published priceToBeat as its strike instead of
+                                         # being skipped (journal `strike_published`, `strike` with src "published"). Gamma shows it during
+                                         # 15m / 1h / 4h / 1d windows (5m: after the end only); 1-2 Dec: 1076 live checks against our own strike,
+                                         # 0 differences above 0.3 bp. Paper units only for now (reports/113); real money on the owner's word
     tables: str = "config/lock_tables.npz"
     tick_ms: int = 50
-    duration: int = 300                  # window length in s: 300 (5m markets), 900 (15m) or 3600 (1h; paper only, reports/108). The decision
-                                         # times stay "seconds after end - 300": a 1h window is decided from rel_lo = -600 (900 s before the end)
+    duration: int = 300                  # window length in s: 300 (5m markets), 900 (15m), 3600 (1h; paper only, reports/108), 14400 (4h) or
+                                         # 86400 (1d; both paper only, reports/113). The decision times stay "seconds after end - 300": a 1h
+                                         # window is decided from rel_lo = -600 (900 s before the end), the 4h / 1d units from -6900 (2 h before)
     entry: str = "taker"                 # "taker": FAK at the ask (L); "maker": resting bid for the decided side (LM)
     tiers: list = field(default_factory=list)   # [[p_min, ask_max], ...]: the lower the model probability, the cheaper the ask must
                                          # be (L3, reports/47). Empty = the plain rule (p >= theta, ask <= min(a_max, p - edge - fee))
@@ -255,8 +301,9 @@ def load_lock_config(path=None, overrides=None):
             raise ValueError("lock.zone = 'above': 0 <= fair_gap_s <= 3600, and >= 5 when max_entries_per_window > 1")
         if any(a not in ABOVE_ASSETS for a in c.assets):
             raise ValueError(f"lock.zone = 'above': assets must be in {list(ABOVE_ASSETS)}")
-    elif c.duration == 86400:
-        raise ValueError("lock.duration = 86400 is for the daily 'above' markets only (lock.zone = 'above')")
+    elif c.duration == 86400 and c.zone != "early":
+        raise ValueError("lock.duration = 86400 is for the daily 'above' markets (lock.zone = 'above') or the daily Up/Down markets "
+                         "(lock.zone = 'early', paper, reports/113)")
     if c.zone == "fair":
         if not -600 <= c.rel_lo < c.rel_hi <= 238:
             raise ValueError("lock.zone = 'fair': -600 <= rel_lo < rel_hi <= 238 (decisions end when the closing TWAP starts)")
@@ -284,8 +331,9 @@ def load_lock_config(path=None, overrides=None):
     if c.zone == "close" and not 238 <= c.rel_lo < c.rel_hi < 300:
         raise ValueError("lock: 238 <= rel_lo < rel_hi < 300 (the model is valid inside the closing TWAP window only)")
     if c.zone == "early":
-        if not -600 <= c.rel_lo < c.rel_hi <= 238:
-            raise ValueError("lock.zone = 'early': -600 <= rel_lo < rel_hi <= 238 (decisions end when the closing TWAP starts)")
+        lo = min(-600.0, 300.0 - c.duration)     # 5m / 15m: at most 900 s before the end; 1h / 4h / 1d (reports/113): from the window start
+        if not lo <= c.rel_lo < c.rel_hi <= 238:
+            raise ValueError(f"lock.zone = 'early': {lo:g} <= rel_lo < rel_hi <= 238 (decisions end when the closing TWAP starts)")
         if not (2 <= c.z_min <= 10 and 0 <= c.z_agree <= c.z_min):
             raise ValueError("lock.zone = 'early': 2 <= z_min <= 10 and 0 <= z_agree <= z_min")
         if not c.a_min <= c.ask_lo <= c.a_max:
@@ -300,7 +348,8 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError(f"lock.duration must be one of {sorted(DURATIONS)}")
     if e.mode == "live" and c.duration not in LIVE_DURATIONS:
         # reports/107-108: the hourly markets (same Chainlink 60 s TWAP rule, 0-1 losses per sample) are measured on paper first
-        raise ValueError(f"live: lock.duration must be one of {list(LIVE_DURATIONS)} (the 1h markets are paper only, reports/108)")
+        raise ValueError(f"live: lock.duration must be one of {list(LIVE_DURATIONS)} (the 1h / 4h / 1d markets are paper only, "
+                         "reports/108, reports/113)")
     if not 0 <= c.sigma_floor_bp <= 5:
         raise ValueError("lock.sigma_floor_bp must be in [0, 5] (bp of a 1 s return)")
     if c.floor_free_p and not 0.9 <= c.floor_free_p < 1:
@@ -808,6 +857,9 @@ class LockBot:
         self.meta = {}             # window key -> parsed market (from Gamma, fetched ahead)
         self.strikes = {}          # window key -> K
         self.strike_bad = set()    # window keys whose published priceToBeat disagreed with our strike, with lock.strike_block (never traded; reports/108)
+        self.published = {}        # window key -> the exchange's priceToBeat, for windows whose strike prints we missed (lock.strike_published)
+        self._pub_try = {}         # window key -> unix s before which priceToBeat is not asked again
+        self.skip_keys = set()     # 4h / 1d windows whose end is not start + duration (a daylight-saving day): never traded
         self.entries = {}          # window key -> list of entry dicts (open until settled)
         self.busy = set()          # window keys with an order in flight
         self.pending = {}          # window key -> $ of an order in flight (counted in the open-risk limit)
@@ -886,6 +938,14 @@ class LockBot:
     def end_of(self, key):
         return int(key.rsplit("-", 1)[1]) + self.dur
 
+    def _settle_wait(self, now=None):
+        """Seconds a stop waits for the open windows to settle: 900 (a 5m / 15m window ends within it), 0 for a 1h / 4h / 1d unit whose
+        open windows all end later than that (paper; the state file keeps them and the next start settles them, reports/113)."""
+        now = time.time() if now is None else now
+        if self.dur > 900 and self.entries and min(self.end_of(k) for k in self.entries) - now > 840:
+            return 0
+        return 900
+
     @staticmethod
     def today(ts=None):
         return time.strftime("%Y-%m-%d", time.gmtime(ts or time.time()))
@@ -946,11 +1006,11 @@ class LockBot:
     async def discover_loop(self):
         while self.alive():
             now = time.time()
-            ws0 = window_start(now, self.dur)
-            for start in (ws0, ws0 + self.dur):
+            ws0 = updown_start(now, self.dur)
+            for start in (ws0, next_updown_start(ws0, self.dur)):
                 for a in self.cfg.lock.assets:
                     key = f"{a}-{start}"
-                    if key in self.meta:
+                    if key in self.meta or key in self.skip_keys:
                         continue
                     try:
                         e = await asyncio.to_thread(fetch_event, slug_for(a, start, self.tag))
@@ -959,6 +1019,13 @@ class LockBot:
                         continue
                     if e:
                         m = parse_event(e)
+                        if self.dur in ET_ANCHORED:
+                            end = _iso_ts(m.get("end"))
+                            if end is None or abs(end - (start + self.dur)) > 60:
+                                # a daylight-saving day (a 3 h or 5 h "4h" window): every time of the bot counts from start + dur
+                                self.skip_keys.add(key)
+                                self.j.log("window_skip", key=key, end=m.get("end"), why="end")
+                                continue
                         mk = e["markets"][0]
                         m["tick"] = float(mk.get("orderPriceMinTickSize") or 0.01)
                         self.meta[key] = m
@@ -969,6 +1036,11 @@ class LockBot:
                 a, start = key.rsplit("-", 1)
                 start = int(start)
                 rel = now - start
+                if self.dur >= 3600 and 10 <= rel < self.dur and self.strikes.get(key) is None and key not in self.strike_bad \
+                        and a in self.st.prices:
+                    # 1h / 4h / 1d (paper): the strike from the prints of [T-62, T-3] as soon as they are in. State keeps ~1 h of prints
+                    # (AssetPrices.on_chainlink), so a 4h / 1d window decided in its last 2 h would find them gone (reports/113)
+                    self.strike(key, a, start)
                 if self.dur - lead <= rel < self.dur + 5 and key not in self.st.windows:
                     self.st.add_window(Window(asset=a, start=start, slug=m["slug"], condition_id=m["condition_id"],
                                               token_up=m["token_up"], token_down=m["token_down"], tick=m["tick"],
@@ -979,6 +1051,8 @@ class LockBot:
                 if rel > self.dur + 600 and key not in self.entries:
                     self.meta.pop(key, None)
                     self.strikes.pop(key, None)
+                    self.published.pop(key, None)
+                    self._pub_try.pop(key, None)
                     self.strike_bad.discard(key)
                     self.warmed.discard(key)
                     self.next_try.pop(key, None)
@@ -1136,11 +1210,52 @@ class LockBot:
             if K is not None:
                 self.strikes[key] = K
                 self.j.log("strike", key=key, K=K)
+            elif self.cfg.lock.strike_published and self.published.get(key):
+                # reports/113: the prints of [T-62, T-3] were not seen (a restart): the exchange's own strike instead of skipping the window
+                K = self.strikes[key] = self.published[key]
+                m = self.meta.get(key)
+                if m is not None:
+                    m["_checked"] = True           # nothing to compare: the published value is the strike
+                self.j.log("strike", key=key, K=K, src="published")
         return K
 
+    async def fetch_published(self, now=None):
+        """lock.strike_published: ask Gamma for the priceToBeat of the running windows whose strike prints this process did not see (it
+        started after T - 62, or the feed had a gap there). Once a window has its own strike nothing is asked; a window is asked at most
+        every 30 s, always afresh (the discovery may have read the event before the window started)."""
+        now = time.time() if now is None else now
+        for key, m in list(self.meta.items()):
+            if key in self.published or self.strikes.get(key) is not None or key in self.strike_bad:
+                continue
+            a, T = key.rsplit("-", 1)
+            T = int(T)
+            if not T + 5 <= now < T + self.dur or now < self._pub_try.get(key, 0):
+                continue
+            if a not in self.st.prices or strike_from_prints(self.st.prices[a].cl_by_sec, T) is not None:
+                continue
+            self._pub_try[key] = now + 30
+            try:
+                e = await asyncio.to_thread(fetch_event, m["slug"])
+                v = ((e or {}).get("eventMetadata") or {}).get("priceToBeat")
+            except Exception:  # noqa: BLE001
+                v = None
+            try:
+                v = float(v) if v else None
+            except (TypeError, ValueError):
+                v = None
+            if v and v > 0:
+                self.published[key] = v
+                self.j.log("strike_published", key=key, K=v)
+
     async def strike_check_loop(self):
-        """Published priceToBeat (when Gamma has it) must agree with our estimate; otherwise skip the window."""
+        """Published priceToBeat (when Gamma has it) must agree with our estimate; otherwise skip the window. With
+        lock.strike_published also fetch it for the windows whose own strike prints were missed (fetch_published)."""
         while self.alive():
+            if self.cfg.lock.strike_published:
+                try:
+                    await self.fetch_published()
+                except Exception as ex:  # noqa: BLE001
+                    log.warning("fetch_published: %s", ex)
             for key, K in list(self.strikes.items()):
                 m = self.meta.get(key)
                 if not m or m.get("_checked") or K is None:
@@ -1743,7 +1858,7 @@ class LockBot:
             self._save_state()
             self.j.log("stopped", pnl=round(self.day_pnl(), 4), stats=dict(self.stats))
             try:
-                await asyncio.wait_for(settle, timeout=900)
+                await asyncio.wait_for(settle, timeout=self._settle_wait())
             except (asyncio.TimeoutError, asyncio.CancelledError):
                 settle.cancel()
             await self.broker.stop()

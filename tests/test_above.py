@@ -60,9 +60,17 @@ def test_above_validation(over):
         load_lock_config(ABOVE, overrides=over)
 
 
-def test_daily_duration_is_only_for_the_above_zone():
-    with pytest.raises(ValueError):
-        load_lock_config(os.path.join(ROOT, "config", "lock15_early.toml"), overrides={"lock": {"duration": 86400}})
+def test_daily_duration_is_only_for_the_above_and_the_early_zone():
+    """A one-day window is the daily "above" markets (zone above, reports/109) or the daily Up/Down markets (zone early, reports/113):
+    no other zone, and never with real money."""
+    with pytest.raises(ValueError, match="86400"):                                     # the closing-minute rule (zone close)
+        load_lock_config(os.path.join(ROOT, "config", "lock15_tier.toml"), overrides={"lock": {"duration": 86400}})
+    with pytest.raises(ValueError, match="86400"):
+        load_lock_config(os.path.join(ROOT, "config", "lock_fair.toml"), overrides={"lock": {"duration": 86400}})
+    with pytest.raises(ValueError, match="paper only"):
+        load_lock_config(os.path.join(ROOT, "config", "lock15_early_live.toml"), overrides={"lock": {"duration": 86400}})
+    assert load_lock_config(os.path.join(ROOT, "config", "lock15_early.toml"),
+                            overrides={"lock": {"duration": 86400}}).lock.duration == 86400
 
 
 # ------------------------------------------------------------------------------------------------ markets

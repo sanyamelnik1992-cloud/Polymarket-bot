@@ -1,0 +1,53 @@
+# Early sniper ("Ранний снайпер") on the 4-HOUR markets, 7 coins — PAPER (reports/107 section 5, reports/113; owner 3 Dec: "сосредотачиваемся
+# пока что на рабочих стратегиях и развиваем их"). The rule of the hourly paper unit (config/lock_1h_early.toml, itself the rule of the live
+# 15m early sniper) on the "<coin>-updown-4h-<start>" markets: windows start at 00 / 04 / 08 / 12 / 16 / 20 New York time (01 / 05 / ... UTC
+# in winter, `lock.updown_start`), resolve by the same Chainlink 60 s TWAP (strike = mean of the prints of [start-62, start-3], close = mean of
+# [end-62, end-3]). The leader by z = ln(S / K) / (sigma_1h * sqrt(tau0 + 19.5)) >= 4 on the Chainlink nowcast and >= 3.5 on received prints,
+# the Binance guards, bought only at an ask of 0.985-0.99, one entry per window, held to resolution.
+# Decisions in the LAST 2 HOURS of the window (7200-62 s before the end: rel -6900 .. 238 after the anchor end - 300): every entry of the
+# replay sat there (the tape of the 4h windows covers ~2.5 h before the end), and on the daily "above" markets the same rule 2-3 h before the
+# end lost 3 of 69 strike-days (reports/109).
+# Replay on public trades 17 Nov - 1 Dec (reports/107_tools, Binance z >= 3.5 standing in for Chainlink z >= 4, x 62-7200 s, ask 0.985-0.99):
+# 90 entries (6.0 a day) / 0 lost / +0.98 c a share; break-even ~1 % (one loss = ~100 wins; 0 of 90 cannot tell 0 % from ~4 %).
+# What the paper run answers: entries a day, the loss rate, fills at 0.985-0.99 against the replay, and `strike_check` (our strike vs the
+# published priceToBeat). Review at ~30 and ~100 paper entries; the go-live rule of reports/106 applies and only on the owner's word: the
+# loader refuses live mode for 4h windows.
+# The strike is computed from the bot's own prints right after the window starts (the State keeps ~1 h of prints); a window whose start
+# this process did not see (a restart) takes the exchange's published priceToBeat (`strike_published`); a daylight-saving day's 3 h / 5 h
+# window is skipped (`window_skip`). A stop does not wait for windows that end later than the 15-min settle wait: the next start settles them.
+journal_dir = "data/journal-lock-4h-early"
+
+[lock]
+duration = 14400
+assets = ["btc", "eth", "sol", "xrp", "bnb", "doge", "hype"]     # paper-only coins (lock.PAPER_ASSETS): no tails of their own are used by this zone
+zone = "early"
+rel_lo = -6900.0      # 7200 s before the end
+rel_hi = 238.0        # 62 s before the end (the closing TWAP starts there)
+z_min = 4.0           # Chainlink z; the Chainlink 1 s sigma is ~14 % below Binance's, so 4 here ~ Binance z 3.25-3.5 (reports/81, 107)
+z_agree = 3.5
+sigma_window_s = 3600.0
+min_sigma_s = 1800.0
+adv1_bp = 1.0
+adv3_bp = 2.0
+jump_bp = 5.0
+a_min = 0.95
+a_max = 0.99
+ask_lo = 0.985
+shares = 10
+max_entries_per_window = 1
+strike_tol_bp = 5.0   # our strike must agree with the published priceToBeat within 5 bp (a gross error only; the lead is hundreds of bp here)
+strike_block = true   # a window past the tolerance is never traded
+strike_published = true   # a window whose strike prints this process missed (a restart) takes the published priceToBeat (reports/113)
+
+[risk]
+max_usd_per_entry = 10.0     # 10 shares at <= 0.99 (fee on top in fak_budget)
+max_open_usd = 70.0          # seven coins, one entry each: the 4h windows of the coins end at the same moment
+max_open_entries = 7
+daily_loss_limit = 100.0     # paper: see the whole day (a loss is ~-$9.9; the 7 coins move together, so losses may come in a row)
+state_file = "data/state/lock_4h_early_paper.json"
+resume_next_day = true
+
+[execution]
+mode = "paper"
+paper_exec_ms = 300
+cl_feed = "both"             # PolyBolt + the legacy RTDS socket, first arrival wins (as every unit of the fleet)

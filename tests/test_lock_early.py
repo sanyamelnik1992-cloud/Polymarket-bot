@@ -255,14 +255,14 @@ def test_1h_early_config_is_the_15m_rule_on_hourly_markets():
     from pmbot import notify, ops
     h, q = load_lock_config(EARLY1H), load_lock_config(EARLY15)
     assert h.execution.mode == "paper" and h.lock.zone == "early" and h.lock.duration == 3600
-    assert (h.lock.rel_lo, h.lock.rel_hi) == (-600.0, 238.0)                     # 900 .. 62 s before the end (the early zone allows -600 at most)
+    assert (h.lock.rel_lo, h.lock.rel_hi) == (-600.0, 238.0)                     # 900 .. 62 s before the end
     assert h.lock.assets == ["btc", "eth", "sol", "xrp", "bnb", "doge", "hype"]
     for f in ("z_min", "z_agree", "a_min", "a_max", "ask_lo", "sigma_window_s", "min_sigma_s", "adv1_bp", "adv3_bp", "jump_bp",
               "max_entries_per_window", "shock_bp", "tiers", "hedge_p", "big_shares", "entry", "cl_max_age_ms"):
         assert getattr(h.lock, f) == getattr(q.lock, f), f
     assert h.lock.shares == 10            # the hourly paper unit keeps measuring at 10 shares (the 15m live went to 15 on 3 Dec, reports/109)
     assert not h.lock.tiers and not h.lock.hedge_p and not h.lock.big_shares
-    assert h.lock.strike_tol_bp == 5.0 and h.lock.strike_block is True
+    assert h.lock.strike_tol_bp == 5.0 and h.lock.strike_block is True and h.lock.strike_published is True   # reports/113
     assert h.risk.max_usd_per_entry >= h.lock.shares * h.lock.a_max               # one entry fits its dollars
     assert h.risk.max_open_entries == len(h.lock.assets) and h.risk.max_open_usd == len(h.lock.assets) * h.risk.max_usd_per_entry
     assert h.risk.resume_next_day is True                                          # paper: the day stop lifts at 00:00 UTC
@@ -453,17 +453,20 @@ def test_strike_mismatch_does_not_block_without_strike_block(tmp_path, monkeypat
     assert not bot.strike_bad
 
 
-def test_strike_block_is_on_only_in_the_hourly_unit_config():
-    """The flag changes what a unit trades: no config but the paper hourly one may carry it (a live unit gets it only on the owner's word)."""
+@pytest.mark.parametrize("flag", ["strike_block", "strike_published"])
+def test_strike_flags_are_on_only_in_the_paper_1h_4h_1d_units(flag):
+    """Both flags change what a unit trades: no config but the paper hourly / 4h / daily ones may carry them (a live unit gets them only
+    on the owner's word: reports/108 section 1, reports/113)."""
     import glob
     import tomllib
     on = []
     for path in sorted(glob.glob(os.path.join(ROOT, "config", "*.toml"))):
         with open(path, "rb") as f:
             d = tomllib.load(f)
-        if (d.get("lock") or {}).get("strike_block"):
+        if (d.get("lock") or {}).get(flag):
             on.append(os.path.basename(path))
-    assert on == ["lock_1h_early.toml"]
+            assert (d.get("execution") or {}).get("mode") == "paper", path
+    assert on == ["lock_1d_early.toml", "lock_1h_early.toml", "lock_4h_early.toml"]
 
 
 def test_15m_early_alt_is_the_live_rule_on_three_more_coins():
@@ -488,3 +491,237 @@ def test_15m_early_alt_is_the_live_rule_on_three_more_coins():
         assert " pmbot-lock-15-early-alt " in open(os.path.join(ROOT, "deploy", f)).read() + " ", f
     inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
     assert "pmbot-lock-15-early-alt" in re.search(r'(?m)^START_ONCE="([^"]*)"', inst).group(1).split()
+
+
+# ------------------------------------------------------------------------------------------------ 4h / 1d markets (reports/113)
+EARLY4H = os.path.join(ROOT, "config", "lock_4h_early.toml")
+EARLY1D = os.path.join(ROOT, "config", "lock_1d_early.toml")
+
+
+def _utc(s):
+    from datetime import datetime, timezone
+    return int(datetime.strptime(s, "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc).timestamp())
+
+
+def _fake_event(slug, end):
+    """A Gamma Up/Down event as parse_event reads it, ending at unix s `end`."""
+    import json
+    from datetime import datetime, timezone
+    return {"slug": slug, "id": "ev-" + slug, "markets": [{
+        "conditionId": "0x" + slug, "clobTokenIds": json.dumps(["up-" + slug, "dn-" + slug]), "outcomes": json.dumps(["Up", "Down"]),
+        "outcomePrices": json.dumps(["0.5", "0.5"]), "endDate": datetime.fromtimestamp(end, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "closed": False, "volume": "1000", "orderPriceMinTickSize": 0.01}]}
+
+
+def _bot(path, tmp_path, assets=None, **lock_over):
+    over = {"risk": {"state_file": str(tmp_path / "s.json"), "kill_file": ""}}
+    lock = dict(lock_over)
+    if assets:
+        lock["assets"] = assets
+    if lock:
+        over["lock"] = lock
+    cfg = load_lock_config(path, overrides=over)
+    return cfg, LockBot(cfg, _J(), broker=PaperTaker(State(cfg.lock.assets)))
+
+
+def test_4h_and_1d_windows_start_at_new_york_hours():
+    """Gamma, 3 Dec: btc-updown-4h-1796331600 runs 3 Dec 21:00 - 4 Dec 01:00 UTC, btc-updown-1d-1796317200 3 Dec 17:00 - 4 Dec 17:00 UTC.
+    The 4h windows start at 00 / 04 / ... / 20 New York time and the daily ones at 12:00 New York time, so in UTC they move with daylight
+    saving; the 5m / 15m / 1h windows stay multiples of their length."""
+    from pmbot.bot.lock import next_updown_start, updown_start
+    from pmbot.gamma import window_start
+    assert _utc("2026-12-03 21:00") == 1796331600 and _utc("2026-12-03 17:00") == 1796317200
+    for at in ("2026-12-03 21:00", "2026-12-03 22:30", "2026-12-04 00:59"):          # winter: EST = UTC - 5
+        assert updown_start(_utc(at), 14400) == 1796331600, at
+    assert updown_start(_utc("2026-12-03 20:59"), 14400) == _utc("2026-12-03 17:00")
+    assert updown_start(_utc("2026-12-04 01:00"), 14400) == _utc("2026-12-04 01:00")
+    for at in ("2026-12-03 17:00", "2026-12-04 05:00", "2026-12-04 16:59"):
+        assert updown_start(_utc(at), 86400) == 1796317200, at
+    assert updown_start(_utc("2026-12-03 16:59"), 86400) == _utc("2026-12-02 17:00")
+    assert updown_start(_utc("2026-07-01 18:00"), 86400) == _utc("2026-07-01 16:00")  # summer: EDT = UTC - 4
+    assert updown_start(_utc("2026-07-01 15:59"), 86400) == _utc("2026-06-30 16:00")
+    assert updown_start(_utc("2026-07-01 05:00"), 14400) == _utc("2026-07-01 04:00")
+    assert updown_start(_utc("2026-07-01 03:59"), 14400) == _utc("2026-07-01 00:00")
+    for dur in (300, 900, 3600):
+        assert updown_start(T + 4321, dur) == window_start(T + 4321, dur)
+        assert next_updown_start(window_start(T, dur), dur) == window_start(T, dur) + dur
+    assert next_updown_start(1796331600, 14400) == _utc("2026-12-04 01:00")
+    assert next_updown_start(1796317200, 86400) == _utc("2026-12-04 17:00")
+    # daylight saving ends on 1 Nov 2026: the daily window of 31 Oct runs 25 h (16:00 UTC -> 17:00 UTC). One window length after its start
+    # folds back onto it, half a window more finds the next one
+    ws0 = updown_start(_utc("2026-11-01 16:30"), 86400)
+    assert ws0 == _utc("2026-10-31 16:00") and updown_start(ws0 + 86400, 86400) == ws0
+    assert next_updown_start(ws0, 86400) == _utc("2026-11-01 17:00")
+    assert next_updown_start(_utc("2026-11-01 04:00"), 14400) == _utc("2026-11-01 09:00")    # a 5 h "4h" window that night
+    # ... and starts on 8 Mar 2026: a 23 h day and a 3 h "4h" window
+    assert next_updown_start(updown_start(_utc("2026-03-08 15:00"), 86400), 86400) == _utc("2026-03-08 16:00")
+    assert next_updown_start(_utc("2026-03-08 05:00"), 14400) == _utc("2026-03-08 08:00")
+
+
+def test_4h_and_1d_configs_are_the_hourly_rule_in_the_last_two_hours():
+    """reports/113 (owner 3 Dec: "сосредотачиваемся ... на рабочих стратегиях и развиваем их"): the hourly paper unit's rule on the 4h and
+    daily Up/Down markets. Equal to it in every [lock] number but the window length and the zone start (7200 s before the end instead of
+    900): the replay's entries sat there, and the daily "above" rule lost 3 of 69 strike-days 2-3 h before the end (reports/109)."""
+    import re
+    from dataclasses import replace
+    from pmbot import notify, ops
+    h = load_lock_config(EARLY1H)
+    for path, dur, unit in ((EARLY4H, 14400, "pmbot-lock-4h-early"), (EARLY1D, 86400, "pmbot-lock-1d-early")):
+        cfg = load_lock_config(path)
+        c = cfg.lock
+        assert cfg.execution.mode == "paper" and c.zone == "early" and c.duration == dur
+        assert c == replace(h.lock, duration=dur, rel_lo=-6900.0)
+        assert (c.rel_lo, c.rel_hi) == (-6900.0, 238.0)                         # 7200 .. 62 s before the end (anchor = end - 300)
+        assert c.strike_block and c.strike_published
+        assert cfg.risk == replace(h.risk, state_file=cfg.risk.state_file)
+        assert cfg.execution == h.execution
+        assert cfg.journal_dir not in ("", h.journal_dir) and cfg.risk.state_file not in ("", h.risk.state_file)
+        bot = LockBot(cfg, _J(), broker=PaperTaker(State(c.assets)))
+        assert bot.tag == {14400: "4h", 86400: "1d"}[dur]
+        assert bot.anchor(1796331600) == 1796331600 + dur - 300 and bot.end_of(f"btc-{1796331600}") == 1796331600 + dur
+        # wiring: the unit file, the update's restart list, the installer (started once on its first deploy), Telegram
+        text = open(os.path.join(ROOT, "deploy", f"{unit}.service")).read()
+        assert f"--config config/{os.path.basename(path)}" in text and "--live" not in text and "CPUWeight=20" in text
+        assert unit in ops.BOT_UNITS and unit in notify.BOTS
+        for f in ("autoupdate.sh", "install_units.sh"):
+            assert f" {unit} " in open(os.path.join(ROOT, "deploy", f)).read(), f
+        inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
+        assert unit in re.search(r'(?m)^START_ONCE="([^"]*)"', inst).group(1).split()
+        for lst in ("RETIRED", "PAUSED", "STOP_LIVE"):
+            m = re.search(rf'(?m)^{lst}="([^"]*)"', inst)
+            assert m is None or unit not in m.group(1).split(), lst
+
+
+def test_4h_and_1d_windows_are_paper_only_and_the_zone_bound_follows_the_window():
+    live = load_lock_config(EARLY15_LIVE)
+    for dur in (14400, 86400):
+        with pytest.raises(ValueError, match="paper only"):
+            load_lock_config(EARLY15_LIVE, overrides={"lock": {"duration": dur}})
+    with pytest.raises(ValueError, match="paper only"):                         # the paper config with live switched on, nothing else wrong
+        load_lock_config(EARLY4H, overrides={"execution": {"mode": "live"}, "risk": {"resume_next_day": False},
+                                             "lock": {"assets": ["btc", "eth"]}})
+    assert live.lock.duration == 900
+    # the early zone may start at the window start (rel_lo = 300 - duration), not before; 5m / 15m keep -600
+    assert load_lock_config(EARLY4H, overrides={"lock": {"rel_lo": -14100.0}}).lock.rel_lo == -14100.0
+    with pytest.raises(ValueError, match="rel_lo"):
+        load_lock_config(EARLY4H, overrides={"lock": {"rel_lo": -14101.0}})
+    assert load_lock_config(EARLY1D, overrides={"lock": {"rel_lo": -85800.0}}).lock.rel_lo == -85800.0
+    with pytest.raises(ValueError, match="rel_lo"):
+        load_lock_config(EARLY15, overrides={"lock": {"rel_lo": -601.0}})
+    with pytest.raises(ValueError, match="86400"):                              # a daily window is for the early or the "above" zone only
+        load_lock_config(overrides={"lock": {"duration": 86400}})
+
+
+def test_4h_discovery_takes_the_strike_at_the_start_and_skips_a_daylight_saving_window(tmp_path, monkeypatch):
+    """A 4h / 1d window is decided in its last 2 h, but the State keeps ~1 h of Chainlink prints: the strike is taken as soon as the prints
+    of [T-62, T-3] are in. A window whose end is not start + duration (a daylight-saving day) is never traded."""
+    import time as _t
+    from pmbot.bot.lock import updown_start
+    start = updown_start(int(_t.time()), 14400)
+    _, bot = _bot(EARLY4H, tmp_path, assets=["btc", "eth"])
+    j = bot.j = _J()
+    for a in ("btc", "eth"):
+        for s in range(start - 70, start + 15):
+            bot.st.prices[a].cl_by_sec[s] = 100.0 if a == "btc" else 3000.0
+    seen = []
+
+    def ev(slug):
+        seen.append(slug)
+        s = int(slug.rsplit("-", 1)[1])
+        return _fake_event(slug, s + 14400 + (3600 if slug.startswith("eth") else 0))     # eth: a 5 h window
+
+    with monkeypatch.context() as m:
+        m.setattr("pmbot.bot.lock.fetch_event", ev)
+        m.setattr(_t, "time", lambda: float(start + 20))
+
+        async def go():
+            t = asyncio.create_task(bot.discover_loop())
+            await asyncio.sleep(0.5)
+            t.cancel()
+            try:
+                await t
+            except asyncio.CancelledError:
+                pass
+        asyncio.run(go())
+    assert f"btc-updown-4h-{start}" in seen and f"btc-updown-4h-{start + 14400}" in seen
+    assert f"btc-{start}" in bot.meta and f"eth-{start}" not in bot.meta and f"eth-{start}" in bot.skip_keys
+    assert [kw["key"] for k, kw in j.ev if k == "window_skip"] == [f"eth-{start}", f"eth-{start + 14400}"]
+    assert bot.strikes[f"btc-{start}"] == pytest.approx(100.0)                # taken 20 s into the window, 3 h 40 min before the decisions
+    assert f"btc-{start + 14400}" not in bot.strikes                            # the next window has not started
+    assert not bot.st.windows                                                   # books only in the last 2 h
+
+
+def test_a_restarted_4h_bot_takes_the_published_strike(tmp_path, monkeypatch):
+    """A window whose [T-62, T-3] prints this process did not see (an update restart): with lock.strike_published the exchange's
+    priceToBeat (Gamma shows it during the window) becomes the strike, journalled with src "published". Only such windows are asked,
+    at most every 30 s, and nothing once they have a strike."""
+    import time as _t
+    _, bot = _bot(EARLY4H, tmp_path, assets=["btc", "eth", "sol"])
+    j = bot.j = _J()
+    now = int(_t.time())
+    start = now - 9000                                   # a running 4h window, 2.5 h in
+    calls = []
+    pub = {"btc": "91234.5", "sol": None}                # sol: not published yet
+
+    def ev(slug):
+        calls.append(slug)
+        return {"eventMetadata": {"priceToBeat": pub[slug.split("-")[0]]}}
+
+    monkeypatch.setattr("pmbot.bot.lock.fetch_event", ev)
+    for a in ("btc", "eth", "sol"):
+        bot.meta[f"{a}-{start}"] = {"slug": f"{a}-updown-4h-{start}"}
+        bot.st.prices[a].cl_by_sec[now - 1] = 1.0        # prints from after the restart only ...
+    for s in range(start - 70, start):                   # ... but eth's process saw its strike prints
+        bot.st.prices["eth"].cl_by_sec[s] = 3000.0
+    asyncio.run(bot.fetch_published(now))
+    assert sorted(calls) == [f"btc-updown-4h-{start}", f"sol-updown-4h-{start}"]
+    assert bot.published == {f"btc-{start}": 91234.5}
+    assert bot.strike(f"btc-{start}", "btc", start) == 91234.5
+    assert {"key": f"btc-{start}", "K": 91234.5, "src": "published"} in [kw for k, kw in j.ev if k == "strike"]
+    assert bot.meta[f"btc-{start}"].get("_checked")      # nothing to compare a published strike with
+    assert bot.strike(f"eth-{start}", "eth", start) == pytest.approx(3000.0)
+    assert bot.strike(f"sol-{start}", "sol", start) is None
+    calls.clear()
+    asyncio.run(bot.fetch_published(now + 5))            # btc has its strike; sol waits 30 s
+    assert calls == []
+    pub["sol"] = 250.0
+    asyncio.run(bot.fetch_published(now + 31))
+    assert calls == [f"sol-updown-4h-{start}"] and bot.strike(f"sol-{start}", "sol", start) == 250.0
+    calls.clear()
+    asyncio.run(bot.fetch_published(start - 10))         # nothing is asked before a window starts
+    assert calls == []
+
+
+def test_without_strike_published_a_restarted_window_stays_without_a_strike(tmp_path, monkeypatch):
+    """The live units (the flag is off there): nothing is fetched for a missed strike and the window is skipped, as before reports/113."""
+    import time as _t
+    _, bot = _bot(EARLY4H, tmp_path, assets=["btc"], strike_published=False)
+    now = int(_t.time())
+    start = now - 9000
+    calls = []
+    monkeypatch.setattr("pmbot.bot.lock.fetch_event", lambda slug: (calls.append(slug), {"eventMetadata": {"priceToBeat": "1"}})[1])
+    bot.meta[f"btc-{start}"] = {"slug": f"btc-updown-4h-{start}"}
+    bot.st.prices["btc"].cl_by_sec[now - 1] = 1.0
+
+    async def go():
+        try:
+            await asyncio.wait_for(bot.strike_check_loop(), 0.3)
+        except asyncio.TimeoutError:
+            pass
+    asyncio.run(go())
+    assert calls == [] and bot.strike(f"btc-{start}", "btc", start) is None
+
+
+def test_a_long_window_stop_does_not_wait_for_a_settlement_hours_away(tmp_path):
+    """A 4h / 1d entry is open for up to 2 h: a stop (an update restart) does not wait 15 min for its settlement; the state file keeps
+    it and the next start settles it. An entry that ends within the wait is still waited for, and the 5m / 15m units always wait."""
+    now = 1796331600 + 9000
+    _, bot = _bot(EARLY4H, tmp_path, assets=["btc"])
+    entry = [{"side": "U", "shares": 10, "cost": 9.9, "fee": 0.01, "price": 0.99}]
+    assert bot._settle_wait(now) == 900                                         # nothing open
+    bot.entries = {f"btc-{1796331600}": entry}                                  # ends 5400 s after `now`
+    assert bot._settle_wait(now) == 0
+    assert bot._settle_wait(1796331600 + 14400 - 600) == 900                    # ends in 10 min: wait for it
+    _, b15 = _bot(EARLY15, tmp_path, assets=["btc"])
+    b15.entries = {f"btc-{now + 1200}": entry}
+    assert b15._settle_wait(now) == 900

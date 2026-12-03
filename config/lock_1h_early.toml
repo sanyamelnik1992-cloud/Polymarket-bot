@@ -3,7 +3,7 @@
 # the "<coin>-updown-1h-<UTC hour>" markets, which resolve by the same Chainlink 60 s TWAP (strike = mean of the prints of [start-62,
 # start-3], close = mean of [end-62, end-3]): the leader by z = ln(S / K) / (sigma_1h * sqrt(tau0 + 19.5)) >= 4 on the Chainlink nowcast
 # and >= 3.5 on received prints, the Binance guards, bought only at an ask of 0.985-0.99, one entry per window, held to resolution.
-# Decisions 900-62 s before the end (rel is measured from the anchor end - 300, so rel -600 .. 238; the early zone allows -600 at most).
+# Decisions 900-62 s before the end (rel is measured from the anchor end - 300, so rel -600 .. 238).
 # Why a separate unit: replay on public trades 9 Nov - 1 Dec (reports/107_tools, Binance z >= 3.5 standing in for Chainlink z >= 4,
 # ask 0.985-0.99): 7 coins 17 Nov - 1 Dec ~150 entries (10 a day) / 0 lost / +1.0 c a share (4 coins, 9 Nov - 1 Dec: 231 / 1 lost), break-even ~1.1 %;
 # books are thin there (median 27 shares within 5 s, >= 10 shares in 75 % of the cases), the markets' fee is `fd.r` 0.01 (the paper broker
@@ -13,8 +13,9 @@
 # Gamma shows DURING an hourly window, unlike 5m / 15m) in the journal. Review at ~30 and ~100 paper entries (reports/108); the go-live rule of
 # reports/106 applies (frozen rule, >= 100 entries, an "honest" paper, a first live stage that is a measurement) and only on the owner's word:
 # the loader refuses live mode for 1h windows.
-# Known limits: the strike is computed once from the bot's own Chainlink prints, so a restart in the middle of an hour skips that hour
-# (an autoupdate restart costs one hour of 24); the sigma survives a restart (state file). The unit needs ~10 % of a core (7 coins).
+# The strike is computed from the bot's own Chainlink prints right after the hour starts; since reports/113 a window whose start this
+# process did not see (an autoupdate restart in the middle of the hour) takes the exchange's published priceToBeat (`strike_published`)
+# instead of being skipped. The sigma survives a restart (state file). The unit needs ~10 % of a core (7 coins).
 journal_dir = "data/journal-lock-1h-early"
 
 [lock]
@@ -40,6 +41,7 @@ strike_tol_bp = 5.0   # an hourly window's priceToBeat is published during the w
                       # (`strike_check`): that is the measurement. The live 5m / 15m units run the same check since 1 Dec (Gamma shows
                       # priceToBeat in part of their windows too) but only journal it: `strike_block` is off there (reports/108 section 1).
 strike_block = true   # a window past the tolerance is really never traded (the old code recomputed the strike from the same prints and traded it)
+strike_published = true   # a window whose strike prints this process missed (a restart) takes the published priceToBeat (reports/113)
 
 [risk]
 max_usd_per_entry = 10.0     # 10 shares at <= 0.99 (fee on top in fak_budget)
