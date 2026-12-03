@@ -1040,10 +1040,11 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   given to the owner: buy capacity, not speed: the same hoster in Dublin (is*hosting), plan Elite 6 vCPU / 16 GB (or Premium 4 / 8), as an
   UPGRADE of the present VPS that keeps the IP; **after the reboot no bot starts by itself** (only pmbot-tg and the timers are enabled): start each
   with /restart, the live ones only on the owner's word.
-  **State 3 Dec 15:00 UTC: v7 is NOT started and `pmbot-maker-v2h` / `pmbot-maker-v3h` were STOPPED at 14:39 UTC** (systemctl stop, by the author of report 110): with 12 bot
-  processes on 2 shared vCPU the load was 6, steal 19-28 %, the LIVE bots' loop lag rose from ~25 to ~70 ms (median of the 30 s maxima) and the paper bots' to 0.2-0.7 s.
-  All three honest units start together after the server upgrade (`systemctl start`, they are in START_ONCE but their markers exist or the unit is new); the 300-window
-  count starts then. Do not start them on the 2-vCPU box next to the whole fleet.
+  **State 3 Dec 20:18 UTC: the owner upgraded the server (same IP 38.180.151.65, 4 vCPU / 8 GB); main = 9313ce2 (v7 merged); every paper unit incl.
+  `pmbot-maker-v2h` / `-v3h` / `-v7` runs since 19:54 UTC; the three live units (`pmbot-lock-15-live`, `-99-live`, `-15-early-live`) were started again at
+  20:17 UTC on the owner's word ("запусти все что нужно"); the live maker stays off.** The 300-window count of v2h / v3h / v7 starts 3 Dec 19:54 UTC (verdict
+  ~6-7 Dec: `PMBOT_DATA=data python reports/110_tools/paper_mo.py`, gates of reports/110 section 7 and 112 section 4; the plan for the brothers: report 112
+  section 6). After any reboot no bot starts by itself: start the paper units with `systemctl start`, the live ones only on the owner's word.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
