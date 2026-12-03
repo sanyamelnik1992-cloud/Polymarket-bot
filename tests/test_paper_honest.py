@@ -268,5 +268,6 @@ def test_the_units_are_registered_paper_only_and_start_once():
         assert ops.bot_paths(u) == (f"data/journal-maker-{name}", f"data/state/maker_{name}.json", "paper")
         assert u in notify.BOTS and u in notify.PAPER_MAKERS
         assert u not in notify.TWINS and u not in notify.TWINS.values()
-    # the units these are measured against keep running: nothing was paused for them
-    assert "pmbot-maker-v2" not in paused and "pmbot-maker-v2f" not in paused
+    # the unit v2h is measured against keeps running (3 Dec evening, owner: "сосредотачиваемся ... на рабочих стратегиях": the other
+    # plain-broker makers v2f / v5 / v6 are paused, v2 stays as the pair of v2h)
+    assert "pmbot-maker-v2" not in paused and "pmbot-maker-v2f" in paused

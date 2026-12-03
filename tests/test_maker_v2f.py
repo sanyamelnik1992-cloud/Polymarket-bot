@@ -61,7 +61,8 @@ def test_the_unit_is_registered_and_starts_once_and_the_live_twin_stays_v2():
     inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
     start_once = re.search(r'(?m)^START_ONCE="([^"]*)"', inst).group(1).split()
     paused = re.search(r'(?m)^PAUSED="([^"]*)"', inst).group(1).split()
-    assert "pmbot-maker-v2f" in start_once and "pmbot-maker-v2f" not in paused and " pmbot-maker-v2f " in inst
+    assert "pmbot-maker-v2f" in start_once and " pmbot-maker-v2f " in inst
+    assert "pmbot-maker-v2f" in paused                                              # 3 Dec: plain-broker makers paused
     assert " pmbot-maker-v2f " in open(os.path.join(ROOT, "deploy", "autoupdate.sh")).read()
     assert "pmbot-maker-v2f" in ops.BOT_UNITS and not ops.unit_is_live("pmbot-maker-v2f")
     assert ops.bot_paths("pmbot-maker-v2f") == ("data/journal-maker-v2f", "data/state/maker_v2f.json", "paper")

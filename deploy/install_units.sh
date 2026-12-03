@@ -47,8 +47,13 @@ STOP_LIVE="pmbot-lock-fair-live"
 # pmbot-maker-v3 (reports/96); the live maker stays stopped after its day stop.
 # 1 Dec (reports/100, owner: "... запустим на мейкера тест до -20$ только перед этим оптимизируй сервер что бы задержка была
 # минимальная"): the paper maker v3 is paused too (~11 % of a core): the live maker test comes first, its paper twin v2 stays.
-PAUSED="pmbot-lock-15-early pmbot-lock-99-sigma pmbot-maker-v3 pmbot-maker-v4"
-RESUME_ONCE="pmbot-maker-v2"
+# 3 Dec (owner: "Заливай в мейн ... Тогда сосредотачиваемся пока что на рабочих стратегиях и развиваем их"; the server has 4 vCPU since
+# 3 Dec and was already at load ~4.6): the plain-broker paper makers v2f, v5 and v6 are paused (reports/110: the plain broker is too kind,
+# no real money is proposed from them; v2 stays as the pair of the honest v2h), and their CPU goes back to the paper twins of the
+# working rules: pmbot-lock-15-early (the twin of the live early 15m sniper) and pmbot-lock-99-sigma (the Sniper with the volatility
+# pause, reports/88), both paused since 26 Nov for lack of CPU.
+PAUSED="pmbot-maker-v3 pmbot-maker-v4 pmbot-maker-v2f pmbot-maker-v5 pmbot-maker-v6"
+RESUME_ONCE="pmbot-maker-v2 pmbot-lock-15-early pmbot-lock-99-sigma"
 for u in $PAUSED; do
   f="$REPO/deploy/$u.service"
   [ -e "$f" ] || continue

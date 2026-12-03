@@ -92,7 +92,7 @@ def test_paper_maker_v2_is_back_and_v3_starts_once():
     paused = re.search(r'(?m)^PAUSED="([^"]*)"', inst).group(1).split()
     resume = re.search(r'(?m)^RESUME_ONCE="([^"]*)"', inst).group(1).split()
     start_once = re.search(r'(?m)^START_ONCE="([^"]*)"', inst).group(1).split()
-    assert "pmbot-maker-v2" not in paused and resume == ["pmbot-maker-v2"] and "pmbot-maker-v3" in start_once
+    assert "pmbot-maker-v2" not in paused and "pmbot-maker-v2" in resume and "pmbot-maker-v3" in start_once
     assert '.resumed-$u' in inst and 'rm -f "$REPO/data/state/.resumed-$u"' in inst          # once, and again after a later pause
     assert " pmbot-maker-v3 " in inst and " pmbot-maker-v3 " in open(os.path.join(ROOT, "deploy", "autoupdate.sh")).read()
     svc = open(os.path.join(ROOT, "deploy", "pmbot-maker-v3.service")).read()

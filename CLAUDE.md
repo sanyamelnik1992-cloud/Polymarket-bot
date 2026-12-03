@@ -1045,6 +1045,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   20:17 UTC on the owner's word ("запусти все что нужно"); the live maker stays off.** The 300-window count of v2h / v3h / v7 starts 3 Dec 19:54 UTC (verdict
   ~6-7 Dec: `PMBOT_DATA=data python reports/110_tools/paper_mo.py`, gates of reports/110 section 7 and 112 section 4; the plan for the brothers: report 112
   section 6). After any reboot no bot starts by itself: start the paper units with `systemctl start`, the live ones only on the owner's word.
+  **3 Dec 22:00 UTC (owner: "Заливай в мейн ... Тогда сосредотачиваемся пока что на рабочих стратегиях и развиваем их")**: the maker gets no
+  more work for now (the honest v2h / v3h / v7 run on to their verdict, nothing else); the plain-broker paper makers `pmbot-maker-v2f`, `-v5`,
+  `-v6` are PAUSED (load was ~4.6 on the 4 vCPU), and the paper twins of the working rules are back (`RESUME_ONCE`): `pmbot-lock-15-early` (twin of
+  the live early 15m sniper) and `pmbot-lock-99-sigma` (the Sniper with the volatility pause). Work goes to the decided-outcome family.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
