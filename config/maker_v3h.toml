@@ -1,0 +1,55 @@
+# Мейкер v3h — the rule of v3 (v2 + every bid at least 1.5 x the fair value's one-second move under its reference, wider in a turbulent
+# spell; reports/96) on the HONEST paper broker (reports/109, 3 Dec). v3 is the one paper rule built for our real handicap: a cancel
+# that takes 0.4-1 s when the price moves. On the plain broker it had the best fills of all paper makers (+5.5 c a share by the fair
+# value 30 s later, 1 723 shares) but few of them; the plain broker is too kind (config/maker_v2h.toml), so the same rule is measured
+# here with the live exchange's timing and fills. Same [lock] and [maker] as v3 to the last number (a test keeps them equal).
+# Verdict (reports/109 section 7): >= 300 windows with fills and the 30 s value minus the price >= +1 c a share with t >= 2.5, then a
+# real-money probe on the owner's word; below zero after 300 windows = the rule is closed.
+journal_dir = "data/journal-maker-v3h"
+
+[lock]
+assets = ["btc"]
+zone = "fair"               # the Binance fair value (strike, BlockSigma), not the taker rule: FairMaker decides
+rel_lo = 100.0              # window seconds 100..230 (reports/95: the first 100 s do not pay)
+rel_hi = 230.0
+fair_sigma_s = 3600.0
+fair_min_sigma_s = 1800.0
+fair_react_bp = 0.3         # a 0.3 bp Binance move wakes the quote loop at once
+tick_ms = 200
+
+[maker]
+half_spread = 0.015         # the favourite: bid = min(fair, book mid) - 1.5 c, down to the 0.01 grid
+dog_spread = 0.10           # the underdog (model fair < fav_p): 10 c under the reference, it only catches dislocations
+fav_p = 0.5
+gate_bp = 0.5               # no bid on a side while Binance moved against it by more than 0.5 bp over the last gate_s seconds
+gate_s = 3.0
+ref = "min"
+shares = 5
+max_side_shares = 10        # the live test's caps (paper twin: the same, so that the two see the same fills)
+max_unpaired = 5
+skew_c = 0.01
+requote_c = 0.01
+pull_bp = 1.5               # pull both bids for pause_s after a Binance move of max(1.5 bp, 2.5 sigma * sqrt(2 s)) within 2 s
+pull_sigmas = 2.5
+pull_s = 2.0
+pause_s = 2.0
+p_lo = 0.10
+p_hi = 0.80                 # no bid on a side whose reference is above 0.80 (reports/95: no edge there, a loss costs $3.9 a fill)
+k_time = 1.5                # each bid >= 1.5 x the fair value's 1 s move under its reference (reports/96)
+vol_ratio = true            # ... x max(1, sigma of the last 10 min / sigma of the hour)
+markout_s = [5, 30]
+report_every_s = 3600        # paper: one mm_report an hour; the Telegram bot sends the paper makers in ONE message (reports/96)
+
+[risk]
+max_usd_per_entry = 5.0     # unused by the maker (each bid is `shares` at <= p_hi)
+max_open_usd = 30.0         # worst case of open windows + every resting bid as if filled
+daily_loss_limit = 30.0     # paper: a stop, then the next UTC day
+state_file = "data/state/maker_v3h.json"
+resume_next_day = true
+
+[execution]
+mode = "paper"
+paper_place_ms = 150        # a bid is live 150 ms after the decision: the live test measured place 152 ms (p95 668) in its first 44 minutes
+paper_cancel_ms = 190       # and gone 190 ms after its cancel (live: median 187, p95 786 ms): with the old 60 / 50 the paper twin was too kind
+paper_honest = true         # reports/109: the live exchange's timing and fills (paper_place_ms / paper_cancel_ms are not used)
+cl_feed = "both"            # Chainlink prints only for the provisional result after each window

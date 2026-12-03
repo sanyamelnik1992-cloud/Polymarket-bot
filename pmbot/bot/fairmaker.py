@@ -28,6 +28,9 @@ paper_cancel_ms after its cancel, compared on the exchange's match time (a taker
 that arrives inside that wait is in time). Each trade is reported once, on the taker's token (checked 24 Nov), and the Up / Down
 books are mirrors (an Up bid at b is a Down ask at 1 - b), which the broker's "complement BUY at q = our bid at 1 - q" rule uses.
 What paper cannot show: other makers do not see our paper bid, so nobody steps in front of it as they would in live.
+execution.paper_honest = true (reports/109, 3 Dec) swaps in HonestPaperBroker: the exchange's answer times as the live tests measured
+them (slow right after a Binance move), calls that take that long, a taker who clears our price level takes our bid, fills known
+0.5-1.9 s late, post-only refusals. The plain broker above earned +1.7 c a share with the rule that lost 1.6 c a share on real money.
 Positions are held to resolution (an Up + Down pair pays $1). Makers pay no fee; the exchange's maker rebate is NOT counted.
 Journal: mm_quote, mm_cancel, mm_pull, fill + mm_fill (the side's fair value and our edge at the fill, the Binance move of the
 last 2 s toward our side), mm_markout (the side's fair value markout_s later), settle (from LockBot).
@@ -46,7 +49,7 @@ from .live import LiveGateError
 from .lock import LockBot, _apply, load_lock_config, tick_floor
 from .maker_live import MakerLiveBroker, MakerLiveCfg
 from .makerreport import Interval, next_boundary
-from .paper import PaperBroker
+from .paper import HonestPaperBroker, PaperBroker
 from .state import now_ms
 
 log = logging.getLogger("pmbot.maker")
@@ -148,6 +151,8 @@ def load_maker_live_config(path, live_flag=False, overrides=None):
         raise ValueError("a live maker config needs execution.mode = \"live\" (paper runs without --live)")
     if not live_flag:
         raise LiveGateError("the config says live but the --live flag is missing: refusing to trade real money")
+    if cfg.execution.paper_honest:
+        raise ValueError("execution.paper_honest belongs to a paper maker config (reports/109)")
     lc = MakerLiveCfg()
     _apply(lc, live, "live.")
     c, r, k = cfg.lock, cfg.risk, LIVE_CAPS
@@ -266,12 +271,19 @@ class FairMaker(LockBot):
             if live is None:
                 raise LiveGateError("a live maker needs its [live] limits (load_maker_live_config)")
             self.broker = MakerLiveBroker(live, on_fill=self._on_mm_fill, on_unfill=self._on_mm_unfill, journal=journal)
+        elif cfg.execution.paper_honest:         # reports/109: paper with the live exchange's timing and fills
+            self.broker = HonestPaperBroker(on_fill=self._on_mm_fill, stress=self._stress_bp, level=self._level_size,
+                                            ask=self._ask_px)
         else:
             self.broker = PaperBroker(cfg.execution.paper_place_ms, cfg.execution.paper_cancel_ms,
                                       on_fill=self._on_mm_fill, queue=True)
         self.live = self.broker.mode == "live"
+        # the broker's calls take real time and a cancel can come too late: the live exchange, and the honest paper broker that
+        # copies it (reports/109). Then the urgent guard runs and a late cancel holds the side until its fill is counted.
+        self.timed = self.live or bool(getattr(self.broker, "honest", False))
         from dataclasses import asdict
-        journal.log("mm_config", maker=asdict(mm), live=asdict(live) if live is not None else None, mode=self.broker.mode)
+        journal.log("mm_config", maker=asdict(mm), live=asdict(live) if live is not None else None, mode=self.broker.mode,
+                    honest=bool(getattr(self.broker, "honest", False)))
         # the public trades go to the paper broker (LockBot gave the fair rule's race log the feed)
         self.feeds = {a: ClobFeed(self.st, a, alive=self.alive, on_trade=self._on_public_trade) for a in cfg.lock.assets}
         self.mm_bids = {}          # (window key, side) -> {"oid", "price", "size", "token", "p", "t"}
@@ -366,6 +378,25 @@ class FairMaker(LockBot):
         r = math.log(a / b) * 1e4
         return r if side == "U" else -r
 
+    # ---------------------------------------------------------------- what the honest paper broker asks the bot (reports/109)
+    def _stress_bp(self, key):
+        """|Binance move| of the last pull_s (2 s) in bp for the window's coin: the exchange answers slower after a move."""
+        try:
+            return self.jump_bp(key.rsplit("-", 1)[0], now_ms())
+        except Exception:  # noqa: BLE001  (no price yet)
+            return 0.0
+
+    def _level_size(self, token, price):
+        """Size displayed at `price` on the token's bid side now; None without a book."""
+        b = self.st.books.get(token)
+        if b is None or not b.bids:
+            return None
+        return b.bids.get(round(price, 2), 0.0)
+
+    def _ask_px(self, token):
+        a = self._book_ask(token)
+        return a[0] if a else None
+
     # ---------------------------------------------------------------- orders
     def _side_held(self, key, side):
         up, dn = self.held(key)
@@ -406,7 +437,7 @@ class FairMaker(LockBot):
             self._note("cancel", why)
             if why != "requote":
                 self.j.log("mm_cancel", key=key, side=s, why=why, price=b["price"])
-        if late and self.live:
+        if late and self.timed:
             self._hold_late(key, bs, late, before)
         return True, bool(late)
 
@@ -467,7 +498,7 @@ class FairMaker(LockBot):
         the decision pass to finish its place / cancel calls (each ~50-250 ms at the exchange). Paper needs none: its calls are
         instant. The pass applies the same predicates (jump pull, gate), so the two agree."""
         super()._on_tick(asset)
-        if not self.live or not self.mm_bids or self._guard_busy.get(asset):
+        if not self.timed or not self.mm_bids or self._guard_busy.get(asset):
             return
         try:
             mid = self.sig_px(asset).bn_mid()
@@ -519,6 +550,9 @@ class FairMaker(LockBot):
         if b_why == "broker_fatal":                  # 401 / 403 or the order-rate cap: stop the test (a human restarts it)
             self._kill(f"broker: {getattr(self.broker, 'fatal', '')}"[:200])
         self._markouts(now)
+        pump = getattr(self.broker, "pump", None)
+        if pump:                                     # the honest paper broker: fills the bot may know by now, the queue, arrivals
+            pump(now)
         for key, w in list(self.st.windows.items()):
             rel = now / 1000.0 - self.anchor(w.start)
             if not c.rel_lo <= rel <= c.rel_hi:

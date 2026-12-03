@@ -164,6 +164,8 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
               "pmbot-maker-v2f",     # 2 Dec (reports/105 section 8): v2 with a 40 / 40 ms order path in the paper broker, paper
               "pmbot-maker-v5",      # 2 Dec (reports/104): v4 with the profitable makers' profile, paper
               "pmbot-maker-v6",      # 2 Dec (reports/105): favourite only, paper
+              "pmbot-maker-v2h",     # 3 Dec (reports/109): the live rule on the honest paper broker (the broker's check), paper
+              "pmbot-maker-v3h",     # 3 Dec (reports/109): the wide rule v3 on the honest paper broker (the candidate), paper
               "pmbot-lock-1h-early"} # 2 Dec (reports/108): the early sniper on the hourly markets, 7 coins, paper
 PAUSED_UNITS = {"pmbot-lock-15-early", "pmbot-lock-99-sigma",   # 26 Nov: the server is too small for them
                 "pmbot-maker-v3",                               # 1 Dec (reports/100): the CPU goes to the live maker test
