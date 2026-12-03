@@ -941,6 +941,49 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   hour skips that hour (the strike comes from the bot's own Chainlink prints; idea: the published `priceToBeat` as a fallback). The legacy RTDS socket answers 400 "moved to PolyBolt":
   the whole fleet reads Chainlink through PolyBolt only (CLOB credentials). Not built: 4h / 1d (need `-600 <= rel_lo` lifted and the 01 / 05 UTC and 17:00 UTC window offsets in
   `window_start`), 15m alts as a config on `lock15_early.toml`.
+- **`reports/109_more_entries_coins_limits_plan.md` (3 Dec, owner: "Мейкер пока что не трогаем ... увеличиваем количество входов и монет ... тестируем и
+  добавляем новые модели заработка ... поднимаем лимиты для стратегий ... напиши план действий что бы увеличить прибыль в день до максимума ... если нужен
+  мощнее сервер тоже перейдем"; built in the branch, main only on the owner's word; the maker is NOT touched)**.
+  - Status: the three live decided-outcome bots made +$32.73 since 24 Nov (~$3.5 a day, wallet $351.92):
+    - Sniper 48 / 0;
+    - 15m Ступени 74 / 3;
+    - early 15m 212 / 0.
+  - REAL MONEY (separate commit, "поднимаем лимиты"), `lock15_early_live.toml` + twin `lock15_early.toml`:
+    - shares 15, $15 an entry, `max_open_entries` 3, $45 open;
+    - day stop 3 kept: the FIRST loss (~-$14.9 = 4.2 % of the wallet) ends the day; three losses at once ~-$44.6;
+    - evidence: the reports/92 rule "<= 1 lost in 160 -> grow with the wallet"; 2 windows had blocked 4 signals in 14.6 h;
+    - back to 10 / 2 at the first loss in the next 100 entries.
+    - The hourly paper unit stays at 10 shares; its test no longer ties its size to the 15m one.
+    - The Sniper (15 shares, mostly FAK misses: 5 of 131 orders filled in 24 h) and Ступени (in the report-100 review) are NOT raised.
+  - PAPER unit `pmbot-above` = `config/above.toml` ("Дневной порог", `pmbot/bot/above.py` `AboveBot(LockBot)`, `lock.zone = "above"`, `lock.duration = 86400`):
+    - Markets: daily "<coin> above K on <date>" (slug `{bitcoin|ethereum|solana|xrp}-above-on-{month}-{day}-{year}`, ~11 strikes, fee rate 0.01, tick 0.001, min 5 shares).
+    - Resolution: Yes iff the close of the Binance 1 m candle that closes at `endDate` (12:00 ET = 17:00 UTC in winter) is STRICTLY above K.
+      616 of 616 BTC / ETH markets of 5 Nov - 2 Dec matched.
+    - Rule: z = ln(S / K) / (sigma sqrt(tau)) >= 3 in the last 2 h (rel -6900 .. 290 from end - 300), ask 0.95-0.99 (FAK at 0.99), up to 5 entries per strike
+      60 s apart (`fair_gap_s`).
+    - Sigma = max(60 s returns over `slow_sigma_h` 6 h from 1 m klines, the 1 s HourSigma).
+    - Settles by the Binance candle, then Gamma. The paper taker takes our own earlier fills out of an unchanged ask level.
+    - The loader allows zone "above" only on paper with duration 86400, and no other zone may use 86400.
+    - Replay (`reports/109_tools`, public buys over 28 days, "we are first" = an upper bound):
+      - 161 entries / 77 strike-days / 0 lost / +1.49 c a share;
+      - 2-3 h before the end the same rule lost 3 of 69 strike-days (-1.85 c a share), hence the 2 h zone.
+    - Risks: 0 of 77 cannot tell 0 % from ~4 %; all of a day's entries are open until 17:00 UTC and lose together;
+      US 10:00 ET data falls at the zone start.
+    - To money: after >= 30 paper strike-days with 0-1 lost, a DAILY open limit of ~$30-40.
+  - PAPER unit `pmbot-lock-15-early-alt` = `config/lock15_early_alt.toml`:
+    - the twin's `[lock]` on BNB / DOGE / HYPE (a test keeps all else equal);
+    - replay 71 / 0 (report 107);
+    - to money after >= 100 entries with <= 1 lost (needs a `lock.PAPER_ASSETS` change).
+  - Both new units: `START_ONCE`, `CPUWeight` 20.
+  - Plan by stages (estimates at today's loss rates; never promise no losses):
+    - now ~$3.5 a day, ~$4-5 with the new limits;
+    - ~$6-8 with hourly / alts / above on money after paper;
+    - ~$12-20 at a ~$1000 wallet (sizes by the 5 % rule, each step after >= 300 entries);
+    - the family's ceiling ~$20-30 at $2-3k (the competitor: ~$12.5 a day at 100-130 shares).
+  - Server: overloaded (load 3.87 on 2 vCPU, steal 19 %, live loops late up to 1-2.3 s).
+    - Advice: upgrade the is*hosting VPS IN PLACE to 4 vCPU / 8 GB (Dublin, same IP), then bring back the paused paper.
+    - AWS eu-west-1 c7i.xlarge is ~$140 a month on demand, more than today's profit.
+  - No deposit now: ~$250-300 in ~2 weeks for 25-30 shares on the early 15m.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
