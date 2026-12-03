@@ -1040,7 +1040,7 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   given to the owner: buy capacity, not speed: the same hoster in Dublin (is*hosting), plan Elite 6 vCPU / 16 GB (or Premium 4 / 8), as an
   UPGRADE of the present VPS that keeps the IP; **after the reboot no bot starts by itself** (only pmbot-tg and the timers are enabled): start each
   with /restart, the live ones only on the owner's word.
-  **State 3 Dec 20:18 UTC: the owner upgraded the server (same IP 38.180.151.65, 4 vCPU / 8 GB); main = 9313ce2 (v7 merged); every paper unit incl.
+  **State 3 Dec 20:18 UTC: the owner upgraded the server (same IP, 4 vCPU / 8 GB); main = 9313ce2 (v7 merged); every paper unit incl.
   `pmbot-maker-v2h` / `-v3h` / `-v7` runs since 19:54 UTC; the three live units (`pmbot-lock-15-live`, `-99-live`, `-15-early-live`) were started again at
   20:17 UTC on the owner's word ("запусти все что нужно"); the live maker stays off.** The 300-window count of v2h / v3h / v7 starts 3 Dec 19:54 UTC (verdict
   ~6-7 Dec: `PMBOT_DATA=data python reports/110_tools/paper_mo.py`, gates of reports/110 section 7 and 112 section 4; the plan for the brothers: report 112
@@ -1078,8 +1078,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   live our own bid would sit in the public book that `target_quotes` reads (G improves the best bid by 1c, so it would
   ratchet itself up to ask - 1c; the books of Up/Down are mirrored, so our Up bid is also a Down ask). Fix that before
   any maker goes live again.
-- **Server facts** (9 Nov): is*hosting KVM VPS in Dublin, 2 vCPU Xeon Gold 6154, 2 GB — NOT AWS (no CPU credits, no
-  IMDS). The VPS host steals 7-32 % of the CPU time (`vmstat` column `st`); keep the process count low, live first
+- **Server facts** (9 Nov; upgraded in place 3 Dec to 4 vCPU / 8 GB, same address): is*hosting KVM VPS in Dublin, 2 vCPU Xeon Gold 6154,
+  2 GB — NOT AWS (no CPU credits, no IMDS). THE REPO IS PUBLIC: never write the server's IP address, host names, SSH details or anything
+  that points at the machine into it (the address was in CLAUDE.md for one commit on 3 Dec and stays in that commit's history).
+  The VPS host steals 7-32 % of the CPU time (`vmstat` column `st`; 16 % on the first hour after the upgrade); keep the process count low, live first
   (`CPUWeight=500` vs 20 for paper/recorder). Latency from here: CLOB book updates ~20 ms after the exchange stamp,
   Binance ~130 ms (exchange in Tokyo), Chainlink RTDS ~1.4 s (inherent). `/server` and the hourly report show
   busy / disk wait / steal / pressure lines (`ops.load_report`).
