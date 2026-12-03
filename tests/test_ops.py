@@ -166,7 +166,9 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
               "pmbot-maker-v6",      # 2 Dec (reports/105): favourite only, paper
               "pmbot-lock-1h-early", # 2 Dec (reports/108): the early sniper on the hourly markets, 7 coins, paper
               "pmbot-above",         # 3 Dec (reports/109): the daily "above K" markets, BTC + ETH, paper
-              "pmbot-lock-15-early-alt"}   # 3 Dec (reports/109): the live early 15m rule on BNB / DOGE / HYPE, paper
+              "pmbot-lock-15-early-alt",   # 3 Dec (reports/109): the live early 15m rule on BNB / DOGE / HYPE, paper
+              "pmbot-maker-v2h",     # 3 Dec (reports/110): the live maker rule on the honest paper broker (the broker's check), paper
+              "pmbot-maker-v3h"}     # 3 Dec (reports/110): the wide rule v3 on the honest paper broker (the candidate), paper
 PAUSED_UNITS = {"pmbot-lock-15-early", "pmbot-lock-99-sigma",   # 26 Nov: the server is too small for them
                 "pmbot-maker-v3",                               # 1 Dec (reports/100): the CPU goes to the live maker test
                 "pmbot-maker-v4"}                               # 2 Dec (reports/105): lost to v2, its CPU goes to v6

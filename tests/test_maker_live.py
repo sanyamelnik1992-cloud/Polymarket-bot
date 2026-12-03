@@ -536,7 +536,7 @@ def test_no_hold_when_the_cancel_itself_counted_the_fill_or_in_paper(tmp_path):
     run(bot2.decide_once(now2))
     up2 = bot2.mm_bids[(w2.key, "U")]["oid"]
     br2.late.add(up2)
-    bot2.live = False                                                    # paper: its cancel answers are never "matched"
+    bot2.live = bot2.timed = False                                       # plain paper: its cancel answers are never "matched"
     bot2.mm_bids[(w2.key, "U")]["price"] = 0.30
     run(bot2.decide_once(now2 + 200))
     assert not j2.of("mm_late_hold") and not bot2._late

@@ -984,6 +984,37 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     - Advice: upgrade the is*hosting VPS IN PLACE to 4 vCPU / 8 GB (Dublin, same IP), then bring back the paused paper.
     - AWS eu-west-1 c7i.xlarge is ~$140 a month on demand, more than today's profit.
   - No deposit now: ~$250-300 in ~2 weeks for 25-30 shares on the early 15m.
+- **`reports/109_why_makers_earn_and_we_lose.md` (3 Dec, owner: "на бумаге мы тоже зарабатываем, но ... когда выходим в лайф только теряем ... чего нам не
+  хватает? ... сделай все что в твоих силах"; analysis + the HONEST paper broker + two PAPER units; no real-money rule or limit changed, the live maker
+  stays off)**. What the live maker's 7 667 orders show (`reports/109_tools`): half of them rested < 0.4 s (86 % of the cancels are requotes), 90 % stood
+  >= 4 c under the best bid; 45-47 % of the shares were bought within 1 s of an order's answer and those are the whole loss (-4.1 c a share by the fair
+  value 30 s later; orders that rested >= 1 s: -0.3 c). The exchange answers slowest when a quote must be pulled: cancel 195 ms (median) after a calm
+  2 s, 435 ms after a Binance move of 0.6-1.2 bp, 743 ms after >= 2.5 bp (p75 about double), while a taker order is held **250 ms** (docs
+  `/concepts/order-lifecycle` "taker delay", `clob-markets/<condition>` `itode: true` on BTC 5m / 15m; the 150 ms in older reports and docstrings is
+  out of date). Not our server: the bot's loop lag is 14 ms (median of the 30 s maxima) also around the slow requests, ping 28 ms; the box IS full
+  (8 processes on 2 vCPU, load 3, steal 13-16 %) but that hurts paper, not live. Binance futures lead spot by ~0.3 s around those fills; a futures gate
+  (0.3 bp / 1 s) would stop 46 % of the instant fills, not the loss. Paper vs live on the same 101 windows: live -2.6 c a share, paper v2 -0.2 c; the
+  fills only live has -2.3 c, the fills only paper has +1.6 c (paper's whole profit). Public tape (141 windows, makers in MATCH order: the first row
+  of a transaction is the taker, the rest are the makers in reverse match order, no second `taker_only=true` pass needed; **the tape's timestamp is
+  the on-chain time, 2-3 s after the match (0-7 s)**: "Binance in the 2 s before the fill" numbers of reports 103-105 measured the seconds AFTER it):
+  the average maker fill is worth +0.23 c a share, the 10 biggest makers +0.47 c, ranks 11-50 +0.50 c, the other ~1 600 wallets -0.10 c, ours -4.70 c;
+  fills at the touch from taker orders <= 100 shares lose (-0.2..-0.6 c), fills 2 / 3-4 / 5+ c deep earn +2.3 / +4.3 / +6.6 c (~2 200 shares a window
+  for ~1 000 wallets). The winners earn by volume and by staying in the book, not by a bigger edge a share.
+  **`HonestPaperBroker`** (`pmbot/bot/paper.py`, `execution.paper_honest = true`, FairMaker only; the plain `PaperBroker` and every live path are
+  unchanged; `FairMaker.timed` = live or honest: the urgent guard and the late-cancel hold run for both): answer times drawn from the live tables by
+  the Binance move of the last 2 s, `place` / `cancel` really take that long, the queue ahead never exceeds the size displayed at our price and a
+  print at our price that empties the level fills us, a fill reaches the bot 0.5-1.9 s late (at once with the answer of a cancel that came too late),
+  a post-only bid that meets the ask is refused (300 ms pause). PAPER units `pmbot-maker-v2h` = `config/maker_v2h.toml` (v2 to the last number: the
+  CHECK of the honest broker, expected -1.5..-2.5 c a share like the live tests) and `pmbot-maker-v3h` = `config/maker_v3h.toml` (v3 to the last number:
+  the candidate), `START_ONCE`, in `notify.PAPER_MAKERS`, ~13 % of a core each, nothing paused for them; `tests/test_paper_honest.py`.
+  Verdicts (pre-registered, report section 7): v2h after ~300 windows with fills must lie between -1 and -4 c a share by the 30 s value with about half
+  of its shares bought within a second of an order's answer (above zero = the honest broker is still too kind, below -4 c = too harsh: fix the broker and
+  trust no paper maker until then); v3h >= 300 windows with fills, >= +1 c a share with t >= 2.5 and positive by
+  outcome -> a real-money probe at the exchange minimum with a total loss budget, ONLY on the owner's word; below zero = closed. **Every new maker
+  rule goes on the honest broker first; do not propose real money from v5 / v6 / v2f on the plain broker.** Read them with
+  `reports/109_tools/paper_mo.py` (30 s value minus price, per bot). Next rule if v3h is near zero or better: a resting ladder of several deep bids a
+  side placed early and moved rarely, with a futures trigger (needs more than one bid a side in FairMaker). No server move for speed before NEX and
+  the answer whether the taker delay stays.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
