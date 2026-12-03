@@ -182,7 +182,7 @@ class LockExec:
     paper_exec_ms: int = 300             # our ~60-90 ms to the exchange + its 150 ms taker delay, rounded up
     paper_place_ms: int = 60             # maker: bid goes live (live 8 Nov: place median 52-62 ms)
     paper_cancel_ms: int = 50            # maker: cancel takes effect (cancel median 40-49 ms)
-    paper_honest: bool = False           # Мейкер (FairMaker) only, reports/109: the paper broker behaves like the live exchange did in the
+    paper_honest: bool = False           # Мейкер (FairMaker) only, reports/110: the paper broker behaves like the live exchange did in the
                                          # live maker tests (pmbot/bot/paper.py HonestPaperBroker: answer times by the Binance move, the bot
                                          # waits for each answer, a cleared level takes our bid, fills known 0.5-1.9 s late, post-only
                                          # refusals); paper_place_ms / paper_cancel_ms are not used then

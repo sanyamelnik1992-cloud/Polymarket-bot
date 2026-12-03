@@ -984,9 +984,9 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     - Advice: upgrade the is*hosting VPS IN PLACE to 4 vCPU / 8 GB (Dublin, same IP), then bring back the paused paper.
     - AWS eu-west-1 c7i.xlarge is ~$140 a month on demand, more than today's profit.
   - No deposit now: ~$250-300 in ~2 weeks for 25-30 shares on the early 15m.
-- **`reports/109_why_makers_earn_and_we_lose.md` (3 Dec, owner: "на бумаге мы тоже зарабатываем, но ... когда выходим в лайф только теряем ... чего нам не
+- **`reports/110_why_makers_earn_and_we_lose.md` (3 Dec, owner: "на бумаге мы тоже зарабатываем, но ... когда выходим в лайф только теряем ... чего нам не
   хватает? ... сделай все что в твоих силах"; analysis + the HONEST paper broker + two PAPER units; no real-money rule or limit changed, the live maker
-  stays off)**. What the live maker's 7 667 orders show (`reports/109_tools`): half of them rested < 0.4 s (86 % of the cancels are requotes), 90 % stood
+  stays off)**. What the live maker's 7 667 orders show (`reports/110_tools`): half of them rested < 0.4 s (86 % of the cancels are requotes), 90 % stood
   >= 4 c under the best bid; 45-47 % of the shares were bought within 1 s of an order's answer and those are the whole loss (-4.1 c a share by the fair
   value 30 s later; orders that rested >= 1 s: -0.3 c). The exchange answers slowest when a quote must be pulled: cancel 195 ms (median) after a calm
   2 s, 435 ms after a Binance move of 0.6-1.2 bp, 743 ms after >= 2.5 bp (p75 about double), while a taker order is held **250 ms** (docs
@@ -1012,11 +1012,11 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   trust no paper maker until then); v3h >= 300 windows with fills, >= +1 c a share with t >= 2.5 and positive by
   outcome -> a real-money probe at the exchange minimum with a total loss budget, ONLY on the owner's word; below zero = closed. **Every new maker
   rule goes on the honest broker first; do not propose real money from v5 / v6 / v2f on the plain broker.** Read them with
-  `reports/109_tools/paper_mo.py` (30 s value minus price, per bot). Next rule if v3h is near zero or better: a resting ladder of several deep bids a
+  `reports/110_tools/paper_mo.py` (30 s value minus price, per bot). Next rule if v3h is near zero or better: a resting ladder of several deep bids a
   side placed early and moved rarely, with a futures trigger (needs more than one bid a side in FairMaker). No server move for speed before NEX and
   the answer whether the taker delay stays.
-  **`reports/110_maker_chances_and_plan.md` (3 Dec, owner: "заливай все на сервер ... распиши все есть ли у нас шансы ... детально напиши все что делать")**:
-  the owner's word for the deploy of report 109's paper units; the chances as estimates (a small steady maker plus about 1 in 3-4, "like the big makers"
+  **`reports/111_maker_chances_and_plan.md` (3 Dec, owner: "заливай все на сервер ... распиши все есть ли у нас шансы ... детально напиши все что делать")**:
+  the owner's word for the deploy of report 110's paper units; the chances as estimates (a small steady maker plus about 1 in 3-4, "like the big makers"
   about 1 in 10-20 and only with capital and sub-second cancels) and the step plan: wait ~300 windows of v2h / v3h; the NEX form and the question
   whether the 250 ms taker delay stays (owner); unload the server (pause plain-paper v2f / v5 / v6 after 5 Dec, keep v2 as the pair of v2h: the brother
   decides) or a 4-core plan; next builds on the honest broker only: v7 resting ladder (several bids a side), Binance futures trigger, the wide rule on

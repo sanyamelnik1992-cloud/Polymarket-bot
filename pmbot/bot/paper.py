@@ -146,7 +146,7 @@ class PaperBroker:
 
 
 # ------------------------------------------------------------------------------------------------ the honest paper broker
-# reports/109 (3 Dec): what the LIVE maker measured on 7 667 real orders (26 Nov - 2 Dec), and what the plain paper broker above
+# reports/110 (3 Dec): what the LIVE maker measured on 7 667 real orders (26 Nov - 2 Dec), and what the plain paper broker above
 # assumes instead. On the same 101 windows the live maker had 41 % more fills than its paper twin, the extra ones lost money, and the
 # twin's own profit came from fills the live maker never got.
 #   1. The exchange's answer time is not a constant. It is slowest exactly when a quote must be pulled: after a Binance move of

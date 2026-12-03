@@ -28,7 +28,7 @@ paper_cancel_ms after its cancel, compared on the exchange's match time (a taker
 that arrives inside that wait is in time). Each trade is reported once, on the taker's token (checked 24 Nov), and the Up / Down
 books are mirrors (an Up bid at b is a Down ask at 1 - b), which the broker's "complement BUY at q = our bid at 1 - q" rule uses.
 What paper cannot show: other makers do not see our paper bid, so nobody steps in front of it as they would in live.
-execution.paper_honest = true (reports/109, 3 Dec) swaps in HonestPaperBroker: the exchange's answer times as the live tests measured
+execution.paper_honest = true (reports/110, 3 Dec) swaps in HonestPaperBroker: the exchange's answer times as the live tests measured
 them (slow right after a Binance move), calls that take that long, a taker who clears our price level takes our bid, fills known
 0.5-1.9 s late, post-only refusals. The plain broker above earned +1.7 c a share with the rule that lost 1.6 c a share on real money.
 Positions are held to resolution (an Up + Down pair pays $1). Makers pay no fee; the exchange's maker rebate is NOT counted.
@@ -152,7 +152,7 @@ def load_maker_live_config(path, live_flag=False, overrides=None):
     if not live_flag:
         raise LiveGateError("the config says live but the --live flag is missing: refusing to trade real money")
     if cfg.execution.paper_honest:
-        raise ValueError("execution.paper_honest belongs to a paper maker config (reports/109)")
+        raise ValueError("execution.paper_honest belongs to a paper maker config (reports/110)")
     lc = MakerLiveCfg()
     _apply(lc, live, "live.")
     c, r, k = cfg.lock, cfg.risk, LIVE_CAPS
@@ -271,7 +271,7 @@ class FairMaker(LockBot):
             if live is None:
                 raise LiveGateError("a live maker needs its [live] limits (load_maker_live_config)")
             self.broker = MakerLiveBroker(live, on_fill=self._on_mm_fill, on_unfill=self._on_mm_unfill, journal=journal)
-        elif cfg.execution.paper_honest:         # reports/109: paper with the live exchange's timing and fills
+        elif cfg.execution.paper_honest:         # reports/110: paper with the live exchange's timing and fills
             self.broker = HonestPaperBroker(on_fill=self._on_mm_fill, stress=self._stress_bp, level=self._level_size,
                                             ask=self._ask_px)
         else:
@@ -279,7 +279,7 @@ class FairMaker(LockBot):
                                       on_fill=self._on_mm_fill, queue=True)
         self.live = self.broker.mode == "live"
         # the broker's calls take real time and a cancel can come too late: the live exchange, and the honest paper broker that
-        # copies it (reports/109). Then the urgent guard runs and a late cancel holds the side until its fill is counted.
+        # copies it (reports/110). Then the urgent guard runs and a late cancel holds the side until its fill is counted.
         self.timed = self.live or bool(getattr(self.broker, "honest", False))
         from dataclasses import asdict
         journal.log("mm_config", maker=asdict(mm), live=asdict(live) if live is not None else None, mode=self.broker.mode,
@@ -378,7 +378,7 @@ class FairMaker(LockBot):
         r = math.log(a / b) * 1e4
         return r if side == "U" else -r
 
-    # ---------------------------------------------------------------- what the honest paper broker asks the bot (reports/109)
+    # ---------------------------------------------------------------- what the honest paper broker asks the bot (reports/110)
     def _stress_bp(self, key):
         """|Binance move| of the last pull_s (2 s) in bp for the window's coin: the exchange answers slower after a move."""
         try:

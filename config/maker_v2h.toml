@@ -1,4 +1,4 @@
-# Мейкер v2h — the rule of v2 (the live maker tests' rule) on the HONEST paper broker (reports/109, 3 Dec; owner: "на бумаге мы тоже
+# Мейкер v2h — the rule of v2 (the live maker tests' rule) on the HONEST paper broker (reports/110, 3 Dec; owner: "на бумаге мы тоже
 # зарабатываем, но почему то когда выходим в лайф только теряем ... сделай так что бы мы зарабатывали").
 # Why: on the same 101 windows the live maker lost 2.6 c a share (fair value 30 s after the fill minus the price paid) and its paper twin
 # v2 lost 0.2 c; over all its windows the twin "earned" +1.7 c a share. The plain paper broker assumes what the exchange did not do
@@ -6,7 +6,7 @@
 # Binance move of 0.6-1.2 bp, a taker order waits only 250 ms), calls that return at once, a queue that never shortens, fills known at
 # once. This unit is the CHECK of the honest broker: the same [lock] and [maker] as v2 to the last number (a test keeps them equal); it
 # must come out where the live tests did (about -1.5..-2.5 c a share by the 30 s value, about half of its shares filled within a second
-# of an order's answer). A rule goes to real money only after it is positive HERE (reports/109 section 7).
+# of an order's answer). A rule goes to real money only after it is positive HERE (reports/110 section 7).
 journal_dir = "data/journal-maker-v2h"
 
 [lock]
@@ -51,5 +51,5 @@ resume_next_day = true
 mode = "paper"
 paper_place_ms = 150        # a bid is live 150 ms after the decision: the live test measured place 152 ms (p95 668) in its first 44 minutes
 paper_cancel_ms = 190       # and gone 190 ms after its cancel (live: median 187, p95 786 ms): with the old 60 / 50 the paper twin was too kind
-paper_honest = true         # reports/109: the live exchange's timing and fills (paper_place_ms / paper_cancel_ms are not used)
+paper_honest = true         # reports/110: the live exchange's timing and fills (paper_place_ms / paper_cancel_ms are not used)
 cl_feed = "both"            # Chainlink prints only for the provisional result after each window

@@ -1,9 +1,9 @@
 # Мейкер v3h — the rule of v3 (v2 + every bid at least 1.5 x the fair value's one-second move under its reference, wider in a turbulent
-# spell; reports/96) on the HONEST paper broker (reports/109, 3 Dec). v3 is the one paper rule built for our real handicap: a cancel
+# spell; reports/96) on the HONEST paper broker (reports/110, 3 Dec). v3 is the one paper rule built for our real handicap: a cancel
 # that takes 0.4-1 s when the price moves. On the plain broker it had the best fills of all paper makers (+5.5 c a share by the fair
 # value 30 s later, 1 723 shares) but few of them; the plain broker is too kind (config/maker_v2h.toml), so the same rule is measured
 # here with the live exchange's timing and fills. Same [lock] and [maker] as v3 to the last number (a test keeps them equal).
-# Verdict (reports/109 section 7): >= 300 windows with fills and the 30 s value minus the price >= +1 c a share with t >= 2.5, then a
+# Verdict (reports/110 section 7): >= 300 windows with fills and the 30 s value minus the price >= +1 c a share with t >= 2.5, then a
 # real-money probe on the owner's word; below zero after 300 windows = the rule is closed.
 journal_dir = "data/journal-maker-v3h"
 
@@ -51,5 +51,5 @@ resume_next_day = true
 mode = "paper"
 paper_place_ms = 150        # a bid is live 150 ms after the decision: the live test measured place 152 ms (p95 668) in its first 44 minutes
 paper_cancel_ms = 190       # and gone 190 ms after its cancel (live: median 187, p95 786 ms): with the old 60 / 50 the paper twin was too kind
-paper_honest = true         # reports/109: the live exchange's timing and fills (paper_place_ms / paper_cancel_ms are not used)
+paper_honest = true         # reports/110: the live exchange's timing and fills (paper_place_ms / paper_cancel_ms are not used)
 cl_feed = "both"            # Chainlink prints only for the provisional result after each window

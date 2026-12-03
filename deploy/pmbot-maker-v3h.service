@@ -1,5 +1,5 @@
 [Unit]
-Description=pmbot Мейкер v3h 5 мин (config/maker_v3h.toml: правило v3 (заявка не ближе хода цены за 1.5 с) на честной бумаге; paper, reports/109)
+Description=pmbot Мейкер v3h 5 мин (config/maker_v3h.toml: правило v3 (заявка не ближе хода цены за 1.5 с) на честной бумаге; paper, reports/110)
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=600
@@ -9,7 +9,7 @@ StartLimitBurst=5
 User=__USER__
 WorkingDirectory=__REPO__
 EnvironmentFile=/etc/pmbot/pmbot.env
-# PAPER ONLY (the loader refuses live). reports/109. Started once by install_units.sh (START_ONCE).
+# PAPER ONLY (the loader refuses live). reports/110. Started once by install_units.sh (START_ONCE).
 ExecStart=__REPO__/.venv/bin/python scripts/run_maker.py --config config/maker_v3h.toml
 # CPU priority: paper/recorder yield to the live bots when the 2 vCPU are busy (load 3.0 on 9 Nov, G loop lag 17 s)
 Nice=10

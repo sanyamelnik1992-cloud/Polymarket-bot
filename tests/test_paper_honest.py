@@ -1,4 +1,4 @@
-"""The honest paper broker (pmbot/bot/paper.py HonestPaperBroker, reports/109, owner 3 Dec: "на бумаге мы тоже зарабатываем, но почему то
+"""The honest paper broker (pmbot/bot/paper.py HonestPaperBroker, reports/110, owner 3 Dec: "на бумаге мы тоже зарабатываем, но почему то
 когда выходим в лайф только теряем"). The plain paper broker earned +1.7 c a share with the rule that lost 1.6 c a share on real money;
 this one copies what the live exchange did to 7 667 real orders. Paper only: no real-money path is touched."""
 import asyncio
