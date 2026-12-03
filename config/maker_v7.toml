@@ -1,0 +1,61 @@
+# Мейкер v7, the resting LADDER — PAPER on the honest broker (reports/112; owner 3 Dec: "почему мы не успеваем? ты можешь сказать как
+# успевать?" - "брат делай"). pmbot/bot/laddermaker.py. Three things the live maker lacked (reports/110):
+#   * the signal: Binance perpetuals instead of spot (they moved ~0.3 s earlier around our bad fills): fair_feed = "futures";
+#   * bids that REST: three rungs a side, placed once from window second 20, each at least ladder_k x the fair value's one-second move
+#     and at least ladder_min under min(fair value, book mid); a rung is pulled when the price came within half its depth and
+#     brought nearer only after the price stayed more than twice its depth away for 3 s (the live maker's bids rested 0.4 s and
+#     half of its shares were bought within a second of an order's answer);
+#   * one cancel call for everything a pull takes.
+# Verdict (reports/112): >= 300 windows with fills on the honest broker, the fair value 30 s after a fill minus the price paid
+# >= +1 c a share with t >= 2.5 and a plus by outcome -> a real-money probe ONLY on the owner's word; below zero = closed.
+journal_dir = "data/journal-maker-v7"
+
+[lock]
+assets = ["btc"]
+zone = "fair"
+rel_lo = 20.0               # the ladder is laid early and rests (v2 / v3 quote from second 100)
+rel_hi = 230.0
+fair_sigma_s = 3600.0
+fair_min_sigma_s = 1800.0
+fair_react_bp = 0.3
+fair_feed = "futures"       # Binance USD-M perpetuals: fair value, strike, sigma, the gate and the jump pull (the basis cancels)
+tick_ms = 200
+
+[maker]
+ladder_k = [1.0, 1.75, 2.5]         # rung depth in one-second moves of the fair value (v3 keeps its single bid at 1.5)
+ladder_min = [0.03, 0.05, 0.07]     # and never nearer than 3 / 5 / 7 c (deep fills earn, the touch does not: reports/110 section 5)
+ladder_in = 0.5
+ladder_out = 1.0
+ladder_up_s = 3.0
+ladder_refill_s = 10.0
+vol_ratio = true            # the one-second move x max(1, sigma of the last 10 min / sigma of the hour)
+ref = "min"
+shares = 5
+max_side_shares = 20        # filled + resting on a side
+max_unpaired = 15           # one sweep can take all three rungs of a side
+skew_c = 0.01               # the long side bids 1 c deeper per 5 shares it is long
+gate_bp = 0.3               # no bid on a side while the perpetual moved against it by more than 0.3 bp over the last second
+gate_s = 1.0                # (that gate would have stopped 46 % of the live maker's instant fills, reports/110 section 4)
+gate_hold_s = 2.0
+pull_bp = 1.5
+pull_sigmas = 2.5
+pull_s = 2.0
+pause_s = 2.0
+p_lo = 0.10
+p_hi = 0.90
+half_spread = 0.015         # unused by the ladder (the loader checks them)
+requote_c = 0.01
+markout_s = [5, 30]
+report_every_s = 3600
+
+[risk]
+max_usd_per_entry = 5.0
+max_open_usd = 80.0         # six resting rungs + the worst case of the open windows
+daily_loss_limit = 40.0     # paper: a stop, then the next UTC day
+state_file = "data/state/maker_v7.json"
+resume_next_day = true
+
+[execution]
+mode = "paper"
+paper_honest = true         # reports/110: the live exchange's timing and fills
+cl_feed = "both"

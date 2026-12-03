@@ -39,7 +39,11 @@ def main():
                         handlers=[logging.StreamHandler(), logging.FileHandler(os.path.join(run_dir, "bot.log"))])
     logging.getLogger("websockets").setLevel(logging.WARNING)
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    bot = FairMaker(cfg, mm, journal, live=lc)
+    if mm.ladder_k:                           # reports/112: the resting ladder (paper, the honest broker; the loader checked it)
+        from pmbot.bot.laddermaker import LadderMaker
+        bot = LadderMaker(cfg, mm, journal, live=lc)
+    else:
+        bot = FairMaker(cfg, mm, journal, live=lc)
 
     async def runner():
         loop = asyncio.get_running_loop()

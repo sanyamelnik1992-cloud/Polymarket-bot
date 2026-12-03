@@ -50,9 +50,13 @@ def stats(name, fills, settles, t0=None, t1=None, keys=None):
     return rs
 if __name__ == '__main__':
     allf = {}
-    for name in ('journal-maker-live', 'journal-maker-v2', 'journal-maker-v2f', 'journal-maker-v3', 'journal-maker-v4', 'journal-maker-v5', 'journal-maker-v6', 'journal-maker', 'journal-maker-safe'):
+    for name in ('journal-maker-live', 'journal-maker-v2h', 'journal-maker-v3h', 'journal-maker-v7', 'journal-maker-v2', 'journal-maker-v2f', 'journal-maker-v3',
+                 'journal-maker-v4', 'journal-maker-v5', 'journal-maker-v6', 'journal-maker', 'journal-maker-safe'):
         fills, settles = load(name)
         allf[name] = (fills, settles)
+        if not fills:
+            print('%-22s no fills yet' % name.replace('journal-', ''))
+            continue
         stats(name.replace('journal-', ''), fills, settles)
     # common windows live vs v2
     lf, ls = allf['journal-maker-live']; pf, ps = allf['journal-maker-v2']

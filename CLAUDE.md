@@ -1022,6 +1022,22 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   decides) or a 4-core plan; next builds on the honest broker only: v7 resting ladder (several bids a side), Binance futures trigger, the wide rule on
   15m, batch place / cancel-by-market; a zero-risk latency probe with far-away bids and the gates to real money ($20 total loss budget, live >= 60 % of
   the honest twin a share, size steps 5 -> 10 -> 20 -> 50 after >= 200 live windows each) ONLY on the owner's word; when to close the maker for good.
+- **`reports/112_ladder_v7_and_server.md` (3 Dec, owner: "почему мы не успеваем? ты можешь сказать как успевать?" - "брат делай, только прежде
+  ответь ... мне купить сервер мощнее? и какой страны и где"; PAPER, no real-money change)**: why the live maker was late (a taker order waits
+  250 ms; our pull took 0.8-1.2 s = +0.3 s spot instead of perpetuals, +0.2-0.6 s a bid in flight cannot be cancelled, the rest the exchange's own
+  answer when the price moves) and PAPER `pmbot-maker-v7` = `config/maker_v7.toml` = **`pmbot/bot/laddermaker.py` `LadderMaker(FairMaker)`**:
+  `maker.ladder_k` / `ladder_min` (3 rungs a side, depth = max(ladder_min[i], ladder_k[i] x the fair value's one-second move) under
+  min(fair, book mid)), placed once from second 20 and RESTING (pulled when the reference came within `ladder_in` x depth, brought nearer only
+  after `ladder_up_s` beyond (1 + `ladder_out`) x depth, `ladder_refill_s` after a fill or a near pull), ONE cancel call per pull,
+  `lock.fair_feed = "futures"` (Binance perpetuals reach the server: 117 ms, like spot), gate 0.3 bp / 1 s. `mm_bids` is keyed (key, side, rung)
+  there; the loader allows the ladder only with `execution.paper_honest` (so never live: the live broker holds one order a token);
+  `scripts/run_maker.py` picks the class; `tests/test_maker_ladder.py`. The honest broker draws answer times from the live tables whatever the
+  signal, so it cannot show whether an earlier pull is answered faster: v7's paper result is the cautious estimate; the zero-risk latency probe
+  (far-away 5-share bids pulled on the futures signal) needs the owner's "замер разрешаю" and was NOT run. Verdict: >= 300 windows with fills,
+  >= +1 c a share by the 30 s value with t >= 2.5 and a plus by outcome -> a $20-budget real-money probe only on the owner's word. Server answer
+  given to the owner: buy capacity, not speed: the same hoster in Dublin (is*hosting), plan Elite 6 vCPU / 16 GB (or Premium 4 / 8), as an
+  UPGRADE of the present VPS that keeps the IP; **after the reboot no bot starts by itself** (only pmbot-tg and the timers are enabled): start each
+  with /restart, the live ones only on the owner's word.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

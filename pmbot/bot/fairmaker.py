@@ -98,6 +98,14 @@ class MakerCfg:
     skip_lo: float = 0.0                 # reports/104: no bid while the side's reference is strictly inside (skip_lo, skip_hi): the
     skip_hi: float = 0.0                 # centre of the book, where the profitable makers earn ~0 and our fills lost (0 / 0 = off)
     gate_hold_s: float = 0.0             # reports/104: after the Binance gate blocked a side, that side stays silent this many seconds
+    # reports/112, the resting ladder (pmbot/bot/laddermaker.py LadderMaker, PAPER on the honest broker only): several bids a side
+    # that are placed once and rest. ladder_k non-empty turns it on; half_spread / dog_spread / requote_c / k_time are not used then.
+    ladder_k: list = field(default_factory=list)      # rung i rests at least ladder_k[i] x the fair value's one-second move ...
+    ladder_min: list = field(default_factory=list)    # ... and at least ladder_min[i] (price) under the side's reference
+    ladder_in: float = 0.5               # a rung is pulled when the reference came closer to it than ladder_in x its depth
+    ladder_out: float = 1.0              # ... and re-placed nearer only once it is farther than (1 + ladder_out) x its depth
+    ladder_up_s: float = 3.0             # for this many seconds (no chasing)
+    ladder_refill_s: float = 10.0        # a rung that was filled or pulled as too close is not placed again this long
     markout_s: list = field(default_factory=lambda: [5, 30])    # mm_markout: the side's fair value this many s after a fill
     report_every_s: float = 1800.0       # one `mm_report` record (Telegram in live) every this many s, at wall-clock multiples; 0 = off
 
@@ -210,6 +218,19 @@ def _check_maker(cfg, mm):
         raise ValueError("maker.report_every_s: 0 (off) or 300..7200 seconds")
     if cfg.risk.max_open_usd < 2 * mm.shares * mm.p_hi:
         raise ValueError("risk.max_open_usd must fit the two bids of a window")
+    if mm.ladder_k or mm.ladder_min:
+        ks, los = list(mm.ladder_k), list(mm.ladder_min)
+        if not (1 <= len(ks) == len(los) <= 5 and all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in ks + los)):
+            raise ValueError("maker.ladder_k and maker.ladder_min: 1 to 5 numbers each, the same count")
+        if not (ks == sorted(ks) and los == sorted(los) and len(set(los)) == len(los) and 0 <= ks[0] and ks[-1] <= 10
+                and 0.01 <= los[0] and los[-1] <= 0.30):
+            raise ValueError("maker.ladder_k (0..10) and maker.ladder_min (0.01..0.30, all different) must rise from rung to rung")
+        if not (0.1 <= mm.ladder_in <= 0.9 and 0.2 <= mm.ladder_out <= 5 and 0 <= mm.ladder_up_s <= 60 and 0 <= mm.ladder_refill_s <= 300):
+            raise ValueError("maker: 0.1 <= ladder_in <= 0.9, 0.2 <= ladder_out <= 5, 0 <= ladder_up_s <= 60, 0 <= ladder_refill_s <= 300")
+        if not cfg.execution.paper_honest:
+            raise ValueError("the ladder (maker.ladder_k) is paper only and runs on the honest paper broker: execution.paper_honest = true")
+        if cfg.risk.max_open_usd < 2 * len(ks) * mm.shares * mm.p_hi:
+            raise ValueError("risk.max_open_usd must fit every rung of a window's two sides")
     return cfg, mm
 
 
