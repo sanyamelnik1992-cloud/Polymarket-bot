@@ -1,12 +1,12 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-99-live/20261202-212441
-mode: live  duration: 457.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 368, 'lock_state': 3896, 'status': 914, 'strike': 361, 'strike_check': 268, 'strike_mismatch': 1, 'order_filled': 1, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'settle': 1}
+mode: live  duration: 516.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 416, 'lock_state': 5480, 'status': 1032, 'strike': 409, 'strike_check': 288, 'strike_mismatch': 1, 'order_filled': 1, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'settle': 1}
 
 lock orders: sent 1  filled 1  ask gone 0  errors 0
   signal -> exchange answer, ms: median 300  p90 300  max 300
   exchange call alone, ms: median 292  p90 292  max 292
   decision -> order sent, ms: median 33  p90 33  max 33
-  GC pause per 30 s, ms: median 0  p90 6  max 99
-  market prewarm (2 lookups + signing), ms: median 110  max 273  n 368
+  GC pause per 30 s, ms: median 0  p90 8  max 99
+  market prewarm (2 lookups + signing), ms: median 112  max 273  n 416
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
@@ -14,7 +14,7 @@ entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled 
   > 2.5 bp (only the volatility pause)         :    0 /    0 /   0 /    +0.00
 
 окна, где модель была уверена (p >= 0.99): вход 1; без входа:
-   299  фильтр Binance (движение против нас / скачок / пауза)
+   347  фильтр Binance (движение против нас / скачок / пауза)
      3  модель уверена, но продавца по нашей цене нет
 
 fills: 1  shares: 15  notional: $14.70
