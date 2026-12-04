@@ -1092,6 +1092,12 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - $30 an entry, $90 open, still 3 windows, the first loss ends the day;
   - on the $353 wallet without the deposit: a loss ~-$29.7 = 8.4 %, three windows at once ~-$89 = 25 %; the owner tops up after losses;
   - review: 1 loss stays at 30, 2 losses in the next 100 entries -> back to 15 and a review, 0-1 in 100 and a ~$1000 wallet -> 50.
+  Section 7 (owner: more windows at once, "close the others after the first loss"; analysis only, nothing changed):
+  - all open early entries are of ONE 15-min slot (they settle together, the next zone opens 10 min later): at most 4 open, no
+    "first" loss before the others; a limit of 4 adds ~0.5-1 entry a day (+$0.1-0.2), worst moment -$89 -> -$119: not now;
+  - on the rule (replay 9 Nov - 1 Dec, Binance z >= 3.25, `reports/114_tools/together15.py`) 4 of 703 lost, never two coins in
+    one slot; selling a coin at 0.80 on the tape: +$64 -> +$83, worst window -$24 -> -$9.5, 16 sales of which 12 winners;
+    on 5m books (report 81) the same exit was worse than holding: about zero money, less tail; needs sell code + paper first.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
