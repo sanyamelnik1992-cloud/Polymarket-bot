@@ -89,6 +89,8 @@ def _iso_ts(s):
 
 
 PROV_MIN_BP = 0.5        # provisional result with forward-filled prints: |TWAP / strike - 1| must be at least this (bp)
+PUBLISHED_MAX_DEV = 0.2  # lock.strike_published: |ln(priceToBeat / last Chainlink print)| above this is a gross error (another coin, a
+                         # unit change), not a price move: such a value is not used (journal `strike_published_bad`)
 MIN_BUY_USD = 1.05       # the exchange refuses a marketable BUY under $1 ("invalid amount ... min size: 1"): the insurance of 12 Nov 07:24
                          # (5 shares at 0.11 = $0.55) was refused and the window lost -$4.68 instead of ~0 (reports/69)
 
@@ -123,7 +125,8 @@ class LockCfg:
                                          # restart, or a feed gap there) takes the exchange's published priceToBeat as its strike instead of
                                          # being skipped (journal `strike_published`, `strike` with src "published"). Gamma shows it during
                                          # 15m / 1h / 4h / 1d windows (5m: after the end only); 1-2 Dec: 1076 live checks against our own strike,
-                                         # 0 differences above 0.3 bp. Paper units only for now (reports/113); real money on the owner's word
+                                         # 0 differences above 0.3 bp. On in the 1h / 4h / 1d paper units (reports/113) and, since 4 Dec on the
+                                         # owner's word, in the 15m units, live included, with their twins. Asked only until end - 62 (fetch_published)
     tables: str = "config/lock_tables.npz"
     tick_ms: int = 50
     duration: int = 300                  # window length in s: 300 (5m markets), 900 (15m), 3600 (1h; paper only, reports/108), 14400 (4h) or
@@ -1222,16 +1225,20 @@ class LockBot:
     async def fetch_published(self, now=None):
         """lock.strike_published: ask Gamma for the priceToBeat of the running windows whose strike prints this process did not see (it
         started after T - 62, or the feed had a gap there). Once a window has its own strike nothing is asked; a window is asked at most
-        every 30 s, always afresh (the discovery may have read the event before the window started)."""
+        every 30 s, always afresh (the discovery may have read the event before the window started). Only until the closing TWAP starts
+        (end - 62): a process that starts later has missed closing prints as well, and the last-minute model (lock_state) would count
+        them as random future prints, so such a window is skipped as before. A value further than PUBLISHED_MAX_DEV from the last
+        Chainlink print is not used (journal `strike_published_bad`)."""
         now = time.time() if now is None else now
         for key, m in list(self.meta.items()):
             if key in self.published or self.strikes.get(key) is not None or key in self.strike_bad:
                 continue
             a, T = key.rsplit("-", 1)
             T = int(T)
-            if not T + 5 <= now < T + self.dur or now < self._pub_try.get(key, 0):
+            if not T + 5 <= now < T + self.dur - 62 or now < self._pub_try.get(key, 0):
                 continue
-            if a not in self.st.prices or strike_from_prints(self.st.prices[a].cl_by_sec, T) is not None:
+            px = self.st.prices.get(a)
+            if px is None or not (px.cl_last and px.cl_last[0] > 0) or strike_from_prints(px.cl_by_sec, T) is not None:
                 continue
             self._pub_try[key] = now + 30
             try:
@@ -1244,6 +1251,9 @@ class LockBot:
             except (TypeError, ValueError):
                 v = None
             if v and v > 0:
+                if abs(math.log(v / px.cl_last[0])) > PUBLISHED_MAX_DEV:
+                    self.j.log("strike_published_bad", key=key, K=v, last=px.cl_last[0])
+                    continue
                 self.published[key] = v
                 self.j.log("strike_published", key=key, K=v)
 

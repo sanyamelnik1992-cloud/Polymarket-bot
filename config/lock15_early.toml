@@ -29,6 +29,9 @@ a_max = 0.99
 ask_lo = 0.985
 shares = 15           # = live twin pmbot-lock-15-early-live (reports/109; 10 from 1 Dec, reports/100; 5 from 24 Nov, reports/92)
 max_entries_per_window = 1
+strike_published = true   # owner 4 Dec ("для 15 минуток так же делай", reports/113 section 7): a window whose strike prints the
+                          # process missed (an update restart) takes the exchange's priceToBeat instead of being skipped; asked only
+                          # before the closing minute (end - 62). The live unit and its twins carry it together (a test checks it)
 
 [risk]
 max_usd_per_entry = 15.0     # 15 shares at <= 0.99 (fee on top in fak_budget)

@@ -29,6 +29,9 @@ shares = 15           # owner 3 Dec (reports/109): 212 / 0 since 24 Nov = the re
                       # a loss ~-$14.9 = 4.2 % of the wallet (5 % rule: <= 17 shares at $352). 10 from 1 Dec (reports/100), 5 from
                       # 24 Nov (reports/92), 15 on 19-20 Nov (reports/82, 85)
 max_entries_per_window = 1
+strike_published = true   # owner 4 Dec ("для 15 минуток так же делай", reports/113 section 7): a window whose strike prints the
+                          # process missed (an update restart) takes the exchange's priceToBeat instead of being skipped; asked only
+                          # before the closing minute (end - 62). The live unit and its twins carry it together (a test checks it)
 
 [risk]
 max_usd_per_entry = 15.0     # 15 shares at <= 0.99 (fee on top in fak_budget)

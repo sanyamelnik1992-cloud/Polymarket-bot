@@ -42,6 +42,9 @@ big_shares_p = 0.93   # EVERY tier buys 10 shares (the lowest tier needs p >= 0.
                       # New review: 4 or more lost in the next 40 entries -> propose 0.99 again (the change is in reports/98).
 big_late_rel = 0.0    # reports/75: the "late = strong" half of reports/73 is off (late p 0.90-0.93 entries lose 8-10 % like early ones)
 big_calm_s = 3.0      # reports/71: within 3 s of a Binance guard block the entry buys `shares` (5), not 10
+strike_published = true   # owner 4 Dec ("для 15 минуток так же делай", reports/113 section 7): a window whose strike prints the
+                          # process missed (an update restart) takes the exchange's priceToBeat instead of being skipped; asked only
+                          # before the closing minute (end - 62). The live unit and its twins carry it together (a test checks it)
 
 [risk]
 max_usd_per_entry = 10.0

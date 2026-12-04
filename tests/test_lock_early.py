@@ -453,20 +453,37 @@ def test_strike_mismatch_does_not_block_without_strike_block(tmp_path, monkeypat
     assert not bot.strike_bad
 
 
-@pytest.mark.parametrize("flag", ["strike_block", "strike_published"])
-def test_strike_flags_are_on_only_in_the_paper_1h_4h_1d_units(flag):
-    """Both flags change what a unit trades: no config but the paper hourly / 4h / daily ones may carry them (a live unit gets them only
-    on the owner's word: reports/108 section 1, reports/113)."""
+def _configs_with(flag):
     import glob
     import tomllib
-    on = []
+    on = {}
     for path in sorted(glob.glob(os.path.join(ROOT, "config", "*.toml"))):
         with open(path, "rb") as f:
             d = tomllib.load(f)
         if (d.get("lock") or {}).get(flag):
-            on.append(os.path.basename(path))
-            assert (d.get("execution") or {}).get("mode") == "paper", path
-    assert on == ["lock_1d_early.toml", "lock_1h_early.toml", "lock_4h_early.toml"]
+            on[os.path.basename(path)] = d
+    return on
+
+
+def test_strike_block_is_on_only_in_the_paper_1h_4h_1d_units():
+    """strike_block changes what a unit trades: only the paper hourly / 4h / daily units carry it (a live unit gets it only on the
+    owner's word: reports/108 section 1)."""
+    on = _configs_with("strike_block")
+    assert list(on) == ["lock_1d_early.toml", "lock_1h_early.toml", "lock_4h_early.toml"]
+    assert all((d.get("execution") or {}).get("mode") == "paper" for d in on.values())
+
+
+def test_strike_published_is_on_in_the_15m_units_with_their_twins_and_the_paper_1h_4h_1d_units():
+    """reports/113: the paper hourly / 4h / daily units; owner 4 Dec ("для 15 минуток так же делай"): the live 15m units (early sniper,
+    Ступени) together with every paper twin of their rule. Never a 5m unit (Gamma publishes the 5m priceToBeat after the end only)."""
+    on = _configs_with("strike_published")
+    assert list(on) == ["lock15_alt.toml", "lock15_early.toml", "lock15_early_alt.toml", "lock15_early_live.toml", "lock15_live.toml",
+                        "lock15_tier.toml", "lock_1d_early.toml", "lock_1h_early.toml", "lock_4h_early.toml"]
+    live = sorted(n for n, d in on.items() if (d.get("execution") or {}).get("mode") == "live")
+    assert live == ["lock15_early_live.toml", "lock15_live.toml"]
+    assert all(d["lock"].get("duration", 300) >= 900 for d in on.values())
+    for name in ("lock15_live.toml", "lock15_early_live.toml"):          # the loader really gives the live units the flag
+        assert load_lock_config(os.path.join(ROOT, "config", name)).lock.strike_published
 
 
 def test_15m_early_alt_is_the_live_rule_on_three_more_coins():
@@ -668,9 +685,9 @@ def test_a_restarted_4h_bot_takes_the_published_strike(tmp_path, monkeypatch):
         return {"eventMetadata": {"priceToBeat": pub[slug.split("-")[0]]}}
 
     monkeypatch.setattr("pmbot.bot.lock.fetch_event", ev)
-    for a in ("btc", "eth", "sol"):
+    for a, px in (("btc", 91000.0), ("eth", 3000.0), ("sol", 251.0)):
         bot.meta[f"{a}-{start}"] = {"slug": f"{a}-updown-4h-{start}"}
-        bot.st.prices[a].cl_by_sec[now - 1] = 1.0        # prints from after the restart only ...
+        bot.st.prices[a].on_chainlink(px, (now - 1) * 1000, now * 1000)   # prints from after the restart only ...
     for s in range(start - 70, start):                   # ... but eth's process saw its strike prints
         bot.st.prices["eth"].cl_by_sec[s] = 3000.0
     asyncio.run(bot.fetch_published(now))
@@ -693,7 +710,7 @@ def test_a_restarted_4h_bot_takes_the_published_strike(tmp_path, monkeypatch):
 
 
 def test_without_strike_published_a_restarted_window_stays_without_a_strike(tmp_path, monkeypatch):
-    """The live units (the flag is off there): nothing is fetched for a missed strike and the window is skipped, as before reports/113."""
+    """A unit without the flag (the 5m units): nothing is fetched for a missed strike and the window is skipped, as before reports/113."""
     import time as _t
     _, bot = _bot(EARLY4H, tmp_path, assets=["btc"], strike_published=False)
     now = int(_t.time())
@@ -710,6 +727,46 @@ def test_without_strike_published_a_restarted_window_stays_without_a_strike(tmp_
             pass
     asyncio.run(go())
     assert calls == [] and bot.strike(f"btc-{start}", "btc", start) is None
+
+
+@pytest.mark.parametrize("name", ["lock15_tier.toml", "lock15_early.toml"])
+def test_15m_units_take_the_published_strike_only_before_the_closing_minute(name, tmp_path, monkeypatch):
+    """Owner 4 Dec ("для 15 минуток так же делай"; the paper twins carry the live [lock]): after a restart in the middle of a 15m window
+    the exchange's priceToBeat is the strike (fetched by strike_check_loop). A process that started in the closing minute (end - 62 on)
+    has missed closing prints too, which the last-minute model would count as random: that window is not asked and stays skipped. A
+    value far from the last Chainlink print (another coin, a unit change) is never used."""
+    import time as _t
+    _, bot = _bot(os.path.join(ROOT, "config", name), tmp_path, assets=["btc", "eth", "sol"])
+    j = bot.j = _J()
+    assert bot.dur == 900 and bot.cfg.lock.strike_published
+    now = int(_t.time())
+    starts = {"btc": now - 300, "eth": now - 300, "sol": now - 845}     # sol: restarted 7 s into the closing TWAP
+    pub = {"btc": "91234.5", "eth": "30000", "sol": "250.5"}             # eth: 10x the price = a gross error
+    calls = []
+
+    def ev(slug):
+        calls.append(slug)
+        return {"eventMetadata": {"priceToBeat": pub[slug.split("-")[0]]}}
+
+    monkeypatch.setattr("pmbot.bot.lock.fetch_event", ev)
+    for a, px in (("btc", 91000.0), ("eth", 3000.0), ("sol", 251.0)):
+        bot.meta[f"{a}-{starts[a]}"] = {"slug": f"{a}-updown-15m-{starts[a]}"}
+        bot.st.prices[a].on_chainlink(px, (now - 1) * 1000, now * 1000)
+
+    async def go():
+        try:
+            await asyncio.wait_for(bot.strike_check_loop(), 0.3)
+        except asyncio.TimeoutError:
+            pass
+    asyncio.run(go())
+    assert sorted(calls) == [f"btc-updown-15m-{starts['btc']}", f"eth-updown-15m-{starts['eth']}"]
+    assert bot.strike(f"btc-{starts['btc']}", "btc", starts["btc"]) == 91234.5
+    assert bot.strike(f"eth-{starts['eth']}", "eth", starts["eth"]) is None
+    assert {"key": f"eth-{starts['eth']}", "K": 30000.0, "last": 3000.0} in [kw for k, kw in j.ev if k == "strike_published_bad"]
+    assert bot.strike(f"sol-{starts['sol']}", "sol", starts["sol"]) is None
+    calls.clear()
+    asyncio.run(bot.fetch_published(now + 31))                         # eth is asked again later; sol never
+    assert calls == [f"eth-updown-15m-{starts['eth']}"]
 
 
 def test_a_long_window_stop_does_not_wait_for_a_settlement_hours_away(tmp_path):

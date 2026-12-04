@@ -1050,7 +1050,7 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   `-v6` are PAUSED (load was ~4.6 on the 4 vCPU), and the paper twins of the working rules are back (`RESUME_ONCE`): `pmbot-lock-15-early` (twin of
   the live early 15m sniper) and `pmbot-lock-99-sigma` (the Sniper with the volatility pause). Work goes to the decided-outcome family.
 - **`reports/113_4h_1d_early_published_strike.md` (3 Dec night, owner: "сосредотачиваемся пока что на рабочих стратегиях и развиваем их";
-  PAPER, built in the branch, main only on the owner's word)**: the hourly unit's early rule on the 4h and daily Up/Down markets, 7 coins, decisions
+  PAPER; in main 4 Dec on the owner's "Заливай в мейн")**: the hourly unit's early rule on the 4h and daily Up/Down markets, 7 coins, decisions
   in the LAST 2 h (`rel_lo -6900`), asks 0.985-0.99, 10 shares, one entry a window: `pmbot-lock-4h-early` = `config/lock_4h_early.toml` and
   `pmbot-lock-1d-early` = `config/lock_1d_early.toml` (a test keeps their `[lock]` equal to `lock_1h_early.toml` but duration and rel_lo; START_ONCE).
   Replay (reports/107 tape, 17 Nov - 1 Dec, Binance z >= 3.5, x 62-7200 s, 0.985-0.99): 4h 90 entries (6 a day) / 0 lost / +0.98 c, 1d 41 (2.7 a day)
@@ -1058,11 +1058,16 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   York time = 17:00 UTC in winter; a daylight-saving day's 3 / 5 h or 23 / 25 h window is skipped, `window_skip`, because every time counts from
   start + duration); the early zone may start at the window start (`300 - duration`, 5m / 15m keep -600); `LIVE_DURATIONS` stays (300, 900): the
   loader refuses live 1h / 4h / 1d. `State` keeps ~1 h of Chainlink prints, so units with windows >= 1 h take the strike right after the window starts
-  (discover_loop). NEW `lock.strike_published` (on in the 1h / 4h / 1d paper units only, a test checks it): a window whose [T-62, T-3] prints the
-  process did not see (an update restart) takes Gamma's `priceToBeat` (published during 15m / 1h / 4h / 1d windows; 1076 live checks, 0 above 0.3 bp)
-  instead of being skipped (`fetch_published`, journal `strike_published`, `strike` with `src: "published"`). Offering it to the live 15m units
-  (one window per restart) is the owner's decision, with their twins. `LockBot._settle_wait`: a stop of a 1h / 4h / 1d unit does not wait 15 min for
-  windows ending later (the state file keeps them). Review at ~30 / ~100 entries each; report-106 gates for money.
+  (discover_loop). NEW `lock.strike_published`: a window whose [T-62, T-3] prints the process did not see (an update restart) takes Gamma's
+  `priceToBeat` (published during 15m / 1h / 4h / 1d windows; 1076 live checks, 0 above 0.3 bp) instead of being skipped (`fetch_published`, journal
+  `strike_published`, `strike` with `src: "published"`). On in the 1h / 4h / 1d paper units and, since 4 Dec (REAL MONEY, owner: "для 15 минуток так
+  же делай", report 113 section 7), in the live 15m units `lock15_live.toml` and `lock15_early_live.toml` with every paper twin of their rule
+  (`lock15_tier`, `lock15_alt`, `lock15_early`, `lock15_early_alt`; never 5m: Gamma publishes the 5m priceToBeat after the end); a test lists the
+  configs. Asked only until the closing TWAP starts (end - 62): a process started in the closing minute has missed closing prints too, which the
+  last-minute model (`lock_state`) would count as random future prints, so that window stays skipped; a value whose |ln| distance from the
+  last Chainlink print is above 0.2 (`PUBLISHED_MAX_DEV`: another coin, a unit change) is not used (`strike_published_bad`).
+  `LockBot._settle_wait`: a stop of a 1h / 4h / 1d unit does not wait 15 min for windows ending later (the state file keeps them). Review at
+  ~30 / ~100 entries each; report-106 gates for money.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
