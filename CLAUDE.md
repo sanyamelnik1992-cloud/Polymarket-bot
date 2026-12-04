@@ -1068,8 +1068,8 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   last Chainlink print is above 0.2 (`PUBLISHED_MAX_DEV`: another coin, a unit change) is not used (`strike_published_bad`).
   `LockBot._settle_wait`: a stop of a 1h / 4h / 1d unit does not wait 15 min for windows ending later (the state file keeps them). Review at
   ~30 / ~100 entries each; report-106 gates for money.
-- **`reports/114_money_or_markets.md` (4 Dec, owner: "Добавлять деньги или еще есть какие-то варианты увеличить доход"; analysis only,
-  nothing changed)**: real money since 24 Nov +$34.3 (~$3.4 a day; early 15m 220 / 0 / +$13.25, Sniper 48 / 0 / +$10.72, 15m Ступени
+- **`reports/114_money_or_markets.md` (4 Dec, owner: "Добавлять деньги или еще есть какие-то варианты увеличить доход"; analysis,
+  then section 6 = a REAL MONEY stake change)**: real money since 24 Nov +$34.3 (~$3.4 a day; early 15m 220 / 0 / +$13.25, Sniper 48 / 0 / +$10.72, 15m Ступени
   76 / 3 / +$10.34), wallet $353. Public 15m tape 24 Nov - 3 Dec (`reports/114_tools/zone15.py`, zone [end-300, end-120], asks 0.985-0.99):
   - Depth, median winner shares bought per window, all takers / the biggest single buy: BTC 597 / 274, ETH 80 / 38, SOL 20 / 14,
     XRP 27 / 18.
@@ -1087,6 +1087,11 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - 50 after ~200 more (wallet ~$1000);
   - the new early markets (15m alts, 1h, 4h, 1d, above) to money as they pass paper;
   - maker verdict 6-7 Dec.
+  Section 6 (4 Dec ~11:50 UTC, REAL MONEY, owner: "Так подними лимит уже на этой сумме, если уйдем в минус то я просто докину
+  деньги"): the early 15m live `lock15_early_live.toml` + twins `lock15_early`, `lock15_early_alt` buy 30 shares:
+  - $30 an entry, $90 open, still 3 windows, the first loss ends the day;
+  - on the $353 wallet without the deposit: a loss ~-$29.7 = 8.4 %, three windows at once ~-$89 = 25 %; the owner tops up after losses;
+  - review: 1 loss stays at 30, 2 losses in the next 100 entries -> back to 15 and a review, 0-1 in 100 and a ~$1000 wallet -> 50.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

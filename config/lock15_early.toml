@@ -4,7 +4,7 @@
 # z = ln(S / K) / (sigma_1h * sqrt(tau0 + 19.5)) (S = Chainlink nowcast, K = strike, sigma = rms of the 1 s Chainlink
 # returns of the last hour, tau0 = seconds to the first closing print) >= 4, the same z on received prints >= 3.5, the Binance
 # guards. Buy only at an ask of 0.985-0.99: a cheaper seller knows more. Paper twin of pmbot-lock-15-early-live (REAL MONEY since
-# 19 Nov, reports/82): the same [lock] and open limits, 15 shares, up to 3 windows at once.
+# 19 Nov, reports/82): the same [lock] and open limits, 30 shares (since 4 Dec, reports/114), up to 3 windows at once.
 # What is NOT known: the loss rate. A win is +0.93 c a share, a loss -99 c: break-even is 0.93 % lost. Report 80 (trades +
 # Binance, 9-16 Nov): 0.47 % lost on 15m; report 81: trades 1-8 Nov 0.54 % (553 entries). The recorder never wrote 15m books.
 # Paper measures the fills at 0.99 and the loss rate of exactly this code.
@@ -27,15 +27,15 @@ jump_bp = 5.0
 a_min = 0.95
 a_max = 0.99
 ask_lo = 0.985
-shares = 15           # = live twin pmbot-lock-15-early-live (reports/109; 10 from 1 Dec, reports/100; 5 from 24 Nov, reports/92)
+shares = 30           # = live twin pmbot-lock-15-early-live (reports/114; 15 from 3 Dec, reports/109; 10 from 1 Dec; 5 from 24 Nov)
 max_entries_per_window = 1
 strike_published = true   # owner 4 Dec ("для 15 минуток так же делай", reports/113 section 7): a window whose strike prints the
                           # process missed (an update restart) takes the exchange's priceToBeat instead of being skipped; asked only
                           # before the closing minute (end - 62). The live unit and its twins carry it together (a test checks it)
 
 [risk]
-max_usd_per_entry = 15.0     # 15 shares at <= 0.99 (fee on top in fak_budget)
-max_open_usd = 45.0          # three windows at most (= live twin)
+max_usd_per_entry = 30.0     # 30 shares at <= 0.99 (fee on top in fak_budget)
+max_open_usd = 90.0          # three windows at most (= live twin)
 max_open_entries = 3   # = live twin (reports/109; 2 from 24 Nov, reports/92)
 daily_loss_limit = 50.0      # paper: see the whole day
 state_file = "data/state/lock15_early_paper.json"

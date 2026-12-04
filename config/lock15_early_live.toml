@@ -5,7 +5,10 @@
 # at 15 shares; since 24 Nov 212 windows / 0 lost / +$12.41 at 5 and then 10 shares. 3 Dec (reports/109, owner: "поднимаем лимиты для
 # стратегий что бы приносили больше дохода", "увеличиваем количество входов"): 15 shares (a loss ~-$14.9 = 4.2 % of the $352 wallet),
 # up to 3 windows at once ($45; a loss in all three at once ~-$44.6 = 12.7 %), the FIRST loss ends the day and it stays stopped until a
-# human starts it (/restart). Back to 10 shares / 2 windows at the first loss in the next 100 entries.
+# human starts it (/restart). 4 Dec (reports/114 section 6, REAL MONEY, owner: "Так подними лимит уже на этой сумме, если уйдем в
+# минус то я просто докину деньги"): 30 shares on the $353 wallet, without the deposit the 5 % rule asks for (~$600). A loss ~-$29.7 =
+# 8.4 % of the wallet, three windows at once ~-$89 = 25 %; the first loss still ends the day. 220 / 0 since 24 Nov; the public tape
+# 24 Nov - 3 Dec gives ~24 of 30 shares an entry (SOL / XRP books are thin). Back to 15 at 2 losses in the next 100 entries.
 journal_dir = "data/journal-lock-15-early-live"
 
 [lock]
@@ -25,19 +28,19 @@ jump_bp = 5.0
 a_min = 0.95
 a_max = 0.99
 ask_lo = 0.985
-shares = 15           # owner 3 Dec (reports/109): 212 / 0 since 24 Nov = the reports/92 rule "<= 1 lost in 160 -> grow with the wallet";
-                      # a loss ~-$14.9 = 4.2 % of the wallet (5 % rule: <= 17 shares at $352). 10 from 1 Dec (reports/100), 5 from
-                      # 24 Nov (reports/92), 15 on 19-20 Nov (reports/82, 85)
+shares = 30           # owner 4 Dec (reports/114 section 6): "подними лимит уже на этой сумме" = 30 at the $353 wallet (a loss
+                      # ~-$29.7 = 8.4 %; the owner tops the wallet up after losses). 15 from 3 Dec (reports/109), 10 from 1 Dec
+                      # (reports/100), 5 from 24 Nov (reports/92), 15 on 19-20 Nov (reports/82, 85)
 max_entries_per_window = 1
 strike_published = true   # owner 4 Dec ("для 15 минуток так же делай", reports/113 section 7): a window whose strike prints the
                           # process missed (an update restart) takes the exchange's priceToBeat instead of being skipped; asked only
                           # before the closing minute (end - 62). The live unit and its twins carry it together (a test checks it)
 
 [risk]
-max_usd_per_entry = 15.0     # 15 shares at <= 0.99 (fee on top in fak_budget)
-max_open_usd = 45.0          # three windows at most: the worst moment is three losses at once, ~-$44.6
+max_usd_per_entry = 30.0     # 30 shares at <= 0.99 (fee on top in fak_budget: $29.74)
+max_open_usd = 90.0          # three windows at most: the worst moment is three losses at once, ~-$89
 max_open_entries = 3   # reports/109: 2 blocked 4 signals in 14.6 h (2 Dec 21:24 - 3 Dec 12:00; 18 entries); 2 from 24 Nov, 3 before
-daily_loss_limit = 3.0       # reports/92, 100, 109: the FIRST loss (~-$14.9) ends the day; a human restarts it
+daily_loss_limit = 3.0       # reports/92, 100, 109, 114: the FIRST loss (~-$29.7) ends the day; a human restarts it
 state_file = "data/state/lock15_early_live.json"
 resume_next_day = false
 

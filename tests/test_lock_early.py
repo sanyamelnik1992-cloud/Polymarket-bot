@@ -5,7 +5,7 @@ import os
 
 import pytest
 
-from pmbot.bot.lock import LockBot, PaperTaker, decide_early, load_lock_config
+from pmbot.bot.lock import LockBot, PaperTaker, decide_early, fak_budget, load_lock_config
 from pmbot.bot.state import State, Window
 from pmbot.lockmodel import EARLY_AVG_VAR, HourSigma, early_z
 
@@ -199,7 +199,7 @@ def test_every_bot_unit_is_restarted_by_autoupdate():
 
 def test_15m_early_live_is_its_paper_twin_with_real_money_limits():
     """reports/82 (owner 19 Nov: "плюсовые переводи на реальные деньги ... можешь использовать все что на кошельке"): the 15m early
-    sniper trades real money with exactly its paper twin's rule; 15 shares, three windows at most, two losses end the day and a
+    sniper trades real money with exactly its paper twin's rule; 30 shares (reports/114), three windows at most, the first loss ends the day and a
     human restarts it. The 5m early bot (paper -$24.51, 4 of 167 lost) stays paper."""
     from pmbot import notify, ops
     paper = load_lock_config(EARLY15)
@@ -209,10 +209,13 @@ def test_15m_early_live_is_its_paper_twin_with_real_money_limits():
     # reports/92 (24 Nov, owner: "Давай"): back on money at 5 shares, two windows at most, the FIRST loss ends the day;
     # reports/100 (1 Dec, owner: "давай увеличим деньги в обороте для плюсовых позиций"): 10 shares (166 / 0 at 5 since 24 Nov);
     # reports/109 (3 Dec, owner: "поднимаем лимиты для стратегий", "увеличиваем количество входов"): 15 shares, three windows
-    # (212 / 0 since 24 Nov; a loss ~-$14.9 = 4.2 % of the $352 wallet)
-    assert live.lock.shares == 15 and live.risk.max_usd_per_entry == 15.0 and live.risk.max_open_entries == 3
-    assert live.risk.max_open_usd <= 3 * 15.0 and live.risk.resume_next_day is False
-    assert 0 < live.risk.daily_loss_limit < 15 * live.lock.ask_lo                                     # one loss stops it
+    # (212 / 0 since 24 Nov; a loss ~-$14.9 = 4.2 % of the $352 wallet);
+    # reports/114 (4 Dec, REAL MONEY, owner: "Так подними лимит уже на этой сумме, если уйдем в минус то я просто докину деньги"):
+    # 30 shares on the $353 wallet (a loss ~-$29.7 = 8.4 %), still three windows and the first loss ends the day
+    assert live.lock.shares == 30 and live.risk.max_usd_per_entry == 30.0 and live.risk.max_open_entries == 3
+    assert live.risk.max_open_usd <= 3 * 30.0 and live.risk.resume_next_day is False
+    assert 0 < live.risk.daily_loss_limit < 30 * live.lock.ask_lo                                     # one loss stops it
+    assert live.risk.max_usd_per_entry >= fak_budget(live.lock.shares, live.lock.a_max)     # whole 30-share FAKs fit the dollars
     assert (paper.risk.max_open_usd, paper.risk.max_open_entries) == (live.risk.max_open_usd, live.risk.max_open_entries)
     assert live.risk.state_file not in ("", paper.risk.state_file) and live.journal_dir != paper.journal_dir
     text = open(os.path.join(ROOT, "deploy", "pmbot-lock-15-early-live.service")).read()

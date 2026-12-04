@@ -23,15 +23,15 @@ jump_bp = 5.0
 a_min = 0.95
 a_max = 0.99
 ask_lo = 0.985
-shares = 15           # = the live early sniper (a test keeps it equal)
+shares = 30           # = the live early sniper (a test keeps it equal; 30 since 4 Dec, reports/114: shows how much of 30 the thin books give)
 max_entries_per_window = 1
 strike_published = true   # owner 4 Dec ("для 15 минуток так же делай", reports/113 section 7): a window whose strike prints the
                           # process missed (an update restart) takes the exchange's priceToBeat instead of being skipped; asked only
                           # before the closing minute (end - 62). The live unit and its twins carry it together (a test checks it)
 
 [risk]
-max_usd_per_entry = 15.0
-max_open_usd = 45.0          # paper: one window of each of the three coins
+max_usd_per_entry = 30.0
+max_open_usd = 90.0          # paper: one window of each of the three coins
 max_open_entries = 3
 daily_loss_limit = 50.0      # paper: see the whole day
 state_file = "data/state/lock15_early_alt_paper.json"
