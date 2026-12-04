@@ -11,7 +11,7 @@
 journal_dir = "data/journal-maker-v7"
 
 [lock]
-assets = ["btc"]
+assets = ["btc"]            # BTC only: ETH / SOL / XRP 5m windows trade $0.5-3k, BTC $26-50k (reports/115)
 zone = "fair"
 rel_lo = 20.0               # the ladder is laid early and rests (v2 / v3 quote from second 100)
 rel_hi = 230.0
@@ -51,7 +51,7 @@ report_every_s = 3600
 [risk]
 max_usd_per_entry = 5.0
 max_open_usd = 80.0         # six resting rungs + the worst case of the open windows
-daily_loss_limit = 40.0     # paper: a stop, then the next UTC day
+daily_loss_limit = 100000.0  # paper: NO daily stop (reports/115: the -40 stop froze v7 for ~20 h of a test that needs windows)
 state_file = "data/state/maker_v7.json"
 resume_next_day = true
 

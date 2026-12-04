@@ -1092,6 +1092,24 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - $30 an entry, $90 open, still 3 windows, the first loss ends the day;
   - on the $353 wallet without the deposit: a loss ~-$29.7 = 8.4 %, three windows at once ~-$89 = 25 %; the owner tops up after losses;
   - review: 1 loss stays at 30, 2 losses in the next 100 entries -> back to 15 and a review, 0-1 in 100 and a ~$1000 wallet -> 50.
+- **`reports/115_v7_review.md` (4 Dec, owner: "он сжёг 100$ ... я хочу зарабатывать на мейкере ... улучши"): the owner went back to the maker.**
+  Facts first: the REAL wallet did not move ($353.04 -> $353.33 in a day, live maker off since 2 Dec, its real total -$37.11 on 128 windows); the "-$43 /
+  kill switch" he saw was PAPER `pmbot-maker-v7` (68 windows, value30 +0.27 c/sh = zero, by outcome -3.84 c; both-sides windows +$54, one-side windows -$91 in
+  the 4 Dec night downtrend), stopped by its own paper `daily_loss_limit = 40` from 03:20 UTC (~20 h of the test lost). Change (config only, paper):
+  `maker_v7` / `maker_v2h` / `maker_v3h` have NO daily stop; after a restart clear `killed_day` in `data/state/maker_v7.json` (stop the unit, edit, start: it
+  reloads "killed today" from that file). BTC only on purpose: 5m window volume (Gamma) BTC $26-50k, ETH $2-3.5k, SOL / XRP $0.5-1.5k (15m BTC $18-50k).
+  New findings: the live test ran in a CALM market (96 % of shares at sigma < 1.3 bp/sqrt(s)), the honest units' first day in a HOT one (all >= 1.3), so
+  v2h-vs-live is not yet like for like; v2h value30 +1.55 vs live -1.63 (bias ~3 c, interval +-2.5); fair-vs-mid carries real but small information
+  (outcome - mid = 0.24 x (fair - mid), t = 2.4 on 2165 windows with ALL outcomes from Gamma, the first 0.59 was selection); the loss lives in fills after a
+  >= 3 bp adverse Binance move in the last 2 s (11 % of shares, value30 -4 c, outcome -15.7 c), the rest is ~0. The server upgrade cured capacity, not the
+  exchange's answer time. Verdict (rules written before the data, report 115 section 6): `python reports/115_tools/verdict.py data` (count from the redeploy
+  time; passes only with >= 300 windows over >= 2 days, value30 minus the broker bias >= +1 c, t >= 2.5, plus by outcome, calm regime not negative, no day
+  > 60 %); then a real-money probe ONLY on the owner's word ($20 loss cap, 5 shares, the honest twin on the same hours). Do not tune v7 on 68 windows.
+  **Challengers (same report, section 4b / 6):** in all four sets (live maker, v7, v2h, v3h; 3 362 shares) the whole loss sits in fills whose fair value was already
+  below the price (edge < 0: 26-51 % of the shares, -3.4..-7.1 c); leaving out fills under 0 / 1 / 2 c of edge lifts value30 from -0.51 to +2.0 / +2.7 / +3.7 c (an
+  UPPER bound, it looks at the fill). `ladder_in` (0.5 in v7) is the pull distance. Paper units `pmbot-maker-v7e` (`ladder_in` 0.7, minimum depths 4/6/8 c) and
+  `pmbot-maker-v7f` (0.85, `ladder_k` 1.5/2.25/3.0, minimums 5/7/9 c) = `config/maker_v7e|f.toml`, BTC, no daily stop, START_ONCE; a test keeps them equal to v7 but
+  these numbers. Expect v7f > v7e > v7 on the same hours if the idea is right.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

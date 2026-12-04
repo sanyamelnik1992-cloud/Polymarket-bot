@@ -8,7 +8,7 @@
 journal_dir = "data/journal-maker-v3h"
 
 [lock]
-assets = ["btc"]
+assets = ["btc"]            # BTC only: ETH / SOL / XRP 5m windows trade $0.5-3k, BTC $26-50k (reports/115)
 zone = "fair"               # the Binance fair value (strike, BlockSigma), not the taker rule: FairMaker decides
 rel_lo = 100.0              # window seconds 100..230 (reports/95: the first 100 s do not pay)
 rel_hi = 230.0
@@ -43,7 +43,7 @@ report_every_s = 3600        # paper: one mm_report an hour; the Telegram bot se
 [risk]
 max_usd_per_entry = 5.0     # unused by the maker (each bid is `shares` at <= p_hi)
 max_open_usd = 30.0         # worst case of open windows + every resting bid as if filled
-daily_loss_limit = 30.0     # paper: a stop, then the next UTC day
+daily_loss_limit = 100000.0  # paper: NO daily stop (reports/115: the -40 stop froze v7 for ~20 h of a test that needs windows)
 state_file = "data/state/maker_v3h.json"
 resume_next_day = true
 
