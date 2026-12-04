@@ -1,0 +1,21 @@
+run: /home/pmbot/Polymarket-bot/data/journal-maker-v7e/20261204-122349
+mode: paper  duration: 37.3 min  events: {'mm_config': 1, 'start': 1, 'gc_freeze': 2, 'status': 74, 'bn_strike': 8, 'strike': 2, 'fv': 49, 'mm_quote': 112, 'mm_cancel': 112, 'mm_pull': 4, 'fill': 3, 'mm_fill': 3, 'mm_markout': 5, 'strike_check': 1, 'mm_report': 1, 'provisional': 1}
+
+maker: quotes 112 (moved 0), pulls on a Binance jump 4, cancels {'near': 78, 'far': 22, 'pause': 12}
+  fills 3: 15 shares, $4.30
+  by our edge at the fill (fair - price):     fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
+    +1..  +2 c                                    1        5   +1.58   +0.57   -1.08        .
+    +3..  +5 c                                    1        5   +3.58   +0.57   -1.08        .
+    +5..+100 c                                    1        5   +6.09   -8.85       .        .
+  by the Binance move of the 2 s before (bp): fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
+  against us (< -0.5)                             3       15   +3.75   -2.57   -1.08        .
+  all                                             3       15   +3.75   -2.57   -1.08        .
+  by side at the quote and second of the window: fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
+  second 0-100                                    3       15   +3.75   -2.57   -1.08        .
+  price 0.00-0.40                                 3       15   +3.75   -2.57   -1.08        .
+
+fills: 3  shares: 15  notional: $4.30
+       fills  shares  notional  avg_price  med_rel
+asset                                             
+btc        3    15.0       4.3      0.287    70.43
+no settled windows yet

@@ -1,0 +1,23 @@
+run: /home/pmbot/Polymarket-bot/data/journal-maker-v7f/20261204-122350
+mode: paper  duration: 37.3 min  events: {'mm_config': 1, 'start': 1, 'gc_freeze': 2, 'status': 74, 'bn_strike': 8, 'strike': 2, 'fv': 51, 'mm_quote': 126, 'mm_pull': 3, 'mm_cancel': 126, 'fill': 6, 'mm_fill': 6, 'mm_markout': 10, 'strike_check': 1, 'mm_report': 1, 'provisional': 1}
+
+maker: quotes 126 (moved 0), pulls on a Binance jump 3, cancels {'near': 93, 'far': 20, 'pause': 13}
+  fills 6: 20 shares, $7.10
+  by our edge at the fill (fair - price):     fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
+    +3..  +5 c                                    4       10   +4.58   -3.16  -16.17        .
+    +5..+100 c                                    2       10   +8.89   -2.71       .        .
+  by the Binance move of the 2 s before (bp): fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
+  against us (< -0.5)                             5       15   +4.92   -4.60  -16.17        .
+  toward us (> 0.5)                               1        5  +12.19   +2.06       .        .
+  all                                             6       20   +6.73   -2.93  -16.17        .
+  by side at the quote and second of the window: fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
+  second 0-100                                    5       15   +4.92   -4.60  -16.17        .
+  second 180-300                                  1        5  +12.19   +2.06       .        .
+  price 0.00-0.40                                 2       10   +4.94   -6.71       .        .
+  price 0.40-0.60                                 4       10   +8.52   +0.84  -16.17        .
+
+fills: 6  shares: 20  notional: $7.10
+       fills  shares  notional  avg_price  med_rel
+asset                                             
+btc        6    20.0       7.1      0.383   46.964
+no settled windows yet
