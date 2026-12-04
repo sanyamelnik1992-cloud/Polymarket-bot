@@ -2,6 +2,7 @@
 делай"). PAPER on the honest broker: several bids a side that are placed once and rest, one cancel call per pull, Binance perpetuals as
 the signal. No real-money path is touched: a live config cannot ask for the ladder."""
 import asyncio
+import dataclasses
 import math
 import os
 import re
@@ -74,6 +75,7 @@ def set_mid(bot, token, mid):
 def test_v7_is_a_paper_ladder_on_the_honest_broker_with_the_futures_signal(tmp_path):
     cfg, mm = load_maker_config(V7)
     assert cfg.execution.mode == "paper" and cfg.execution.paper_honest and cfg.lock.fair_feed == "futures" and cfg.lock.assets == ["btc"]
+    assert cfg.risk.daily_loss_limit >= 1e4          # reports/115: a paper test has no daily stop (it froze v7 for 20 h on 4 Dec)
     assert mm.ladder_k == [1.0, 1.75, 2.5] and mm.ladder_min == [0.03, 0.05, 0.07] and cfg.lock.rel_lo == 20.0
     assert (mm.gate_bp, mm.ladder_look_s, mm.max_side_shares, mm.max_unpaired, mm.shares) == (0.0, 1.0, 20, 15, 5)
     bot, j, w, now, calls = ladder_bot(tmp_path)
@@ -235,3 +237,48 @@ def test_the_unit_is_registered_paper_only_and_starts_once():
     # the old makers are still FairMaker: nothing of theirs changed
     cfg, mm = load_maker_config(V2)
     assert not mm.ladder_k and FairMaker is not LadderMaker
+
+
+def test_the_challengers_v7e_v7f_change_only_how_early_a_rung_is_pulled():
+    """reports/115: the same ladder, rungs pulled earlier (and, for v7f, deeper): nothing else may differ from v7."""
+    cb, mb = load_maker_config(V7)
+    inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
+    start_once = re.search(r'^START_ONCE="([^"]*)"', inst, re.M).group(1).split()
+    paused = re.search(r'^PAUSED="([^"]*)"', inst, re.M).group(1).split()
+    upd = open(os.path.join(ROOT, "deploy", "autoupdate.sh")).read()
+    for name, want in (("v7e", {"ladder_in": 0.7, "ladder_min": [0.04, 0.06, 0.08]}),
+                       ("v7f", {"ladder_in": 0.85, "ladder_k": [1.5, 2.25, 3.0], "ladder_min": [0.05, 0.07, 0.09]})):
+        c, m = load_maker_config(os.path.join(ROOT, "config", f"maker_{name}.toml"))
+        assert c.execution.mode == "paper" and c.execution.paper_honest and c.lock == cb.lock
+        a, b = dataclasses.asdict(m), dataclasses.asdict(mb)
+        assert {k for k in a if a[k] != b[k]} == set(want) and all(a[k] == v for k, v in want.items())
+        ra, rb = dataclasses.asdict(c.risk), dataclasses.asdict(cb.risk)
+        assert {k for k in ra if ra[k] != rb[k]} == {"state_file"}
+        assert c.journal_dir == f"data/journal-maker-{name}" and c.risk.state_file == f"data/state/maker_{name}.json"
+        u = f"pmbot-maker-{name}"
+        svc = open(os.path.join(ROOT, "deploy", f"{u}.service")).read()
+        assert f"scripts/run_maker.py --config config/maker_{name}.toml" in svc and "--live" not in svc and "CPUWeight=20" in svc and "Nice=10" in svc
+        assert u in start_once and u not in paused and f" {u} " in inst and f" {u} " in upd
+        assert u in ops.BOT_UNITS and not ops.unit_is_live(u)
+        assert ops.bot_paths(u) == (f"data/journal-maker-{name}", f"data/state/maker_{name}.json", "paper")
+        assert u in notify.BOTS and u in notify.PAPER_MAKERS and u not in notify.TWINS and u not in notify.TWINS.values()
+        with pytest.raises(ValueError):                  # the ladder still cannot be live
+            load_maker_live_config(LIVE, live_flag=True, overrides={"maker": {"ladder_k": [1.0], "ladder_min": [0.03]}})
+
+
+def test_v7e_pulls_a_rung_at_70_percent_of_its_depth_where_v7_still_rests(tmp_path):
+    over = {"ladder_in": 0.7, "ladder_min": [0.04, 0.06, 0.08]}
+    bot, j, w, now, calls = ladder_bot(tmp_path / "e", maker=over)
+    run(bot.decide_once(now))
+    assert prices(bot, w, "U") == [0.68, 0.66, 0.64]                    # reference 0.725 less 4 / 6 / 8 c
+    set_mid(bot, "U", 0.715)                                             # rung 0 keeps 3.5 c: more than 0.7 x 4 c = 2.8 c
+    run(bot.decide_once(now + 200))
+    assert not calls["cancel"]
+    set_mid(bot, "U", 0.706)                                             # 2.6 c left: under 2.8 c -> pulled
+    run(bot.decide_once(now + 400))
+    assert [(r["rung"], r["why"]) for r in j.of("mm_cancel")] == [(0, "near")] and prices(bot, w, "U") == [0.66, 0.64]
+    v7, j7, w7, now7, calls7 = ladder_bot(tmp_path / "v7")               # v7 at the same market: its 3 c rung (0.69) keeps 1.6 c > 0.5 x 3 c
+    run(v7.decide_once(now7))
+    set_mid(v7, "U", 0.706)
+    run(v7.decide_once(now7 + 400))
+    assert not calls7["cancel"] and prices(v7, w7, "U") == [0.69, 0.67, 0.65]

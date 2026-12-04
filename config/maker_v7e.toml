@@ -1,0 +1,60 @@
+# Мейкер v7e = v7 with the rungs PULLED EARLIER (reports/115, owner 4 Dec: "нужно что бы ты сделал так что бы в7 стал плюсовым"). PAPER on the honest
+# broker. The finding (reports/115 section 4b): in the live maker, v7, v2h and v3h the whole loss sits in fills whose fair value was ALREADY below
+# the price at the fill (edge < 0: -3.4 .. -7.1 c a share by the value 30 s later in every set; 26-51 % of the shares); the rest is 0 or plus (all
+# four sets, 3 362 shares: -0.51 c -> +2.0 / +2.7 / +3.7 c when the fills under 0 / 1 / 2 c of edge are left out; an UPPER bound: it looks at the fill).
+# The rung is pulled when the price came closer than ladder_in x depth: v7's 0.5 leaves 1.5 / 2.5 / 3.5 c, i.e. 0.5-1.25 one-second moves, and the
+# exchange needs 0.4-0.75 s to answer a cancel when Binance moves. v7e changes ONLY this: ladder_in 0.5 -> 0.7 and the minimum depths 3/5/7 -> 4/6/8 c
+# (the cushion in a calm market 2.8 / 4.2 / 5.6 c). Everything else is v7's. Verdict: reports/115 section 6 (tools/verdict.py), compared with v7 on the same hours.
+# Verdict (reports/112): >= 300 windows with fills on the honest broker, the fair value 30 s after a fill minus the price paid
+# >= +1 c a share with t >= 2.5 and a plus by outcome -> a real-money probe ONLY on the owner's word; below zero = closed.
+journal_dir = "data/journal-maker-v7e"
+
+[lock]
+assets = ["btc"]            # BTC only: ETH / SOL / XRP 5m windows trade $0.5-3k, BTC $26-50k (reports/115)
+zone = "fair"
+rel_lo = 20.0               # the ladder is laid early and rests (v2 / v3 quote from second 100)
+rel_hi = 230.0
+fair_sigma_s = 3600.0
+fair_min_sigma_s = 1800.0
+fair_react_bp = 0.3
+fair_feed = "futures"       # Binance USD-M perpetuals: fair value, strike, sigma, the gate and the jump pull (the basis cancels)
+tick_ms = 200
+
+[maker]
+ladder_k = [1.0, 1.75, 2.5]         # rung depth in one-second moves of the fair value (v3 keeps its single bid at 1.5)
+ladder_min = [0.04, 0.06, 0.08]     # and never nearer than these (v7: 3 / 5 / 7 c)
+ladder_in = 0.7                      # v7: 0.5 - a rung is pulled when the reference came closer than this share of its depth
+ladder_out = 1.0
+ladder_up_s = 3.0
+ladder_refill_s = 10.0
+vol_ratio = true            # the one-second move x max(1, sigma of the last 10 min / sigma of the hour)
+ref = "min"
+shares = 5
+max_side_shares = 20        # filled + resting on a side
+max_unpaired = 15           # one sweep can take all three rungs of a side
+skew_c = 0.01               # the long side bids 1 c deeper per 5 shares it is long
+ladder_look_s = 1.0         # what the perpetual moved against a side over the last second is taken as still coming: the side's
+                            # reference is lowered by it before a rung is judged or placed (a fast move pulls early, a drift does not)
+gate_bp = 0.0               # no fixed gate: 0.3 bp / 1 s pulled resting rungs every few seconds (first smoke run, reports/112)
+pull_bp = 1.5
+pull_sigmas = 2.5
+pull_s = 2.0
+pause_s = 2.0
+p_lo = 0.10
+p_hi = 0.90
+half_spread = 0.015         # unused by the ladder (the loader checks them)
+requote_c = 0.01
+markout_s = [5, 30]
+report_every_s = 3600
+
+[risk]
+max_usd_per_entry = 5.0
+max_open_usd = 80.0         # six resting rungs + the worst case of the open windows
+daily_loss_limit = 100000.0  # paper: NO daily stop (reports/115: the -40 stop froze v7 for ~20 h of a test that needs windows)
+state_file = "data/state/maker_v7e.json"
+resume_next_day = true
+
+[execution]
+mode = "paper"
+paper_honest = true         # reports/110: the live exchange's timing and fills
+cl_feed = "both"

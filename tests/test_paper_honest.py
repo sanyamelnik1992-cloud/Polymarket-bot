@@ -187,8 +187,9 @@ def test_the_honest_units_are_v2_and_v3_with_the_honest_broker_and_nothing_else(
         ch, mh = load_maker_config(honest)
         assert ch.execution.mode == "paper" and ch.execution.paper_honest and not cp.execution.paper_honest
         assert ch.lock == cp.lock and mh == mp                                   # every [lock] and [maker] number
-        rp, rh = dc.asdict(cp.risk), dc.asdict(ch.risk)
-        assert {k for k in rp if rp[k] != rh[k]} == {"state_file"}
+        rp, rh = dc.asdict(cp.risk), dc.asdict(ch.risk)                          # reports/115: a paper test has no daily stop (the plain
+        assert {k for k in rp if rp[k] != rh[k]} == {"state_file", "daily_loss_limit"}   # twin keeps its own)
+        assert ch.risk.daily_loss_limit >= 1e4
         ep, eh = dc.asdict(cp.execution), dc.asdict(ch.execution)
         assert {k for k in ep if ep[k] != eh[k]} == {"paper_honest"}
         assert ch.journal_dir == f"data/journal-maker-{name}" and ch.risk.state_file == f"data/state/maker_{name}.json"

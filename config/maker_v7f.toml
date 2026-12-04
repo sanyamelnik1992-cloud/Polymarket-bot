@@ -1,0 +1,56 @@
+# Мейкер v7f = v7 with the rungs pulled EARLIER AND DEEPER (reports/115): the stronger dose of v7e. ladder_in 0.85, ladder_k 1.5 / 2.25 / 3.0 one-second
+# moves, minimum depths 5 / 7 / 9 c (the cushion before a pull: 4.25 / 5.95 / 7.65 c in a calm market, 1.3 / 1.9 / 2.55 one-second moves in a fast one,
+# 2.5 times v7's). Fewer fills, each with more room. PAPER on the honest broker. Verdict: reports/115 section 6, compared with v7 and v7e on the same hours.
+# Verdict (reports/112): >= 300 windows with fills on the honest broker, the fair value 30 s after a fill minus the price paid
+# >= +1 c a share with t >= 2.5 and a plus by outcome -> a real-money probe ONLY on the owner's word; below zero = closed.
+journal_dir = "data/journal-maker-v7f"
+
+[lock]
+assets = ["btc"]            # BTC only: ETH / SOL / XRP 5m windows trade $0.5-3k, BTC $26-50k (reports/115)
+zone = "fair"
+rel_lo = 20.0               # the ladder is laid early and rests (v2 / v3 quote from second 100)
+rel_hi = 230.0
+fair_sigma_s = 3600.0
+fair_min_sigma_s = 1800.0
+fair_react_bp = 0.3
+fair_feed = "futures"       # Binance USD-M perpetuals: fair value, strike, sigma, the gate and the jump pull (the basis cancels)
+tick_ms = 200
+
+[maker]
+ladder_k = [1.5, 2.25, 3.0]         # rung depth in one-second moves of the fair value (v7: 1.0 / 1.75 / 2.5)
+ladder_min = [0.05, 0.07, 0.09]     # and never nearer than these (v7: 3 / 5 / 7 c)
+ladder_in = 0.85                      # v7: 0.5 - a rung is pulled when the reference came closer than this share of its depth
+ladder_out = 1.0
+ladder_up_s = 3.0
+ladder_refill_s = 10.0
+vol_ratio = true            # the one-second move x max(1, sigma of the last 10 min / sigma of the hour)
+ref = "min"
+shares = 5
+max_side_shares = 20        # filled + resting on a side
+max_unpaired = 15           # one sweep can take all three rungs of a side
+skew_c = 0.01               # the long side bids 1 c deeper per 5 shares it is long
+ladder_look_s = 1.0         # what the perpetual moved against a side over the last second is taken as still coming: the side's
+                            # reference is lowered by it before a rung is judged or placed (a fast move pulls early, a drift does not)
+gate_bp = 0.0               # no fixed gate: 0.3 bp / 1 s pulled resting rungs every few seconds (first smoke run, reports/112)
+pull_bp = 1.5
+pull_sigmas = 2.5
+pull_s = 2.0
+pause_s = 2.0
+p_lo = 0.10
+p_hi = 0.90
+half_spread = 0.015         # unused by the ladder (the loader checks them)
+requote_c = 0.01
+markout_s = [5, 30]
+report_every_s = 3600
+
+[risk]
+max_usd_per_entry = 5.0
+max_open_usd = 80.0         # six resting rungs + the worst case of the open windows
+daily_loss_limit = 100000.0  # paper: NO daily stop (reports/115: the -40 stop froze v7 for ~20 h of a test that needs windows)
+state_file = "data/state/maker_v7f.json"
+resume_next_day = true
+
+[execution]
+mode = "paper"
+paper_honest = true         # reports/110: the live exchange's timing and fills
+cl_feed = "both"
