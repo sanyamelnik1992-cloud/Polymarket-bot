@@ -1,34 +1,3 @@
-run: /home/pmbot/Polymarket-bot/data/journal-above/20261204-122414
-mode: paper  duration: 337.1 min  events: {'start': 1, 'gc_freeze': 2, 'above_event': 4, 'status': 674, 'lock_state': 8357, 'fill': 14, 'lock_entry': 14, 'lock_miss': 1, 'provisional': 5, 'settle': 5}
-
-lock orders: sent 15  filled 14  ask gone 1  errors 0
-  signal -> exchange answer, ms: median 302  p90 306  max 309
-  decision -> order sent, ms: median 2  p90 11  max 26
-  GC pause per 30 s, ms: median 1  p90 12  max 172
-  fill price minus the ask we saw, cents: mean +0.01  worst +0.2
-  misses came 6991-6991 s before the end; model p 0.000-0.000
-
-окна, где модель была уверена (p >= 0.99): вход 5; без входа:
-     1  заявка ушла, продажи уже не было
-    16  фильтр Binance (движение против нас / скачок / пауза)
-
-fills: 14  shares: 1273  notional: $1259.33
-           fills  shares  notional  avg_price    med_rel
-asset                                                   
-btc@50000      2  200.00   197.520      0.988  86006.188
-btc@54000      5  500.00   495.000      0.990  81855.057
-btc@56000      4  357.87   354.271      0.990  79316.873
-eth@1500       2  200.00   197.700      0.988  82543.775
-eth@1600       1   14.99    14.840      0.990  84396.986
-
-settled windows:
-           windows     cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                                   
-btc@50000        1  197.541  2.459          2.459     0.0       1.0  2.459  2.459  0.012
-btc@54000        1  495.050  4.950          4.950     0.0       1.0  4.950  4.950  0.010
-btc@56000        1  354.311  3.559          3.559     0.0       1.0  3.559  3.559  0.010
-eth@1500         1  197.723  2.277          2.277     0.0       1.0  2.277  2.277  0.012
-eth@1600         1   14.842  0.148          0.148     0.0       1.0  0.148  0.148  0.010
-
-TOTAL pnl $+13.39 (ex-rebate $+13.39) on cost $1259.47 -> ROI +1.06%; windows 5, t-stat +3.38
-max drawdown $0.00; hedged windows (both sides filled): 0
+run: /home/pmbot/Polymarket-bot/data/journal-above/20261204-182528
+mode: paper  duration: 36.5 min  events: {'start': 1, 'gc_freeze': 2, 'above_event': 2, 'status': 73}
+no fills
