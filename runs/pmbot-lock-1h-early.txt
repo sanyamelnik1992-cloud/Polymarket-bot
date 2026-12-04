@@ -1,13 +1,13 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261203-215600
-mode: paper  duration: 305.1 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 3229, 'status': 610, 'strike': 35, 'strike_check': 35, 'lock_miss': 1}
+mode: paper  duration: 364.6 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 3413, 'status': 729, 'strike': 42, 'strike_check': 42, 'lock_miss': 1}
 
 lock orders: sent 1  filled 0  ask gone 1  errors 0
   signal -> exchange answer, ms: median 300  p90 300  max 300
   decision -> order sent, ms: median 1  p90 1  max 1
-  GC pause per 30 s, ms: median 1  p90 9  max 896
+  GC pause per 30 s, ms: median 1  p90 8  max 896
   misses came 421-421 s before the end; model p 0.000-0.000
 
 окна, где модель была уверена (p >= 0.99): вход 0; без входа:
      1  заявка ушла, продажи уже не было
-    25  фильтр Binance (движение против нас / скачок / пауза)
+    27  фильтр Binance (движение против нас / скачок / пауза)
 no fills
