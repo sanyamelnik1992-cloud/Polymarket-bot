@@ -1068,6 +1068,25 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   last Chainlink print is above 0.2 (`PUBLISHED_MAX_DEV`: another coin, a unit change) is not used (`strike_published_bad`).
   `LockBot._settle_wait`: a stop of a 1h / 4h / 1d unit does not wait 15 min for windows ending later (the state file keeps them). Review at
   ~30 / ~100 entries each; report-106 gates for money.
+- **`reports/114_money_or_markets.md` (4 Dec, owner: "Добавлять деньги или еще есть какие-то варианты увеличить доход"; analysis only,
+  nothing changed)**: real money since 24 Nov +$34.3 (~$3.4 a day; early 15m 220 / 0 / +$13.25, Sniper 48 / 0 / +$10.72, 15m Ступени
+  76 / 3 / +$10.34), wallet $353. Public 15m tape 24 Nov - 3 Dec (`reports/114_tools/zone15.py`, zone [end-300, end-120], asks 0.985-0.99):
+  - Depth, median winner shares bought per window, all takers / the biggest single buy: BTC 597 / 274, ETH 80 / 38, SOL 20 / 14,
+    XRP 27 / 18.
+  - Shares a live entry would get at a stake of 15 / 30 / 50 / 100: 13 / 24 / 36 / 60.
+  - The market's own result there: +0.37 % of the money. In the 235 windows our early units entered: +1.06 %, 0 lost. In the
+    1335 skipped windows: +0.18 % with all 14 losing windows, so random picking gives P(0) ~10 %.
+  - Elsewhere the market is about zero: last 2 min at 0.985-0.99 +0.05 %, zone at 0.95-0.985 -0.02 %. Do not lower the 0.99 / z 4 bar.
+  A deposit pays only through the early 15m stake (5 % rule: shares ~ wallet / 20), at ~+0.5 c a share (break-even ~0.93 % lost):
+  - +$250 / 30 shares ~+$1.2 a day, a loss -$30;
+  - +$650 / 50 shares ~+$2.5 a day, -$50;
+  - +$1650 / 100 shares ~+$5.2 a day, -$99.
+  Two of the market's 14 losing windows lost on two coins at once (ETH + SOL 25 Nov 11:45, SOL + XRP 29 Nov 18:00): think of
+  `max_open_entries = 2` from 50 shares. Proposed steps, each on the owner's word:
+  - 30 shares after ~100 entries at 15 with <= 1 lost (~8-9 Dec, wallet >= ~$600);
+  - 50 after ~200 more (wallet ~$1000);
+  - the new early markets (15m alts, 1h, 4h, 1d, above) to money as they pass paper;
+  - maker verdict 6-7 Dec.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
