@@ -1,10 +1,10 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early/20261204-122410
-mode: paper  duration: 278.2 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 6169, 'strike_published': 7, 'strike': 21, 'status': 556, 'provisional': 5, 'settle': 1, 'strike_check': 7, 'fill': 4, 'lock_entry': 4}
+mode: paper  duration: 337.2 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 6169, 'strike_published': 7, 'strike': 21, 'status': 674, 'provisional': 5, 'settle': 5, 'strike_check': 14, 'fill': 4, 'lock_entry': 4}
 
 lock orders: sent 4  filled 4  ask gone 0  errors 0
   signal -> exchange answer, ms: median 303  p90 303  max 303
   decision -> order sent, ms: median 1  p90 2  max 2
-  GC pause per 30 s, ms: median 2  p90 17  max 100
+  GC pause per 30 s, ms: median 2  p90 18  max 100
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
 
 окна, где модель была уверена (p >= 0.99): вход 4; без входа:
@@ -19,9 +19,12 @@ eth        1   10.00     9.880      0.988  13344.950
 xrp        1   10.00     9.900      0.990  12619.726
 
 settled windows:
-       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                             
-eth          1  4.954  0.046          0.046     0.0       1.0  0.046  0.046  0.009
+       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                              
+bnb          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
+btc          1   0.920  0.010          0.010     0.0       1.0  0.010  0.010  0.011
+eth          2  14.842  0.158          0.158     0.0       1.0  0.046  0.112  0.011
+xrp          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 
-TOTAL pnl $+0.05 (ex-rebate $+0.05) on cost $4.95 -> ROI +0.94%; windows 1, t-stat +nan
+TOTAL pnl $+0.35 (ex-rebate $+0.35) on cost $35.58 -> ROI +1.00%; windows 5, t-stat +3.82
 max drawdown $0.00; hedged windows (both sides filled): 0
