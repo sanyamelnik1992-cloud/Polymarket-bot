@@ -167,6 +167,7 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
               "pmbot-lock-4h-early", "pmbot-lock-1d-early",   # 3 Dec (reports/113): the same rule on the 4h / daily Up/Down markets, paper
               "pmbot-above",         # 3 Dec (reports/109): the daily "above K" markets, BTC + ETH, paper
               "pmbot-lock-15-early-alt",   # 3 Dec (reports/109): the live early 15m rule on BNB / DOGE / HYPE, paper
+              "pmbot-lock-15-early-stop",  # 4 Dec (reports/114 section 8): the twin of the live early 15m rule + the sale on a reversal, paper
               "pmbot-maker-v2h",     # 3 Dec (reports/110): the live maker rule on the honest paper broker (the broker's check), paper
               "pmbot-maker-v3h",     # 3 Dec (reports/110): the wide rule v3 on the honest paper broker (the candidate), paper
               "pmbot-maker-v7"}      # 3 Dec (reports/112): the resting ladder on the honest paper broker, futures signal, paper

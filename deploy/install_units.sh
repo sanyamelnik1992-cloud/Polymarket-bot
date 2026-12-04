@@ -13,7 +13,7 @@ done
 
 # the Telegram bot may start/stop/restart exactly these units and trigger an update -- nothing else
 CMDS=""
-for u in pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-99-live pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-15-live pmbot-lock-early pmbot-lock-15-early pmbot-lock-15-early-live pmbot-lock-15-early-alt pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-fair-fut pmbot-lock-15-fair pmbot-lock-99-sigma pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-live pmbot-rewards pmbot-rewards-live pmbot-weather-rec pmbot-feedrec pmbot-arb pmbot-hourly pmbot-hourly-last pmbot-recorder pmbot-tg pmbot-autoupdate.service; do
+for u in pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-99-live pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-15-live pmbot-lock-early pmbot-lock-15-early pmbot-lock-15-early-live pmbot-lock-15-early-alt pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-fair-fut pmbot-lock-15-fair pmbot-lock-99-sigma pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-live pmbot-rewards pmbot-rewards-live pmbot-weather-rec pmbot-feedrec pmbot-arb pmbot-hourly pmbot-hourly-last pmbot-recorder pmbot-tg pmbot-autoupdate.service; do
   for a in start restart stop; do CMDS="$CMDS, /usr/bin/systemctl $a --no-block $u"; done
 done
 echo "$USER_NAME ALL=(root) NOPASSWD: ${CMDS#, }" > /etc/sudoers.d/pmbot
@@ -92,7 +92,9 @@ done
 # paper maker v6 takes its CPU (~13 % of a core).
 # 1 Dec evening (reports/103, owner: "посмотри еще раз на нашего мейкера и подумай как его можно улучшить"): the paper maker v4 (v2 from
 # second 30, underdog 5 c, up to 50 shares a side with the same 5 unpaired) next to v2 and the live test (~10 % of a core).
-START_ONCE="pmbot-feedrec pmbot-lock-99-sigma pmbot-maker-v2 pmbot-lock-15-early-live pmbot-maker-live pmbot-maker-v3 pmbot-maker-live@test2 pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-live@test3 pmbot-maker-v6 pmbot-maker-v2f pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-lock-15-early-alt pmbot-maker-v2h pmbot-maker-v3h pmbot-maker-v7"
+# 4 Dec (reports/114 section 8, owner: "Делай"): the paper early 15m sniper WITH A SALE ON A REVERSAL (pmbot-lock-15-early-stop: the
+# twin's rule + lock.stop_price 0.80) is started once, ~11 % of a core; compared with the twin pmbot-lock-15-early, which holds.
+START_ONCE="pmbot-feedrec pmbot-lock-99-sigma pmbot-maker-v2 pmbot-lock-15-early-live pmbot-maker-live pmbot-maker-v3 pmbot-maker-live@test2 pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-live@test3 pmbot-maker-v6 pmbot-maker-v2f pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-lock-15-early-alt pmbot-maker-v2h pmbot-maker-v3h pmbot-maker-v7 pmbot-lock-15-early-stop"
 for e in $START_ONCE; do
   u="${e%%@*}"
   [ -e "$REPO/deploy/$u.service" ] || continue

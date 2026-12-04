@@ -480,8 +480,8 @@ def test_strike_published_is_on_in_the_15m_units_with_their_twins_and_the_paper_
     """reports/113: the paper hourly / 4h / daily units; owner 4 Dec ("для 15 минуток так же делай"): the live 15m units (early sniper,
     Ступени) together with every paper twin of their rule. Never a 5m unit (Gamma publishes the 5m priceToBeat after the end only)."""
     on = _configs_with("strike_published")
-    assert list(on) == ["lock15_alt.toml", "lock15_early.toml", "lock15_early_alt.toml", "lock15_early_live.toml", "lock15_live.toml",
-                        "lock15_tier.toml", "lock_1d_early.toml", "lock_1h_early.toml", "lock_4h_early.toml"]
+    assert list(on) == ["lock15_alt.toml", "lock15_early.toml", "lock15_early_alt.toml", "lock15_early_live.toml", "lock15_early_stop.toml",
+                        "lock15_live.toml", "lock15_tier.toml", "lock_1d_early.toml", "lock_1h_early.toml", "lock_4h_early.toml"]
     live = sorted(n for n, d in on.items() if (d.get("execution") or {}).get("mode") == "live")
     assert live == ["lock15_early_live.toml", "lock15_live.toml"]
     assert all(d["lock"].get("duration", 300) >= 900 for d in on.values())

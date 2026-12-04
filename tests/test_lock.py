@@ -209,6 +209,7 @@ def test_units_wire_the_configs():
                             ("pmbot-lock-1d-early", "config/lock_1d_early.toml", False),   # reports/113, paper only
                             ("pmbot-above", "config/above.toml", False),                  # reports/109, paper only
                             ("pmbot-lock-15-early-alt", "config/lock15_early_alt.toml", False),   # reports/109, paper
+                            ("pmbot-lock-15-early-stop", "config/lock15_early_stop.toml", False),   # reports/114 s. 8, paper
                             ("pmbot-lock-fair", "config/lock_fair.toml", False),            # reports/83
                             ("pmbot-lock-fair-live", "config/lock_fair_live.toml", True)):
         text = open(os.path.join(ROOT, "deploy", unit + ".service")).read()

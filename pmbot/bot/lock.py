@@ -16,6 +16,11 @@ window, held to resolution. Risk: $ per entry, $ open across windows, daily loss
 lock.zone = "early" (reports/80-81, paper): the same bot decides 1-5 minutes BEFORE the closing TWAP with decide_early():
 the leader by z = ln(S / K) / (sigma_1h * sqrt(tau0 + 19.5)) (HourSigma, one hour of 1 s Chainlink returns), bought only
 at an ask of 0.985-0.99.
+
+lock.stop_price (zone "early", PAPER only, reports/114 section 8): instead of always holding to resolution, the position is sold
+when the best ask of its side falls to stop_price (a reversal): one FAK sale against the bids (PaperTaker.sell), recorded as a
+negative entry (shares < 0, cost < 0 = the proceeds), so settle / provisional / open risk need no other change; at the settle
+`lock_stop_result` compares the window with what holding would have paid.
 """
 import asyncio
 import gc
@@ -93,6 +98,8 @@ PUBLISHED_MAX_DEV = 0.2  # lock.strike_published: |ln(priceToBeat / last Chainli
                          # unit change), not a price move: such a value is not used (journal `strike_published_bad`)
 MIN_BUY_USD = 1.05       # the exchange refuses a marketable BUY under $1 ("invalid amount ... min size: 1"): the insurance of 12 Nov 07:24
                          # (5 shares at 0.11 = $0.55) was refused and the window lost -$4.68 instead of ~0 (reports/69)
+STOP_LAST_S = 2.0        # lock.stop_price: no sale in the last seconds of a window (the market closes at its end)
+STOP_MIN_SHARES = 0.01   # lock.stop_price: a smaller remainder of a sold position is not sold again
 
 
 @dataclass
@@ -211,6 +218,15 @@ class LockCfg:
                                          # seconds between the entries of one strike (60 in the replay of reports/109)
     slow_sigma_h: float = 6.0            # zone "above" (reports/109): sigma = max(the 60 s Binance returns of the last slow_sigma_h hours,
                                          # the 1 s ones of sigma_window_s); the daily markets look up to 2 h ahead, 1 s returns understate that
+    stop_price: float = 0.0              # > 0, zone "early", PAPER only (reports/114 section 8, owner 4 Dec: "Делай"): sell a held position
+                                         # when the market has turned against it = the best ask of our side is at or below this price (a seller
+                                         # of our side at <= 0.80 no longer believes in it; the bid alone can flicker when makers pull). One FAK
+                                         # sale of all held shares against the bids (paper: paper_exec_ms later), retried every retry_ms while it
+                                         # holds, until the end of the window. Public tape 9 Nov - 1 Dec, the early rule, stop at 0.80: 16 sales, 12
+                                         # of them winners, +$64 -> +$83 at 24 shares, worst window -$24 -> -$9.5; on 5m BOOKS (reports/81) the same
+                                         # exit was worse than holding: paper on live 15m books decides. 0 = off (held to resolution)
+    stop_slip: float = 0.15              # the sale's floor = the best ask at the decision - stop_slip: the bids are hit down to 15 c under the
+                                         # asks, never into a bid side that makers pulled far below the price (that is a book without buyers)
 
 
 @dataclass
@@ -345,6 +361,12 @@ def load_lock_config(path=None, overrides=None):
             raise ValueError("lock.zone = 'early': 600 <= sigma_window_s <= 7200 and 60 <= min_sigma_s <= sigma_window_s")
         if c.tiers or c.hedge_p or c.big_shares or c.entry != "taker" or c.max_entries_per_window != 1:
             raise ValueError("lock.zone = 'early': one taker entry per window, no tiers / insurance / big_shares")
+    if c.stop_price:
+        # reports/114 section 8: the sale on a reversal is measured on paper first; the live taker has no sale code
+        if e.mode != "paper":
+            raise ValueError("lock.stop_price is paper only (reports/114 section 8: no live sale code, money only on the owner's word)")
+        if c.zone != "early" or not (0.3 <= c.stop_price < c.ask_lo - 0.05 and 0 < c.stop_slip <= 0.5):
+            raise ValueError("lock.stop_price: zone 'early' only, 0.3 <= stop_price < ask_lo - 0.05, 0 < stop_slip <= 0.5")
     if c.shares < 1:
         raise ValueError("lock.shares must be >= 1")
     if c.duration not in DURATIONS:
@@ -704,6 +726,8 @@ class PaperTaker:
 
     def __init__(self, st: State, exec_ms=300):
         self.st, self.exec_ms = st, exec_ms
+        self.sold = {}             # token -> {bid price: shares our paper sales took there}: the public book still shows the bids
+                                   # a paper sale hit (nobody really traded), so a later sale of the same window must not take them again
 
     async def start(self):
         return True
@@ -726,6 +750,29 @@ class PaperTaker:
             cost += q * px
             fee += q * fee_per_share(px)
         return (cost / got if got else 0.0), got, fee
+
+    async def sell(self, token, key, side, floor, shares):
+        """FAK sale against the book `exec_ms` later (lock.stop_price, reports/114 section 8): every bid level >= floor, the highest
+        first, up to `shares`. Returns (avg px, shares, fee); the taker fee is the same p (1 - p) rate as a purchase."""
+        await asyncio.sleep(self.exec_ms / 1000)
+        b = self.st.books.get(token)
+        if not b:
+            return 0.0, 0.0, 0.0
+        taken = self.sold.setdefault(token, {})
+        got = gross = fee = 0.0
+        for px in sorted(b.bids, reverse=True):
+            if px < floor - 1e-9 or got >= shares - 1e-9:
+                break
+            q = min(max(0.0, b.bids[px] - taken.get(px, 0.0)), shares - got)
+            if q <= 1e-9:
+                continue
+            taken[px] = taken.get(px, 0.0) + q
+            got += q
+            gross += q * px
+            fee += q * fee_per_share(px)
+        while len(self.sold) > 40:                  # the tokens of old windows
+            self.sold.pop(next(iter(self.sold)))
+        return (gross / got if got else 0.0), got, fee
 
 
 def min_order_shares(shares, limit, max_usd):
@@ -870,6 +917,8 @@ class LockBot:
         self._bg = set()           # background tasks (prewarm): keep a reference until they finish
         self.next_try = {}         # window key -> ms
         self.guard_t = {}          # window key -> ms of the last tick a Binance guard blocked an otherwise valid state (big_calm_s)
+        self.stop_next = {}        # lock.stop_price: window key -> ms before which no new sale is tried (after a sale that found no bid)
+        self.stop_seen = {}        # lock.stop_price: window key -> the book when the sale signal was first seen (journal)
         self._shock_cache = {}     # asset -> (ms, bp)
         self._cl_seen, self._cl_lags = {}, []      # print delay samples of the status interval (stats.cl_lag_ms = median)
         self.last_why = {}
@@ -1061,6 +1110,8 @@ class LockBot:
                     self.next_try.pop(key, None)
                     self.guard_t.pop(key, None)
                     self.last_why.pop(key, None)
+                    self.stop_next.pop(key, None)
+                    self.stop_seen.pop(key, None)
             for f in self.feeds.values():
                 await f.sync()
             await asyncio.sleep(2)
@@ -1402,6 +1453,8 @@ class LockBot:
         for key, w in list(self.st.windows.items()):
             Tc = self.anchor(w.start)
             rel = now / 1000 - Tc
+            if c.stop_price and key not in self.busy and self.entries.get(key):
+                self._stop_once(key, w, now)          # reports/114 section 8: until the end of the window, not only in the entry zone
             if not (c.rel_lo <= rel <= c.rel_hi):
                 continue
             if self.hedge_cfg and self.entries.get(key):
@@ -1543,6 +1596,71 @@ class LockBot:
         asyncio.get_running_loop().create_task(self._execute(
             w, {"side": other, "limit": limit, "ask": ask[0], "p": p}, need,
             {**ctx, "hedge": True, "ask": ask[0], "ask_sz": ask[1], "cap": round(cap, 4)}))
+
+    # ---------------------------------------------------------------- sale on a reversal (lock.stop_price, paper)
+    def _stop_once(self, key, w, now):
+        """reports/114 section 8: sell the held shares of a window once the best ask of our side is at or below lock.stop_price, against
+        the bids down to that ask - stop_slip. From the entry until STOP_LAST_S before the end; one sale in flight at a time, the next
+        one (the rest of a partial sale, or after a sale that found no bid) retry_ms later."""
+        c = self.cfg.lock
+        if now < self.stop_next.get(key, 0) or now >= (w.end - STOP_LAST_S) * 1000:
+            return
+        if self.cfg.risk.kill_file and os.path.exists(self.cfg.risk.kill_file):
+            return                                # the kill file STOP: no order at all (as the insurance of _hedge_once)
+        es = self.entries.get(key) or []
+        if not es:
+            return
+        side = es[0]["side"]                      # the bought side (one taker entry per window in the early zone)
+        held = sum(e["shares"] for e in es if e["side"] == side)
+        if held < STOP_MIN_SHARES:
+            return
+        if now - self.st.feed_alive["clob"].get(w.asset, 0) > c.book_max_age_ms:
+            return
+        token = w.token_up if side == "U" else w.token_down
+        b = self.st.books.get(token)
+        if not b or not b.asks:
+            return
+        ask = min(b.asks)
+        if ask > c.stop_price + 1e-9:
+            return
+        bid = max(b.bids) if b.bids else None
+        ctx = {"rel": round(now / 1000 - self.anchor(w.start), 2), "left_s": round(w.end - now / 1000, 1), "held": round(held, 4),
+               "ask": ask, "ask_sz": b.asks[ask], "bid": bid, "bid_sz": b.bids.get(bid) if bid is not None else None}
+        self.stop_seen.setdefault(key, {k: ctx[k] for k in ("left_s", "ask", "bid")})
+        floor = round(max(0.01, ask - c.stop_slip), 4)
+        self.busy.add(key)
+        asyncio.get_running_loop().create_task(self._sell(w, side, token, held, floor, {**ctx, "t_dec": now}))
+
+    async def _sell(self, w, side, token, shares, floor, ctx):
+        key = w.key
+        t_sent = now_ms()
+        err = False
+        try:
+            px, got, fee = await self.broker.sell(token, key, side, floor, shares)
+        except Exception as e:  # noqa: BLE001
+            self.j.log("order_error", key=key, error=str(e)[:300], sale=True)
+            px, got, fee, err = 0.0, 0.0, 0.0, True
+        finally:
+            self.busy.discard(key)
+        self.stop_next[key] = now_ms() + self.cfg.lock.retry_ms
+        rec = {**ctx, "key": key, "side": side, "floor": floor, "ms": now_ms() - t_sent}
+        t_dec = rec.pop("t_dec", None)
+        if t_dec is not None:
+            rec["queue_ms"] = t_sent - t_dec
+        es = self.entries.get(key)
+        got = min(got, shares)
+        if got <= 1e-9 or not es:
+            self.j.log("lock_stop_miss", **{**rec, "error": err})
+            return
+        es.append({"side": side, "shares": -round(got, 4), "price": round(px, 4), "cost": -round(px * got, 6), "fee": round(fee, 6),
+                   "t": time.time(), "limit": floor, "p": None, "sale": True})
+        self._save_state()
+        self.stats["stop_sales"] = self.stats.get("stop_sales", 0) + 1
+        left = sum(e["shares"] for e in es if e["side"] == side)
+        self.j.log("lock_stop", **{**rec, "price": round(px, 4), "shares": round(got, 4), "fee": round(fee, 6), "left": round(left, 4),
+                                   "first": self.stop_seen.get(key)})
+        log.info("STOP %s %s sold %.2f sh @ %.3f (ask %.3f, %.0f s before the end), %.2f left", key, side, got, px, ctx.get("ask", 0),
+                 ctx.get("left_s", 0), left)
 
     # ---------------------------------------------------------------- maker entry (LM, paper)
     def _on_public_trade(self, token, side, price, size, ts_ms, rx):
@@ -1782,6 +1900,15 @@ class LockBot:
         self._save_state()
         self.j.log("settle", key=key, winner=winner, up=round(up, 4), down=round(dn, 4), cost=round(cost, 4),
                    payoff=round(payoff, 4), rebate=0.0, pnl=round(pnl, 4))
+        sales = [e for e in es if e.get("sale")]
+        if sales:                  # lock.stop_price (reports/114 section 8): the window as it was vs held to resolution
+            buys = [e for e in es if not e.get("sale")]
+            hold = sum(e["shares"] for e in buys if (e["side"] == "U") == (winner == "Up")) - sum(e["cost"] + e["fee"] for e in buys)
+            sold = -sum(e["shares"] for e in sales)
+            self.j.log("lock_stop_result", key=key, winner=winner, side=buys[0]["side"] if buys else None,
+                       won=bool(buys) and (buys[0]["side"] == "U") == (winner == "Up"), bought=round(sum(e["shares"] for e in buys), 4),
+                       sold=round(sold, 4), price=round(-sum(e["cost"] for e in sales) / sold, 4) if sold > 0 else None,
+                       pnl=round(pnl, 4), hold_pnl=round(hold, 4), saved=round(pnl - hold, 4))
         log.info("SETTLE %s %s pnl=%+.3f day=%+.2f", key, winner, pnl, self.day_pnl())
         ok, _ = self.can_enter()
 

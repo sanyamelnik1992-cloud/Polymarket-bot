@@ -1,0 +1,24 @@
+[Unit]
+Description=pmbot TWAP-lock early sniper 15m with a sale on a reversal (config/lock15_early_stop.toml: the paper twin of the live early rule + lock.stop_price; paper)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# PAPER ONLY (the config loader refuses lock.stop_price in a live config). reports/114 section 8: the live early 15m rule, and the held
+# position is sold when the market turns (best ask of our side <= 0.80); compared with pmbot-lock-15-early, which holds every entry.
+ExecStart=__REPO__/.venv/bin/python scripts/run_lock.py --config config/lock15_early_stop.toml
+# CPU priority: paper bots yield to the live bots when the CPUs are busy
+Nice=10
+CPUWeight=20
+Restart=on-failure
+RestartSec=30
+KillSignal=SIGINT
+TimeoutStopSec=960
+
+[Install]
+WantedBy=multi-user.target

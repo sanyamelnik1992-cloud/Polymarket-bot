@@ -1098,6 +1098,16 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - on the rule (replay 9 Nov - 1 Dec, Binance z >= 3.25, `reports/114_tools/together15.py`) 4 of 703 lost, never two coins in
     one slot; selling a coin at 0.80 on the tape: +$64 -> +$83, worst window -$24 -> -$9.5, 16 sales of which 12 winners;
     on 5m books (report 81) the same exit was worse than holding: about zero money, less tail; needs sell code + paper first.
+  Section 8 (owner: "Делай"; PAPER, real money untouched): unit `pmbot-lock-15-early-stop` = `config/lock15_early_stop.toml` =
+  the twin `lock15_early.toml` + `lock.stop_price = 0.80`, `stop_slip = 0.15` (a test keeps the rest equal; START_ONCE):
+  - a held entry is sold when the best ASK of its side is <= 0.80 (bids flicker when makers pull), one FAK into the bids down
+    to that ask - 0.15, retried every `retry_ms` while it holds, until `STOP_LAST_S` (2 s) before the end; kill file blocks it;
+  - `PaperTaker.sell` (0.3 s later, bids a paper sale took are not taken again); a sale is a NEGATIVE entry (shares < 0,
+    cost = -proceeds), so settle / provisional / open risk are unchanged and the window keeps its max_open slot (same
+    entries as the twin); journal `lock_stop`, `lock_stop_miss`, `lock_stop_result` (`saved` = window - held to the end);
+    `report_journal.stop_report`; the loader refuses `stop_price` live or outside zone "early" (no live sale code);
+  - exam after >= 15 sales or 3 weeks (~0.7 a day): net vs holding >= 0 and a smaller worst window -> propose live (needs
+    the live sale + a day stop that survives a ~-$6 sale), clearly negative (< -$10 on 15) -> close.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

@@ -1,0 +1,48 @@
+# Early sniper 15 min WITH A SALE ON A REVERSAL — PAPER (reports/114 section 8, owner 4 Dec: "Делай" to "продажа при развороте на
+# бумажном двойнике раннего снайпера, реальные деньги не трогаем"). Exactly the rule and the limits of the paper twin of the live early
+# sniper (config/lock15_early.toml = pmbot-lock-15-early; a test keeps every number equal except the two below), plus one thing: a held
+# position is SOLD when the best ask of its side falls to 0.80 (the market has turned: a seller of our side at <= 0.80), with one FAK
+# against the bids down to that ask - 0.15, retried every second while it holds, until 2 s before the end. Both bots see the same
+# signals, so they enter the same windows: the difference of the two is what the sale is worth. Each sold window also journals
+# `lock_stop_result` (the window as it was vs held to resolution).
+# Evidence so far (reports/114 section 7, public tape 9 Nov - 1 Dec, the early rule, ~24 shares an entry): hold +$64, worst window -$24;
+# stop 0.80: 16 sales (12 of them would have won), +$83, worst window -$9.5. Against it: on 5m BOOKS (reports/81) the same exit was worse
+# than holding, and the live insurance of the 5m bot never caught a real reversal (reports/64-74). Exam: the sales of 2-3 weeks (~1 a
+# day) by `lock_stop_result.saved`, and whether a sale at 0.80 really finds bids on SOL / XRP. Money only on the owner's word (the
+# loader refuses stop_price in a live config: there is no live sale code).
+journal_dir = "data/journal-lock-15-early-stop"
+
+[lock]
+duration = 900
+assets = ["btc", "eth", "sol", "xrp"]
+zone = "early"
+rel_lo = 0.0          # 300 s before the end (rel is measured from the anchor end - 300)
+rel_hi = 180.0        # 120 s before the end
+z_min = 4.0           # = the twin (Chainlink z; ~ Binance z 3.5)
+z_agree = 3.5
+sigma_window_s = 3600.0
+min_sigma_s = 1800.0
+adv1_bp = 1.0
+adv3_bp = 2.0
+jump_bp = 5.0
+a_min = 0.95
+a_max = 0.99
+ask_lo = 0.985
+shares = 30           # = the twin and the live bot (reports/114)
+max_entries_per_window = 1
+strike_published = true   # = the twin (reports/113 section 7)
+stop_price = 0.80     # sell when the best ask of our side is <= 0.80 (tape: 16 sales in 23 days at the early rule, 4 of them losers)
+stop_slip = 0.15      # down to 15 c under that ask: never into a bid side pulled far below the price
+
+[risk]
+max_usd_per_entry = 30.0     # = the twin
+max_open_usd = 90.0
+max_open_entries = 3
+daily_loss_limit = 50.0      # paper: see the whole day
+state_file = "data/state/lock15_early_stop_paper.json"
+resume_next_day = true
+
+[execution]
+mode = "paper"
+paper_exec_ms = 300
+cl_feed = "both"

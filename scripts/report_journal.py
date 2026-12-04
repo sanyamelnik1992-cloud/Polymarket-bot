@@ -163,6 +163,34 @@ def shock_breakdown(ev, fixed_bp=2.5):
         print(f"  {name:45s}: {len(es):4d} / {len(done):4d} / {sum(1 for x in done if x < 0):3d} / {sum(done):+8.2f}")
 
 
+def stop_report(ev):
+    """lock.stop_price (reports/114 section 8, paper): the sales on a reversal, and each sold window against holding it to the end
+    (`lock_stop_result.saved` = the window as it was minus held: > 0 the sale cut a loss, < 0 it sold a winner)."""
+    sales = [e for e in ev if e["type"] == "lock_stop"]
+    miss = [e for e in ev if e["type"] == "lock_stop_miss"]
+    res = [e for e in ev if e["type"] == "lock_stop_result"]
+    if not (sales or miss or res):
+        return
+    print(f"\nsales on a reversal (lock.stop_price): windows {len({e['key'] for e in sales})}, sales {len(sales)}, "
+          f"tries that found no bid >= the floor {len(miss)}")
+    if sales:
+        sh = sum(e["shares"] for e in sales)
+        px = sum(e["shares"] * e["price"] for e in sales) / sh
+        left = [e["left_s"] for e in sales if e.get("left_s") is not None]
+        print(f"  sold {sh:.0f} shares at {px:.3f} on average (asks at the signal {min(e['ask'] for e in sales):.2f}-"
+              f"{max(e['ask'] for e in sales):.2f})" + (f", {min(left):.0f}-{max(left):.0f} s before the end" if left else "")
+              + f"; partial (shares left after the sale) {sum(1 for e in sales if (e.get('left') or 0) > 0.01)}")
+    if res:
+        won = [r for r in res if r.get("won")]
+        lost = [r for r in res if not r.get("won")]
+        print(f"  settled sold windows {len(res)}: the side won after all {len(won)} (the sales cost "
+              f"${-sum(r['saved'] for r in won):.2f}), it lost {len(lost)} (the sales saved ${sum(r['saved'] for r in lost):.2f}); "
+              f"net against holding ${sum(r['saved'] for r in res):+.2f}")
+        for r in res[-10:]:
+            print(f"    {r['key']} {r.get('side')} sold {r.get('sold', 0):.0f} at {r.get('price')} -> {r['winner']}: window "
+                  f"{r['pnl']:+.2f}, held {r['hold_pnl']:+.2f}, saved {r['saved']:+.2f}")
+
+
 MISS_ORDER = (("max_open", "сигнал был, но уже открыт вход (одно окно за раз)"),
               ("fak_miss", "заявка ушла, продажи уже не было"),
               ("guard", "фильтр Binance (движение против нас / скачок / пауза)"),
@@ -373,6 +401,7 @@ def main(d):
     race_report(ev)
     shock_breakdown(ev)
     missed_report(ev)
+    stop_report(ev)
     maker_report(ev)
     maker_live_report(ev)
     if fills.empty:
