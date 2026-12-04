@@ -1126,6 +1126,18 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   UPPER bound, it looks at the fill). `ladder_in` (0.5 in v7) is the pull distance. Paper units `pmbot-maker-v7e` (`ladder_in` 0.7, minimum depths 4/6/8 c) and
   `pmbot-maker-v7f` (0.85, `ladder_k` 1.5/2.25/3.0, minimums 5/7/9 c) = `config/maker_v7e|f.toml`, BTC, no daily stop, START_ONCE; a test keeps them equal to v7 but
   these numbers. Expect v7f > v7e > v7 on the same hours if the idea is right.
+- **`reports/116_maker_debate_4dec.md` (4 Dec evening, owner: "запусти несколько агентов, которые будут друг с другом спорить ... мы должны выйти на прибыль, я верю"): four
+  debating agents (Toxicity, Markets, Execution, Skeptic; ~1.1 M tokens) on the maker. PAPER ONLY, nothing live changed. It REPLACES parts of report 115:** the
+  "broker bias" rule (v2h - live = 2.8 c) mixed regime and broker, and value30 dropped late fills (live is -3.28 c on a full-fill count, not -1.63): use
+  `python reports/116_tools/verdict.py data` (hot / calm by sigma at the window start, full-fill value, mid-marked value, outcome; pre-registered rules in report
+  116 section 5; fresh sample = windows after 4 Dec 22:00 UTC) and NOT `115_tools/verdict.py`. Dead: v7e / v7f (stale share 31.7 / 30.6 / 31.9 % - pulling earlier
+  only removes volume), "+5 c on 15m" (wallet selection, out of sample +0.2 c), deep-only, late bids, 1h / 4h, time-in-window / inventory / price / queue gates,
+  fair-vs-mid beta 0.24 (not reproduced). Real: all honest plus is ONE hot episode (no honest calm window yet; live lost in calm); fair-marked value is optimistic
+  (v7 mid-marked -0.7 c); ~20 % of v7 shares were quoted on a Binance price 0.5-35 bp off the real one (feed lag); honest-broker latency in hot markets is an
+  extrapolation (zero-risk probe needs the owner's "замер разрешаю"). One candidate (found by two agents, re-checked): quote only when |fair - book mid| >= 4 c at
+  placement (mid-marked +4.35 c t 3.4 vs -1.30 on honest paper, also in live data the loss sits in |gap| < 4 c); the threshold was found in-sample, so it is judged only on
+  fresh windows by the tool. Honest odds: real hot-market plus >= +1 c ~20 %, steady >= $5 a day ~10 %; ceiling $5-10 a day at 5 shares. Proposed (owner decides): stop v3h,
+  v7e, v7f; run the tool; "замер разрешаю"; NEX form; v7g (feed-lag guard) only if the gate holds.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

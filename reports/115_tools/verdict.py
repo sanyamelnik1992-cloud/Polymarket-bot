@@ -1,4 +1,6 @@
-"""The pre-registered verdict of the honest paper makers (reports/115).
+"""SUPERSEDED by reports/116_tools/verdict.py (reports/116): the broker-bias term below mixes regime and broker and value30 drops late fills.
+
+The pre-registered verdict of the honest paper makers (reports/115).
 
     python reports/115_tools/verdict.py [data_dir]          (default: data)
 
