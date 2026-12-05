@@ -1188,6 +1188,27 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     and never add the owner's personal details (country etc.) to text meant for an outside service without asking. Polymarket geoblock docs
     (5 Dec): Ukraine is NOT restricted except Crimea UA-43, Donetsk UA-14, Luhansk UA-09 (blocked completely, OFAC); the check is by the
     requesting IP; IE is close-only on the frontend only (API allowed), GB close-only on frontend AND API; co-location in eu-west-2 needs KYC/KYB.
+- **`reports/120_touch_race_market_survey.md` (5 Dec evening, owner: "давай пока ждём подумаем где еще можно наши стратегии применить, на каких
+  рынках и как их расширить и будем тестить все на бумаге"; PAPER, built in the branch, main only on the owner's word)**. Survey of all 2830 Gamma
+  series (`/series`, `/events?series_id=`): the "decided outcome" families are crypto Up/Down (ours), the TOUCH ladders "What price will <coin> hit"
+  (daily / weekly / monthly, Binance 1m High >= X or Low <= X over the period in ET; ~$10M a day, BTC monthly $5.5M), the daily "above X at 12:00 ET"
+  ladders (pmbot-above; series slug btc-multi-strikes-weekly), the 12:00 ET range buckets ("bitcoin-price-on-<date>", neg-risk weekly series), hourly
+  "above" ladders (thin), GPU rental monthly averages (Ornn index, data.ornn.com page embeds the daily series; fee 0; first event December 2026), Elon
+  tweet counts (xtracker.polymarket.com has a public JSON API), gold / silver / oil / natgas Up/Down 15m / 1h (Chainlink data streams, small), finance
+  dailies (Pyth), sports (biggest, in-play: no). Touch ladders (BTC / ETH daily + weekly, 26 Oct - 5 Dec, `reports/120_tools`): a re-listed strike
+  (weekly ladders re-list resolved strikes at ~17:57 UTC) counts touches only from its own startDate (with that 1128 of 1128 agree with Binance 1 s
+  highs / lows); a touched market closes a median 725 s later; "far NO" by z is NEGATIVE on dailies at every threshold (1.6-12 % lost) and ~0 on
+  weeklies: rejected. The RACE after a touch: 146 of 253 touches had YES bought below 0.99 within 30 s (chain time), ~$316 a day of "profit if won"
+  in all, median 932 shares / $16.8 a touch, 38 wallets (the three fastest first in 82 of 146); no taker delay (no `itode`), fee 0.01. Built:
+  PAPER `pmbot-lock-touch` = `config/touch.toml` = `pmbot/bot/touch.py` `TouchBot(AboveBot)` (`lock.zone = "touch"`, `touch_kinds`, `touch_near_bp`
+  300; the loader refuses live): Binance spot aggTrade for BTC / ETH / SOL / XRP, the ladders from Gamma every 5 min (`TOUCH_SERIES`), books of the
+  untouched strikes within 3 % of the last trade, on the first trade at / beyond a strike inside the market's period a paper FAK buy of YES at
+  asks <= 0.99 (200 shares, `paper_exec_ms` 250), a strike touched before we saw it (Binance 1m klines since the market's start) never traded;
+  journal `touch` (lag Binance -> us, asks), `touch_race` (asks <= 0.99 at 0 / 0.1 / 0.25 / 0.5 / 1 / 2 / 5 s), `provisional` (YES at once),
+  `settle` from Gamma; journal fields never named `kind` (the ladder is `ladder`). START_ONCE, in ops.BOT_UNITS / notify.BOTS / autoupdate. Verdict
+  after >= 30 touches with a book: >= 1/3 of them still with >= 50 shares at <= 0.99 at +250 ms and paper >= +$1 a touch -> propose a small real
+  test (owner's word); < 10 % -> close. Next candidates: range buckets in AboveBot, Ступени on 1h Up/Down (replay first), Pyth prices in the
+  finance logger, a GPU-average logger from ~15-20 Dec.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

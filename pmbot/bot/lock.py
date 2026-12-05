@@ -227,6 +227,10 @@ class LockCfg:
                                          # exit was worse than holding: paper on live 15m books decides. 0 = off (held to resolution)
     stop_slip: float = 0.15              # the sale's floor = the best ask at the decision - stop_slip: the bids are hit down to 15 c under the
                                          # asks, never into a bid side that makers pulled far below the price (that is a book without buyers)
+    # zone "touch" (reports/120, PAPER, pmbot/bot/touch.py TouchBot): the "What price will <coin> hit" ladders. A Binance trade at or beyond
+    # a strike decides YES while the market stays open ~12 min: buy YES at the asks <= a_max at once (a race: no taker delay there)
+    touch_near_bp: float = 150.0         # the books of the untouched strikes within this distance of the last Binance trade are followed
+    touch_kinds: list = field(default_factory=lambda: ["d", "w", "m"])    # the ladders: daily, weekly, monthly
 
 
 @dataclass
@@ -299,9 +303,23 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("lock: 0.5 < agree <= theta < 1")
     if not 0 < c.a_min < c.a_max < 1:
         raise ValueError("lock: 0 < a_min < a_max < 1")
-    if c.zone not in ("close", "early", "fair", "above"):
-        raise ValueError("lock.zone must be 'close', 'early', 'fair' or 'above'")
-    if c.zone == "above":
+    if c.zone not in ("close", "early", "fair", "above", "touch"):
+        raise ValueError("lock.zone must be 'close', 'early', 'fair', 'above' or 'touch'")
+    if c.zone == "touch":
+        # reports/120: the touch ladders (pmbot/bot/touch.py TouchBot, scripts/run_lock.py), PAPER only
+        if e.mode != "paper":
+            raise ValueError("lock.zone = 'touch' is paper only (reports/120)")
+        if c.duration != 86400:
+            raise ValueError("lock.zone = 'touch': lock.duration must be 86400 (not used: every ladder has its own period)")
+        if not (0.5 < c.a_max <= 0.995 and 10 <= c.touch_near_bp <= 2000):
+            raise ValueError("lock.zone = 'touch': 0.5 < a_max <= 0.995 and 10 <= touch_near_bp <= 2000")
+        if not c.touch_kinds or any(k not in ("d", "w", "m") for k in c.touch_kinds):
+            raise ValueError("lock.zone = 'touch': touch_kinds from 'd', 'w', 'm'")
+        if c.tiers or c.hedge_p or c.big_shares or c.entry != "taker" or c.max_entries_per_window != 1 or c.stop_price:
+            raise ValueError("lock.zone = 'touch': one taker entry per strike, no tiers / insurance / big_shares / sale")
+        if any(a not in ABOVE_ASSETS for a in c.assets):
+            raise ValueError(f"lock.zone = 'touch': assets must be in {list(ABOVE_ASSETS)}")
+    elif c.zone == "above":
         # reports/109: the daily "<coin> above K on <date>" markets (pmbot/bot/above.py AboveBot, scripts/run_lock.py), PAPER only
         if e.mode != "paper":
             raise ValueError("lock.zone = 'above' is paper only (reports/109)")

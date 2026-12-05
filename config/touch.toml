@@ -1,0 +1,33 @@
+# "Касание" — the "What price will <coin> hit" ladders (daily / weekly / monthly), BTC ETH SOL XRP — PAPER (reports/120, owner 5 Dec:
+# "давай пока ждём подумаем где еще можно наши стратегии применить ... и будем тестить все на бумаге"). pmbot/bot/touch.py: a Binance trade
+# at or beyond a strike decides YES ("any 1-minute candle High >= X" / "Low <= X" of the period) while the market stays open ~12 minutes
+# (median 725 s); in the first seconds others still sell YES below 0.99. Public trades of 26 Oct - 5 Dec, BTC / ETH daily + weekly: 253
+# touches, 146 with such buys within 30 s, ~$300 a day of "profit if won" to 38 wallets (the three fastest first in 82 of 146). No taker
+# delay on these markets, fee rate 0.01 taker only. The paper answers one question: does a Dublin bot get there in time? The race log
+# (journal touch_race) keeps the YES asks <= a_max at 0 / 0.1 / 0.25 / 0.5 / 1 / 2 / 5 s after our signal; a paper fill takes the asks
+# paper_exec_ms after it. Real money only on the owner's word after the report-106 gates (the loader refuses live).
+journal_dir = "data/journal-touch"
+
+[lock]
+duration = 86400             # not used (every ladder has its own period), required by the loader
+zone = "touch"
+assets = ["btc", "eth", "sol", "xrp"]
+touch_kinds = ["d", "w", "m"]
+touch_near_bp = 300.0        # follow the books of the strikes within 3 % of the last trade (strikes are ~2 % apart; a fast move
+                             # must find the book already there)
+a_min = 0.50
+a_max = 0.99                 # buy YES at <= 0.99 (fee 0.01 x p x (1 - p): 0.01 c a share at 0.99)
+shares = 200                 # paper: how much of the cheap asks is still there when we arrive (the live size: the 5 % rule)
+max_entries_per_window = 1   # one FAK per touched strike
+
+[risk]
+max_usd_per_entry = 200.0
+max_open_usd = 5000.0        # paper: see every touch (a touched YES cannot lose; the limit only counts money waiting ~12 min)
+max_open_entries = 0
+daily_loss_limit = 5000.0
+state_file = "data/state/touch_paper.json"
+resume_next_day = true
+
+[execution]
+mode = "paper"
+paper_exec_ms = 250          # our order reaches the book ~250 ms after the Binance trade reached us (no taker delay here)
