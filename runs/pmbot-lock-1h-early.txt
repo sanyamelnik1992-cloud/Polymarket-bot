@@ -1,21 +1,21 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261204-182527
-mode: paper  duration: 396.8 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 56, 'status': 793, 'lock_state': 8726, 'strike_check': 42, 'lock_miss': 5, 'fill': 6, 'lock_entry': 6, 'provisional': 6, 'settle': 5}
+mode: paper  duration: 455.8 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 63, 'status': 911, 'lock_state': 10968, 'strike_check': 49, 'lock_miss': 5, 'fill': 7, 'lock_entry': 7, 'provisional': 7, 'settle': 6}
 
-lock orders: sent 11  filled 6  ask gone 5  errors 0
-  signal -> exchange answer, ms: median 306  p90 337  max 360
+lock orders: sent 12  filled 7  ask gone 5  errors 0
+  signal -> exchange answer, ms: median 314  p90 337  max 360
   decision -> order sent, ms: median 3  p90 12  max 22
-  GC pause per 30 s, ms: median 10  p90 48  max 297
+  GC pause per 30 s, ms: median 10  p90 46  max 297
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
   misses came 567-860 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 6; без входа:
+окна, где модель была уверена (p >= 0.99): вход 7; без входа:
      1  заявка ушла, продажи уже не было
-    31  фильтр Binance (движение против нас / скачок / пауза)
+    37  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 6  shares: 55  notional: $54.45
+fills: 7  shares: 65  notional: $64.35
        fills  shares  notional  avg_price   med_rel
 asset                                              
-btc        1    10.0      9.90       0.99  2898.553
+btc        2    20.0     19.80       0.99  3133.957
 doge       1    10.0      9.90       0.99  2742.546
 eth        1    10.0      9.90       0.99  2743.112
 hype       1     5.0      4.95       0.99  3125.142
@@ -28,8 +28,9 @@ asset
 btc          1  9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 doge         1  9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 eth          1  9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
+hype         1  4.954  0.046          0.046     0.0       1.0  0.046  0.046  0.009
 sol          1  9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 xrp          1  9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 
-TOTAL pnl $+0.47 (ex-rebate $+0.47) on cost $49.53 -> ROI +0.94%; windows 5, t-stat +nan
+TOTAL pnl $+0.51 (ex-rebate $+0.51) on cost $54.49 -> ROI +0.94%; windows 6, t-stat +10.99
 max drawdown $0.00; hedged windows (both sides filled): 0
