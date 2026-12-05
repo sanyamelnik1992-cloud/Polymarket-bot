@@ -1,24 +1,3 @@
-run: /home/pmbot/Polymarket-bot/data/journal-above/20261205-104755
-mode: paper  duration: 554.1 min  events: {'start': 1, 'gc_freeze': 2, 'above_event': 4, 'status': 1108, 'lock_state': 37225, 'fill': 5, 'lock_entry': 5, 'provisional': 1, 'settle': 1}
-
-lock orders: sent 5  filled 5  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 301  p90 305  max 305
-  decision -> order sent, ms: median 2  p90 21  max 21
-  GC pause per 30 s, ms: median 1  p90 14  max 159
-  fill price minus the ask we saw, cents: mean +0.24  worst +0.4
-
-окна, где модель была уверена (p >= 0.99): вход 1; без входа:
-    21  фильтр Binance (движение против нас / скачок / пауза)
-
-fills: 5  shares: 500  notional: $489.08
-          fills  shares  notional  avg_price    med_rel
-asset                                                  
-eth@1400      5   500.0    489.08      0.978  82621.816
-
-settled windows:
-          windows     cost     pnl  pnl_ex_rebate  rebate  win_rate   worst    best    roi
-asset                                                                                     
-eth@1400        1  489.193  10.807         10.807     0.0       1.0  10.807  10.807  0.022
-
-TOTAL pnl $+10.81 (ex-rebate $+10.81) on cost $489.19 -> ROI +2.21%; windows 1, t-stat +nan
-max drawdown $0.00; hedged windows (both sides filled): 0
+run: /home/pmbot/Polymarket-bot/data/journal-above/20261205-201534
+mode: paper  duration: 45.0 min  events: {'start': 1, 'gc_freeze': 2, 'above_event': 2, 'status': 90}
+no fills
