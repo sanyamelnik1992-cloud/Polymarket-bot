@@ -1184,7 +1184,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     honest tables if > 30 % off), >= 30 cancels per mode in the >= 1.2 bp bucket before any conclusion.
   - Do NOT push to main inside 7 Dec 14:00-17:00, 9 Dec 18:30-20:00, 10 Dec 13:00-15:00 UTC (tests + bot restarts load the server; changes of the probe's or the
     recorder's own files restart them: their own blocks in `deploy/autoupdate.sh`, the general restart loop does not include them).
-  - NEX form text (report 119 section 7) is the owner's to send; never put the owner's name, mail or AWS account into the repo.
+  - NEX form text (report 119 section 7) is the owner's to send (sent 5 Dec); never put the owner's name, mail or AWS account into the repo,
+    and never add the owner's personal details (country etc.) to text meant for an outside service without asking. Polymarket geoblock docs
+    (5 Dec): Ukraine is NOT restricted except Crimea UA-43, Donetsk UA-14, Luhansk UA-09 (blocked completely, OFAC); the check is by the
+    requesting IP; IE is close-only on the frontend only (API allowed), GB close-only on frontend AND API; co-location in eu-west-2 needs KYC/KYB.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
