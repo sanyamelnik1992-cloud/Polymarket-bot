@@ -1155,7 +1155,7 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   (33 394 prints: second half EV <= 0, losses mostly in-play sports), crypto daily / touch ladders (within 1-3 c of Deribit). Answer to the owner: yes, the money is in the sniper family ("Ступени · 15 мин", "Снайпер · 5 мин",
   "Ранний снайпер · 15 мин", ~$3 a day); the new candidates are the SAME edge elsewhere: finance daily Up/Down + "closes above" late favourite 0.85-0.95 in the last 10 min before 16:00 ET (n=526, 96.0 % vs 90.7 % priced,
   +4.3 % after costs, t 4.6, but last / mid prices: paper logger, 12 trading days), US macro releases (prices reprice 4-19 s after CPI / jobs / JOLTS: free recording test 10 Dec 08:30 ET = 15:30 Kyiv, then a $20 probe
-  only after >= 3 releases), Ornn GPU monthly-average markets (untested). Best case all together $10-15 a day, likely $3-8. Scripts: `reports/118_tools/`. Built 5 Dec: report 119.
+  only after >= 3 releases), Ornn GPU monthly-average markets (CLOSED 5 Dec, reports/121: Ornn's terms). Best case all together $10-15 a day, likely $3-8. Scripts: `reports/118_tools/`. Built 5 Dec: report 119.
 - **`reports/119_points_5dec_probe_releases_findaily.md` (5 Dec, owner: "Делай все эти пункты и заливай в мейн"; the points: pause v3h / v7e / v7f, v8 to main, the
   two free tests of report 118, «замер разрешаю» + the NEX form)**. Live rules, limits and sizes untouched; the live maker stays off. Three new units, all START_ONCE,
   `ops.RESEARCH_UNITS` (shown in /status "📡 СБОР ДАННЫХ" with the note each writes to `ops.STATUS_FILES`), outputs copied hourly to server-reports `release/`,
@@ -1193,7 +1193,7 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   series (`/series`, `/events?series_id=`): the "decided outcome" families are crypto Up/Down (ours), the TOUCH ladders "What price will <coin> hit"
   (daily / weekly / monthly, Binance 1m High >= X or Low <= X over the period in ET; ~$10M a day, BTC monthly $5.5M), the daily "above X at 12:00 ET"
   ladders (pmbot-above; series slug btc-multi-strikes-weekly), the 12:00 ET range buckets ("bitcoin-price-on-<date>", neg-risk weekly series), hourly
-  "above" ladders (thin), GPU rental monthly averages (Ornn index, data.ornn.com page embeds the daily series; fee 0; first event December 2026), Elon
+  "above" ladders (thin), GPU rental monthly averages (Ornn index, fee 0; CLOSED 5 Dec, reports/121: Ornn's terms forbid it), Elon
   tweet counts (xtracker.polymarket.com has a public JSON API), gold / silver / oil / natgas Up/Down 15m / 1h (Chainlink data streams, small), finance
   dailies (Pyth), sports (biggest, in-play: no). Touch ladders (BTC / ETH daily + weekly, 26 Oct - 5 Dec, `reports/120_tools`): a re-listed strike
   (weekly ladders re-list resolved strikes at ~17:57 UTC) counts touches only from its own startDate (with that 1128 of 1128 agree with Binance 1 s
@@ -1208,7 +1208,37 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   `settle` from Gamma; journal fields never named `kind` (the ladder is `ladder`). START_ONCE, in ops.BOT_UNITS / notify.BOTS / autoupdate. Verdict
   after >= 30 touches with a book: >= 1/3 of them still with >= 50 shares at <= 0.99 at +250 ms and paper >= +$1 a touch -> propose a small real
   test (owner's word); < 10 % -> close. Next candidates: range buckets in AboveBot, Ступени on 1h Up/Down (replay first), Pyth prices in the
-  finance logger, a GPU-average logger from ~15-20 Dec.
+  finance logger, a GPU-average logger (done or closed in reports/121).
+- **`reports/121_ranges_hourly_steps_pyth_gpu.md` (5 Dec night, owner: "Делай все 4"; PAPER, built in the branch, main only on the owner's
+  word)**: the four candidates of report 120 section 4.
+  - «Диапазоны» `pmbot-range` = `config/range.toml` = `pmbot/bot/buckets.py` `RangeBot(AboveBot)` (`lock.zone = "range"`, the loader refuses
+    live): the 12:00 ET range buckets (`<coin>-price-on-<month>-<day>-<year>`, neg-risk, ~11 buckets [lo, hi): a close on a boundary goes up;
+    704 of 704 BTC / ETH buckets of 4 Nov - 5 Dec match the Binance 1m close), BTC ETH SOL XRP. In the last 2 h: YES of the bucket the price is
+    in when both edges are >= z_min 2.5 sigma sqrt(tau) away, NO of a bucket >= 2.5 away; asks 0.95-0.99, 100 shares on paper, up to 5 entries
+    a bucket 60 s apart. Replay (public buys of 30 days, the first qualifying one per bucket = an upper bound): z >= 2.5 99 / 0 lost / +1.79 c a
+    share, z >= 3 51 / 0 / +1.47 c, z 1-2 3.7 % lost. Verdict after ~100 paper buckets: 0-1 lost and a plus -> propose small money (owner's
+    word); >= 2 lost -> close.
+  - «Ступени · 1 час» `pmbot-lock-1h-tier` = `config/lock_1h_tier.toml`: the `[lock]` of `lock15_tier.toml` (a test keeps it equal but duration
+    and assets) on the hourly Up/Down of 7 coins, 10 shares, up to 7 windows, `strike_published` on; paper (`LIVE_DURATIONS` refuses 1h).
+    Replay (`reports/121_tools/fetch_last.py` + `steps_replay.py`: production `decide_state` + tiers on s 240-296, Binance 1 s for Chainlink,
+    fills = tape trades at our price 1-2 s later after a 2 s shift): 1h 20 Nov - 4 Dec, 2513 windows -> 22 entries / 0 lost / +5.3 c a share
+    (~1.5 a day, ~$0.8 a day at 10 shares); the same tool on 15m (19 Nov - 4 Dec) 113 / 10 lost / -1.2 c while live 15m Ступени earned (76 / 3 /
+    +$10.34 since 24 Nov): the tool is harsher than live. Signals-only calibration: 1h 0.4 % lost vs 2.9 % priced, 15m 1.0 % vs 4.1 %; first
+    signals after second 280 lost more than priced (15m 14 % vs 6 %, 1h 10.5 %), where Binance is the worst stand-in for Chainlink: check on the
+    live journals, not a rule. Exam: 100 paper entries at <= the live 15m loss rate (~4 %) and a plus a share.
+  - Pyth in `pmbot-findaily`: Hermes needs an API key since 26 Aug 2026 (`Authorization: Bearer`; prices answer 401 without; `/v2/price_feeds`
+    stays public). Key-gated code (without a key nothing changes, status "нет ключа"): `PYTH_API_KEY` from the OPTIONAL `/etc/pmbot/pyth.env`
+    (the unit's only EnvironmentFile: the wallet's env file is never read there); the feed from each market's resolutionSource
+    (`findaily.pyth_symbol`), a sample every poll from `pyth_watch_s` 3600 before the end, sigma from the samples; ref = the previous
+    session's close (`/v2/updates/price/<t>`: the first of 1-5 days back that traded at t AND at t - 240 s) or K of a "closes above" market,
+    |ln(S / ref)| > 0.25 = no z; a third paper entry "z" (|z| >= `z_min` 2.5 in the entry zone, asks <= `z_cap` 0.97, $10; `res_z`, summary
+    line "Правило по z"). Pyth prices go to `data/findaily/pyth/` and are NOT exported (the key's licence); entries.csv has no feed prices.
+    The key is the OWNER's decision (Pyth Terminal free trial, then paid plans; Polymarket's Pyth package form): to switch on, the file with
+    `PYTH_API_KEY=...` (mode 600) and /restart pmbot-findaily. Half days (24 Dec, after Thanksgiving) give a wrong ref.
+  - GPU (Ornn): CLOSED. data.ornn.com/terms forbid scraping / systematic collection (API responses included) and the use of their data in a
+    trading system or model without the company's written consent; `reports/120_tools/gpu_data.py` deleted, downloaded data wiped. Only if
+    Ornn agrees in writing (the owner's call).
+  - New units: START_ONCE, in `ops.BOT_UNITS`, `notify.BOTS`, autoupdate and KEEP_UNITS (tests/test_ops.py).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

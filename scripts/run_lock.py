@@ -38,6 +38,9 @@ def main():
     if cfg.lock.zone == "above":                 # the daily "<coin> above K" markets (reports/109, paper only)
         from pmbot.bot.above import AboveBot
         bot = AboveBot(cfg, journal)
+    elif cfg.lock.zone == "range":               # the 12:00 ET range buckets (reports/121, paper only)
+        from pmbot.bot.buckets import RangeBot
+        bot = RangeBot(cfg, journal)
     elif cfg.lock.zone == "touch":               # the "What price will <coin> hit" ladders (reports/120, paper only)
         from pmbot.bot.touch import TouchBot
         bot = TouchBot(cfg, journal)

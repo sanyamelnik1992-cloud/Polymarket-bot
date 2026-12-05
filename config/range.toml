@@ -1,0 +1,44 @@
+# "Диапазоны" — the 12:00 ET range buckets "What price will <coin> be on <date>?", BTC ETH SOL XRP — PAPER (reports/121, owner 5 Dec: "Делай
+# все 4"). pmbot/bot/buckets.py: the same Binance 1-minute candle as the daily "above K" markets of "Дневной порог" (closing at 12:00 ET,
+# endDate 17:00 UTC in winter; a close on a boundary goes to the higher bracket: buckets are [lo, hi)); 704 of 704 BTC / ETH buckets of
+# 4 Nov - 5 Dec checked. In the last 2 hours buy YES of the bucket the price sits in when both edges are >= z_min sigma sqrt(tau) away, or
+# NO of a bucket the price is >= z_min away from, at an ask of 0.95-0.99, up to 5 entries per bucket 60 s apart, held to resolution.
+# Replay (all public taker buys of the 30 days, the first qualifying one per bucket = an upper bound): z >= 2.5 -> 99 buckets, 0 lost,
+# +1.79 c a share; z >= 3 -> 51 / 0 / +1.47 c; buys at z 1-2 lost 3.7 % (-1.0 c). 0 of 99 cannot tell 0 % from ~3 % (break-even at 0.98
+# ~2 %). Real money only on the owner's word after the reports/106 gates (the loader refuses live).
+journal_dir = "data/journal-range"
+
+[lock]
+duration = 86400
+zone = "range"
+assets = ["btc", "eth", "sol", "xrp"]
+rel_lo = -6900.0             # 2 h before the end (rel is measured from end - 300)
+rel_hi = 290.0               # 10 s before the end
+z_min = 2.5
+sigma_window_s = 3600.0
+min_sigma_s = 1800.0
+slow_sigma_h = 6.0
+adv1_bp = 5.0
+adv3_bp = 10.0
+jump_bp = 15.0
+a_min = 0.95
+ask_lo = 0.95
+a_max = 0.99
+shares = 100                 # paper: how much the book gives (the live size would follow the 5 % rule of the wallet)
+max_entries_per_window = 5   # one window = one bucket of one day
+fair_gap_s = 60.0
+tick_ms = 200
+bn_max_age_ms = 3000
+book_max_age_ms = 6000
+
+[risk]
+max_usd_per_entry = 100.0
+max_open_usd = 3000.0
+max_open_entries = 0
+daily_loss_limit = 5000.0
+state_file = "data/state/range_paper.json"
+resume_next_day = true
+
+[execution]
+mode = "paper"
+paper_exec_ms = 300

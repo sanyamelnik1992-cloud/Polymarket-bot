@@ -6,7 +6,10 @@ Wants=network-online.target
 [Service]
 User=__USER__
 WorkingDirectory=__REPO__
-# No orders and no keys: public data only. Started once by install_units.sh; restarts keep its state (data/findaily/state.json).
+# No orders and no wallet keys: public data only. Started once by install_units.sh; restarts keep its state (data/findaily/state.json).
+# reports/121: the OPTIONAL file below may hold PYTH_API_KEY=... (the Pyth price feeds; Hermes asks for a key since 26 Aug 2026). It is
+# created by hand on the server, never committed; without it the Pyth part is off. The wallet's env file is NOT read here.
+EnvironmentFile=-/etc/pmbot/pyth.env
 ExecStart=__REPO__/.venv/bin/python scripts/run_findaily.py config/findaily.toml
 Nice=10
 CPUWeight=20

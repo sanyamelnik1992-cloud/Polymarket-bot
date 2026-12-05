@@ -18,3 +18,9 @@ budget_usd = 10
 min_usd = 1
 slip_mid = 0.01
 fee_rate = 0.05
+# reports/121: Pyth prices and the z-rule (a third virtual entry: |z| >= z_min in the entry zone, asks <= z_cap). On only when the
+# server has PYTH_API_KEY in /etc/pmbot/pyth.env (the owner's key; never in the repo); without it nothing changes.
+pyth = true
+pyth_watch_s = 3600
+z_min = 2.5
+z_cap = 0.97

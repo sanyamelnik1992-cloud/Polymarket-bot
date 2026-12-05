@@ -167,6 +167,8 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
               "pmbot-lock-4h-early", "pmbot-lock-1d-early",   # 3 Dec (reports/113): the same rule on the 4h / daily Up/Down markets, paper
               "pmbot-above",         # 3 Dec (reports/109): the daily "above K" markets, BTC + ETH, paper
               "pmbot-lock-touch",    # 5 Dec (reports/120): "Касание", the touch ladders, YES right after a Binance touch, paper
+              "pmbot-range",         # 5 Dec (reports/121): "Диапазоны", the 12:00 ET range buckets, paper
+              "pmbot-lock-1h-tier",  # 5 Dec (reports/121): "Ступени · 1 час", the live 15m Ступени rule on the hourly markets, paper
               "pmbot-lock-15-early-alt",   # 3 Dec (reports/109): the live early 15m rule on BNB / DOGE / HYPE, paper
               "pmbot-lock-15-early-stop",  # 4 Dec (reports/114 section 8): the twin of the live early 15m rule + the sale on a reversal, paper
               "pmbot-maker-v2h",     # 3 Dec (reports/110): the live maker rule on the honest paper broker (the broker's check), paper

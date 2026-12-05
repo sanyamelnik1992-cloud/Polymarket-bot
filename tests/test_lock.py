@@ -205,10 +205,12 @@ def test_units_wire_the_configs():
                             ("pmbot-lock-15-early", "config/lock15_early.toml", False),
                             ("pmbot-lock-15-early-live", "config/lock15_early_live.toml", True),
                             ("pmbot-lock-1h-early", "config/lock_1h_early.toml", False),   # reports/108, paper only
+                            ("pmbot-lock-1h-tier", "config/lock_1h_tier.toml", False),     # reports/121, paper only
                             ("pmbot-lock-4h-early", "config/lock_4h_early.toml", False),   # reports/113, paper only
                             ("pmbot-lock-1d-early", "config/lock_1d_early.toml", False),   # reports/113, paper only
                             ("pmbot-above", "config/above.toml", False),                  # reports/109, paper only
                             ("pmbot-lock-touch", "config/touch.toml", False),             # reports/120, paper only
+                            ("pmbot-range", "config/range.toml", False),                  # reports/121, paper only
                             ("pmbot-lock-15-early-alt", "config/lock15_early_alt.toml", False),   # reports/109, paper
                             ("pmbot-lock-15-early-stop", "config/lock15_early_stop.toml", False),   # reports/114 s. 8, paper
                             ("pmbot-lock-fair", "config/lock_fair.toml", False),            # reports/83
@@ -841,6 +843,37 @@ def test_l3_on_15m_is_the_live_rule_with_another_duration():
     assert l15.risk.state_file not in ("", l3.risk.state_file) and l15.journal_dir != l3.journal_dir
 
 
+def test_steps_on_the_hourly_markets_is_the_15m_rule_with_another_duration(tmp_path):
+    """reports/121: «Ступени · 1 час» (pmbot-lock-1h-tier) = the rule of the live 15m Ступени (its paper twin lock15_tier.toml) on the
+    1h Up/Down markets of seven coins. Paper only (the loader refuses live 1h windows); every coin's window ends at the top of the
+    hour, so seven entries may be open at once."""
+    import re
+    from pmbot import notify, ops
+    from pmbot.bot.journal import Journal
+    l15 = load_lock_config(os.path.join(ROOT, "config", "lock15_tier.toml"))
+    h = load_lock_config(os.path.join(ROOT, "config", "lock_1h_tier.toml"))
+    a, b = dict(vars(l15.lock)), dict(vars(h.lock))
+    for k in ("duration", "assets"):
+        a.pop(k), b.pop(k)
+    assert a == b, "the hourly Ступени must keep the 15m rule"
+    assert h.lock.duration == 3600 and h.lock.assets == ["btc", "eth", "sol", "xrp", "bnb", "doge", "hype"]
+    assert h.execution.mode == "paper" and h.risk.resume_next_day and h.risk.max_open_entries == 7
+    assert h.risk.max_open_usd >= 7 * h.risk.max_usd_per_entry
+    assert h.risk.state_file not in (l15.risk.state_file, "") and h.journal_dir != l15.journal_dir
+    with pytest.raises(ValueError):
+        load_lock_config(os.path.join(ROOT, "config", "lock_1h_tier.toml"), overrides={"execution": {"mode": "live"}})
+    bot = LockBot(load_lock_config(os.path.join(ROOT, "config", "lock_1h_tier.toml"),
+                                   overrides={"risk": {"state_file": str(tmp_path / "s.json")}}), Journal(str(tmp_path / "j")))
+    assert bot.tag == "1h" and bot.anchor(1796400000) == 1796400000 + 3300     # the closing minute of the hour, like 15m and 5m
+    text = open(os.path.join(ROOT, "deploy", "pmbot-lock-1h-tier.service")).read()
+    assert "--config config/lock_1h_tier.toml" in text and "--live" not in text and "CPUWeight=20" in text
+    assert "pmbot-lock-1h-tier" in ops.BOT_UNITS and "pmbot-lock-1h-tier" in notify.BOTS
+    for f in ("install_units.sh", "autoupdate.sh"):
+        assert " pmbot-lock-1h-tier " in open(os.path.join(ROOT, "deploy", f)).read(), f
+    inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
+    assert "pmbot-lock-1h-tier" in re.search(r'(?m)^START_ONCE="([^"]*)"', inst).group(1).split()
+
+
 def test_lm3_bids_the_tier_price_of_the_model_probability():
     """LM3 (reports/52): the L3 tiers as a resting bid. Paper only, like every maker entry of the lock bot."""
     from pmbot.bot.lock import maker_bid
@@ -1433,7 +1466,7 @@ def test_ten_shares_only_when_no_guard_blocked_a_moment_ago(tmp_path, monkeypatc
     import pmbot.bot.lock as lockmod
     from pmbot.bot.state import Window
     on = ("lock_live.toml", "lock_tier.toml", "lock_tier_pb.toml", "lock_tier_late.toml", "lock15_live.toml", "lock15_tier.toml",
-          "lock15_alt.toml")
+          "lock15_alt.toml", "lock_1h_tier.toml")
     import glob
     for path in glob.glob(os.path.join(ROOT, "config", "lock*.toml")):
         assert load_lock_config(path).lock.big_calm_s == (3.0 if os.path.basename(path) in on else 0.0), path

@@ -12,6 +12,14 @@ on the same markets, so the two can be compared.
 Close rules of reports/118 (judged by `verdict`): more than 9 lost of the first 100 entries (break-even ~7.9 %), or the return a dollar at
 the real asks under +1 %, or a median of the dollars available under `hi` at the entry under $8. If it passes: live at $10 an entry, only
 on the owner's word.
+
+Pyth and the z-rule (reports/121): most of these markets resolve by a Pyth price (their resolutionSource names the feed, e.g.
+Equity.US.AAPL/USD; "Up or Down" = today's close against the previous trading day's close, "closes above K" = the close against K;
+the indices resolve by the official close and have no feed here). With a Pyth API key in the environment (Hermes asks for one since 26
+Aug 2026; the unit reads it from the optional /etc/pmbot/pyth.env, never from the wallet's env file) the logger samples each feed every
+poll from `pyth_watch_s` before the end and computes z = ln(S / ref) / (sigma * sqrt(tau)) like the crypto rules (sigma per second from
+its own samples, tau = seconds to the close); a third virtual entry ("z") buys the side z favours the first time |z| >= z_min in the
+entry zone, at the real asks <= z_cap. Without a key the Pyth part is off and nothing else changes.
 """
 import json
 import math
@@ -19,6 +27,7 @@ import os
 import re
 import time
 import tomllib
+import urllib.parse
 from dataclasses import dataclass, fields
 
 UA = "pmbot-research/1.0"
@@ -52,6 +61,13 @@ class Cfg:
     gate_max_lost: int = 9
     gate_min_roi: float = 0.01
     gate_min_depth_usd: float = 8.0
+    pyth: bool = True            # reports/121: Pyth prices and the z-rule, only when the key below is in the environment
+    pyth_key_env: str = "PYTH_API_KEY"
+    pyth_url: str = "https://hermes.pyth.network"
+    pyth_watch_s: int = 3600     # feeds are sampled every poll from this long before a market's end (sigma from the samples)
+    sigma_min_n: int = 30        # z needs at least this many sample returns of the feed
+    z_min: float = 2.5           # the z-rule: |z| >= z_min in the entry zone ...
+    z_cap: float = 0.97          # ... buys the favoured side's asks up to this price ($budget_usd, the same virtual FAK)
 
 
 def load_cfg(path):
@@ -67,6 +83,8 @@ def load_cfg(path):
         raise ValueError("need 0 < zone_hi_s < zone_lo_s <= watch_s")
     if cfg.every_s < 2:
         raise ValueError("every_s >= 2 (a public endpoint: be polite)")
+    if not (cfg.zone_lo_s <= cfg.pyth_watch_s <= 6 * 3600 and 1 <= cfg.z_min <= 10 and 0.5 < cfg.z_cap < 1 and cfg.sigma_min_n >= 5):
+        raise ValueError("need zone_lo_s <= pyth_watch_s <= 21600, 1 <= z_min <= 10, 0.5 < z_cap < 1, sigma_min_n >= 5")
     return cfg
 
 
@@ -107,6 +125,24 @@ def wanted(event):
     return bool(SLUG_RE.search(slug)) and not SKIP_RE.search(slug)
 
 
+def pyth_symbol(url):
+    """The Pyth feed a market resolves by, from its resolutionSource: 'https://pythdata.app/explore/Equity.US.AAPL%2FUSD' ->
+    'Equity.US.AAPL/USD', 'https://app.pyth.com/explore/FX.USDXY' -> 'FX.USDXY'. None for any other source (the indices: WSJ)."""
+    if not url:
+        return None
+    u = urllib.parse.urlparse(str(url))
+    if "pyth" not in (u.netloc or "").lower() or "/explore/" not in u.path:
+        return None
+    sym = urllib.parse.unquote(u.path.split("/explore/", 1)[1]).strip("/")
+    return sym or None
+
+
+def strike_of(label):
+    """'$760' / '1,234.5' -> 760.0 / 1234.5 (the K of a "closes above" market); None when there is no number."""
+    m = re.search(r"\d[\d,]*(?:\.\d+)?", str(label or ""))
+    return float(m.group(0).replace(",", "")) if m else None
+
+
 def markets_of(event, fee_default=0.05):
     """The two-outcome markets of a wanted event, as plain dicts (the state file keeps them)."""
     if not wanted(event):
@@ -123,11 +159,15 @@ def markets_of(event, fee_default=0.05):
             continue
         fs = m.get("feeSchedule") or {}
         rate = fs.get("rate")
+        label = m.get("groupItemTitle") or ""
+        above = "above" in (event.get("slug") or "")
         out.append({"cid": m["conditionId"], "slug": event.get("slug"), "q": m.get("question"),
-                    "label": m.get("groupItemTitle") or "", "group": grp, "end": end,
+                    "label": label, "group": grp, "end": end,
                     "toks": [str(toks[0]), str(toks[1])], "outs": [str(outs[0]), str(outs[1])],
                     "tick": float(m.get("orderPriceMinTickSize") or 0.01),
-                    "fee": float(rate) if rate is not None else fee_default})
+                    "fee": float(rate) if rate is not None else fee_default,
+                    "sym": pyth_symbol(m.get("resolutionSource") or event.get("resolutionSource")),
+                    "k": strike_of(label) if above else None})
     return out
 
 
@@ -216,6 +256,70 @@ def decide_mid(m, books, now, cfg):
     return {"t": now, "rel": round(rel, 1), "side": i, "mid": round(mid, 4), "cost1": round(px + fee, 5)}
 
 
+def pyth_value(parsed):
+    """One parsed Hermes price update -> (price, conf, publish_time) or None."""
+    try:
+        p = parsed["price"]
+        sc = 10.0 ** int(p["expo"])
+        return float(p["price"]) * sc, float(p.get("conf") or 0) * sc, int(p["publish_time"])
+    except (KeyError, TypeError, ValueError):
+        return None
+
+
+def sigma_per_s(samples, min_n=30):
+    """Per-second sigma of a feed from its (t, price) samples: sqrt(sum of squared log returns / sum of the time steps). A repeated
+    publish time adds nothing; None with fewer than min_n returns."""
+    ss = dt = 0.0
+    n = 0
+    for (t0, p0), (t1, p1) in zip(samples, samples[1:]):
+        if t1 <= t0 or p0 <= 0 or p1 <= 0:
+            continue
+        r = math.log(p1 / p0)
+        ss += r * r
+        dt += t1 - t0
+        n += 1
+    if n < min_n or dt <= 0 or ss <= 0:
+        return None
+    return math.sqrt(ss / dt)
+
+
+def z_of(S, ref, sigma, tau):
+    """z = ln(S / ref) / (sigma * sqrt(tau)): > 0 = above the reference (Up / Yes). None when a number is missing."""
+    if not S or not ref or not sigma or tau is None or tau <= 0 or S <= 0 or ref <= 0:
+        return None
+    return math.log(S / ref) / (sigma * math.sqrt(tau))
+
+
+def side_up(m):
+    """Index of the outcome that wins above the reference ("Up" / "Yes"), None for an unknown pair."""
+    outs = [str(o).lower() for o in m.get("outs") or ()]
+    for i, o in enumerate(outs):
+        if o in ("up", "yes"):
+            return i
+    return None
+
+
+def decide_z(m, books, now, cfg, z):
+    """The z-rule's virtual entry, or None: in the entry zone, |z| >= z_min, the side z favours, $budget_usd of its asks <= z_cap
+    (a thinner book is not an entry yet: {"thin": True})."""
+    rel = m["end"] - now
+    if z is None or not cfg.zone_hi_s <= rel <= cfg.zone_lo_s or abs(z) < cfg.z_min:
+        return None
+    up = side_up(m)
+    if up is None:
+        return None
+    i = up if z > 0 else 1 - up
+    bk = books.get(m["toks"][i]) or {}
+    a = best(bk, "k")
+    if a is None or a > cfg.z_cap + 1e-9:
+        return None
+    shares, avg, notional, fee, depth = fak(bk.get("k") or [], cfg.z_cap + 1e-6, cfg.budget_usd, m.get("fee", cfg.fee_rate))
+    if notional < cfg.min_usd - 1e-9:
+        return {"thin": True, "side": i, "ask": a, "depth": round(depth, 2)}
+    return {"t": now, "rel": round(rel, 1), "side": i, "ask": a, "z": round(z, 3), "shares": round(shares, 4), "avg": round(avg, 5),
+            "notional": round(notional, 4), "fee": round(fee, 5), "cost": round(notional + fee, 4), "depth": round(depth, 2)}
+
+
 def payout(prices, side):
     """What one share of `side` pays from Gamma's resolved outcomePrices ([1, 0], [0, 1] or a 50-50 tie), None while unresolved."""
     try:
@@ -243,6 +347,11 @@ def settle(entry, prices):
         if pay is not None:
             entry["res_mid"] = {"pay": pay, "roi": round(pay / entry["mid"]["cost1"] - 1, 5)}
             done = True
+    if entry.get("zr") and entry["zr"].get("shares") and entry.get("res_z") is None:
+        pay = payout(prices, entry["zr"]["side"])
+        if pay is not None:
+            entry["res_z"] = {"pay": pay, "pnl": round(entry["zr"]["shares"] * pay - entry["zr"]["cost"], 4)}
+            done = True
     return done
 
 
@@ -262,7 +371,8 @@ def summarize(entries, cfg, now=None):
     ask = [e for e in entries if e.get("res_ask") is not None]
     ask.sort(key=lambda e: e["ask"]["t"])
     mid = [e for e in entries if e.get("res_mid") is not None]
-    open_ = [e for e in entries if (e.get("ask") and e.get("res_ask") is None) or (e.get("mid") and e.get("res_mid") is None)]
+    open_ = [e for e in entries if (e.get("ask") and e.get("res_ask") is None) or (e.get("mid") and e.get("res_mid") is None)
+             or (e.get("zr") and e.get("res_z") is None)]
     s = {"t": now, "n": len(ask), "open": len(open_)}
     if ask:
         cost = sum(e["ask"]["cost"] for e in ask)
@@ -295,6 +405,13 @@ def summarize(entries, cfg, now=None):
             s["mid"]["common"] = len(both)
             s["mid"]["roi_common_mid"] = round(sum(e["res_mid"]["roi"] for e in both) / len(both), 4)
             s["mid"]["roi_common_ask"] = round(sum(e["res_ask"]["pnl"] / e["ask"]["cost"] for e in both) / len(both), 4)
+    zr = [e for e in entries if e.get("res_z") is not None]
+    if zr:
+        cost = sum(e["zr"]["cost"] for e in zr)
+        pnl = sum(e["res_z"]["pnl"] for e in zr)
+        s["z"] = {"n": len(zr), "lost": sum(1 for e in zr if e["res_z"]["pay"] < 0.5), "cost": round(cost, 2), "pnl": round(pnl, 2),
+                  "roi": round(pnl / cost, 4) if cost else None,
+                  "price": round(sum(e["zr"]["avg"] for e in zr) / len(zr), 4)}
     s["verdict"] = verdict(ask, cfg)
     return s
 
@@ -340,6 +457,12 @@ def format_summary(s):
         lines.append(f"Как в бэктесте (середина + 1 ц): {m['n']} входов, проиграно {m['lost']}, {m['roi'] * 100:+.1f} % на доллар"
                      + (f"; на общих {m['common']}: середина {m['roi_common_mid'] * 100:+.1f} %, реальные ask {m['roi_common_ask'] * 100:+.1f} %"
                         if m.get("common") else ""))
+    z = s.get("z")
+    if z:
+        lines.append(f"Правило по z (Pyth, отчёт 121): {z['n']} входов, проиграно {z['lost']}, средняя цена {z['price']:.3f}, "
+                     f"итог {z['pnl']:+.2f}$ на {z['cost']:.2f}$" + (f" = {z['roi'] * 100:+.1f} % на доллар" if z.get("roi") is not None else ""))
+    if s.get("pyth"):
+        lines.append(s["pyth"])
     lines.append(f"Вердикт: {s.get('verdict', '')}")
     return "\n".join(lines)
 

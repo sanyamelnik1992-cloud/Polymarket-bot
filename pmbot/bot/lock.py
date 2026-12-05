@@ -303,8 +303,8 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("lock: 0.5 < agree <= theta < 1")
     if not 0 < c.a_min < c.a_max < 1:
         raise ValueError("lock: 0 < a_min < a_max < 1")
-    if c.zone not in ("close", "early", "fair", "above", "touch"):
-        raise ValueError("lock.zone must be 'close', 'early', 'fair', 'above' or 'touch'")
+    if c.zone not in ("close", "early", "fair", "above", "range", "touch"):
+        raise ValueError("lock.zone must be 'close', 'early', 'fair', 'above', 'range' or 'touch'")
     if c.zone == "touch":
         # reports/120: the touch ladders (pmbot/bot/touch.py TouchBot, scripts/run_lock.py), PAPER only
         if e.mode != "paper":
@@ -319,10 +319,11 @@ def load_lock_config(path=None, overrides=None):
             raise ValueError("lock.zone = 'touch': one taker entry per strike, no tiers / insurance / big_shares / sale")
         if any(a not in ABOVE_ASSETS for a in c.assets):
             raise ValueError(f"lock.zone = 'touch': assets must be in {list(ABOVE_ASSETS)}")
-    elif c.zone == "above":
-        # reports/109: the daily "<coin> above K on <date>" markets (pmbot/bot/above.py AboveBot, scripts/run_lock.py), PAPER only
+    elif c.zone in ("above", "range"):
+        # reports/109: the daily "<coin> above K on <date>" markets (pmbot/bot/above.py AboveBot, scripts/run_lock.py), PAPER only;
+        # reports/121: zone "range" = the 12:00 ET range buckets of the same candle (pmbot/bot/buckets.py RangeBot), the same checks
         if e.mode != "paper":
-            raise ValueError("lock.zone = 'above' is paper only (reports/109)")
+            raise ValueError(f"lock.zone = '{c.zone}' is paper only (reports/109, reports/121)")
         if c.duration != 86400:
             raise ValueError("lock.zone = 'above': lock.duration must be 86400 (one window per strike and day)")
         if not -21300 <= c.rel_lo < c.rel_hi <= 295:

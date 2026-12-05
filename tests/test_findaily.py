@@ -1,7 +1,13 @@
 """reports/119: the finance daily paper logger (pmbot/findaily.py, scripts/run_findaily.py, config/findaily.toml). No orders. Times
 here are synthetic (never today's calendar)."""
+import asyncio
+import gzip
+import importlib.util
 import json
+import math
+import os
 
+import httpx
 import pytest
 
 from pmbot import findaily as F
@@ -156,13 +162,17 @@ def test_summary_and_verdict():
     assert "Закрытых входов пока нет" in F.format_summary(F.summarize([], cfg))
 
 
-def test_logger_makes_one_entry_per_market(tmp_path):
-    import importlib.util
-    import os
+def _runner():
     spec = importlib.util.spec_from_file_location("run_findaily", os.path.join(os.path.dirname(__file__), "..", "scripts",
                                                                                 "run_findaily.py"))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
+    return mod
+
+
+def test_logger_makes_one_entry_per_market(tmp_path, monkeypatch):
+    monkeypatch.delenv("PYTH_API_KEY", raising=False)
+    mod = _runner()
     cfg = F.Cfg(out_dir=str(tmp_path))
     lg = mod.Logger(cfg)
     m = _market()
@@ -189,8 +199,197 @@ def test_logger_makes_one_entry_per_market(tmp_path):
 
 def test_unit_file_and_registration():
     svc = open("deploy/pmbot-findaily.service").read()
-    assert "scripts/run_findaily.py config/findaily.toml" in svc and "--live" not in svc and "EnvironmentFile" not in svc
+    assert "scripts/run_findaily.py config/findaily.toml" in svc and "--live" not in svc
+    # reports/121: only the optional Pyth key file, never the wallet's env file
+    env = [ln.strip() for ln in svc.splitlines() if ln.strip().startswith("EnvironmentFile")]
+    assert env == ["EnvironmentFile=-/etc/pmbot/pyth.env"] and "pmbot.env" not in svc
     from pmbot import notify, ops
     assert "pmbot-findaily" in ops.RESEARCH_UNITS and "pmbot-findaily" in notify.BOTS
     inst = open("deploy/install_units.sh").read()
     assert "pmbot-findaily" in inst.split('START_ONCE="')[1].split('"')[0]
+
+
+# ---------------------------------------------------------------------------------------------- Pyth and the z-rule (reports/121)
+def test_pyth_helpers():
+    assert F.pyth_symbol("https://pythdata.app/explore/Equity.US.AAPL%2FUSD") == "Equity.US.AAPL/USD"
+    assert F.pyth_symbol("https://app.pyth.com/explore/FX.USDXY") == "FX.USDXY"
+    assert F.pyth_symbol("https://www.wsj.com/market-data/quotes/index/SPX") is None              # the indices: no feed
+    assert F.pyth_symbol("https://example.com/explore/X") is None and F.pyth_symbol(None) is None
+    assert F.strike_of("$1,234.5") == 1234.5 and F.strike_of("↑ 760") == 760.0 and F.strike_of("") is None
+    v = F.pyth_value({"id": "ab", "price": {"price": "23456789", "conf": "1200", "expo": -5, "publish_time": 1_900_000_000}})
+    assert v == pytest.approx((234.56789, 0.012, 1_900_000_000))
+    assert F.pyth_value({"price": {}}) is None and F.pyth_value({}) is None
+    smp = [(1000 + 10 * i, 100.0 * math.exp(0.001 * (i % 2))) for i in range(31)]                  # 30 returns of 10 bp in 10 s
+    assert F.sigma_per_s(smp, 30) == pytest.approx(math.sqrt(1e-7))
+    assert F.sigma_per_s(smp[:30], 30) is None                                                     # 29 returns
+    assert F.sigma_per_s(smp + [(smp[-1][0], 200.0)], 30) == pytest.approx(math.sqrt(1e-7))       # a repeated publish time
+    assert F.z_of(101, 100, 1e-4, 100) == pytest.approx(math.log(1.01) / 1e-3)
+    assert F.z_of(99, 100, 1e-4, 100) < 0
+    assert F.z_of(101, None, 1e-4, 100) is None and F.z_of(101, 100, None, 100) is None and F.z_of(101, 100, 1e-4, 0) is None
+    assert F.side_up({"outs": ["Up", "Down"]}) == 0 and F.side_up({"outs": ["No", "Yes"]}) == 1 and F.side_up({"outs": ["A", "B"]}) is None
+
+
+def test_decide_z():
+    cfg = F.Cfg()
+    m = _market()
+    books = {"A": {"b": [[0.93, 30]], "k": [[0.95, 30]]}, "B": {"b": [[0.90, 30]], "k": [[0.93, 30]]}}
+    e = F.decide_z(m, books, END - 300, cfg, 3.0)
+    assert e["side"] == 0 and e["ask"] == 0.95 and e["z"] == 3.0 and e["notional"] <= 10 + 1e-9 and e["shares"] > 10
+    assert F.decide_z(m, books, END - 300, cfg, -3.0)["side"] == 1                   # below the reference: Down
+    assert F.decide_z(m, books, END - 300, cfg, 2.0) is None                         # |z| < z_min
+    assert F.decide_z(m, books, END - 700, cfg, 3.0) is None                         # not in the entry zone
+    assert F.decide_z(m, books, END - 30, cfg, 3.0) is None                          # the last minute
+    assert F.decide_z(m, books, END - 300, cfg, None) is None
+    dear = {"A": {"b": [[0.97, 30]], "k": [[0.98, 30]]}, "B": books["B"]}
+    assert F.decide_z(m, dear, END - 300, cfg, 3.0) is None                          # asks above z_cap
+    thin = {"A": {"b": [[0.93, 30]], "k": [[0.95, 0.5]]}, "B": books["B"]}
+    assert F.decide_z(m, thin, END - 300, cfg, 3.0)["thin"] is True
+    assert F.decide_z({**m, "outs": ["A", "B"]}, books, END - 300, cfg, 3.0) is None
+
+
+def test_markets_of_feed_and_strike():
+    ev = _event(slug="aapl-close-above-on-december-7-2026", tags=("finance", "daily-close"))
+    ev["markets"][0]["groupItemTitle"] = "$250"
+    ev["resolutionSource"] = "https://pythdata.app/explore/Equity.US.AAPL%2FUSD"
+    m = F.markets_of(ev)[0]
+    assert m["sym"] == "Equity.US.AAPL/USD" and m["k"] == 250.0
+    ev["markets"][0]["resolutionSource"] = "https://app.pyth.com/explore/Equity.US.MSFT%2FUSD"     # the market's own source first
+    assert F.markets_of(ev)[0]["sym"] == "Equity.US.MSFT/USD"
+    ud = F.markets_of(_event())[0]
+    assert ud["sym"] is None and ud["k"] is None
+
+
+def test_settle_and_summary_of_the_z_rule():
+    e = {"cid": "c", "slug": "s", "end": END, "outs": ["Up", "Down"], "group": "stock",
+         "zr": {"t": END - 300, "side": 0, "ask": 0.95, "z": 3.0, "shares": 10.0, "avg": 0.95, "notional": 9.5, "fee": 0.02,
+                "cost": 9.52}}
+    s = F.summarize([e], F.Cfg())
+    assert s["open"] == 1 and "z" not in s
+    assert F.settle(e, ["1", "0"]) and e["res_z"] == {"pay": 1.0, "pnl": pytest.approx(0.48)}
+    s = F.summarize([e], F.Cfg())
+    assert s["z"]["n"] == 1 and s["z"]["lost"] == 0 and s["z"]["pnl"] == pytest.approx(0.48) and s["n"] == 0 and s["open"] == 0
+    txt = F.format_summary({**s, "pyth": "Pyth: нет ключа"})
+    assert "Правило по z" in txt and "Pyth: нет ключа" in txt and "Pyth: Pyth" not in txt
+
+
+class FakeHermes:
+    """Hermes with a key: the feed list, the latest price, and prices at a time (the day before END is a closed day)."""
+
+    def __init__(self, end):
+        self.end, self.now, self.price, self.ref = end, None, 100.0, 97.0
+        self.auth, self.paths = set(), []
+
+    def __call__(self, request):
+        self.auth.add(request.headers.get("authorization"))
+        path = request.url.path
+        self.paths.append(path)
+        if path == "/v2/price_feeds":
+            return httpx.Response(200, json=[{"id": "0xAAA1", "attributes": {"symbol": "Equity.US.AAPL/USD"}},
+                                             {"id": "bbb2", "attributes": {"symbol": "Equity.US.AAPL/USD.PRE"}}])
+        if path == "/v2/updates/price/latest":
+            return httpx.Response(200, json={"parsed": [{"id": "aaa1", "price": {"price": str(round(self.price * 1e5)), "conf": "100",
+                                                                                 "expo": -5, "publish_time": int(self.now)}}]})
+        t = int(path.rsplit("/", 1)[1])
+        if abs(t - (self.end - 86400)) < 3600:                    # the day before: closed, the next print comes hours later
+            pt = t + 3 * 3600
+        else:
+            pt = t + 1
+        return httpx.Response(200, json={"parsed": [{"id": "aaa1", "price": {"price": str(round(self.ref * 1e5)), "conf": "100",
+                                                                             "expo": -5, "publish_time": pt}}]})
+
+
+def test_pyth_sampling_and_the_z_entry(tmp_path, monkeypatch):
+    mod = _runner()
+    monkeypatch.setenv("PYTH_API_KEY", "test-key")
+    lg = mod.Logger(F.Cfg(out_dir=str(tmp_path), sigma_min_n=5))
+    assert lg.pyth is not None
+    m = {**_market(), "sym": "Equity.US.AAPL/USD", "k": None}
+    lg.markets["c"] = m
+    assert lg.pyth_watched(END - 3700) == [] and lg.wake_at(m) == END - 3600
+    fake = FakeHermes(END)
+    books = {"A": {"b": [[0.93, 30]], "k": [[0.95, 30]]}, "B": {"b": [[0.04, 30]], "k": [[0.06, 30]]}}
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(fake)) as client:
+            for i in range(12):
+                now = END - 710 + i * 10
+                fake.now, fake.price = now, 100.0 + (0.05 if i % 2 else -0.05)
+                assert lg.pyth_watched(now) == [m]
+                await lg.sample_pyth(client, [m], now)
+    asyncio.run(go())
+    assert fake.auth == {"Bearer test-key"}
+    assert lg.pyth.ids["Equity.US.AAPL/USD"] == "0xAAA1"
+    ref = lg.pyth.refs[f"Equity.US.AAPL/USD|{int(END)}"]
+    assert ref[0] == pytest.approx(97.0) and ref[1] == int(END - 2 * 86400 - 2) + 1               # the closed day was skipped
+    assert len(lg.pyth.samples["Equity.US.AAPL/USD"]) == 12
+    now = END - 600
+    lg.write_books(books, now)
+    lg.on_books([m], books, now)
+    zr = lg.entries["c"]["zr"]
+    assert zr["side"] == 0 and zr["z"] > 2.5 and zr["ask"] == 0.95 and zr["ref"] == pytest.approx(97.0)
+    lg.on_books([m], books, now + 10)
+    assert lg.entries["c"]["zr"]["t"] == now                                                       # one z entry a market
+    lg.save(now + 10)
+    lg.books_f.close()
+    lg.py_f.close()
+    day = os.listdir(tmp_path / "pyth")[0]
+    rows = [json.loads(x) for x in gzip.open(tmp_path / "pyth" / day, "rt")]
+    assert sum("py" in r for r in rows) == 12 and sum("z" in r for r in rows) == 2
+    assert all("py" not in json.loads(x) and "z" not in json.loads(x) for x in gzip.open(tmp_path / "books" / day, "rt"))
+    csv_rows = (tmp_path / "entries.csv").read_text().splitlines()
+    assert "z_pnl" in csv_rows[0] and "ref" not in csv_rows[0]                                     # the feed's prices stay out
+    assert "97.0" not in csv_rows[1] and "100.0" not in csv_rows[1] and "99.9" not in csv_rows[1]
+    assert "Pyth: лент 1" in json.loads((tmp_path / "status.json").read_text())["note"]
+    lg.pyth.refs[f"Equity.US.AAPL/USD|{int(END)}"] = [50.0, 0]                                     # a reference far off: no z
+    assert lg.pyth.z_for(m, now) is None
+    lg.pyth.refs[f"Equity.US.AAPL/USD|{int(END)}"] = [97.0, 0]
+    assert lg.pyth.z_for(m, now + 200) is None                                                     # the last price is too old
+
+
+def test_pyth_closed_on_every_day_and_errors(tmp_path, monkeypatch):
+    mod = _runner()
+    monkeypatch.setenv("PYTH_API_KEY", "k")
+    lg = mod.Logger(F.Cfg(out_dir=str(tmp_path)))
+    lg.pyth.ids["X"], lg.pyth.sym_of["x1"] = "x1", "X"
+
+    def closed(request):
+        t = int(request.url.path.rsplit("/", 1)[1])
+        return httpx.Response(200, json={"parsed": [{"id": "x1", "price": {"price": "1", "conf": "0", "expo": 0, "publish_time": t + 7200}}]})
+
+    def down(request):
+        return httpx.Response(503, text="busy")
+
+    async def go(handler):
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            await lg.pyth.prev_close(client, "X", END)
+
+    asyncio.run(go(closed))
+    assert lg.pyth.refs[f"X|{int(END)}"] is None                                   # five closed days: given up, no z
+    for i in range(mod.REF_TRIES):
+        assert f"X|{int(END) + 1}" not in lg.pyth.refs
+        lg.pyth.refs.pop(f"X|{int(END) + 1}", None)
+
+        async def once():
+            async with httpx.AsyncClient(transport=httpx.MockTransport(down)) as client:
+                await lg.pyth.prev_close(client, "X", END + 1)
+        asyncio.run(once())
+    assert lg.pyth.refs[f"X|{int(END) + 1}"] is None and lg.pyth.err == mod.REF_TRIES
+    assert "ошибок" in lg.pyth_note() and "HTTP 503" in lg.pyth_note()
+
+
+def test_no_pyth_key_changes_nothing(tmp_path, monkeypatch):
+    mod = _runner()
+    monkeypatch.delenv("PYTH_API_KEY", raising=False)
+    lg = mod.Logger(F.Cfg(out_dir=str(tmp_path)))
+    assert lg.pyth is None and "нет ключа" in lg.pyth_note()
+    m = {**_market(), "sym": "Equity.US.AAPL/USD", "k": None}
+    lg.markets["c"] = m
+    assert lg.pyth_watched(END - 100) == [] and lg.wake_at(m) == END - 1200
+    lg.save(END - 100)
+    assert "нет ключа" in (tmp_path / "summary.txt").read_text() and not (tmp_path / "pyth").exists()
+    assert "Pyth выключен" in mod.Logger(F.Cfg(out_dir=str(tmp_path), pyth=False)).pyth_note()
+
+
+def test_findaily_config_pyth_values():
+    cfg = F.load_cfg("config/findaily.toml")
+    assert cfg.pyth and (cfg.pyth_watch_s, cfg.z_min, cfg.z_cap, cfg.pyth_key_env) == (3600, 2.5, 0.97, "PYTH_API_KEY")
