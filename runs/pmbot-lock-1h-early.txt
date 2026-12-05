@@ -1,25 +1,26 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261204-182527
-mode: paper  duration: 335.8 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 49, 'status': 671, 'lock_state': 7389, 'strike_check': 35, 'lock_miss': 5, 'fill': 5, 'lock_entry': 5, 'provisional': 5, 'settle': 5}
+mode: paper  duration: 396.8 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 56, 'status': 793, 'lock_state': 8726, 'strike_check': 42, 'lock_miss': 5, 'fill': 6, 'lock_entry': 6, 'provisional': 6, 'settle': 5}
 
-lock orders: sent 10  filled 5  ask gone 5  errors 0
-  signal -> exchange answer, ms: median 318  p90 360  max 360
-  decision -> order sent, ms: median 3  p90 22  max 22
-  GC pause per 30 s, ms: median 10  p90 52  max 297
+lock orders: sent 11  filled 6  ask gone 5  errors 0
+  signal -> exchange answer, ms: median 306  p90 337  max 360
+  decision -> order sent, ms: median 3  p90 12  max 22
+  GC pause per 30 s, ms: median 10  p90 48  max 297
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
   misses came 567-860 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 5; без входа:
+окна, где модель была уверена (p >= 0.99): вход 6; без входа:
      1  заявка ушла, продажи уже не было
-    26  фильтр Binance (движение против нас / скачок / пауза)
+    31  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 5  shares: 50  notional: $49.50
+fills: 6  shares: 55  notional: $54.45
        fills  shares  notional  avg_price   med_rel
 asset                                              
-btc        1    10.0       9.9       0.99  2898.553
-doge       1    10.0       9.9       0.99  2742.546
-eth        1    10.0       9.9       0.99  2743.112
-sol        1    10.0       9.9       0.99  2811.547
-xrp        1    10.0       9.9       0.99  2761.012
+btc        1    10.0      9.90       0.99  2898.553
+doge       1    10.0      9.90       0.99  2742.546
+eth        1    10.0      9.90       0.99  2743.112
+hype       1     5.0      4.95       0.99  3125.142
+sol        1    10.0      9.90       0.99  2811.547
+xrp        1    10.0      9.90       0.99  2761.012
 
 settled windows:
        windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
