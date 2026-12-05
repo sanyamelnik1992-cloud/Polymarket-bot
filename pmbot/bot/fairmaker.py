@@ -111,6 +111,20 @@ class MakerCfg:
                                          # with the market by itself; a fixed gate_bp pulled resting rungs every few seconds (smoke run)
     markout_s: list = field(default_factory=lambda: [5, 30])    # mm_markout: the side's fair value this many s after a fill
     report_every_s: float = 1800.0       # one `mm_report` record (Telegram in live) every this many s, at wall-clock multiples; 0 = off
+    # reports/117 (round 2 of the 4-5 Dec debate), the LADDER only (paper). Every key is OFF at its default: a unit that does not name them
+    # is exactly what it was.
+    gap_min_c: float = 0.0               # > 0: a rung is laid only when the side's fair value and the book mid of its token are at least this
+                                         # many cents apart at placement (resting rungs are not pulled by it). 0 = off
+    gap_mode: str = "G2"                 # "G2": |fair - mid| >= gap_min_c (the token is mispriced either way); "G1": fair - mid >= gap_min_c
+                                         # (only the underpriced token: its bid hangs under the mid, the market is the one that lags)
+    feed_guard_ms: float = 0.0           # > 0: all rungs are pulled and none laid while the futures feed is LATE: the exchange's own time stamp
+                                         # (E) of the last bookTicker is this many ms later than its usual delay (the lowest lag of the last
+                                         # 10 min stands for the usual one: network and clock offset cancel). 0 = off
+    feed_silent_ms: float = 0.0          # > 0: ... or while no futures message came for this long (lock.bn_max_age_ms 1.5 s is the backstop). 0 = off
+    feed_hold_s: float = 1.0             # after either guard cleared, the rungs stay off this long
+    log_feed: bool = False               # journal for the forward test: gap in mm_quote, feed_age_ms / bot_px / exch_ts_lag_ms in mm_fill,
+                                         # lat_ms / wait_ms in mm_cancel; also starts the lag record of the futures feed
+    cancel_task: bool = False            # a pull's cancel request runs in its own task: the decision pass does not wait for the answer
 
 
 def _parse_maker(path=None, overrides=None):
@@ -236,6 +250,14 @@ def _check_maker(cfg, mm):
             raise ValueError("the ladder (maker.ladder_k) is paper only and runs on the honest paper broker: execution.paper_honest = true")
         if cfg.risk.max_open_usd < 2 * len(ks) * mm.shares * mm.p_hi:
             raise ValueError("risk.max_open_usd must fit every rung of a window's two sides")
+    if (mm.gap_min_c or mm.feed_guard_ms or mm.feed_silent_ms or mm.log_feed or mm.cancel_task or mm.gap_mode != "G2"
+            or mm.feed_hold_s != 1.0) and not mm.ladder_k:
+        raise ValueError("maker.gap_min_c / gap_mode / feed_guard_ms / feed_silent_ms / feed_hold_s / log_feed / cancel_task belong to the ladder (maker.ladder_k)")
+    if not (0 <= mm.gap_min_c <= 30 and mm.gap_mode in ("G1", "G2")):
+        raise ValueError("maker: 0 <= gap_min_c <= 30 (cents, 0 = off) and gap_mode 'G1' or 'G2'")
+    if not ((mm.feed_guard_ms == 0 or 50 <= mm.feed_guard_ms <= 5000) and (mm.feed_silent_ms == 0 or 100 <= mm.feed_silent_ms <= 5000)
+            and 0 <= mm.feed_hold_s <= 60):
+        raise ValueError("maker: feed_guard_ms 0 (off) or 50..5000, feed_silent_ms 0 (off) or 100..5000, 0 <= feed_hold_s <= 60")
     return cfg, mm
 
 
@@ -694,6 +716,10 @@ class FairMaker(LockBot):
             return None
         return pu if side == "U" else 1.0 - pu
 
+    def _fill_extra(self, key):
+        """Hook of the mm_fill record: more fields (the ladder's forward-test logging); none for every other maker."""
+        return {}
+
     def _on_mm_fill(self, fill):
         key, side, q, px = fill["key"], fill["side"], float(fill["size"]), float(fill["price"])
         b = self.mm_bids.get((key, side))
@@ -718,7 +744,7 @@ class FairMaker(LockBot):
         self.j.log("mm_fill", key=key, side=side, price=round(px, 4), size=round(q, 4), p=None if p is None else round(p, 4),
                    edge=None if p is None else round(p - px, 4), p_quote=round(b["p"], 4) if b else None,
                    rel=round(now / 1000.0 - self.anchor(w.start), 1) if w else None, up=round(up, 4), dn=round(dn, 4),
-                   bn2=None if mv is None else round(mv, 3), lag_ms=now - int(fill["ts"]))
+                   bn2=None if mv is None else round(mv, 3), lag_ms=now - int(fill["ts"]), **self._fill_extra(key))
         if p is not None:
             for h in self.mm.markout_s:
                 self.marks.append((now + h * 1000, key, side, h, px, q, p))

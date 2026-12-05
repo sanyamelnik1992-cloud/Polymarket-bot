@@ -23,8 +23,16 @@ inventory limits (max_side_shares counts the resting rungs too, max_unpaired) an
 Bids are `shares` each, post-only, never above the best ask - 1 c, never two at one price; the missing rungs of a side go out in ONE
 request (broker.place_many). Fills, markouts, settlement, risk and the journal are FairMaker's; `mm_quote` carries `rung` and `depth`,
 `mm_cancel` carries `rung` and `why` ("near" / "far" are requotes).
+
+reports/117 (v8, all OFF at their defaults: a unit that does not name the keys is exactly v7): maker.gap_min_c / gap_mode lay rungs only on a side
+whose fair value and book mid are far apart (the market lags our fair value there: the profit pool of the 4 Dec debate); maker.feed_guard_ms /
+feed_silent_ms pull everything while the Binance futures feed is late or silent (the bot's price was off the real one in ~20 % of v7's shares);
+maker.cancel_task sends a pull's cancel request in its own task; maker.log_feed adds the forward-test fields (gap, feed_age_ms, bot_px,
+exch_ts_lag_ms, lat_ms, wait_ms).
 """
+import asyncio
 import math
+from collections import deque
 
 from ..lockmodel import EARLY_AVG_VAR
 from .fairmaker import LATE_HOLD_MS, MIN_BID, FairMaker
@@ -44,6 +52,15 @@ class LadderMaker(FairMaker):
         self._cool = {}            # (key, side, rung) -> ms: not placed again before (a fill, a pull as too close)
         self._far = {}             # (key, side, rung) -> ms since the rung is too far from the reference
         self.stats.update(rungs=0, near=0, far=0)
+        self._guard_until = {}     # asset -> ms: the feed guard keeps the rungs off until then (maker.feed_guard_ms / feed_silent_ms)
+        self._lag_hist = {}        # asset -> deque of (ms, lag ms) sampled every 250 ms: the feed's usual delay is the lowest of the last 10 min
+        self._lag_min = {}         # asset -> that lowest lag
+        self._cxl = {}             # (window key, side) -> shares of rungs whose cancel request is still in flight (maker.cancel_task)
+        self._cxl_tasks = set()    # the cancel requests that run in their own tasks
+        if self.mm.gap_min_c > 0:
+            self.stats["gap_skip"] = 0         # decision passes in which a side with a missing rung was left bare by the gap gate
+        if self.mm.feed_guard_ms or self.mm.feed_silent_ms:
+            self.stats["feed_pulls"] = 0       # times the feed guard switched the rungs off
 
     # ---------------------------------------------------------------- model
     def one_sec_move(self, asset, z, tau0):
@@ -69,12 +86,37 @@ class LadderMaker(FairMaker):
         return {k[2]: b for k, b in self.mm_bids.items() if k[0] == key and k[1] == side}
 
     async def _cancel_sides(self, key, sides, now, why, only=None):
-        """ONE cancel call for every rung of the window's sides (only = the rungs to take). Returns (ok, late) like FairMaker."""
+        """ONE cancel call for every rung of the window's sides (only = the rungs to take). Returns (ok, late) like FairMaker.
+        maker.cancel_task: the request runs in its own task (the pass goes on at once); the rungs are claimed here, at once, as ever."""
         ks = [k for k in list(self.mm_bids) if k[0] == key and k[1] in sides and (only is None or k[2] in only)]
         bs = [(k, self.mm_bids.pop(k)) for k in ks]            # claim first: the urgent guard and the pass may both pull
         if not bs:
             return True, False
         before = {s: self._side_held(key, s) for s in sides}
+        if self.mm.cancel_task:
+            for k, b in bs:                                    # still at the exchange until the answer: they count against the side's room
+                self._cxl[(key, k[1])] = self._cxl.get((key, k[1]), 0.0) + b["size"]
+            t = asyncio.get_running_loop().create_task(self._cancel_job(key, sides, now, why, bs, before))
+            self._cxl_tasks.add(t)
+            t.add_done_callback(self._cxl_tasks.discard)
+            return True, False
+        return await self._send_cancel(key, sides, now, why, bs, before)
+
+    async def _cancel_job(self, key, sides, now, why, bs, before):
+        try:
+            await self._send_cancel(key, sides, now, why, bs, before)
+        except Exception as e:  # noqa: BLE001
+            self.j.log("error", where="mm_cancel_task", error=str(e)[:200], key=key, why=why)
+        finally:
+            for k, b in bs:
+                left = self._cxl.get((key, k[1]), 0.0) - b["size"]
+                if left > 1e-9:
+                    self._cxl[(key, k[1])] = left
+                else:
+                    self._cxl.pop((key, k[1]), None)
+
+    async def _send_cancel(self, key, sides, now, why, bs, before):
+        t0 = now_ms()
         try:
             late = await self.broker.cancel([b["oid"] for _, b in bs], now)
         except Exception as e:  # noqa: BLE001
@@ -82,12 +124,13 @@ class LadderMaker(FairMaker):
                 self.mm_bids.setdefault(k, b)
             self.j.log("error", where="mm_cancel", error=str(e)[:200], key=key, why=why)
             return False, True
+        extra = {"lat_ms": now_ms() - t0, "wait_ms": t0 - now} if self.mm.log_feed else {}   # the answer time; the time our pass sat before the request
         group = "requote" if why in ("near", "far") else why
         for k, b in bs:
             self.stats["cancels"] += 1
             self._note("cancel", group)
             self._far.pop(k, None)
-            self.j.log("mm_cancel", key=key, side=k[1], rung=k[2], why=why, price=b["price"])
+            self.j.log("mm_cancel", key=key, side=k[1], rung=k[2], why=why, price=b["price"], **extra)
         if late and self.timed:
             for k, b in bs:
                 if b["oid"] in late and self._side_held(key, k[1]) <= before[k[1]] + 1e-9:
@@ -98,6 +141,8 @@ class LadderMaker(FairMaker):
     async def _on_stopping(self):
         for key in sorted({k[0] for k in self.mm_bids}):
             await self._mm_pull(key, now_ms(), "stop")
+        if self._cxl_tasks:
+            await asyncio.gather(*list(self._cxl_tasks), return_exceptions=True)
 
     def _on_mm_fill(self, fill):
         """FairMaker's bookkeeping needs the bid under (key, side): lend it the filled rung for the call."""
@@ -114,6 +159,69 @@ class LadderMaker(FairMaker):
                 if b["size"] <= 1e-9:
                     self.mm_bids.pop(rk, None)
                 self._cool[rk] = now_ms() + int(self.mm.ladder_refill_s * 1000)      # the fill itself says: pressure on this side
+
+    # ---------------------------------------------------------------- v8: the gap gate, the feed guard, the forward-test fields
+    def fut_lag_sink(self):
+        m = self.mm
+        return self.st.fut_lag if (m.feed_guard_ms or m.feed_silent_ms or m.log_feed) else None
+
+    def _gap_c(self, token, p):
+        """The side's fair value less the book mid of its token, in cents (None without a two-sided book)."""
+        book = self.st.books.get(token)
+        ask = self._book_ask(token)
+        bb = book.best_bid() if book is not None else None
+        if not ask or bb is None:
+            return None
+        return 100.0 * (p - (bb + ask[0]) / 2.0)
+
+    def _gap_blocks(self, gap):
+        m = self.mm
+        if m.gap_min_c <= 0:
+            return False
+        if gap is None:
+            return True
+        return gap < m.gap_min_c - 1e-9 if m.gap_mode == "G1" else abs(gap) < m.gap_min_c - 1e-9
+
+    def _feed_trouble(self, asset, now):
+        """maker.feed_guard_ms / feed_silent_ms: why the rungs must be off now ("feed_lag", "feed_silent", or "feed_hold" for feed_hold_s after
+        either cleared), else None. Lag = our clock less the exchange's own stamp of the last futures message, less the lowest lag of the last
+        10 minutes (the delay when nothing queues: network and clock offset cancel)."""
+        m = self.mm
+        if not (m.feed_guard_ms or m.feed_silent_ms):
+            return None
+        alive = self.st.feed_alive.get("binance_fut", 0)
+        rec = self.st.fut_lag.get(asset)
+        why, lag, floor = None, None, None
+        if rec is not None:
+            lag = rec[1]
+            h = self._lag_hist.setdefault(asset, deque(maxlen=4000))
+            if not h or now - h[-1][0] >= 250:
+                h.append((now, lag))
+                while h and now - h[0][0] > 600_000:
+                    h.popleft()
+                self._lag_min[asset] = min(x for _, x in h)
+            floor = self._lag_min.get(asset, lag)
+        if m.feed_silent_ms and now - alive > m.feed_silent_ms:
+            why = "feed_silent"
+        elif m.feed_guard_ms and lag is not None and lag - floor > m.feed_guard_ms:
+            why = "feed_lag"
+        if why:
+            if now >= self._guard_until.get(asset, 0):
+                self.stats["feed_pulls"] += 1
+                self.j.log("mm_feed", asset=asset, why=why, lag_ms=lag, floor_ms=floor, age_ms=now - alive)
+            self._guard_until[asset] = now + int(m.feed_hold_s * 1000)
+            return why
+        return "feed_hold" if now < self._guard_until.get(asset, 0) else None
+
+    def _fill_extra(self, key):
+        if not self.mm.log_feed:
+            return {}
+        w = self.st.windows.get(key)
+        asset = w.asset if w is not None else "btc"
+        alive = self.st.feed_alive.get("binance_fut", 0)
+        rec = self.st.fut_lag.get(asset)
+        return {"feed_age_ms": (now_ms() - alive) if alive else None, "bot_px": self.sig_px(asset).bn_mid(),
+                "exch_ts_lag_ms": rec[1] if rec else None}
 
     # ---------------------------------------------------------------- the decision pass
     async def decide_once(self, now):
@@ -141,6 +249,11 @@ class LadderMaker(FairMaker):
             if now - self.st.feed_alive["clob"].get(w.asset, 0) > c.book_max_age_ms:
                 await self._mm_pull(key, now, "book_stale")
                 continue
+            if m.feed_guard_ms or m.feed_silent_ms:
+                why_feed = self._feed_trouble(w.asset, now)
+                if why_feed:
+                    await self._mm_pull(key, now, why_feed)
+                    continue
             pu, S, z, tau0 = self.fair_parts(key, w, now)
             if pu is None:
                 await self._mm_pull(key, now, S)
@@ -239,7 +352,13 @@ class LadderMaker(FairMaker):
             await self._cancel_sides(key, (side,), now, "far", only=set(far))
             return
         # 3. the missing rungs, in one request
-        room = m.max_side_shares - have - sum(b["size"] for b in mine.values())
+        gap = None
+        if (m.gap_min_c > 0 or m.log_feed) and any(i not in mine and now >= self._cool.get((key, side, i), 0) for i in range(len(depths))):
+            gap = self._gap_c(token, p)
+            if m.gap_min_c > 0 and self._gap_blocks(gap):         # the market and our fair value agree: nothing to catch here
+                self.stats["gap_skip"] += 1
+                return
+        room = m.max_side_shares - have - sum(b["size"] for b in mine.values()) - self._cxl.get((key, side), 0.0)
         taken = {round(b["price"], 2) for b in mine.values()}
         book = self.st.books.get(token)
         todo = []
@@ -276,4 +395,5 @@ class LadderMaker(FairMaker):
             self._note("quote", key)
             self.j.log("mm_quote", key=key, side=side, rung=i, depth=round(depth, 4), price=b, size=m.shares, p=round(p, 4),
                        ref=round(ref, 4), eff=round(eff, 4), q=round(q, 1), bb=book.best_bid() if book is not None else None,
-                       ba=ask[0] if ask else None, rel=round(rel, 1), up=up, dn=dn, re=False, fav=bool(p >= m.fav_p), fl=0.0)
+                       ba=ask[0] if ask else None, rel=round(rel, 1), up=up, dn=dn, re=False, fav=bool(p >= m.fav_p), fl=0.0,
+                       **({"gap": None if gap is None else round(gap, 2)} if m.log_feed else {}))

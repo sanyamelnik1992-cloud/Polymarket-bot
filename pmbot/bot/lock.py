@@ -1950,6 +1950,15 @@ class LockBot:
         """Hook of run(): more coroutines to run next to the bot's own loops (they end with the bot). FairMaker adds its report."""
         return []
 
+    def fut_lag_sink(self):
+        """Hook of run(): a dict the futures feed fills with {asset: (rx ms, rx - exchange time ms, exchange time ms)}, or None (every
+        bot but the v8 ladder: nothing is recorded and the feed is called exactly as before)."""
+        return None
+
+    def _fut_feed(self):
+        sink = self.fut_lag_sink()
+        return binance_futures_feed(self.st, self.alive) if sink is None else binance_futures_feed(self.st, self.alive, lag_sink=sink)
+
     async def _refreeze(self, after_s=120.0):
         """Freeze once more when the feeds, connections and SDK caches created at start-up exist (reports/83 section 14)."""
         await asyncio.sleep(after_s)
@@ -1972,7 +1981,7 @@ class LockBot:
             [polybolt_feed(self.st, self.alive)] if feed in ("polybolt", "both") else [])
         tasks = [asyncio.create_task(x) for x in (
             self.discover_loop(), *cl_feeds, binance_feed(self.st, self.alive),
-            *([binance_futures_feed(self.st, self.alive)] if self.fut else []),
+            *([self._fut_feed()] if self.fut else []),
             self.decide_loop(), self.status_loop(), self.strike_check_loop(), self.lag_loop(),
             self.warm_loop(), *self.extra_loops())]
         tasks += [asyncio.create_task(f.run()) for f in self.feeds.values()]

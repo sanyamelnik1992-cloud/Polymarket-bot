@@ -58,6 +58,8 @@ BOTS = {
                         "и минимальные глубины 4 / 6 / 8 ц: меньше «устаревших» исполнений; честная бумага (paper, отчёт 115)"),
     "pmbot-maker-v7f": ("🏦", "Мейкер v7f лесенка, снимает ещё раньше · 5 мин", "то же, но глубже и ещё раньше: 85 % глубины, ступени 1.5 / 2.25 / 3 секундных хода, "
                         "минимум 5 / 7 / 9 ц; честная бумага (paper, отчёт 115)"),
+    "pmbot-maker-v8": ("🏦", "Мейкер v8 лесенка: шлюз по разрыву, защита ленты · 5 мин", "лесенка v7, но заявки только там, где справедливая цена и mid стакана расходятся "
+                       "не меньше чем на 4 ц; снимает всё, пока лента Binance опаздывает; отмена в своей задаче; честная бумага (paper, отчёт 117)"),
     "pmbot-maker-v2h": ("🏦", "Мейкер v2 честный · 5 мин", "правило живого теста на честной бумаге: биржа отвечает так же медленно, как отвечала "
                         "вживую (дольше всего, когда цена двигается), очередь и исполнения как на реальных деньгах; должен повторить минус живого (paper, отчёт 110)"),
     "pmbot-maker-v3h": ("🏦", "Мейкер v3 честный · 5 мин", "широкое правило v3 (заявка не ближе, чем цена проходит за 1.5 секунды) на честной бумаге: "
@@ -297,7 +299,7 @@ def format_maker(unit="pmbot-maker-live"):
 # The paper makers (reports/96): their hourly `mm_report` records come as ONE Telegram message from the control bot (scripts/tg_bot.py,
 # a couple of minutes past the hour), not one message per bot.
 PAPER_MAKERS = ("pmbot-maker-v2", "pmbot-maker-v2f", "pmbot-maker-v2h", "pmbot-maker-v3", "pmbot-maker-v3h", "pmbot-maker-v4", "pmbot-maker-v5",
-                "pmbot-maker-v6", "pmbot-maker-v7", "pmbot-maker-v7e", "pmbot-maker-v7f")
+                "pmbot-maker-v6", "pmbot-maker-v7", "pmbot-maker-v7e", "pmbot-maker-v7f", "pmbot-maker-v8")
 
 
 def maker_paper_line(rec, unit):

@@ -258,7 +258,7 @@ async def binance_feed(st: State, alive=lambda: True):
             await asyncio.sleep(1)
 
 
-async def binance_futures_feed(st: State, alive=lambda: True, url=WS_BINANCE_FUT):
+async def binance_futures_feed(st: State, alive=lambda: True, url=WS_BINANCE_FUT, lag_sink=None):
     """Binance USD-M perpetual bookTicker mids into st.fut_prices (the fair rule's futures A/B, reports/83 section 8).
     The spot feed is untouched; st.on_tick(asset) is called after every update like the spot feed does."""
     streams = "/".join(f"{BINANCE_SYMBOL[a].lower()}@bookTicker" for a in st.assets)
@@ -273,6 +273,10 @@ async def binance_futures_feed(st: State, alive=lambda: True, url=WS_BINANCE_FUT
                     a = rev.get(d.get("s"))
                     if a and d.get("b") and d.get("a"):
                         st.feed_alive["binance_fut"] = rx
+                        if lag_sink is not None:                       # reports/117: how late the exchange's own stamp (E, ms) is when we read it
+                            e = d.get("E") or d.get("T")
+                            if e:
+                                lag_sink[a] = (rx, rx - int(e), int(e))
                         st.fut_prices[a].on_binance((float(d["b"]) + float(d["a"])) / 2, rx)
                         if st.on_tick is not None:
                             st.on_tick(a)

@@ -184,6 +184,8 @@ class State:
         self.assets = list(assets)
         self.prices = {a: AssetPrices(halflife_s) for a in self.assets}
         self.fut_prices = {a: AssetPrices(halflife_s) for a in self.assets}   # Binance USD-M futures mids (fair rule A/B)
+        self.fut_lag = {}          # asset -> (rx ms, rx - exchange time E ms, E ms) of the last futures bookTicker; filled only on request
+                                   # (binance_futures_feed lag_sink, reports/117): the ladder's feed guard and forward-test log
         self.books = {}            # token -> Book
         self.windows = {}          # window key -> Window
         self.token_window = {}     # token -> Window
