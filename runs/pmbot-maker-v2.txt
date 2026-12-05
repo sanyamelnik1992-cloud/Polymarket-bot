@@ -1,40 +1,40 @@
 run: /home/pmbot/Polymarket-bot/data/journal-maker-v2/20261204-183010
-mode: paper  duration: 872.0 min  events: {'mm_config': 1, 'start': 1, 'gc_freeze': 2, 'status': 1743, 'bn_strike': 174, 'strike': 184, 'fv': 4123, 'mm_quote': 21358, 'mm_cancel': 5471, 'strike_check': 80, 'fill': 225, 'mm_fill': 225, 'mm_markout': 450, 'provisional': 93, 'settle': 92, 'mm_pull': 517, 'mm_report': 15, 'strike_mismatch': 12}
+mode: paper  duration: 932.2 min  events: {'mm_config': 1, 'start': 1, 'gc_freeze': 2, 'status': 1863, 'bn_strike': 186, 'strike': 196, 'fv': 4409, 'mm_quote': 22355, 'mm_cancel': 5684, 'strike_check': 85, 'fill': 235, 'mm_fill': 235, 'mm_markout': 470, 'provisional': 97, 'settle': 97, 'mm_pull': 572, 'mm_report': 16, 'strike_mismatch': 12}
 
-maker: quotes 21358 (moved 15803), pulls on a Binance jump 517, cancels {'gate': 4868, 'price': 225, 'too_low': 150, 'pause': 135, 'unpaired': 37, 'time': 34}
-  fills 225: 863 shares, $472.39
+maker: quotes 22355 (moved 16583), pulls on a Binance jump 572, cancels {'gate': 5046, 'price': 240, 'too_low': 157, 'pause': 143, 'unpaired': 39, 'time': 37}
+  fills 235: 903 shares, $494.96
   by our edge at the fill (fair - price):     fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
-  -100..  +0 c                                   15       50   -3.56   -3.94  -13.88   -24.32 (45)
+  -100..  +0 c                                   16       55   -3.90   -2.73  -10.28   -20.61 (55)
     +0..  +1 c                                   12       45   +0.64   +4.61   -0.29    -2.89 (45)
-    +1..  +2 c                                   34      119   +1.59   +1.09   +0.39    +0.98 (119)
-    +2..  +3 c                                   42      178   +2.36   -0.47   +2.11   +11.53 (178)
-    +3..  +5 c                                   46      189   +4.05   -2.43   +1.48    +1.56 (189)
-    +5..+100 c                                   76      282   +8.62   -1.69   -0.14   +17.46 (282)
+    +1..  +2 c                                   36      129   +1.59   +1.05   +1.15    +0.67 (129)
+    +2..  +3 c                                   43      183   +2.36   -0.53   +2.58   +12.37 (183)
+    +3..  +5 c                                   50      209   +4.06   -3.01   +0.56    -1.62 (209)
+    +5..+100 c                                   78      282   +8.62   -1.69   -0.14   +17.46 (282)
   by the Binance move of the 2 s before (bp): fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
-  against us (< -0.5)                            47      171   +1.51   -1.56   -2.57    +2.14 (171)
-  flat                                           22       78   +3.07   +2.26   +7.83    -0.25 (78)
-  toward us (> 0.5)                             156      614   +5.14   -1.29   +0.04    +9.54 (609)
-  all                                           225      863   +4.23   -1.02   +0.18    +7.18 (858)
+  against us (< -0.5)                            48      176   +1.26   -1.25   -1.99    +3.22 (176)
+  flat                                           24       88   +3.04   +2.14   +5.40    -5.90 (88)
+  toward us (> 0.5)                             163      639   +5.07   -1.53   +0.25    +8.79 (639)
+  all                                           235      903   +4.13   -1.12   +0.30    +6.27 (903)
   by side at the quote and second of the window: fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
-  favourite (model fair >= 0.5)                 188      731   +4.75   -0.60   +1.47   +10.24 (731)
-  underdog (model fair < 0.5)                     8       25   +3.54   +1.79   -0.85    +6.75 (20)
-  second 100-140                                102      380   +4.79   -0.74   +1.69    +8.83 (375)
-  second 140-180                                 60      227   +3.20   -0.47   +0.58    +3.48 (227)
-  second 180-300                                 63      257   +4.31   -1.92   -3.68    +8.03 (257)
+  favourite (model fair >= 0.5)                 196      761   +4.70   -0.83   +1.43    +9.55 (761)
+  underdog (model fair < 0.5)                     9       30   +3.27   +2.08   -0.33   -11.33 (30)
+  second 100-140                                104      390   +4.63   -0.62   +1.55    +7.71 (390)
+  second 140-180                                 67      252   +3.22   -1.17   +1.03    +3.31 (252)
+  second 180-300                                 64      262   +4.27   -1.82   -3.52    +6.98 (262)
   price 0.00-0.40                                 6       15  +14.26   +2.28   +1.35   +64.33 (15)
-  price 0.40-0.60                               160      613   +4.14   -1.32   +1.26   +10.68 (608)
-  price 0.60-0.80                                59      235   +3.84   -0.46   -2.84    -5.53 (235)
-  windows settled 92: pnl +61.57 (won 60, lost 32, worst -3.56, best +3.15); shares paired 257, unpaired 344
+  price 0.40-0.60                               166      643   +4.09   -1.51   +1.12    +8.80 (643)
+  price 0.60-0.80                                63      245   +3.61   -0.29   -2.01    -3.91 (245)
+  windows settled 97: pnl +56.64 (won 62, lost 35, worst -3.56, best +3.15); shares paired 267, unpaired 369
 
-fills: 225  shares: 863  notional: $472.39
+fills: 235  shares: 903  notional: $494.96
        fills   shares  notional  avg_price  med_rel
 asset                                              
-btc      225  862.964   472.393      0.544  146.525
+btc      235  902.984   494.958      0.547  147.669
 
 settled windows:
        windows     cost     pnl  pnl_ex_rebate  rebate  win_rate  worst  best    roi
 asset                                                                               
-btc         92  469.982  61.572         61.572     0.0     0.652 -3.555  3.15  0.131
+btc         97  494.958  56.635         56.635     0.0     0.639 -3.555  3.15  0.114
 
-TOTAL pnl $+61.57 (ex-rebate $+61.57) on cost $469.98 -> ROI +13.10%; windows 92, t-stat +3.42
-max drawdown $-9.26; hedged windows (both sides filled): 43
+TOTAL pnl $+56.64 (ex-rebate $+56.64) on cost $494.96 -> ROI +11.44%; windows 97, t-stat +2.99
+max drawdown $-14.20; hedged windows (both sides filled): 46
