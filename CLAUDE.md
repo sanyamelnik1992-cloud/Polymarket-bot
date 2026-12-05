@@ -1138,6 +1138,13 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   placement (mid-marked +4.35 c t 3.4 vs -1.30 on honest paper, also in live data the loss sits in |gap| < 4 c); the threshold was found in-sample, so it is judged only on
   fresh windows by the tool. Honest odds: real hot-market plus >= +1 c ~20 %, steady >= $5 a day ~10 %; ceiling $5-10 a day at 5 shares. Proposed (owner decides): stop v3h,
   v7e, v7f; run the tool; "замер разрешаю"; NEX form; v7g (feed-lag guard) only if the gate holds.
+- **`reports/117_maker_debate_round2_v8.md` (5 Dec night, owner: "запусти спор ещё, второй раунд"): round 2 of the maker debate; PAPER ONLY.** Retracted: 15m (all-maker plus +0.61 c, top wallets +11 -> -1),
+  pull at >= 1 sigma (only ~6 % of those fills avoidable), the taker version of the gap (the Interceptor again, reports 83/86), gap-aware depth (no data support). The gap gate |fair - book mid| >= 4 c is the only idea with a
+  consistent sign but on real ticks only t 1.6-1.9 (v7 family), live G1 ~0, money not shown (outcome t <= 2.3, Bonferroni |t| 3.3); the four agents' odds of a real-money plus >= +1 c: 10 / 12 / 12 / 20 %. The
+  ladder (futures feed, ~20 % of shares on a lagging bot price) ranks BELOW v2h on the market mark. Built (paper, flag-gated, default OFF, 582 tests, A/B journals byte-identical): `config/maker_v8.toml` +
+  `deploy/pmbot-maker-v8.service` = v7 + gap gate (`gap_min_c` 4, `gap_mode` G2/G1) + feed guard (`feed_guard_ms`, `feed_silent_ms`) + `cancel_task` + `log_feed`; the hook `LockBot.fut_lag_sink` (None by default) is the
+  only change in shared code. Rules before data (section 4): `python reports/116_tools/verdict.py data` v3 = primary v2h / v7 at 500 / 1000 hot windows; gate on ungated journals (G1, drift); v8 vs v7 paired at 300 / 850
+  hot windows; feed health; real-money probe only after a PASS and only on the owner's word. Proposed: stop v3h, v7e, v7f.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
