@@ -264,7 +264,9 @@ def test_the_units_are_registered_paper_only_and_start_once():
         svc = open(os.path.join(ROOT, "deploy", f"{u}.service")).read()
         assert f"scripts/run_maker.py --config config/maker_{name}.toml" in svc and "--live" not in svc
         assert "CPUWeight=20" in svc and "Nice=10" in svc
-        assert u in start_once and u not in paused and u not in retired and f" {u} " in inst and f" {u} " in auto
+        assert u in start_once and u not in retired and f" {u} " in inst and f" {u} " in auto
+        # 5 Dec (reports/116-117, owner: "Делай все эти пункты"): v3h (the wide rule, rejected) is paused, v2h runs on
+        assert (u in paused) == (name == "v3h")
         assert u in ops.BOT_UNITS and not ops.unit_is_live(u)
         assert ops.bot_paths(u) == (f"data/journal-maker-{name}", f"data/state/maker_{name}.json", "paper")
         assert u in notify.BOTS and u in notify.PAPER_MAKERS

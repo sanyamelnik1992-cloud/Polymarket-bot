@@ -52,7 +52,10 @@ STOP_LIVE="pmbot-lock-fair-live"
 # no real money is proposed from them; v2 stays as the pair of the honest v2h), and their CPU goes back to the paper twins of the
 # working rules: pmbot-lock-15-early (the twin of the live early 15m sniper) and pmbot-lock-99-sigma (the Sniper with the volatility
 # pause, reports/88), both paused since 26 Nov for lack of CPU.
-PAUSED="pmbot-maker-v3 pmbot-maker-v4 pmbot-maker-v2f pmbot-maker-v5 pmbot-maker-v6"
+# 5 Dec (reports/116-117, owner: "Делай все эти пункты и заливай в мейн"): the honest paper makers v3h (the wide rule v3: reports/96
+# and 116 rejected the idea) and the challengers v7e / v7f (rungs pulled earlier: reports/116 showed no fewer stale fills, less
+# volume, $ a window 0.13 / 0.09 vs v7 0.33) are paused; the host stole ~30-37 % of the CPU. v2, v2h, v7 and the new v8 run on.
+PAUSED="pmbot-maker-v3 pmbot-maker-v4 pmbot-maker-v2f pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v3h pmbot-maker-v7e pmbot-maker-v7f"
 RESUME_ONCE="pmbot-maker-v2 pmbot-lock-15-early pmbot-lock-99-sigma"
 for u in $PAUSED; do
   f="$REPO/deploy/$u.service"

@@ -169,12 +169,12 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
               "pmbot-lock-15-early-alt",   # 3 Dec (reports/109): the live early 15m rule on BNB / DOGE / HYPE, paper
               "pmbot-lock-15-early-stop",  # 4 Dec (reports/114 section 8): the twin of the live early 15m rule + the sale on a reversal, paper
               "pmbot-maker-v2h",     # 3 Dec (reports/110): the live maker rule on the honest paper broker (the broker's check), paper
-              "pmbot-maker-v3h",     # 3 Dec (reports/110): the wide rule v3 on the honest paper broker (the candidate), paper
               "pmbot-maker-v7",      # 3 Dec (reports/112): the resting ladder on the honest paper broker, futures signal, paper
-              "pmbot-maker-v7e", "pmbot-maker-v7f", "pmbot-maker-v8"}   # 5 Dec (reports/117): v8 = v7 + gap gate + feed guard (paper); 4 Dec (reports/115): the same ladder, rungs pulled earlier (challengers), paper
+              "pmbot-maker-v8"}      # 5 Dec (reports/117): v8 = v7 + gap gate + feed guard, paper
 PAUSED_UNITS = {"pmbot-maker-v3",                               # 1 Dec (reports/100): the CPU goes to the live maker test
                 "pmbot-maker-v4",                               # 2 Dec (reports/105): lost to v2, its CPU goes to v6
-                "pmbot-maker-v2f", "pmbot-maker-v5", "pmbot-maker-v6"}   # 3 Dec: plain-broker makers, the CPU goes to the lock twins
+                "pmbot-maker-v2f", "pmbot-maker-v5", "pmbot-maker-v6",   # 3 Dec: plain-broker makers, the CPU goes to the lock twins
+                "pmbot-maker-v3h", "pmbot-maker-v7e", "pmbot-maker-v7f"}   # 5 Dec (reports/116-117): rejected ideas, the server was at 30-37 % steal
 # the current lineup (24 Nov: the interceptor retired, live 23 Nov and its paper twin 24 Nov, reports/86-87; the two paper
 # makers of reports/89 added); every other unit is retired
 

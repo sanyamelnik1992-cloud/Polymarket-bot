@@ -258,7 +258,7 @@ def test_the_challengers_v7e_v7f_change_only_how_early_a_rung_is_pulled():
         u = f"pmbot-maker-{name}"
         svc = open(os.path.join(ROOT, "deploy", f"{u}.service")).read()
         assert f"scripts/run_maker.py --config config/maker_{name}.toml" in svc and "--live" not in svc and "CPUWeight=20" in svc and "Nice=10" in svc
-        assert u in start_once and u not in paused and f" {u} " in inst and f" {u} " in upd
+        assert u in start_once and u in paused and f" {u} " in inst and f" {u} " in upd   # paused 5 Dec (reports/116-117)
         assert u in ops.BOT_UNITS and not ops.unit_is_live(u)
         assert ops.bot_paths(u) == (f"data/journal-maker-{name}", f"data/state/maker_{name}.json", "paper")
         assert u in notify.BOTS and u in notify.PAPER_MAKERS and u not in notify.TWINS and u not in notify.TWINS.values()
