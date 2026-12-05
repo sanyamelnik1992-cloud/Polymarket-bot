@@ -1,0 +1,82 @@
+events pagination stopped at offset 2500 422
+events 500 markets 11269
+feeSchedule rate census: {'0.01': 2807, '0.05': 7907, '0': 555}
+  rate 0.01 example (['fed', 'fomc', 'trump'], 'Will the Fed decrease interest rates by 50+ bps af') feeSchedule sample {'exponent': 1, 'rate': 0.01, 'takerOnly': True, 'rebateRate': 0.25}
+  rate 0.05 example (['esports', 'counter-strike-2', 'games'], 'Counter-Strike: Nemiga vs Legacy - Map 1 Winner') feeSchedule sample {'exponent': 1, 'rate': 0.05, 'takerOnly': True, 'rebateRate': 0.15}
+negRisk events 195  with >=3 open legs: 191
+tokens to fetch 2661
+books fetched 2659 in 390s
+negRisk events with books: 192
+
+== s_ask distribution (events where every leg has an ask):
+{'count': 182.0, 'mean': 1.545, 'std': 1.506, 'min': 0.005, '1%': 0.859, '5%': 1.0, '25%': 1.02, '50%': 1.08, '75%': 1.326, 'max': 12.511}
+== s_bid distribution:
+{'count': 192.0, 'mean': 0.864, 'std': 0.197, 'min': 0.0, '50%': 0.942, '75%': 0.984, '95%': 0.999, '99%': 1.013, 'max': 1.022}
+
+YES-basket (buy all YES) net-of-fee positive edge at top of book: 7  total depth profit $1730.58
+NO-basket (buy all NO / sell all YES) net edge>0: 0  total depth profit $0.00
+
+TOP by YES-first edge:
+                                                                 slug   n  n_all    aug   s_mid  s_ask  s_bid  yes_first  yes_sets  yes_profit  no_first  no_sets  no_profit         vol24                   end
+26                                          next-press-secretary-2027   5     99   True  0.0025  0.005  0.000     0.9950   1977.69   1567.1267   -1.0000      0.0        0.0  9.266950e+04  2028-01-01T04:59:00Z
+147                               guinea-bissau-presidential-election  12     39  False  0.2895  0.538  0.041     0.4374    475.60    113.2692   -0.9610      0.0        0.0  6.062900e+02  2025-11-24T04:59:00Z
+7                                   presidential-election-winner-2028  58    128   True  0.9010  0.934  0.868     0.0227   3370.73     49.2558   -0.1721      0.0        0.0  3.079452e+05  2028-11-08T04:59:00Z
+173                                            maduro-prison-time-527   5      5  False  0.9470  0.987  0.907     0.0130     25.14      0.1714   -0.0930      0.0        0.0  2.844192e+02  2028-01-01T04:59:00Z
+120         1-searched-passings-on-google-this-year-20260717220846800  27     70   True  0.8120  0.990  0.630     0.0058     21.00      0.1211   -0.3734      0.0        0.0  1.431386e+03  2027-04-01T03:59:00Z
+2                                democratic-presidential-nominee-2028  58    128   True  0.9130  0.955  0.871     0.0022    465.98      0.5279   -0.1680      0.0        0.0  6.298744e+05  2028-11-08T04:59:00Z
+12                     next-prime-minister-of-spain-20260625005215443  20     58   True  0.9865  0.998  0.975     0.0015    145.94      0.1073   -0.0254      0.0        0.0  2.183815e+05  2026-11-30T04:59:00Z
+0                          fed-decision-in-december-20260729232808632   5      5  False  1.0005  1.003  0.998    -0.0037      0.00      0.0000   -0.0026      0.0        0.0  1.047583e+07  2026-12-10T04:59:00Z
+80                          swiss-national-bank-decision-in-june-2027   5      5  False  0.9310  0.999  0.852    -0.0040      0.00      0.0000   -0.1523      0.0        0.0  4.784341e+03  2027-06-24T23:59:00Z
+11                               republican-presidential-nominee-2028  43    128   True  0.9385  0.965  0.912    -0.0046      0.00      0.0000   -0.1253      0.0        0.0  2.261580e+05  2028-11-08T04:59:00Z
+179  next-greek-parliamentary-election-party-winner-20260713191440377   9     34   True  0.9860  1.004  0.968    -0.0099      0.00      0.0000   -0.0371      0.0        0.0  2.768100e+02  2027-07-26T03:59:00Z
+15                               largest-company-end-of-december-2026   9     28   True  1.0030  1.007  0.996    -0.0106      0.00      0.0000   -0.0072      0.0        0.0  1.699965e+05  2027-01-01T04:59:00Z
+
+TOP by NO-first edge:
+                                                    slug   n  n_all    aug   s_mid  s_ask  s_bid  yes_first  yes_sets  yes_profit  no_first  no_sets  no_profit        vol24                   end
+59      highest-temperature-in-denver-on-december-4-2026  11     11   True  1.0045    NaN  0.999        NaN       0.0         0.0   -0.0010      0.0        0.0    5773.7354  2026-12-04T12:00:00Z
+39   highest-temperature-in-hong-kong-on-december-4-2026  11     11   True  1.0050  1.011  0.999    -0.0111       0.0         0.0   -0.0010      0.0        0.0    6298.5653  2026-12-04T12:00:00Z
+111                   ja2-tok-jub-2026-12-05-exact-score  37     37  False  1.0175    NaN  0.999        NaN       0.0         0.0   -0.0010      0.0        0.0    1506.8616  2026-12-05T05:00:00Z
+65                          ohio-senate-election-turnout  10     10  False  1.0040    NaN  0.999        NaN       0.0         0.0   -0.0010      0.0        0.0    5597.6877  2026-11-04T04:59:00Z
+22                                ja2-ven-sag-2026-12-05   3      3  False  1.0005    NaN  0.999        NaN       0.0         0.0   -0.0010      0.0        0.0  105675.2803  2026-12-05T05:00:00Z
+34                                ja2-yok-van-2026-12-05   3      3  False  1.0005    NaN  0.999        NaN       0.0         0.0   -0.0010      0.0        0.0   64480.5357  2026-12-05T05:00:00Z
+91                ja2-con-alb-2026-12-05-halftime-result   3      3  False  1.0005    NaN  0.999        NaN       0.0         0.0   -0.0010      0.0        0.0    1674.5041  2026-12-05T05:00:00Z
+40                                ja2-fuj-bla-2026-12-05   3      3  False  1.0005    NaN  0.999        NaN       0.0         0.0   -0.0010      0.0        0.0    6273.2698  2026-12-05T05:00:00Z
+53                                ja2-tct-teg-2026-12-05   3      3  False  1.0005    NaN  0.999        NaN       0.0         0.0   -0.0010      0.0        0.0    5859.7987  2026-12-05T05:00:00Z
+97                    kor-any-gwa-2026-12-05-exact-score  37     37  False  1.0175    NaN  0.999        NaN       0.0         0.0   -0.0010      0.0        0.0    1615.6287  2026-12-05T05:00:00Z
+25                          venezuela-leader-end-of-2026  16     57   True  1.0125  1.025  0.999    -0.0263       0.0         0.0   -0.0021      0.0        0.0   93507.7503  2027-01-01T04:59:00Z
+27                      bitcoin-price-on-december-5-2026  11     11  False  1.0080  1.019  0.998    -0.0195       0.0         0.0   -0.0023      0.0        0.0   91630.6029  2026-12-05T17:00:00Z
+
+TOP by depth profit (either):
+                                                          slug   n  n_all    aug  s_mid  s_ask  s_bid  yes_first  yes_sets  yes_profit  no_first  no_sets  no_profit       vol24                   end  best_profit
+26                                   next-press-secretary-2027   5     99   True  0.002  0.005  0.000      0.995   1977.69    1567.127    -1.000      0.0        0.0   92669.499  2028-01-01T04:59:00Z     1567.127
+147                        guinea-bissau-presidential-election  12     39  False  0.290  0.538  0.041      0.437    475.60     113.269    -0.961      0.0        0.0     606.290  2025-11-24T04:59:00Z      113.269
+7                            presidential-election-winner-2028  58    128   True  0.901  0.934  0.868      0.023   3370.73      49.256    -0.172      0.0        0.0  307945.248  2028-11-08T04:59:00Z       49.256
+2                         democratic-presidential-nominee-2028  58    128   True  0.913  0.955  0.871      0.002    465.98       0.528    -0.168      0.0        0.0  629874.432  2028-11-08T04:59:00Z        0.528
+173                                     maduro-prison-time-527   5      5  False  0.947  0.987  0.907      0.013     25.14       0.171    -0.093      0.0        0.0     284.419  2028-01-01T04:59:00Z        0.171
+120  1-searched-passings-on-google-this-year-20260717220846800  27     70   True  0.812  0.990  0.630      0.006     21.00       0.121    -0.373      0.0        0.0    1431.386  2027-04-01T03:59:00Z        0.121
+12              next-prime-minister-of-spain-20260625005215443  20     58   True  0.986  0.998  0.975      0.001    145.94       0.107    -0.025      0.0        0.0  218381.518  2026-11-30T04:59:00Z        0.107
+139        highest-temperature-in-sao-paulo-on-december-6-2026  11     11   True  1.028  1.169  0.838     -0.178      0.00       0.000    -0.169      0.0        0.0     623.130  2026-12-06T12:00:00Z        0.000
+129          highest-temperature-in-chengdu-on-december-7-2026  11     11   True  1.317  1.674  0.838     -0.686      0.00       0.000    -0.169      0.0        0.0     648.084  2026-12-07T12:00:00Z        0.000
+142              3-ai-lab-end-of-january-2027-style-control-on  21     35   True  1.432  2.053  0.811     -1.134      0.00       0.000    -0.219      0.0        0.0     617.710  2027-02-01T04:59:00Z        0.000
+
+ladder first-pass candidates (Gamma best prices, gross violation > 0.3c): 15
+events: 4
+verified on live books (top 60 gross): 15  with positive net profit: 13  total $1933.89
+('strike', 'cs2-nip-vit-2026-12-05', 'Map 1 Total Rounds: Over/Under 18.5', 'Map 2 Total Rounds: Over/Under 21.5', 0.662, 0.991, 8056.4, 1325.21)
+('strike', 'cs2-nip-vit-2026-12-05', 'Map 1 Total Rounds: Over/Under 18.5', 'Map 2 Total Rounds: Over/Under 24.5', 0.092, 0.982, 362.0, 249.86)
+('strike', 'us-recognizes-russian-sovereignty-over-crimea-before-2027', 'U.S. recognizes Russian sovereignty over Crim', 'U.S. recognizes Russian sovereignty over Crim', 0.14, 0.14, 1425.7, 100.01)
+('strike', 'cs2-nip-vit-2026-12-05', 'Map 1 Total Rounds: Over/Under 18.5', 'Map 3 Total Rounds: Over/Under 21.5', 0.492, 0.482, 255.0, 93.65)
+('strike', 'cs2-nemi1-lgc-2026-12-05', 'Map 1 Total Rounds: Over/Under 18.5', 'Map 2 Total Rounds: Over/Under 24.5', 0.73, 0.61, 100.0, 59.76)
+('strike', 'cs2-nemi1-lgc-2026-12-05', 'Map 1 Total Rounds: Over/Under 18.5', 'Map 3 Total Rounds: Over/Under 21.5', 0.46, 0.46, 130.0, 52.19)
+('strike', 'when-will-solana-hit-150', 'Will Solana hit $150 by December 31, 2027?', 'Will Solana hit $150 by December 31, 2026?', 0.115, 0.116, 668.0, 28.89)
+('strike', 'when-will-solana-hit-150', 'Will Solana hit $150 by December 31, 2027?', 'Will Solana hit $150 by March 31, 2027?', 0.09, 0.09, 1049.9, 20.84)
+('strike', 'us-recognizes-russian-sovereignty-over-crimea-before-2027', 'U.S. recognizes Russian sovereignty over Crim', 'U.S. recognizes Russian sovereignty over Crim', 0.05, 0.05, 58.6, 2.72)
+('strike', 'when-will-solana-hit-150', 'Will Solana hit $150 by December 31, 2027?', 'Will Solana hit $150 by June 30, 2027?', 0.02, 0.02, 27.4, 0.49)
+('strike', 'when-will-solana-hit-150', 'Will Solana hit $150 by December 31, 2027?', 'Will Solana hit $150 by September 30, 2027?', 0.01, 0.01, 27.4, 0.21)
+('strike', 'cs2-nemi1-lgc-2026-12-05', 'Map 1 Total Rounds: Over/Under 18.5', 'Map 2 Total Rounds: Over/Under 21.5', 0.25, 0.01, 5.0, 0.04)
+('strike', 'when-will-solana-hit-150', 'Will Solana hit $150 by March 31, 2027?', 'Will Solana hit $150 by December 31, 2026?', 0.009, 0.01, 2.0, 0.02)
+('strike', 'cs2-nemi1-lgc-2026-12-05', 'Map 2 Total Rounds: Over/Under 21.5', 'Map 2 Total Rounds: Over/Under 24.5', 0.37, -0.23, 0, 0)
+('strike', 'cs2-nemi1-lgc-2026-12-05', 'Map 2 Total Rounds: Over/Under 21.5', 'Map 3 Total Rounds: Over/Under 21.5', 0.1, -0.38, 0, 0)
+
+overdue (endDate passed >1h ago) but still open markets: 516
+by YES best bid bucket: Counter({'<0.05': 409, '0.05-.95': 81, '0.95-1': 26})

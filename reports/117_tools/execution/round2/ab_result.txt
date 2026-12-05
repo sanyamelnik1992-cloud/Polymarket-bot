@@ -1,0 +1,6 @@
+A/B equivalence: scripted ladder scenario (frozen clock, seeded honest broker), journal rows + final counters, pristine 912c6b4 vs the v8 tree
+  v7  : pristine a7a7fce7c9cbd748 (31 events)  patched a7a7fce7c9cbd748 (31 events)  -> IDENTICAL
+  v7e : pristine 6559adf605d8cd26 (31 events)  patched 6559adf605d8cd26 (31 events)  -> IDENTICAL
+  v7f : pristine fc860f59e83869b7 (31 events)  patched fc860f59e83869b7 (31 events)  -> IDENTICAL
+  maker_v8.toml with all seven new keys forced to their defaults vs pristine v7: IDENTICAL
+  event types: {'bn_strike': 1, 'fill': 1, 'fv': 2, 'mm_cancel': 11, 'mm_fill': 1, 'mm_pull': 1, 'mm_quote': 14}

@@ -1,0 +1,66 @@
+population markets: 11684 | with 1-min series: 2921 | scale to population x4.00 | distinct end days in sample: 254
+
+ENTRY RULE on 1-min price series: first minute in the last W min (until 1 min before the end) when either side is quoted in [lo,hi); entry cost = price + slip + taker fee (0.05 x p(1-p) assumed)
+(price series = last/mid price, NOT the ask: slippage 1c and 2c shown; entries/day scaled to the whole population of 11684 markets over 254 trading days)
+W=10 p[0.95,0.980) entries= 521 price=0.965 win=0.9789 losses=11 (exp 18.0) z=+1.68 | roi1c=+0.0022 t=+0.31 roi2c=-0.0080 | h1 n=260 roi=-0.0084 | h2 n=261 roi=+0.0127 | entries/day(pop)=8.2 | med vol $3067
+W=10 p[0.93,0.980) entries= 622 price=0.959 win=0.9743 losses=16 (exp 25.6) z=+1.95 | roi1c=+0.0041 t=+0.61 roi2c=-0.0061 | h1 n=308 roi=-0.0095 | h2 n=314 roi=+0.0176 | entries/day(pop)=9.8 | med vol $2701
+W=10 p[0.90,0.980) entries= 799 price=0.945 win=0.9787 losses=17 (exp 43.7) z=+4.18 | roi1c=+0.0232 t=+3.87 roi2c=+0.0126 | h1 n=399 roi=+0.0087 | h2 n=400 roi=+0.0376 | entries/day(pop)=12.6 | med vol $2189
+W=10 p[0.85,0.950) entries= 526 price=0.907 win=0.9601 losses=21 (exp 48.7) z=+4.18 | roi1c=+0.0427 t=+4.58 roi2c=+0.0315 | h1 n=261 roi=+0.0300 | h2 n=265 roi=+0.0552 | entries/day(pop)=8.3 | med vol $2042
+W=10 p[0.98,0.995) entries= 842 price=0.988 win=0.9964 losses= 3 (exp 10.1) z=+2.26 | roi1c=-0.0020 t=-0.99 roi2c=-0.0119 | h1 n=421 roi=-0.0011 | h2 n=421 roi=-0.0029 | entries/day(pop)=13.3 | med vol $3489
+W=20 p[0.95,0.980) entries= 670 price=0.966 win=0.9791 losses=14 (exp 23.1) z=+1.93 | roi1c=+0.0023 t=+0.39 roi2c=-0.0078 | h1 n=334 roi=-0.0049 | h2 n=336 roi=+0.0094 | entries/day(pop)=10.6 | med vol $3133
+W=20 p[0.93,0.980) entries= 771 price=0.959 win=0.9728 losses=21 (exp 31.9) z=+1.98 | roi1c=+0.0027 t=+0.44 roi2c=-0.0075 | h1 n=384 roi=-0.0097 | h2 n=387 roi=+0.0151 | entries/day(pop)=12.1 | med vol $2937
+W=20 p[0.90,0.980) entries= 930 price=0.945 win=0.9710 losses=27 (exp 50.8) z=+3.46 | roi1c=+0.0146 t=+2.20 roi2c=+0.0041 | h1 n=462 roi=+0.0001 | h2 n=468 roi=+0.0289 | entries/day(pop)=14.6 | med vol $2369
+W=20 p[0.85,0.950) entries= 621 price=0.906 win=0.9469 losses=33 (exp 58.3) z=+3.50 | roi1c=+0.0299 t=+2.79 roi2c=+0.0188 | h1 n=307 roi=+0.0109 | h2 n=314 roi=+0.0484 | entries/day(pop)=9.8 | med vol $2189
+W=20 p[0.98,0.995) entries=1055 price=0.988 win=0.9962 losses= 4 (exp 13.1) z=+2.53 | roi1c=-0.0019 t=-1.00 roi2c=-0.0118 | h1 n=527 roi=-0.0002 | h2 n=528 roi=-0.0035 | entries/day(pop)=16.6 | med vol $3350
+W=30 p[0.95,0.980) entries= 805 price=0.965 win=0.9801 losses=16 (exp 27.9) z=+2.29 | roi1c=+0.0035 t=+0.67 roi2c=-0.0066 | h1 n=399 roi=-0.0023 | h2 n=406 roi=+0.0092 | entries/day(pop)=12.7 | med vol $3189
+W=30 p[0.93,0.980) entries= 903 price=0.958 win=0.9734 losses=24 (exp 37.6) z=+2.27 | roi1c=+0.0036 t=+0.63 roi2c=-0.0066 | h1 n=446 roi=-0.0036 | h2 n=457 roi=+0.0107 | entries/day(pop)=14.2 | med vol $3093
+W=30 p[0.90,0.980) entries=1051 price=0.946 win=0.9667 losses=35 (exp 57.2) z=+3.04 | roi1c=+0.0097 t=+1.51 roi2c=-0.0008 | h1 n=522 roi=-0.0065 | h2 n=529 roi=+0.0256 | entries/day(pop)=16.6 | med vol $2655
+W=30 p[0.85,0.950) entries= 699 price=0.904 win=0.9413 losses=41 (exp 67.0) z=+3.36 | roi1c=+0.0258 t=+2.50 roi2c=+0.0147 | h1 n=347 roi=+0.0035 | h2 n=352 roi=+0.0478 | entries/day(pop)=11.0 | med vol $2449
+W=30 p[0.98,0.995) entries=1178 price=0.987 win=0.9941 losses= 7 (exp 15.1) z=+2.10 | roi1c=-0.0036 t=-1.64 roi2c=-0.0135 | h1 n=589 roi=+0.0005 | h2 n=589 roi=-0.0078 | entries/day(pop)=18.6 | med vol $3262
+W=45 p[0.95,0.980) entries= 929 price=0.965 win=0.9720 losses=26 (exp 32.9) z=+1.23 | roi1c=-0.0040 t=-0.58 roi2c=-0.0141 | h1 n=463 roi=-0.0130 | h2 n=466 roi=+0.0050 | entries/day(pop)=14.6 | med vol $3129
+W=45 p[0.93,0.980) entries=1031 price=0.957 win=0.9670 losses=34 (exp 44.6) z=+1.63 | roi1c=-0.0013 t=-0.19 roi2c=-0.0115 | h1 n=511 roi=-0.0133 | h2 n=520 roi=+0.0105 | entries/day(pop)=16.2 | med vol $3017
+W=45 p[0.90,0.980) entries=1165 price=0.945 win=0.9605 losses=46 (exp 64.4) z=+2.38 | roi1c=+0.0041 t=+0.60 roi2c=-0.0063 | h1 n=582 roi=-0.0144 | h2 n=583 roi=+0.0226 | entries/day(pop)=18.3 | med vol $2694
+W=45 p[0.85,0.950) entries= 810 price=0.903 win=0.9346 losses=53 (exp 78.5) z=+3.04 | roi1c=+0.0195 t=+1.80 roi2c=+0.0085 | h1 n=405 roi=-0.0037 | h2 n=405 roi=+0.0427 | entries/day(pop)=12.8 | med vol $2659
+W=45 p[0.98,0.995) entries=1309 price=0.987 win=0.9931 losses= 9 (exp 17.1) z=+1.97 | roi1c=-0.0044 t=-1.75 roi2c=-0.0143 | h1 n=654 roi=-0.0004 | h2 n=655 roi=-0.0083 | entries/day(pop)=20.6 | med vol $3267
+W=60 p[0.95,0.980) entries=1036 price=0.964 win=0.9720 losses=29 (exp 37.3) z=+1.38 | roi1c=-0.0035 t=-0.52 roi2c=-0.0136 | h1 n=513 roi=-0.0085 | h2 n=523 roi=+0.0015 | entries/day(pop)=16.3 | med vol $3176
+W=60 p[0.93,0.980) entries=1143 price=0.956 win=0.9668 losses=38 (exp 50.5) z=+1.80 | roi1c=-0.0007 t=-0.10 roi2c=-0.0109 | h1 n=571 roi=-0.0090 | h2 n=572 roi=+0.0076 | entries/day(pop)=18.0 | med vol $3046
+W=60 p[0.90,0.980) entries=1270 price=0.943 win=0.9591 losses=52 (exp 72.6) z=+2.51 | roi1c=+0.0045 t=+0.64 roi2c=-0.0060 | h1 n=634 roi=-0.0085 | h2 n=636 roi=+0.0174 | entries/day(pop)=20.0 | med vol $2765
+W=60 p[0.85,0.950) entries= 906 price=0.901 win=0.9305 losses=63 (exp 89.9) z=+3.00 | roi1c=+0.0175 t=+1.66 roi2c=+0.0065 | h1 n=453 roi=-0.0025 | h2 n=453 roi=+0.0375 | entries/day(pop)=14.3 | med vol $2719
+W=60 p[0.98,0.995) entries=1393 price=0.987 win=0.9921 losses=11 (exp 18.8) z=+1.81 | roi1c=-0.0050 t=-1.94 roi2c=-0.0148 | h1 n=695 roi=-0.0027 | h2 n=698 roi=-0.0072 | entries/day(pop)=21.9 | med vol $3263
+
+MAIN RULE W=30 p[0.93,0.98): by type: {'UD': {'count': 653, 'mean': 0.9693721286370597}, 'YN': {'count': 250, 'mean': 0.984}}
+losses:                                slug  price      mins
+    meta-up-or-down-on-july-20-2026 0.9300 28.900000
+    coin-up-or-down-on-april-7-2026 0.9485 18.466667
+ googl-up-or-down-on-august-12-2026 0.9300 14.800000
+  spx-up-or-down-on-january-28-2026 0.9300  1.733333
+pltr-up-or-down-on-december-15-2025 0.9500 29.766667
+  amzn-up-or-down-on-october-5-2026 0.9400  5.666667
+  msft-up-or-down-on-january-5-2026 0.9300 28.816667
+     nflx-up-or-down-on-may-13-2026 0.9400 26.916667
+aapl-up-or-down-on-december-19-2025 0.9700 29.833333
+     meta-above-on-february-13-2026 0.9300 10.716667
+    open-up-or-down-on-july-21-2026 0.9550 28.916667
+  spx-up-or-down-on-december-2-2026 0.9725 29.383333
+    nvda-up-or-down-on-april-7-2026 0.9450 29.916667
+msft-up-or-down-on-december-19-2025 0.9500 14.883333
+   spy-closes-above-on-july-16-2026 0.9350  9.933333
+aapl-up-or-down-on-december-12-2025 0.9700  4.833333
+           n    win    roi
+month                     
+2025-12   41  0.854 -0.120
+2026-01   23  0.913 -0.055
+2026-02   44  0.977  0.010
+2026-03   40  0.975  0.005
+2026-04   92  0.978  0.008
+2026-05   79  0.987  0.015
+2026-06  101  0.980  0.011
+2026-07   82  0.951 -0.018
+2026-08   91  0.978  0.010
+2026-09   88  0.989  0.020
+2026-10  106  0.991  0.023
+2026-11  103  1.000  0.027
+2026-12   13  0.923 -0.049
+stake $10/entry: gross $/day ~ 0.51 (entries/day 14.2 x $10 x roi 0.004)
+stake $20/entry: gross $/day ~ 1.03 (entries/day 14.2 x $20 x roi 0.004)
+stake $50/entry: gross $/day ~ 2.57 (entries/day 14.2 x $50 x roi 0.004)

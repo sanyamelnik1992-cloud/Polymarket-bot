@@ -1,0 +1,57 @@
+/private/tmp/claude-501/s/439239089489/scratchpad/research5/follow/s1_persist.py:15: DeprecationWarning: datetime.datetime.utcfromtimestamp() is deprecated and scheduled for removal in a future version. Use timezone-aware objects to represent datetimes in UTC: datetime.datetime.fromtimestamp(timestamp, datetime.UTC).
+  print("pool", len(pool), "in an all-time board", len(inall), "with series", len(W), "last day", dt.datetime.utcfromtimestamp(tmax).date(), "vol key", vk)
+pool 5964 in an all-time board 3219 with series 2220 last day 2026-12-05 vol key volume_usdc
+
+========== ALL-TIME-BOARD POOL
+
+--- split Jun1 E=120d T=80d  eligible n=741  pool margin_T=+1.25%
+ Spearman(sharpeE,roiT)=+0.052 p=0.155 | (roiE,roiT)=+0.122 p=0.001 | (gE,gT)=+0.187 p=0.000
+ by quintile of sh (q5 = best early)
+  q1 n=148  margin_T= +1.00% of turnover  median roi_T= +0.84%  share gT>0=0.57  sumG_T=$4,332,421
+  q2 n=148  margin_T= +1.67% of turnover  median roi_T= +2.03%  share gT>0=0.64  sumG_T=$8,926,949
+  q3 n=148  margin_T= +1.22% of turnover  median roi_T= +1.92%  share gT>0=0.70  sumG_T=$4,864,050
+  q4 n=148  margin_T= +1.39% of turnover  median roi_T= +1.79%  share gT>0=0.76  sumG_T=$18,853,788
+  q5 n=149  margin_T= +1.01% of turnover  median roi_T= +1.64%  share gT>0=0.82  sumG_T=$12,472,533
+ by quintile of roiE (q5 = best early)
+  q1 n=148  margin_T= +1.18% of turnover  median roi_T= +1.10%  share gT>0=0.58  sumG_T=$5,115,529
+  q2 n=148  margin_T= +0.52% of turnover  median roi_T= +0.73%  share gT>0=0.76  sumG_T=$4,798,515
+  q3 n=148  margin_T= +1.59% of turnover  median roi_T= +1.88%  share gT>0=0.76  sumG_T=$26,696,525
+  q4 n=148  margin_T= +1.20% of turnover  median roi_T= +3.45%  share gT>0=0.74  sumG_T=$9,259,314
+  q5 n=149  margin_T= +2.32% of turnover  median roi_T= +3.45%  share gT>0=0.65  sumG_T=$3,579,859
+ top-decile-by-sharpe: n=74 margin_T=+1.22%  90% boot CI of margin [0.93 1.55]  share gT>0=0.88; top3 wallets share of sumG_T=0.49
+
+--- split Aug1 E=120d T=80d  eligible n=723  pool margin_T=+0.97%
+ Spearman(sharpeE,roiT)=+0.111 p=0.003 | (roiE,roiT)=+0.074 p=0.046 | (gE,gT)=+0.153 p=0.000
+ by quintile of sh (q5 = best early)
+  q1 n=144  margin_T= +1.48% of turnover  median roi_T= +1.04%  share gT>0=0.58  sumG_T=$4,314,721
+  q2 n=145  margin_T= +1.10% of turnover  median roi_T= +1.01%  share gT>0=0.60  sumG_T=$7,521,236
+  q3 n=144  margin_T= +0.91% of turnover  median roi_T= +1.37%  share gT>0=0.58  sumG_T=$2,974,949
+  q4 n=145  margin_T= +0.18% of turnover  median roi_T= +1.79%  share gT>0=0.68  sumG_T=$1,147,711
+  q5 n=145  margin_T= +1.37% of turnover  median roi_T= +2.47%  share gT>0=0.84  sumG_T=$10,733,870
+ by quintile of roiE (q5 = best early)
+  q1 n=144  margin_T= +2.03% of turnover  median roi_T= +1.14%  share gT>0=0.57  sumG_T=$4,869,439
+  q2 n=145  margin_T= +0.55% of turnover  median roi_T= +1.01%  share gT>0=0.74  sumG_T=$7,572,961
+  q3 n=144  margin_T= +1.05% of turnover  median roi_T= +1.68%  share gT>0=0.75  sumG_T=$7,487,423
+  q4 n=145  margin_T= +1.86% of turnover  median roi_T= +2.47%  share gT>0=0.61  sumG_T=$4,487,420
+  q5 n=145  margin_T= +1.42% of turnover  median roi_T= +3.24%  share gT>0=0.61  sumG_T=$2,275,243
+ top-decile-by-sharpe: n=72 margin_T=+1.27%  90% boot CI of margin [0.92 1.99]  share gT>0=0.88; top3 wallets share of sumG_T=0.38
+
+--- split Sep15 E=120d T=80d  eligible n=719  pool margin_T=+1.37%
+ Spearman(sharpeE,roiT)=+0.145 p=0.000 | (roiE,roiT)=+0.150 p=0.000 | (gE,gT)=+0.162 p=0.000
+ by quintile of sh (q5 = best early)
+  q1 n=143  margin_T= +1.80% of turnover  median roi_T= +0.83%  share gT>0=0.53  sumG_T=$9,956,615
+  q2 n=144  margin_T= +1.37% of turnover  median roi_T= +1.20%  share gT>0=0.63  sumG_T=$9,402,061
+  q3 n=144  margin_T= +1.30% of turnover  median roi_T= +2.47%  share gT>0=0.69  sumG_T=$7,996,333
+  q4 n=144  margin_T= +1.03% of turnover  median roi_T= +1.87%  share gT>0=0.72  sumG_T=$5,832,619
+  q5 n=144  margin_T= +1.37% of turnover  median roi_T= +2.48%  share gT>0=0.85  sumG_T=$11,828,080
+ by quintile of roiE (q5 = best early)
+  q1 n=143  margin_T= +1.90% of turnover  median roi_T= +0.95%  share gT>0=0.55  sumG_T=$10,337,848
+  q2 n=144  margin_T= +0.81% of turnover  median roi_T= +0.96%  share gT>0=0.79  sumG_T=$13,170,943
+  q3 n=144  margin_T= +1.74% of turnover  median roi_T= +2.01%  share gT>0=0.72  sumG_T=$8,919,117
+  q4 n=144  margin_T= +1.52% of turnover  median roi_T= +2.36%  share gT>0=0.65  sumG_T=$6,519,744
+  q5 n=144  margin_T= +3.78% of turnover  median roi_T= +5.90%  share gT>0=0.70  sumG_T=$6,068,056
+ top-decile-by-sharpe: n=71 margin_T=+1.17%  90% boot CI of margin [0.88 1.73]  share gT>0=0.86; top3 wallets share of sumG_T=0.30
+
+S2 eligible (vE>=20k, act>=40d, gE>0, history>=90d): 708
+wl_aug1: sel 200 ctl 150 bot 100
+selected top-5 by Sharpe:  [('0xd18966', np.float64(0.82), 427783, 46006574), ('0xee6568', np.float64(0.79), 439058, 55167886), ('0xd9e0aa', np.float64(0.77), 562214, 37936632), ('0xff12ff', np.float64(0.7), 139401, 21818481), ('0xe3611d', np.float64(0.68), 451782, 11579680)]

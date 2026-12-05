@@ -1,0 +1,13 @@
+PRODUCT SUMMARY (all makers; v30 / outcome c per share; clustered by window)
+5m   windows 141 maker sh/window   33244  maker $/window   15540 -> $/s  51.80 | v30  0.09 (0.20) outcome  0.23 ( 0.45) | stale share 40.4% at v30 -3.16 | edge>=1c fills v30  2.80
+15m  windows  95 maker sh/window   26491  maker $/window   13175 -> $/s  14.64 | v30  0.66 (0.20) outcome  1.42 ( 0.56) | stale share 42.9% at v30 -2.32 | edge>=1c fills v30  3.80
+1h   windows  47 maker sh/window   20146  maker $/window   10127 -> $/s   2.81 | v30  0.14 (0.19) outcome -1.16 ( 1.16) | stale share 43.3% at v30 -3.38 | edge>=1c fills v30  3.63
+4h   windows  11 maker sh/window   18719  maker $/window   10021 -> $/s   0.70 | v30  1.10 (0.51) outcome  2.84 ( 1.68) | stale share 39.7% at v30 -2.39 | edge>=1c fills v30  4.04
+
+HOLDOUT for 15m early part (time left 240-1000 s, centre 0.2-0.8): alternate windows and by day; and 5m T 30-240
+  15m T[240,1000) all: v30 0.41 (0.23) sh 989488 win 95 ; even/odd windows: 0.12 (0.30) | 0.67 (0.34) ; by day: d0 0.96 (0.38) | d1 0.36 (0.41) | d2 -0.01 (0.35) ; outcome -0.46 (1.07)
+  5m T[30,240) all: v30 -0.34 (0.33) sh 2352805 win 141 ; even/odd windows: -0.94 (0.52) | 0.23 (0.41) ; by day: d0 0.44 (0.72) | d1 -0.73 (0.45) | d2 -0.12 (0.66) ; outcome -0.69 (0.79)
+  1h T[1000,3600) all: v30 0.33 (0.27) sh 407169 win 47 ; even/odd windows: 0.10 (0.44) | 0.61 (0.25) ; by day: d0 0.61 (0.66) | d1 0.57 (0.28) | d2 -0.58 (0.35) ; outcome -2.53 (2.18)
+
+market-wide maker v30 difference 15m minus 5m, SAME quarter-hours (alternating cluster bootstrap by 15m window):
+  quarter-hours 95: diff mean 0.61 c/sh, 95% CI [0.09, 1.12]

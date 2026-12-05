@@ -1,0 +1,92 @@
+rows 4963 {'maker-v2': 2962, 'maker-v7': 622, 'maker-v2h': 458, 'maker-live': 426, 'maker-v7e': 221, 'maker-v3h': 168, 'maker-v7f': 106}
+=== baseline per unit (fills with mo30), by regime
+maker-live all               win  125 sh    1454 | edge   0.93 | mo30  -2.47 | v30  -1.54 (se 0.89) | out  -1.09 (se 1.49)
+   maker-live calm              win  121 sh    1399 | edge   0.87 | mo30  -2.38 | v30  -1.51 (se 0.91) | out  -0.73 (se 1.55)
+   maker-live hot               win    5 sh      55 | edge   2.31 | mo30  -4.81 | v30  -2.50 (se 3.13) | out -10.18 (se 6.31)
+maker-v2 all                 win 1171 sh   10807 | edge   3.79 | mo30  -1.70 | v30   2.08 (se 0.40) | out   2.56 (se 0.68)
+   maker-v2 calm                win  867 sh    7976 | edge   3.52 | mo30  -2.48 | v30   1.04 (se 0.47) | out   1.04 (se 0.79)
+   maker-v2 hot                 win  304 sh    2831 | edge   4.55 | mo30   0.47 | v30   5.02 (se 0.74) | out   6.85 (se 1.29)
+maker-v2h all                win  155 sh    1607 | edge   0.73 | mo30   0.48 | v30   1.22 (se 0.89) | out   4.61 (se 1.46)
+   maker-v2h hot                win  155 sh    1607 | edge   0.73 | mo30   0.48 | v30   1.22 (se 0.89) | out   4.61 (se 1.46)
+maker-v3h all                win   81 sh     504 | edge   2.21 | mo30  -0.91 | v30   1.30 (se 1.90) | out  -0.65 (se 3.56)
+   maker-v3h hot                win   81 sh     504 | edge   2.21 | mo30  -0.91 | v30   1.30 (se 1.90) | out  -0.65 (se 3.56)
+maker-v7 all                 win  158 sh    2261 | edge   2.63 | mo30  -1.28 | v30   1.35 (se 0.90) | out  -0.68 (se 2.35)
+   maker-v7 hot                 win  158 sh    2261 | edge   2.63 | mo30  -1.28 | v30   1.35 (se 0.90) | out  -0.68 (se 2.35)
+maker-v7e all                win   71 sh     783 | edge   2.77 | mo30  -1.08 | v30   1.70 (se 1.40) | out  -1.68 (se 4.30)
+   maker-v7e hot                win   71 sh     783 | edge   2.77 | mo30  -1.08 | v30   1.70 (se 1.40) | out  -1.68 (se 4.30)
+maker-v7f all                win   47 sh     368 | edge   2.84 | mo30  -0.34 | v30   2.50 (se 2.64) | out  -5.79 (se 6.24)
+   maker-v7f hot                win   47 sh     368 | edge   2.84 | mo30  -0.34 | v30   2.50 (se 2.64) | out  -5.79 (se 6.24)
+HONEST pool                  win  217 sh    5523 | edge   2.07 | mo30  -0.64 | v30   1.43 (se 0.58) | out   0.38 (se 1.58)
+=== sigma at fill by unit-days
+                  count  median   min   max
+unit       day                             
+maker-live 11-26     32    1.03  0.00  1.37
+           12-01     97    0.69  0.46  1.35
+           12-02    253    0.65  0.46  1.15
+maker-v2   11-26     58    0.45  0.35  0.64
+           11-27    336    0.64  0.40  2.85
+           11-28    335    0.48  0.29  1.40
+           11-29    325    0.86  0.30  2.05
+           11-30    320    0.96  0.48  2.00
+           12-01    320    0.75  0.46  1.99
+           12-02    305    0.68  0.46  1.40
+           12-03    320    2.30  0.56  5.06
+           12-04    254    2.16  1.60  3.70
+maker-v2h  12-03     48    4.31  1.77  4.68
+           12-04    354    2.16  1.61  3.74
+maker-v3h  12-03     19    2.65  1.66  4.60
+           12-04    118    2.14  1.61  3.67
+maker-v7   12-03    134    4.16  1.70  4.82
+           12-04    461    2.55  1.65  3.77
+maker-v7e  12-04    213    2.69  1.72  3.75
+maker-v7f  12-04     99    2.67  1.75  3.73
+
+=== bn2 sign check: corr of bn2 with edge, mo30, dpu10 (up fair change over last 10 s) by side
+maker-v2 U 1284 corr(bn2,edge)=0.348 corr(bn2,dpu5)=0.006 corr(bn2,dpu10)=-0.003 corr(bn2,mo30)=0.048 mean bn2 0.59
+maker-v2 D 1289 corr(bn2,edge)=0.337 corr(bn2,dpu5)=0.027 corr(bn2,dpu10)=0.072 corr(bn2,mo30)=-0.015 mean bn2 0.58
+maker-v7 U 324 corr(bn2,edge)=0.544 corr(bn2,dpu5)=-0.054 corr(bn2,dpu10)=0.068 corr(bn2,mo30)=0.006 mean bn2 -2.74
+maker-v7 D 271 corr(bn2,edge)=0.324 corr(bn2,dpu5)=-0.047 corr(bn2,dpu10)=-0.041 corr(bn2,mo30)=-0.093 mean bn2 -1.90
+maker-live U 177 corr(bn2,edge)=0.575 corr(bn2,dpu5)=0.406 corr(bn2,dpu10)=0.422 corr(bn2,mo30)=0.021 mean bn2 -0.68
+maker-live D 205 corr(bn2,edge)=0.568 corr(bn2,dpu5)=-0.115 corr(bn2,dpu10)=-0.026 corr(bn2,mo30)=-0.047 mean bn2 -0.52
+=== p vs mid: our p for side token vs mid-side: mean gap by unit
+              mean     std  count
+unit                             
+maker-live -0.0313  0.0730    382
+maker-v2    0.0261  0.0832   2573
+maker-v2h  -0.0148  0.0809    402
+maker-v3h  -0.0319  0.0871    137
+maker-v7   -0.0300  0.0814    595
+maker-v7e  -0.0293  0.0611    213
+maker-v7f  -0.0393  0.0832     99
+=== fill fraction with lag<0 / lag distribution
+             count    mean    std   min    25%    50%     75%     max
+unit                                                                 
+maker-live   382.0     0.0    1.0   0.0    0.0    0.0     0.0     8.0
+maker-v2    2573.0    23.0   36.0   8.0   15.0   17.0    20.0   958.0
+maker-v2h    402.0   870.0  869.0  20.0  292.0  578.0  1134.0  5953.0
+maker-v3h    137.0   764.0  674.0  31.0  238.0  549.0  1090.0  3491.0
+maker-v7     595.0   957.0  766.0  23.0  407.0  749.0  1380.0  4654.0
+maker-v7e    213.0  1040.0  855.0  25.0  374.0  818.0  1562.0  3917.0
+maker-v7f     99.0  1010.0  790.0  25.0  395.0  836.0  1568.0  4874.0
+=== rel distribution
+             count   mean   std    min    25%    50%    75%    max
+unit                                                              
+maker-live   382.0  142.0  37.0   22.0  115.0  137.0  171.0  207.0
+maker-v2    2573.0  147.0  32.0  100.0  121.0  145.0  174.0  208.0
+maker-v2h    402.0  147.0  32.0  101.0  118.0  142.0  173.0  208.0
+maker-v3h    137.0  159.0  33.0  103.0  124.0  164.0  191.0  208.0
+maker-v7     595.0   98.0  50.0   21.0   59.0   91.0  131.0  207.0
+maker-v7e    213.0   99.0  54.0   23.0   51.0   87.0  138.0  208.0
+maker-v7f     99.0  107.0  53.0   25.0   64.0  111.0  146.0  205.0
+=== price distribution
+             count   mean    std   min    25%   50%    75%   max
+unit                                                            
+maker-live   382.0  0.534  0.165  0.11  0.482  0.55  0.648  0.88
+maker-v2    2573.0  0.561  0.102  0.09  0.500  0.55  0.630  0.79
+maker-v2h    402.0  0.540  0.133  0.07  0.490  0.53  0.630  0.78
+maker-v3h    137.0  0.459  0.157  0.09  0.330  0.48  0.560  0.74
+maker-v7     595.0  0.390  0.171  0.06  0.260  0.38  0.480  0.87
+maker-v7e    213.0  0.402  0.170  0.07  0.290  0.38  0.480  0.85
+maker-v7f     99.0  0.395  0.162  0.10  0.255  0.38  0.480  0.78
+=== duplicates check: same key,side,t,size across sessions per unit
+dup rows 0

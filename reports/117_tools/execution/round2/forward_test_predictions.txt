@@ -1,0 +1,32 @@
+FORWARD TEST OF pmbot-maker-v8 (paper, honest broker, BTC, hot regime). Written 5 Dec 2026 before any v8 data. Branch claude/maker-v8 (9ff110f), config/maker_v8.toml.
+Score: python reports/116_tools/verdict.py data --units v7,v8 --since "<first full window after deploy>"  (units are read from journal-maker-<unit>; mid-markout and outcome decide, fair-marked value30 does not).
+Run v8 NEXT TO v7 (and v2h as control) on the same hours. All numbers below are per 5-share rung, hot regime (Binance sigma >= 1.3 bp/sqrt(s)); history = v7 family 3-4 Dec.
+
+QUANTITY                         | IF THE IDEA IS RIGHT                               | FALSIFIED IF
+---------------------------------+----------------------------------------------------+---------------------------------------------------------
+Fill volume (G2 gap >= 4 c)      | 2.6-3.4 sh per observed window, 41-51 % of windows | < 1.5 sh/window (gate or guard too tight) or > 6 (gate not binding)
+                                 | have a fill (v7: ~12 sh, 86 %); ~120 windows with |
+                                 | fills a day -> 300 windows in 2.5-3 days          |
+Mid-marked value per share (v8)  | +1.5..+2.5 c (cells A +1.5..+3.0, C +2.3..+4.6;    | < +0.5 c after >= 300 windows with fills
+                                 | v7 same hours -0.7..0)                             |
+Outcome per share (v8)           | >= +3 c (A cells +3.8..+7.6; C ~0)                 | < 0 after >= 300 windows
+v8 minus v7, same windows        | +$30 per unit-day mid-marked (history CI -10..+70),| <= 0 in both alternating halves of the windows
+                                 | +$60 by outcome (CI -48..+174), fair-marked ~0     |
+FREE test of the gate, no v8     | on FRESH v7 fills partitioned by the logged        | kept-minus-removed mm30 <= 0 at >= 410 windows (G2) /
+needed: v7's own journal         | quote-time gap: kept-minus-removed mm30 >= +1.5 c  | >= 590 (G1); outcome version needs ~800-900 windows
+Feed guard: bad-price share      | quotes with |bot_px - Binance tick| > 0.5 bp:     | stays > 10 % (then lag is not the cause); or guard-on time
+                                 | v7 ~20 % of shares -> < 5 % in v8; mm_feed events  | > 15 % (feed_guard_ms 250 too tight: use 400); or
+                                 | 5-60 a day, guard-on < 5 % of the time             | exch_ts_lag_ms null in the first hour (no E in the feed)
+Cancel in its own task           | mm_cancel wait_ms median <= 50 ms, p90 <= 300 ms;  | wait_ms not smaller than v7's estimated 0.1-0.4 s (then the
+                                 | lat_ms = exchange answer 0.2-0.75 s; share of fills| delay is not in our pass); no drop in cancel-found fills
+                                 | found by a cancel answer 53-59 % -> a few points  |
+Kill rule                        | -                                                  | mid-marked < 0 after 300 windows, or any daily loss > $40 on paper
+
+RISKS
+1. The gate threshold (4 c) was chosen after looking at the same data; only the v7 family (futures feed) is tick-validated (t 1.6-1.9 for kept-minus-removed mm30); the pooled HON t of 2.8-3.8 leans on v2h / v3h, which run on the SPOT feed.
+2. G2 also bids the RICH token (fair under the mid), anchored on fair: its mid-markout is partly mechanical and its outcome is negative in the deeper cells (-4.5 / -10 c, 35 fills). G1 (gap_mode = "G1") is cleaner but keeps ~20 % of shares and failed in the live calm data (-0.5 c).
+3. Hot regime only (sigma >= 1.3 all history); in calm weeks the gate has no paper evidence; the honest broker's hot-regime cancel latency is an extrapolation (top bucket = 120 live cancels).
+4. Feed guard: threshold is relative to the lowest lag of the last 10 min (clock offset and network cancel); E = exchange event time of the futures bookTicker, not verified on the Dublin server; if E is absent the lag guard never fires (the silent guard still does). Check exch_ts_lag_ms in mm_fill in the first hour.
+5. cancel_task: an in-flight cancelled rung can still fill at the exchange; its 5 shares count against the side's room (_cxl) but not against max_open_usd (paper). Fills of claimed rungs book without p_quote.
+6. Sample size: kept shares are 22-28 % of v7's; 300 windows with fills take 2.5-3 days; v8 adds ~13 % of a core on an already loaded server (v3h / v7e / v7f are to be stopped).
+7. Nothing here ran against the live feed; the first real run is the first test of the lag sink wiring (LockBot._fut_feed).

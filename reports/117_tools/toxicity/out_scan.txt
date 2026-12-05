@@ -1,0 +1,207 @@
+=== (a) TIME: WLS of v30 (c) on z = 10/sqrt(tleft) - 1 (tleft=100 -> 0; tleft=250 -> -0.37; tleft=60 -> +0.29); cluster-robust by window
+HON     n= 1446 win= 217 | v30: const   1.67 slope    1.05 (se  5.39, t  0.20) | mo30 slope   -3.16 (t -0.66) | outcome slope   24.85 (t  1.68)
+V2calm  n= 1903 win= 867 | v30: const   0.74 slope   -1.66 (se  5.94, t -0.28) | mo30 slope   -3.56 (t -0.61) | outcome slope  -13.56 (t -1.03)
+LIVE    n=  382 win= 125 | v30: const  -1.97 slope   -2.25 (se  8.56, t -0.26) | mo30 slope   -3.70 (t -0.44) | outcome slope  -25.62 (t -1.18)
+V2hot   n=  670 win= 304 | v30: const   6.84 slope   10.89 (se  8.16, t  1.33) | mo30 slope    6.63 (t  0.82) | outcome slope   13.33 (t  0.69)
+--- dispersion of mo30 (c) by time-left bin (std, mean abs) -- does the 1/sqrt(tleft) law hold?
+HON [0, 100): sd 22.88 mabs 18.50 n 59 | [100, 130): sd 19.59 mabs 15.69 n 231 | [130, 160): sd 17.83 mabs 13.96 n 209 | [160, 190): sd 16.57 mabs 13.11 n 346 | [190, 230): sd 15.37 mabs 12.33 n 304 | [230, 300): sd 12.00 mabs  9.75 n 297
+V2calm [0, 100): sd 26.14 mabs 21.53 n 99 | [100, 130): sd 20.85 mabs 16.76 n 423 | [130, 160): sd 19.21 mabs 15.28 n 483 | [160, 190): sd 17.98 mabs 14.13 n 596 | [190, 230): sd 17.97 mabs 14.02 n 302
+V2hot [0, 100): sd 19.34 mabs 16.12 n 44 | [100, 130): sd 20.11 mabs 16.40 n 162 | [130, 160): sd 19.74 mabs 15.68 n 175 | [160, 190): sd 15.25 mabs 12.23 n 211 | [190, 230): sd 16.21 mabs 12.47 n 78
+LIVE [0, 100): sd 22.19 mabs 20.83 n 28 | [100, 130): sd 17.17 mabs 15.36 n 68 | [130, 160): sd 15.49 mabs 12.18 n 81 | [160, 190): sd 18.74 mabs 12.97 n 132 | [190, 230): sd 15.31 mabs 10.98 n 63 | [230, 300): sd 12.50 mabs 10.89 n 10
+predicted sd ratio sqrt(tleft_a/tleft_b): tleft 250 vs 100 = 0.63  ; 70 vs 100 = 1.2
+
+=== GATE SCAN (22 variants).  rem% = share of shares removed; remV30/remOUT = c/share of the REMOVED fills (negative = gate helps); gain = $ per 1000 original shares = -sum(removed size*value)/1000
+--- a1 rel>120 removed  [ex-ante]
+   HON       rem  51.1% | removed: v30   1.78 (se 0.85) out   3.63 (se  1.71) | kept v30  1.07 vs all  1.43 | out kept -3.02 vs all  0.38 | gain $/1000sh v30 -9.09 out -18.54
+   HON-even  rem  50.1% | removed: v30   0.91 (se 1.32) out   2.43 (se  2.40) | kept v30  0.76 vs all  0.83 | out kept -3.72 vs all -0.63 | gain $/1000sh v30 -4.55 out -12.20
+   HON-odd   rem  52.3% | removed: v30   2.77 (se 1.04) out   4.99 (se  2.45) | kept v30  1.45 vs all  2.14 | out kept -2.14 vs all  1.59 | gain $/1000sh v30 -14.52 out -26.13
+   HON-3Dec  rem  46.8% | removed: v30   1.11 (se 1.86) out  -0.15 (se  3.77) | kept v30  2.47 vs all  1.83 | out kept  0.79 vs all  0.35 | gain $/1000sh v30 -5.20 out  0.69
+   HON-4Dec  rem  51.9% | removed: v30   1.88 (se 0.94) out   4.23 (se  1.89) | kept v30  0.79 vs all  1.36 | out kept -3.76 vs all  0.38 | gain $/1000sh v30 -9.78 out -21.93
+   V2calm    rem  74.7% | removed: v30   0.83 (se 0.57) out   0.13 (se  1.11) | kept v30  1.68 vs all  1.04 | out kept  3.71 vs all  1.04 | gain $/1000sh v30 -6.17 out -0.97
+   LIVE      rem  69.4% | removed: v30  -1.57 (se 1.16) out  -2.95 (se  2.27) | kept v30 -1.48 vs all -1.54 | out kept  3.13 vs all -1.09 | gain $/1000sh v30 10.92 out 20.49
+   V2hot     rem  78.9% | removed: v30   5.08 (se 0.85) out   6.54 (se  1.65) | kept v30  4.78 vs all  5.02 | out kept  8.00 vs all  6.85 | gain $/1000sh v30 -40.06 out -51.58
+--- a1 rel>150 removed  [ex-ante]
+   HON       rem  30.6% | removed: v30   1.61 (se 1.20) out   4.99 (se  2.76) | kept v30  1.35 vs all  1.43 | out kept -1.65 vs all  0.38 | gain $/1000sh v30 -4.93 out -15.25
+   HON-even  rem  29.0% | removed: v30   0.57 (se 1.89) out   1.76 (se  3.35) | kept v30  0.94 vs all  0.83 | out kept -1.61 vs all -0.63 | gain $/1000sh v30 -1.65 out -5.11
+   HON-odd   rem  32.5% | removed: v30   2.73 (se 1.47) out   8.44 (se  4.56) | kept v30  1.86 vs all  2.14 | out kept -1.70 vs all  1.59 | gain $/1000sh v30 -8.85 out -27.39
+   HON-3Dec  rem  29.6% | removed: v30   1.60 (se 2.53) out  11.63 (se  6.44) | kept v30  1.93 vs all  1.83 | out kept -4.39 vs all  0.35 | gain $/1000sh v30 -4.74 out -34.40
+   HON-4Dec  rem  30.8% | removed: v30   1.61 (se 1.34) out   3.86 (se  3.01) | kept v30  1.25 vs all  1.36 | out kept -1.16 vs all  0.38 | gain $/1000sh v30 -4.96 out -11.89
+   V2calm    rem  43.7% | removed: v30   1.29 (se 0.79) out   0.30 (se  1.66) | kept v30  0.85 vs all  1.04 | out kept  1.61 vs all  1.04 | gain $/1000sh v30 -5.63 out -1.30
+   LIVE      rem  34.9% | removed: v30  -0.34 (se 1.69) out   0.42 (se  3.92) | kept v30 -2.19 vs all -1.54 | out kept -1.90 vs all -1.09 | gain $/1000sh v30  1.19 out -1.46
+   V2hot     rem  49.1% | removed: v30   5.97 (se 1.19) out   7.54 (se  2.33) | kept v30  4.10 vs all  5.02 | out kept  6.17 vs all  6.85 | gain $/1000sh v30 -29.32 out -37.08
+--- a1 rel>180 removed  [ex-ante]
+   HON       rem  14.6% | removed: v30   1.43 (se 1.75) out   4.09 (se  3.57) | kept v30  1.43 vs all  1.43 | out kept -0.25 vs all  0.38 | gain $/1000sh v30 -2.08 out -5.96
+   HON-even  rem  16.2% | removed: v30  -1.21 (se 2.30) out  -0.42 (se  4.40) | kept v30  1.23 vs all  0.83 | out kept -0.68 vs all -0.63 | gain $/1000sh v30  1.97 out  0.69
+   HON-odd   rem  12.6% | removed: v30   5.51 (se 2.40) out  11.07 (se  5.89) | kept v30  1.66 vs all  2.14 | out kept  0.23 vs all  1.59 | gain $/1000sh v30 -6.93 out -13.92
+   HON-3Dec  rem  13.9% | removed: v30   4.98 (se 3.29) out  10.30 (se  8.26) | kept v30  1.32 vs all  1.83 | out kept -1.26 vs all  0.35 | gain $/1000sh v30 -6.94 out -14.34
+   HON-4Dec  rem  14.7% | removed: v30   0.84 (se 1.95) out   3.06 (se  3.96) | kept v30  1.45 vs all  1.36 | out kept -0.08 vs all  0.38 | gain $/1000sh v30 -1.23 out -4.49
+   V2calm    rem  20.4% | removed: v30   0.41 (se 1.31) out  -1.56 (se  2.63) | kept v30  1.20 vs all  1.04 | out kept  1.70 vs all  1.04 | gain $/1000sh v30 -0.84 out  3.18
+   LIVE      rem  20.8% | removed: v30  -3.88 (se 2.00) out  -4.74 (se  5.06) | kept v30 -0.93 vs all -1.54 | out kept -0.13 vs all -1.09 | gain $/1000sh v30  8.07 out  9.85
+   V2hot     rem  24.1% | removed: v30   5.58 (se 1.79) out   6.95 (se  3.69) | kept v30  4.84 vs all  5.02 | out kept  6.82 vs all  6.85 | gain $/1000sh v30 -13.44 out -16.72
+--- d1 |price-.5|>0.15 removed  [ex-ante]
+   HON       rem  45.0% | removed: v30   1.44 (se 0.80) out  -1.29 (se  2.41) | kept v30  1.42 vs all  1.43 | out kept  1.74 vs all  0.38 | gain $/1000sh v30 -6.47 out  5.81
+   HON-even  rem  44.5% | removed: v30   0.66 (se 1.19) out  -3.57 (se  2.50) | kept v30  0.97 vs all  0.83 | out kept  1.72 vs all -0.63 | gain $/1000sh v30 -2.95 out 15.91
+   HON-odd   rem  45.5% | removed: v30   2.35 (se 1.04) out   1.38 (se  4.26) | kept v30  1.97 vs all  2.14 | out kept  1.77 vs all  1.59 | gain $/1000sh v30 -10.68 out -6.27
+   HON-3Dec  rem  35.5% | removed: v30   1.87 (se 1.91) out  -4.74 (se  6.84) | kept v30  1.81 vs all  1.83 | out kept  3.15 vs all  0.35 | gain $/1000sh v30 -6.64 out 16.83
+   HON-4Dec  rem  46.6% | removed: v30   1.38 (se 0.88) out  -0.83 (se  2.58) | kept v30  1.34 vs all  1.36 | out kept  1.45 vs all  0.38 | gain $/1000sh v30 -6.44 out  3.87
+   V2calm    rem  27.2% | removed: v30   1.91 (se 0.97) out  -0.11 (se  2.15) | kept v30  0.72 vs all  1.04 | out kept  1.46 vs all  1.04 | gain $/1000sh v30 -5.18 out  0.29
+   LIVE      rem  39.0% | removed: v30  -1.26 (se 1.58) out  -2.27 (se  3.52) | kept v30 -1.72 vs all -1.54 | out kept -0.34 vs all -1.09 | gain $/1000sh v30  4.92 out  8.83
+   V2hot     rem  17.8% | removed: v30   7.28 (se 1.85) out  11.23 (se  4.03) | kept v30  4.52 vs all  5.02 | out kept  5.90 vs all  6.85 | gain $/1000sh v30 -12.99 out -20.04
+--- d1 |price-.5|>0.25 removed  [ex-ante]
+   HON       rem  19.5% | removed: v30   1.73 (se 1.12) out  -2.86 (se  3.25) | kept v30  1.36 vs all  1.43 | out kept  1.17 vs all  0.38 | gain $/1000sh v30 -3.38 out  5.59
+   HON-even  rem  18.9% | removed: v30  -0.02 (se 1.55) out  -7.55 (se  2.64) | kept v30  1.03 vs all  0.83 | out kept  0.98 vs all -0.63 | gain $/1000sh v30  0.04 out 14.30
+   HON-odd   rem  20.2% | removed: v30   3.69 (se 1.47) out   2.40 (se  6.09) | kept v30  1.75 vs all  2.14 | out kept  1.39 vs all  1.59 | gain $/1000sh v30 -7.47 out -4.84
+   HON-3Dec  rem  20.0% | removed: v30   2.77 (se 2.23) out  -2.76 (se  8.08) | kept v30  1.60 vs all  1.83 | out kept  1.13 vs all  0.35 | gain $/1000sh v30 -5.53 out  5.51
+   HON-4Dec  rem  19.4% | removed: v30   1.54 (se 1.26) out  -2.88 (se  3.56) | kept v30  1.31 vs all  1.36 | out kept  1.17 vs all  0.38 | gain $/1000sh v30 -3.00 out  5.60
+   V2calm    rem   5.2% | removed: v30   2.33 (se 1.87) out   0.74 (se  5.03) | kept v30  0.97 vs all  1.04 | out kept  1.05 vs all  1.04 | gain $/1000sh v30 -1.21 out -0.39
+   LIVE      rem  15.5% | removed: v30  -0.49 (se 2.01) out  -6.69 (se  5.00) | kept v30 -1.74 vs all -1.54 | out kept -0.06 vs all -1.09 | gain $/1000sh v30  0.76 out 10.35
+   V2hot     rem   2.9% | removed: v30   2.32 (se 5.13) out   6.77 (se  9.85) | kept v30  5.10 vs all  5.02 | out kept  6.85 vs all  6.85 | gain $/1000sh v30 -0.67 out -1.95
+--- d2 price>0.6 removed  [ex-ante]
+   HON       rem  18.6% | removed: v30   0.31 (se 1.80) out   2.93 (se  4.27) | kept v30  1.69 vs all  1.43 | out kept -0.20 vs all  0.38 | gain $/1000sh v30 -0.58 out -5.44
+   HON-even  rem  18.6% | removed: v30   0.22 (se 2.36) out   4.59 (se  5.44) | kept v30  0.97 vs all  0.83 | out kept -1.83 vs all -0.63 | gain $/1000sh v30 -0.41 out -8.52
+   HON-odd   rem  18.6% | removed: v30   0.43 (se 2.78) out   0.94 (se  6.82) | kept v30  2.54 vs all  2.14 | out kept  1.74 vs all  1.59 | gain $/1000sh v30 -0.79 out -1.76
+   HON-3Dec  rem  12.1% | removed: v30   2.41 (se 5.15) out  -6.45 (se 12.30) | kept v30  1.75 vs all  1.83 | out kept  1.29 vs all  0.35 | gain $/1000sh v30 -2.91 out  7.81
+   HON-4Dec  rem  19.7% | removed: v30   0.09 (se 1.91) out   3.94 (se  4.56) | kept v30  1.67 vs all  1.36 | out kept -0.49 vs all  0.38 | gain $/1000sh v30 -0.17 out -7.77
+   V2calm    rem  35.6% | removed: v30   1.34 (se 0.85) out   0.53 (se  1.97) | kept v30  0.88 vs all  1.04 | out kept  1.32 vs all  1.04 | gain $/1000sh v30 -4.77 out -1.89
+   LIVE      rem  33.6% | removed: v30  -2.34 (se 2.15) out   4.85 (se  4.98) | kept v30 -1.14 vs all -1.54 | out kept -4.10 vs all -1.09 | gain $/1000sh v30  7.88 out -16.30
+   V2hot     rem  23.2% | removed: v30   7.48 (se 1.55) out  11.08 (se  3.41) | kept v30  4.27 vs all  5.02 | out kept  5.57 vs all  6.85 | gain $/1000sh v30 -17.34 out -25.69
+--- b1 add-same removed  [ex-ante]
+   HON       rem  22.3% | removed: v30   2.20 (se 1.45) out  -2.24 (se  4.55) | kept v30  1.21 vs all  1.43 | out kept  1.13 vs all  0.38 | gain $/1000sh v30 -4.91 out  5.00
+   HON-even  rem  22.1% | removed: v30   2.82 (se 1.72) out  -1.88 (se  6.19) | kept v30  0.27 vs all  0.83 | out kept -0.28 vs all -0.63 | gain $/1000sh v30 -6.23 out  4.14
+   HON-odd   rem  22.6% | removed: v30   1.48 (se 2.41) out  -2.66 (se  6.77) | kept v30  2.34 vs all  2.14 | out kept  2.83 vs all  1.59 | gain $/1000sh v30 -3.34 out  6.01
+   HON-3Dec  rem  16.3% | removed: v30   4.47 (se 3.01) out   3.33 (se 11.58) | kept v30  1.32 vs all  1.83 | out kept -0.23 vs all  0.35 | gain $/1000sh v30 -7.26 out -5.42
+   HON-4Dec  rem  23.4% | removed: v30   1.93 (se 1.58) out  -2.92 (se  4.90) | kept v30  1.19 vs all  1.36 | out kept  1.39 vs all  0.38 | gain $/1000sh v30 -4.50 out  6.83
+   V2calm    rem   3.8% | removed: v30   6.79 (se 2.42) out   8.71 (se  5.43) | kept v30  0.82 vs all  1.04 | out kept  0.73 vs all  1.04 | gain $/1000sh v30 -2.56 out -3.29
+   LIVE      rem   4.2% | removed: v30  -3.73 (se 5.30) out  -7.71 (se 13.65) | kept v30 -1.45 vs all -1.54 | out kept -0.80 vs all -1.09 | gain $/1000sh v30  1.55 out  3.21
+   V2hot     rem   4.9% | removed: v30   6.62 (se 3.51) out   8.86 (se  8.35) | kept v30  4.93 vs all  5.02 | out kept  6.74 vs all  6.85 | gain $/1000sh v30 -3.23 out -4.33
+--- b2 both-held-add removed  [ex-ante]
+   HON       rem  20.5% | removed: v30   0.11 (se 1.29) out   3.46 (se  2.70) | kept v30  1.77 vs all  1.43 | out kept -0.41 vs all  0.38 | gain $/1000sh v30 -0.23 out -7.09
+   HON-even  rem  21.0% | removed: v30  -1.25 (se 1.72) out   3.41 (se  3.69) | kept v30  1.38 vs all  0.83 | out kept -1.71 vs all -0.63 | gain $/1000sh v30  2.62 out -7.15
+   HON-odd   rem  19.9% | removed: v30   1.83 (se 1.94) out   3.52 (se  4.01) | kept v30  2.22 vs all  2.14 | out kept  1.11 vs all  1.59 | gain $/1000sh v30 -3.64 out -7.01
+   HON-3Dec  rem  29.3% | removed: v30   0.75 (se 1.53) out   9.79 (se  4.86) | kept v30  2.29 vs all  1.83 | out kept -3.57 vs all  0.35 | gain $/1000sh v30 -2.19 out -28.73
+   HON-4Dec  rem  18.9% | removed: v30  -0.06 (se 1.59) out   1.73 (se  3.16) | kept v30  1.69 vs all  1.36 | out kept  0.07 vs all  0.38 | gain $/1000sh v30  0.11 out -3.28
+   V2calm    rem  24.8% | removed: v30   0.42 (se 0.95) out  -3.74 (se  1.85) | kept v30  1.25 vs all  1.04 | out kept  2.61 vs all  1.04 | gain $/1000sh v30 -1.04 out  9.28
+   LIVE      rem  34.3% | removed: v30  -2.41 (se 1.45) out  -3.87 (se  2.48) | kept v30 -1.09 vs all -1.54 | out kept  0.36 vs all -1.09 | gain $/1000sh v30  8.28 out 13.28
+   V2hot     rem  23.5% | removed: v30   3.79 (se 1.61) out   2.21 (se  2.92) | kept v30  5.39 vs all  5.02 | out kept  8.27 vs all  6.85 | gain $/1000sh v30 -8.92 out -5.19
+--- b3 first fill removed  [ex-ante]
+   HON       rem  41.7% | removed: v30   0.65 (se 0.80) out  -0.85 (se  2.44) | kept v30  1.98 vs all  1.43 | out kept  1.26 vs all  0.38 | gain $/1000sh v30 -2.73 out  3.52
+   HON-even  rem  41.0% | removed: v30   0.09 (se 1.23) out  -3.73 (se  2.94) | kept v30  1.35 vs all  0.83 | out kept  1.51 vs all -0.63 | gain $/1000sh v30 -0.37 out 15.29
+   HON-odd   rem  42.5% | removed: v30   1.31 (se 0.98) out   2.48 (se  3.99) | kept v30  2.77 vs all  2.14 | out kept  0.94 vs all  1.59 | gain $/1000sh v30 -5.55 out -10.55
+   HON-3Dec  rem  36.9% | removed: v30   0.73 (se 1.44) out -10.12 (se  6.24) | kept v30  2.48 vs all  1.83 | out kept  6.48 vs all  0.35 | gain $/1000sh v30 -2.70 out 37.36
+   HON-4Dec  rem  42.5% | removed: v30   0.64 (se 0.90) out   0.57 (se  2.65) | kept v30  1.89 vs all  1.36 | out kept  0.25 vs all  0.38 | gain $/1000sh v30 -2.74 out -2.43
+   V2calm    rem  50.2% | removed: v30   1.57 (se 0.65) out   3.19 (se  1.65) | kept v30  0.51 vs all  1.04 | out kept -1.14 vs all  1.04 | gain $/1000sh v30 -7.86 out -16.02
+   LIVE      rem  38.3% | removed: v30   0.29 (se 1.80) out   6.89 (se  4.12) | kept v30 -2.69 vs all -1.54 | out kept -6.05 vs all -1.09 | gain $/1000sh v30 -1.13 out -26.43
+   V2hot     rem  49.2% | removed: v30   5.86 (se 0.99) out   8.98 (se  2.74) | kept v30  4.19 vs all  5.02 | out kept  4.78 vs all  6.85 | gain $/1000sh v30 -28.87 out -44.20
+--- q1 q>50 removed  [ex-ante]
+   HON       rem  83.0% | removed: v30   0.66 (se 0.65) out  -1.38 (se  1.87) | kept v30  5.19 vs all  1.43 | out kept  8.97 vs all  0.38 | gain $/1000sh v30 -5.48 out 11.44
+   HON-even  rem  82.7% | removed: v30  -0.33 (se 0.96) out  -2.93 (se  2.20) | kept v30  6.38 vs all  0.83 | out kept 10.35 vs all -0.63 | gain $/1000sh v30  2.71 out 24.25
+   HON-odd   rem  83.4% | removed: v30   1.83 (se 0.84) out   0.47 (se  3.12) | kept v30  3.71 vs all  2.14 | out kept  7.25 vs all  1.59 | gain $/1000sh v30 -15.28 out -3.89
+   HON-3Dec  rem  89.2% | removed: v30   1.41 (se 0.93) out  -1.24 (se  3.20) | kept v30  5.33 vs all  1.83 | out kept 13.45 vs all  0.35 | gain $/1000sh v30 -12.56 out 11.05
+   HON-4Dec  rem  81.9% | removed: v30   0.52 (se 0.76) out  -1.40 (se  2.14) | kept v30  5.18 vs all  1.36 | out kept  8.50 vs all  0.38 | gain $/1000sh v30 -4.23 out 11.51
+   V2calm    rem  47.5% | removed: v30  -0.61 (se 0.67) out   0.61 (se  1.44) | kept v30  2.53 vs all  1.04 | out kept  1.42 vs all  1.04 | gain $/1000sh v30  2.89 out -2.88
+   LIVE      rem  82.0% | removed: v30  -1.23 (se 1.01) out   1.15 (se  1.85) | kept v30 -2.98 vs all -1.54 | out kept -11.31 vs all -1.09 | gain $/1000sh v30 10.09 out -9.44
+   V2hot     rem  27.9% | removed: v30   5.03 (se 1.39) out   8.82 (se  3.59) | kept v30  5.01 vs all  5.02 | out kept  6.08 vs all  6.85 | gain $/1000sh v30 -14.03 out -24.61
+--- q1 q>200 removed  [ex-ante]
+   HON       rem  66.8% | removed: v30   0.52 (se 0.72) out  -1.94 (se  2.15) | kept v30  3.25 vs all  1.43 | out kept  5.05 vs all  0.38 | gain $/1000sh v30 -3.50 out 12.97
+   HON-even  rem  65.5% | removed: v30  -1.05 (se 1.04) out  -4.37 (se  2.53) | kept v30  4.41 vs all  0.83 | out kept  6.46 vs all -0.63 | gain $/1000sh v30  6.88 out 28.62
+   HON-odd   rem  68.4% | removed: v30   2.33 (se 0.94) out   0.84 (se  3.56) | kept v30  1.75 vs all  2.14 | out kept  3.22 vs all  1.59 | gain $/1000sh v30 -15.92 out -5.75
+   HON-3Dec  rem  75.9% | removed: v30   1.68 (se 1.10) out   0.65 (se  3.79) | kept v30  2.33 vs all  1.83 | out kept -0.59 vs all  0.35 | gain $/1000sh v30 -12.71 out -4.92
+   HON-4Dec  rem  65.2% | removed: v30   0.29 (se 0.84) out  -2.47 (se  2.47) | kept v30  3.36 vs all  1.36 | out kept  5.74 vs all  0.38 | gain $/1000sh v30 -1.88 out 16.11
+   V2calm    rem  32.9% | removed: v30   0.07 (se 0.77) out   0.55 (se  1.85) | kept v30  1.52 vs all  1.04 | out kept  1.27 vs all  1.04 | gain $/1000sh v30 -0.22 out -1.82
+   LIVE      rem  63.8% | removed: v30  -1.23 (se 1.18) out   1.59 (se  2.46) | kept v30 -2.11 vs all -1.54 | out kept -5.81 vs all -1.09 | gain $/1000sh v30  7.83 out -10.12
+   V2hot     rem  13.1% | removed: v30   2.70 (se 1.99) out  -0.56 (se  5.30) | kept v30  5.37 vs all  5.02 | out kept  7.97 vs all  6.85 | gain $/1000sh v30 -3.54 out  0.74
+--- q1 q>500 removed  [ex-ante]
+   HON       rem  44.2% | removed: v30   1.02 (se 0.81) out  -2.21 (se  2.74) | kept v30  1.75 vs all  1.43 | out kept  2.43 vs all  0.38 | gain $/1000sh v30 -4.52 out  9.76
+   HON-even  rem  42.9% | removed: v30   0.11 (se 1.12) out  -4.73 (se  3.21) | kept v30  1.38 vs all  0.83 | out kept  2.44 vs all -0.63 | gain $/1000sh v30 -0.47 out 20.28
+   HON-odd   rem  45.9% | removed: v30   2.04 (se 1.16) out   0.62 (se  4.54) | kept v30  2.23 vs all  2.14 | out kept  2.42 vs all  1.59 | gain $/1000sh v30 -9.36 out -2.82
+   HON-3Dec  rem  49.4% | removed: v30   2.80 (se 1.61) out   1.49 (se  5.89) | kept v30  0.89 vs all  1.83 | out kept -0.76 vs all  0.35 | gain $/1000sh v30 -13.83 out -7.35
+   HON-4Dec  rem  43.3% | removed: v30   0.66 (se 0.91) out  -2.95 (se  3.07) | kept v30  1.89 vs all  1.36 | out kept  2.93 vs all  0.38 | gain $/1000sh v30 -2.88 out 12.77
+   V2calm    rem  18.6% | removed: v30  -0.13 (se 1.02) out   0.68 (se  2.61) | kept v30  1.31 vs all  1.04 | out kept  1.12 vs all  1.04 | gain $/1000sh v30  0.24 out -1.27
+   LIVE      rem  39.5% | removed: v30  -1.22 (se 1.63) out   3.74 (se  3.59) | kept v30 -1.76 vs all -1.54 | out kept -4.24 vs all -1.09 | gain $/1000sh v30  4.81 out -14.77
+   V2hot     rem   7.0% | removed: v30   4.45 (se 3.00) out  -9.07 (se  7.35) | kept v30  5.06 vs all  5.02 | out kept  8.05 vs all  6.85 | gain $/1000sh v30 -3.13 out  6.37
+--- q2 qage>5s removed  [ex-ante]
+   HON       rem  20.3% | removed: v30  -0.10 (se 1.42) out  -2.47 (se  4.07) | kept v30  1.82 vs all  1.43 | out kept  1.11 vs all  0.38 | gain $/1000sh v30  0.19 out  5.02
+   HON-even  rem  20.5% | removed: v30  -1.03 (se 2.21) out  -3.68 (se  5.12) | kept v30  1.31 vs all  0.83 | out kept  0.15 vs all -0.63 | gain $/1000sh v30  2.11 out  7.56
+   HON-odd   rem  20.1% | removed: v30   1.05 (se 1.64) out  -0.99 (se  6.58) | kept v30  2.42 vs all  2.14 | out kept  2.24 vs all  1.59 | gain $/1000sh v30 -2.10 out  1.98
+   HON-3Dec  rem  28.4% | removed: v30   3.04 (se 1.66) out   8.77 (se  8.53) | kept v30  1.36 vs all  1.83 | out kept -2.99 vs all  0.35 | gain $/1000sh v30 -8.62 out -24.88
+   HON-4Dec  rem  18.9% | removed: v30  -0.92 (se 1.72) out  -5.43 (se  4.57) | kept v30  1.89 vs all  1.36 | out kept  1.74 vs all  0.38 | gain $/1000sh v30  1.74 out 10.28
+   V2calm    rem   9.4% | removed: v30   0.49 (se 1.39) out   1.78 (se  3.89) | kept v30  1.10 vs all  1.04 | out kept  0.96 vs all  1.04 | gain $/1000sh v30 -0.46 out -1.68
+   LIVE      rem  15.6% | removed: v30  -2.17 (se 2.80) out  -0.35 (se  6.26) | kept v30 -1.43 vs all -1.54 | out kept -1.23 vs all -1.09 | gain $/1000sh v30  3.40 out  0.54
+--- q2 qage>10s removed  [ex-ante]
+   HON       rem   6.4% | removed: v30  -0.81 (se 2.29) out   1.65 (se  6.50) | kept v30  1.58 vs all  1.43 | out kept  0.29 vs all  0.38 | gain $/1000sh v30  0.52 out -1.06
+   HON-even  rem   6.4% | removed: v30  -2.33 (se 3.84) out  -0.96 (se  9.13) | kept v30  1.05 vs all  0.83 | out kept -0.61 vs all -0.63 | gain $/1000sh v30  1.50 out  0.62
+   HON-odd   rem   6.4% | removed: v30   1.02 (se 2.08) out   4.81 (se  9.60) | kept v30  2.22 vs all  2.14 | out kept  1.37 vs all  1.59 | gain $/1000sh v30 -0.65 out -3.06
+   HON-3Dec  rem  11.3% | removed: v30   1.44 (se 2.38) out  12.85 (se 11.84) | kept v30  1.88 vs all  1.83 | out kept -1.25 vs all  0.35 | gain $/1000sh v30 -1.63 out -14.58
+   HON-4Dec  rem   5.5% | removed: v30  -1.62 (se 2.99) out  -2.39 (se  7.59) | kept v30  1.53 vs all  1.36 | out kept  0.55 vs all  0.38 | gain $/1000sh v30  0.90 out  1.32
+   V2calm    rem   3.1% | removed: v30   0.39 (se 2.34) out  -1.02 (se  7.21) | kept v30  1.06 vs all  1.04 | out kept  1.10 vs all  1.04 | gain $/1000sh v30 -0.12 out  0.32
+   LIVE      rem   3.4% | removed: v30   2.68 (se 6.18) out   7.10 (se 16.13) | kept v30 -1.70 vs all -1.54 | out kept -1.38 vs all -1.09 | gain $/1000sh v30 -0.92 out -2.44
+--- c1 bn2<-1.5bp removed  [fill-time]
+   HON       rem  51.3% | removed: v30  -0.40 (se 0.76) out  -3.77 (se  2.34) | kept v30  3.36 vs all  1.43 | out kept  4.74 vs all  0.38 | gain $/1000sh v30  2.07 out 19.32
+   HON-even  rem  51.0% | removed: v30  -1.01 (se 1.10) out  -4.66 (se  2.87) | kept v30  2.75 vs all  0.83 | out kept  3.55 vs all -0.63 | gain $/1000sh v30  5.16 out 23.75
+   HON-odd   rem  51.6% | removed: v30   0.31 (se 1.05) out  -2.72 (se  3.83) | kept v30  4.10 vs all  2.14 | out kept  6.19 vs all  1.59 | gain $/1000sh v30 -1.62 out 14.03
+   HON-3Dec  rem  55.5% | removed: v30   1.32 (se 1.35) out  -1.21 (se  4.38) | kept v30  2.48 vs all  1.83 | out kept  2.30 vs all  0.35 | gain $/1000sh v30 -7.30 out  6.74
+   HON-4Dec  rem  50.5% | removed: v30  -0.74 (se 0.87) out  -4.26 (se  2.66) | kept v30  3.50 vs all  1.36 | out kept  5.13 vs all  0.38 | gain $/1000sh v30  3.72 out 21.53
+   V2calm    rem   0.7% | removed: v30  -0.63 (se 7.19) out  -7.91 (se 17.35) | kept v30  1.05 vs all  1.04 | out kept  1.09 vs all  1.04 | gain $/1000sh v30  0.04 out  0.52
+   LIVE      rem  13.1% | removed: v30  -6.32 (se 2.17) out  -3.14 (se  7.15) | kept v30 -0.83 vs all -1.54 | out kept -0.78 vs all -1.09 | gain $/1000sh v30  8.26 out  4.10
+   V2hot     rem   5.5% | removed: v30   2.21 (se 3.43) out   3.63 (se  8.63) | kept v30  5.18 vs all  5.02 | out kept  7.03 vs all  6.85 | gain $/1000sh v30 -1.21 out -1.99
+--- c1 bn2<-3.0bp removed  [fill-time]
+   HON       rem  34.1% | removed: v30  -0.42 (se 1.05) out  -5.45 (se  3.05) | kept v30  2.39 vs all  1.43 | out kept  3.40 vs all  0.38 | gain $/1000sh v30  1.43 out 18.61
+   HON-even  rem  35.3% | removed: v30  -0.45 (se 1.41) out  -5.80 (se  3.79) | kept v30  1.53 vs all  0.83 | out kept  2.18 vs all -0.63 | gain $/1000sh v30  1.60 out 20.46
+   HON-odd   rem  32.8% | removed: v30  -0.37 (se 1.59) out  -5.00 (se  5.02) | kept v30  3.38 vs all  2.14 | out kept  4.81 vs all  1.59 | gain $/1000sh v30  1.23 out 16.41
+   HON-3Dec  rem  41.0% | removed: v30   1.78 (se 1.86) out   0.67 (se  5.57) | kept v30  1.87 vs all  1.83 | out kept  0.13 vs all  0.35 | gain $/1000sh v30 -7.29 out -2.76
+   HON-4Dec  rem  32.9% | removed: v30  -0.90 (se 1.21) out  -6.79 (se  3.51) | kept v30  2.47 vs all  1.36 | out kept  3.91 vs all  0.38 | gain $/1000sh v30  2.96 out 22.37
+   LIVE      rem   2.8% | removed: v30 -13.41 (se 5.64) out  16.10 (se 11.68) | kept v30 -1.21 vs all -1.54 | out kept -1.58 vs all -1.09 | gain $/1000sh v30  3.69 out -4.43
+   V2hot     rem   1.7% | removed: v30  -5.10 (se 4.33) out  -9.74 (se 17.02) | kept v30  5.19 vs all  5.02 | out kept  7.14 vs all  6.85 | gain $/1000sh v30  0.88 out  1.67
+--- c2 gap<-3c removed  [fill-time]
+   HON       rem  45.2% | removed: v30  -2.29 (se 0.99) out  -3.88 (se  2.61) | kept v30  4.51 vs all  1.43 | out kept  3.90 vs all  0.38 | gain $/1000sh v30 10.37 out 17.55
+   HON-even  rem  46.1% | removed: v30  -2.97 (se 1.39) out  -4.83 (se  3.31) | kept v30  4.09 vs all  0.83 | out kept  2.96 vs all -0.63 | gain $/1000sh v30 13.69 out 22.28
+   HON-odd   rem  44.2% | removed: v30  -1.45 (se 1.42) out  -2.69 (se  4.19) | kept v30  4.99 vs all  2.14 | out kept  4.99 vs all  1.59 | gain $/1000sh v30  6.40 out 11.90
+   HON-3Dec  rem  39.9% | removed: v30  -0.16 (se 1.30) out  -3.73 (se  5.84) | kept v30  3.16 vs all  1.83 | out kept  3.06 vs all  0.35 | gain $/1000sh v30  0.63 out 14.88
+   HON-4Dec  rem  46.2% | removed: v30  -2.62 (se 1.12) out  -3.90 (se  2.88) | kept v30  4.77 vs all  1.36 | out kept  4.06 vs all  0.38 | gain $/1000sh v30 12.08 out 18.02
+   V2calm    rem  23.8% | removed: v30  -0.94 (se 1.09) out   2.39 (se  2.46) | kept v30  1.66 vs all  1.04 | out kept  0.61 vs all  1.04 | gain $/1000sh v30  2.23 out -5.70
+   LIVE      rem  44.2% | removed: v30  -4.06 (se 1.59) out   0.77 (se  3.87) | kept v30  0.45 vs all -1.54 | out kept -2.56 vs all -1.09 | gain $/1000sh v30 17.95 out -3.41
+   V2hot     rem   8.8% | removed: v30   4.05 (se 2.38) out   9.32 (se  7.11) | kept v30  5.11 vs all  5.02 | out kept  6.61 vs all  6.85 | gain $/1000sh v30 -3.57 out -8.23
+--- c2 gap<-6c removed  [fill-time]
+   HON       rem  28.5% | removed: v30  -3.01 (se 1.37) out  -3.81 (se  3.40) | kept v30  3.20 vs all  1.43 | out kept  2.05 vs all  0.38 | gain $/1000sh v30  8.57 out 10.87
+   HON-even  rem  30.1% | removed: v30  -3.01 (se 1.72) out  -3.59 (se  4.30) | kept v30  2.49 vs all  0.83 | out kept  0.63 vs all -0.63 | gain $/1000sh v30  9.06 out 10.78
+   HON-odd   rem  26.6% | removed: v30  -3.00 (se 2.23) out  -4.13 (se  5.53) | kept v30  4.01 vs all  2.14 | out kept  3.66 vs all  1.59 | gain $/1000sh v30  7.98 out 10.96
+   HON-3Dec  rem  22.4% | removed: v30   1.41 (se 1.93) out  14.73 (se  6.99) | kept v30  1.96 vs all  1.83 | out kept -3.80 vs all  0.35 | gain $/1000sh v30 -3.16 out -32.97
+   HON-4Dec  rem  29.6% | removed: v30  -3.60 (se 1.52) out  -6.29 (se  3.66) | kept v30  3.44 vs all  1.36 | out kept  3.18 vs all  0.38 | gain $/1000sh v30 10.63 out 18.58
+   V2calm    rem  10.2% | removed: v30  -1.02 (se 1.71) out   2.71 (se  4.12) | kept v30  1.27 vs all  1.04 | out kept  0.85 vs all  1.04 | gain $/1000sh v30  1.04 out -2.77
+   LIVE      rem  27.4% | removed: v30  -4.43 (se 1.95) out   3.56 (se  4.71) | kept v30 -0.45 vs all -1.54 | out kept -2.84 vs all -1.09 | gain $/1000sh v30 12.15 out -9.76
+   V2hot     rem   4.1% | removed: v30  10.47 (se 3.44) out  28.42 (se  7.44) | kept v30  4.78 vs all  5.02 | out kept  5.93 vs all  6.85 | gain $/1000sh v30 -4.25 out -11.55
+--- c3 edge<0.0c removed  [fill-time]
+   HON       rem  35.5% | removed: v30  -3.70 (se 1.11) out  -5.67 (se  2.62) | kept v30  4.26 vs all  1.43 | out kept  3.71 vs all  0.38 | gain $/1000sh v30 13.14 out 20.15
+   HON-even  rem  38.3% | removed: v30  -4.50 (se 1.39) out  -5.49 (se  3.30) | kept v30  4.14 vs all  0.83 | out kept  2.38 vs all -0.63 | gain $/1000sh v30 17.21 out 21.01
+   HON-odd   rem  32.3% | removed: v30  -2.57 (se 1.86) out  -5.92 (se  4.30) | kept v30  4.39 vs all  2.14 | out kept  5.17 vs all  1.59 | gain $/1000sh v30  8.29 out 19.11
+   HON-3Dec  rem  30.8% | removed: v30  -0.20 (se 1.71) out   2.12 (se  7.36) | kept v30  2.74 vs all  1.83 | out kept -0.44 vs all  0.35 | gain $/1000sh v30  0.62 out -6.54
+   HON-4Dec  rem  36.4% | removed: v30  -4.22 (se 1.25) out  -6.83 (se  2.78) | kept v30  4.55 vs all  1.36 | out kept  4.51 vs all  0.38 | gain $/1000sh v30 15.35 out 24.84
+   V2calm    rem   3.8% | removed: v30  -8.12 (se 2.36) out -13.46 (se  6.57) | kept v30  1.40 vs all  1.04 | out kept  1.60 vs all  1.04 | gain $/1000sh v30  3.05 out  5.06
+   LIVE      rem  32.0% | removed: v30  -5.91 (se 2.03) out   1.02 (se  4.57) | kept v30  0.51 vs all -1.54 | out kept -2.08 vs all -1.09 | gain $/1000sh v30 18.93 out -3.28
+   V2hot     rem   3.4% | removed: v30  -9.38 (se 4.09) out   4.30 (se 12.85) | kept v30  5.52 vs all  5.02 | out kept  6.94 vs all  6.85 | gain $/1000sh v30  3.16 out -1.45
+--- c3 edge<-1.0c removed  [fill-time]
+   HON       rem  27.8% | removed: v30  -4.62 (se 1.31) out  -6.07 (se  3.08) | kept v30  3.76 vs all  1.43 | out kept  2.86 vs all  0.38 | gain $/1000sh v30 12.86 out 16.88
+   HON-even  rem  29.5% | removed: v30  -5.00 (se 1.62) out  -4.47 (se  3.65) | kept v30  3.27 vs all  0.83 | out kept  0.97 vs all -0.63 | gain $/1000sh v30 14.76 out 13.18
+   HON-odd   rem  25.8% | removed: v30  -4.10 (se 2.21) out  -8.25 (se  5.25) | kept v30  4.32 vs all  2.14 | out kept  5.02 vs all  1.59 | gain $/1000sh v30 10.59 out 21.30
+   HON-3Dec  rem  24.5% | removed: v30  -1.55 (se 1.75) out   0.89 (se  8.36) | kept v30  2.93 vs all  1.83 | out kept  0.17 vs all  0.35 | gain $/1000sh v30  3.79 out -2.18
+   HON-4Dec  rem  28.4% | removed: v30  -5.09 (se 1.48) out  -7.12 (se  3.28) | kept v30  3.92 vs all  1.36 | out kept  3.36 vs all  0.38 | gain $/1000sh v30 14.45 out 20.23
+   V2calm    rem   2.4% | removed: v30  -4.22 (se 2.95) out -15.58 (se  7.94) | kept v30  1.17 vs all  1.04 | out kept  1.44 vs all  1.04 | gain $/1000sh v30  1.00 out  3.71
+   LIVE      rem  25.2% | removed: v30  -8.72 (se 2.05) out  -3.07 (se  5.30) | kept v30  0.87 vs all -1.54 | out kept -0.42 vs all -1.09 | gain $/1000sh v30 21.93 out  7.73
+--- c4 pulls30>=1 removed  [ex-ante]
+   HON       rem  40.4% | removed: v30   0.82 (se 1.09) out  -1.11 (se  2.86) | kept v30  1.85 vs all  1.43 | out kept  1.39 vs all  0.38 | gain $/1000sh v30 -3.31 out  4.48
+   HON-even  rem  41.4% | removed: v30   0.13 (se 1.44) out  -1.52 (se  3.26) | kept v30  1.33 vs all  0.83 | out kept -0.01 vs all -0.63 | gain $/1000sh v30 -0.55 out  6.29
+   HON-odd   rem  39.3% | removed: v30   1.68 (se 1.69) out  -0.59 (se  5.04) | kept v30  2.45 vs all  2.14 | out kept  3.01 vs all  1.59 | gain $/1000sh v30 -6.61 out  2.32
+   HON-3Dec  rem  23.6% | removed: v30   3.36 (se 1.96) out   7.51 (se  7.59) | kept v30  1.36 vs all  1.83 | out kept -1.86 vs all  0.35 | gain $/1000sh v30 -7.93 out -17.73
+   HON-4Dec  rem  43.4% | removed: v30   0.57 (se 1.17) out  -1.93 (se  3.04) | kept v30  1.96 vs all  1.36 | out kept  2.16 vs all  0.38 | gain $/1000sh v30 -2.49 out  8.39
+   V2calm    rem  38.6% | removed: v30   2.49 (se 0.86) out   5.67 (se  1.66) | kept v30  0.13 vs all  1.04 | out kept -1.87 vs all  1.04 | gain $/1000sh v30 -9.61 out -21.86
+   LIVE      rem  27.2% | removed: v30  -5.97 (se 1.76) out  -9.05 (se  4.06) | kept v30  0.11 vs all -1.54 | out kept  1.88 vs all -1.09 | gain $/1000sh v30 16.24 out 24.60
+   V2hot     rem  37.8% | removed: v30   5.64 (se 1.37) out   7.20 (se  2.74) | kept v30  4.63 vs all  5.02 | out kept  6.63 vs all  6.85 | gain $/1000sh v30 -21.33 out -27.20
+--- c5 since_pull<10s removed  [ex-ante]
+   HON       rem  26.6% | removed: v30   2.29 (se 1.22) out   0.31 (se  3.44) | kept v30  1.12 vs all  1.43 | out kept  0.41 vs all  0.38 | gain $/1000sh v30 -6.08 out -0.82
+   HON-even  rem  25.6% | removed: v30   2.21 (se 1.54) out  -0.26 (se  4.20) | kept v30  0.36 vs all  0.83 | out kept -0.76 vs all -0.63 | gain $/1000sh v30 -5.66 out  0.66
+   HON-odd   rem  27.8% | removed: v30   2.37 (se 1.94) out   0.94 (se  5.59) | kept v30  2.06 vs all  2.14 | out kept  1.85 vs all  1.59 | gain $/1000sh v30 -6.59 out -2.60
+   HON-3Dec  rem  16.9% | removed: v30   5.65 (se 2.21) out  17.68 (se 10.10) | kept v30  1.05 vs all  1.83 | out kept -3.18 vs all  0.35 | gain $/1000sh v30 -9.57 out -29.95
+   HON-4Dec  rem  28.3% | removed: v30   1.93 (se 1.32) out  -1.52 (se  3.62) | kept v30  1.13 vs all  1.36 | out kept  1.14 vs all  0.38 | gain $/1000sh v30 -5.47 out  4.30
+   V2calm    rem  23.8% | removed: v30   3.98 (se 1.06) out   9.35 (se  2.24) | kept v30  0.12 vs all  1.04 | out kept -1.56 vs all  1.04 | gain $/1000sh v30 -9.49 out -22.27
+   LIVE      rem  17.7% | removed: v30  -3.10 (se 1.73) out  -5.58 (se  5.08) | kept v30 -1.21 vs all -1.54 | out kept -0.12 vs all -1.09 | gain $/1000sh v30  5.50 out  9.90
+   V2hot     rem  23.2% | removed: v30   6.98 (se 1.82) out   4.34 (se  3.98) | kept v30  4.42 vs all  5.02 | out kept  7.61 vs all  6.85 | gain $/1000sh v30 -16.20 out -10.07

@@ -1,0 +1,51 @@
+ticks 18258288 2026-12-03 00:00:00.028000116 2026-12-04 21:20:55.845999956
+fills with ticks at quote time AND fill time: 1378 shares 5243 windows 212 | faulty at quote 26.6% of shares, at fill 23.6%
+           fills  shares  windows  faulty_q_pct  faulty_f_pct
+unit                                                         
+maker-v2h  383.0  1526.1    146.0          38.0          34.7
+maker-v3h  119.0   434.3     74.0          37.4          35.2
+maker-v7   575.0  2180.9    156.0          19.7          16.1
+maker-v7e  208.0   757.9     71.0          17.2          20.2
+maker-v7f   93.0   343.5     45.0          27.2          13.6
+
+===== kept MINUS removed (c/sh), window-clustered; mm30 = mid of the bought token 30 s later minus price; out = settle - price
+-- ALL fills in ticks (pooled HON units): fills 1378, shares 5243, windows 212, mean mm30 0.07, outcome 0.30, v30 1.24
+   G1(4) journal gap   kept 19.2% sh | mm30   3.28 (t   2.0) | out   5.46 (t   1.3) | v30c   6.13 (t   3.8)
+   G2(4) journal gap   kept 25.6% sh | mm30   4.79 (t   3.3) | out   7.66 (t   1.9) | v30c   6.25 (t   4.4)
+   G1(4) TRUE gap      kept 19.7% sh | mm30   3.02 (t   2.0) | out   7.68 (t   1.9) | v30c   5.81 (t   3.9)
+   G2(4) TRUE gap      kept 26.9% sh | mm30   3.94 (t   3.1) | out   9.06 (t   2.4) | v30c   5.38 (t   4.2)
+-- correct bot price at the QUOTE (|dS|<=0.5 bp): fills 1025, shares 3847, windows 204, mean mm30 -0.13, outcome 0.05, v30 1.38
+   G1(4) journal gap   kept 19.3% sh | mm30   3.91 (t   2.2) | out   8.49 (t   1.7) | v30c   6.72 (t   4.2)
+   G2(4) journal gap   kept 25.6% sh | mm30   5.02 (t   3.3) | out   8.91 (t   2.0) | v30c   6.60 (t   4.7)
+   G1(4) TRUE gap      kept 19.6% sh | mm30   4.46 (t   2.5) | out   9.69 (t   2.0) | v30c   7.45 (t   4.8)
+   G2(4) TRUE gap      kept 25.8% sh | mm30   4.92 (t   3.3) | out   9.01 (t   2.1) | v30c   6.95 (t   5.1)
+-- faulty bot price at the QUOTE: fills 353, shares 1395, windows 127, mean mm30 0.62, outcome 1.00, v30 0.86
+   G1(4) journal gap   kept 19.0% sh | mm30   1.54 (t   0.4) | out  -2.99 (t  -0.4) | v30c   4.43 (t   1.1)
+   G2(4) journal gap   kept 25.8% sh | mm30   4.14 (t   1.2) | out   4.23 (t   0.6) | v30c   5.27 (t   1.5)
+   G1(4) TRUE gap      kept 20.0% sh | mm30  -0.88 (t  -0.3) | out   2.23 (t   0.3) | v30c   1.31 (t   0.4)
+   G2(4) TRUE gap      kept 30.1% sh | mm30   1.38 (t   0.6) | out   9.11 (t   1.4) | v30c   1.51 (t   0.6)
+-- correct at quote AND at fill: fills 832, shares 3137, windows 191, mean mm30 0.29, outcome -0.45, v30 1.98
+   G1(4) journal gap   kept 20.4% sh | mm30   3.48 (t   1.7) | out   7.82 (t   1.5) | v30c   6.20 (t   3.4)
+   G2(4) journal gap   kept 26.3% sh | mm30   4.62 (t   2.6) | out   9.44 (t   1.9) | v30c   6.26 (t   3.7)
+   G1(4) TRUE gap      kept 20.6% sh | mm30   4.16 (t   2.1) | out   9.64 (t   1.9) | v30c   7.09 (t   4.1)
+   G2(4) TRUE gap      kept 26.5% sh | mm30   5.03 (t   2.9) | out  10.68 (t   2.3) | v30c   6.92 (t   4.3)
+-- v7 family only (v7,v7e,v7f), correct at quote: fills 715, shares 2629, windows 155, mean mm30 -0.53, outcome -1.36, v30 1.86
+   G1(4) journal gap   kept 20.2% sh | mm30   3.17 (t   1.6) | out   8.33 (t   1.5) | v30c   6.07 (t   3.3)
+   G2(4) journal gap   kept 25.6% sh | mm30   3.61 (t   1.9) | out   5.96 (t   1.2) | v30c   5.88 (t   3.3)
+   G1(4) TRUE gap      kept 21.0% sh | mm30   3.23 (t   1.6) | out   8.80 (t   1.7) | v30c   6.19 (t   3.3)
+   G2(4) TRUE gap      kept 26.3% sh | mm30   3.66 (t   1.9) | out   6.44 (t   1.3) | v30c   6.02 (t   3.4)
+-- v2h+v3h only, correct at quote: fills 310, shares 1218, windows 128, mean mm30 0.73, outcome 3.10, v30 0.33
+   G1(4) journal gap   kept 17.3% sh | mm30   5.90 (t   2.0) | out   9.54 (t   1.2) | v30c   8.14 (t   3.0)
+   G2(4) journal gap   kept 25.5% sh | mm30   8.07 (t   2.9) | out  15.30 (t   2.3) | v30c   8.17 (t   3.4)
+   G1(4) TRUE gap      kept 16.5% sh | mm30   7.97 (t   2.9) | out  13.08 (t   1.7) | v30c  10.45 (t   4.4)
+   G2(4) TRUE gap      kept 24.7% sh | mm30   7.83 (t   2.9) | out  15.07 (t   2.2) | v30c   8.96 (t   3.7)
+
+faulty quotes: gate flips (shares): gap_j>=4 but gap_t<4: 0.04 ; gap_j<4 but gap_t>=4: 0.05 ; |gap_j|>=4 but |gap_t|<4: 0.05 ; reverse: 0.10 ; corr(gap_j,gap_t) 0.84 (correct quotes 1.00)
+
+threshold curve (correct price at quote), kept-minus-removed mm30 / out, G1 and G2, true gap:
+  th 2: G1 kept 38.4% mm30   2.76 (t  1.7) out   5.34 (t  1.1) | G2 kept 51.3% mm30   2.03 (t  1.3) out   4.37 (t  1.1)
+  th 3: G1 kept 27.5% mm30   3.09 (t  1.8) out   6.82 (t  1.5) | G2 kept 36.6% mm30   2.97 (t  1.9) out   6.04 (t  1.5)
+  th 4: G1 kept 19.6% mm30   4.46 (t  2.5) out   9.69 (t  2.0) | G2 kept 25.8% mm30   4.92 (t  3.3) out   9.01 (t  2.1)
+  th 5: G1 kept 13.2% mm30   4.30 (t  2.1) out   7.01 (t  1.3) | G2 kept 17.2% mm30   4.46 (t  2.8) out   6.53 (t  1.3)
+  th 6: G1 kept  8.8% mm30   5.46 (t  2.1) out   7.22 (t  1.1) | G2 kept 12.2% mm30   6.25 (t  3.0) out   7.56 (t  1.2)
+  th 8: G1 kept  3.0% mm30  10.69 (t  2.6) out  16.04 (t  1.8) | G2 kept  4.3% mm30   8.61 (t  2.4) out  16.54 (t  2.0)

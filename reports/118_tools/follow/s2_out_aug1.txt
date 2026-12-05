@@ -1,0 +1,111 @@
+entries by group {'sel': 1322, 'ctl': 532, 'bot': 274} wallets Counter({'sel': 36, 'ctl': 28, 'bot': 20})
+fee rate per entry market (0 = no fee): {0.05: 745, 0.01: 938, 0: 402, 0.03: 43} | unresolved: 413
+categories (all): {'other': 782, 'sports': 349, 'crypto-short': 131, 'politics': 676, 'crypto': 14, 'econ/finance': 164, 'weather': 12}
+
+=== GROUP sel entries 1322  (resolved-only; real tape fills at the ask after the delay; edge in cents per share)
+  leader's own price         n= 1051 ev= 673  edge= +1.52c/sh (se 1.16, t=+1.3)  ret= +1.67%/$ (se 6.81)  hit=0.59  avg px=0.567
+  delay 30s                  n= 1045 ev= 668  edge= -0.80c/sh (se 1.13, t=-0.7)  ret= -6.72%/$ (se 6.42)  hit=0.59  avg px=0.589
+  delay 120s                 n= 1026 ev= 649  edge= -1.09c/sh (se 1.14, t=-1.0)  ret= -8.32%/$ (se 6.25)  hit=0.59  avg px=0.585
+  delay 600s                 n=  995 ev= 617  edge= -1.06c/sh (se 1.16, t=-0.9)  ret=-10.51%/$ (se 5.32)  hit=0.57  avg px=0.572
+  delay 3600s                n=  986 ev= 610  edge= -0.84c/sh (se 1.08, t=-0.8)  ret=-13.29%/$ (se 5.52)  hit=0.58  avg px=0.572
+  -- same-subset decay (filled at every delay, n=983):
+  delay 0s                   n=  983 ev= 608  edge= +1.48c/sh (se 1.23, t=+1.2)  ret= +1.39%/$ (se 7.22)  hit=0.57  avg px=0.547
+  delay 30s                  n=  983 ev= 608  edge= -0.83c/sh (se 1.20, t=-0.7)  ret= -6.98%/$ (se 6.81)  hit=0.57  avg px=0.570
+  delay 120s                 n=  983 ev= 608  edge= -1.13c/sh (se 1.19, t=-0.9)  ret= -8.73%/$ (se 6.48)  hit=0.57  avg px=0.573
+  delay 600s                 n=  983 ev= 608  edge= -1.05c/sh (se 1.17, t=-0.9)  ret=-10.21%/$ (se 5.38)  hit=0.57  avg px=0.572
+  delay 3600s                n=  983 ev= 608  edge= -0.91c/sh (se 1.08, t=-0.8)  ret=-13.42%/$ (se 5.54)  hit=0.57  avg px=0.571
+  delay 120s, slip 0c (mid)  n= 1026 ev= 649  edge= -0.09c/sh (se 1.14, t=-0.1)  ret= -3.13%/$ (se 8.75)  hit=0.59  avg px=0.585
+  delay 120s, slip 2c        n= 1026 ev= 649  edge= -2.09c/sh (se 1.14, t=-1.8)  ret=-11.67%/$ (se 5.20)  hit=0.59  avg px=0.585
+  delay 120s market-marked incl. unresolved n= 1271 ev= 773  edge= -1.38c/sh (se 0.96, t=-1.4)  ret= -9.41%/$ (se 5.10)  hit=0.59  avg px=0.586
+  fill rate within 15 min of delay (resolved entries): 30s: 0.99, 120s: 0.98, 600s: 0.95, 3600s: 0.94
+
+=== GROUP ctl entries 532  (resolved-only; real tape fills at the ask after the delay; edge in cents per share)
+  leader's own price         n=  438 ev= 275  edge= -0.06c/sh (se 1.98, t=-0.0)  ret=+13.64%/$ (se 14.96)  hit=0.53  avg px=0.514
+  delay 30s                  n=  437 ev= 275  edge= +0.48c/sh (se 2.00, t=+0.2)  ret=+12.25%/$ (se 14.36)  hit=0.52  avg px=0.507
+  delay 120s                 n=  437 ev= 275  edge= +0.45c/sh (se 1.97, t=+0.2)  ret=+10.67%/$ (se 14.26)  hit=0.52  avg px=0.508
+  delay 600s                 n=  436 ev= 273  edge= -0.01c/sh (se 1.98, t=-0.0)  ret=+10.56%/$ (se 14.31)  hit=0.53  avg px=0.514
+  delay 3600s                n=  420 ev= 258  edge= +0.30c/sh (se 1.99, t=+0.1)  ret= +9.54%/$ (se 13.83)  hit=0.54  avg px=0.522
+  -- same-subset decay (filled at every delay, n=418):
+  delay 0s                   n=  418 ev= 257  edge= +0.51c/sh (se 2.04, t=+0.2)  ret=+16.92%/$ (se 15.67)  hit=0.53  avg px=0.517
+  delay 30s                  n=  418 ev= 257  edge= +1.16c/sh (se 2.06, t=+0.6)  ret=+15.42%/$ (se 15.01)  hit=0.53  avg px=0.510
+  delay 120s                 n=  418 ev= 257  edge= +1.02c/sh (se 2.04, t=+0.5)  ret=+13.73%/$ (se 14.90)  hit=0.53  avg px=0.512
+  delay 600s                 n=  418 ev= 257  edge= +0.38c/sh (se 2.03, t=+0.2)  ret=+12.83%/$ (se 14.88)  hit=0.53  avg px=0.518
+  delay 3600s                n=  418 ev= 257  edge= +0.26c/sh (se 2.00, t=+0.1)  ret= +9.53%/$ (se 13.90)  hit=0.53  avg px=0.520
+  delay 120s, slip 0c (mid)  n=  437 ev= 275  edge= +1.45c/sh (se 1.97, t=+0.7)  ret=+24.44%/$ (se 21.04)  hit=0.52  avg px=0.508
+  delay 120s, slip 2c        n=  437 ev= 275  edge= -0.55c/sh (se 1.97, t=-0.3)  ret= +2.95%/$ (se 11.23)  hit=0.52  avg px=0.508
+  delay 120s market-marked incl. unresolved n=  529 ev= 329  edge= +0.10c/sh (se 1.69, t=+0.1)  ret= +6.82%/$ (se 11.87)  hit=0.52  avg px=0.511
+  fill rate within 15 min of delay (resolved entries): 30s: 1.00, 120s: 1.00, 600s: 1.00, 3600s: 0.96
+
+=== GROUP bot entries 274  (resolved-only; real tape fills at the ask after the delay; edge in cents per share)
+  leader's own price         n=  226 ev= 180  edge= +1.23c/sh (se 2.77, t=+0.4)  ret=+27.33%/$ (se 35.73)  hit=0.49  avg px=0.466
+  delay 30s                  n=  226 ev= 180  edge= -0.53c/sh (se 2.79, t=-0.2)  ret=+18.76%/$ (se 33.12)  hit=0.49  avg px=0.483
+  delay 120s                 n=  226 ev= 180  edge= -0.76c/sh (se 2.80, t=-0.3)  ret=+18.30%/$ (se 33.10)  hit=0.49  avg px=0.486
+  delay 600s                 n=  222 ev= 176  edge= -1.02c/sh (se 2.71, t=-0.4)  ret=+19.18%/$ (se 37.09)  hit=0.49  avg px=0.493
+  delay 3600s                n=  212 ev= 167  edge= -0.15c/sh (se 2.36, t=-0.1)  ret=-18.34%/$ (se 8.87)  hit=0.50  avg px=0.486
+  -- same-subset decay (filled at every delay, n=212):
+  delay 0s                   n=  212 ev= 167  edge= +1.33c/sh (se 2.84, t=+0.5)  ret=+28.19%/$ (se 37.98)  hit=0.50  avg px=0.469
+  delay 30s                  n=  212 ev= 167  edge= -0.18c/sh (se 2.89, t=-0.1)  ret=+21.57%/$ (se 35.25)  hit=0.50  avg px=0.484
+  delay 120s                 n=  212 ev= 167  edge= -0.50c/sh (se 2.91, t=-0.2)  ret=+21.07%/$ (se 35.23)  hit=0.50  avg px=0.488
+  delay 600s                 n=  212 ev= 167  edge= -0.76c/sh (se 2.79, t=-0.3)  ret=+21.16%/$ (se 38.81)  hit=0.50  avg px=0.490
+  delay 3600s                n=  212 ev= 167  edge= -0.15c/sh (se 2.36, t=-0.1)  ret=-18.34%/$ (se 8.87)  hit=0.50  avg px=0.486
+  delay 120s, slip 0c (mid)  n=  226 ev= 180  edge= +0.24c/sh (se 2.80, t=+0.1)  ret=+41.02%/$ (se 53.35)  hit=0.49  avg px=0.486
+  delay 120s, slip 2c        n=  226 ev= 180  edge= -1.76c/sh (se 2.80, t=-0.6)  ret= +7.13%/$ (se 24.15)  hit=0.49  avg px=0.486
+  delay 120s market-marked incl. unresolved n=  269 ev= 210  edge= -0.09c/sh (se 2.42, t=-0.0)  ret=+15.13%/$ (se 27.90)  hit=0.49  avg px=0.474
+  fill rate within 15 min of delay (resolved entries): 30s: 1.00, 120s: 1.00, 600s: 0.98, 3600s: 0.94
+
+=== SEL breakdowns at delay 120s
+  leader px 0.00-0.20        n=  262 ev= 205  edge= -3.00c/sh (se 1.80, t=-1.7)  ret=-32.99%/$ (se 22.57)  hit=0.09  avg px=0.105
+  leader px 0.20-0.50        n=  183 ev= 157  edge= -0.71c/sh (se 3.44, t=-0.2)  ret= +0.81%/$ (se 10.55)  hit=0.42  avg px=0.406
+  leader px 0.50-0.80        n=  190 ev= 157  edge= +1.49c/sh (se 3.29, t=+0.5)  ret= +2.63%/$ (se 5.01)  hit=0.73  avg px=0.702
+  leader px 0.80-0.95        n=  193 ev= 152  edge= -1.63c/sh (se 2.35, t=-0.7)  ret= -2.22%/$ (se 2.75)  hit=0.89  avg px=0.890
+  leader px 0.95-1.01        n=  198 ev= 140  edge= -0.87c/sh (se 1.48, t=-0.6)  ret= -0.57%/$ (se 1.69)  hit=0.97  avg px=0.973
+  cat crypto                 n/a
+  cat crypto-short           n=   87 ev=  70  edge= +0.86c/sh (se 2.36, t=+0.4)  ret= +0.52%/$ (se 11.62)  hit=0.66  avg px=0.631
+  cat econ/finance           n=   56 ev=  28  edge= -8.48c/sh (se 6.32, t=-1.3)  ret=-22.53%/$ (se 12.88)  hit=0.55  avg px=0.626
+  cat other                  n=  424 ev= 244  edge= -0.45c/sh (se 1.71, t=-0.3)  ret= -6.62%/$ (se 13.28)  hit=0.53  avg px=0.522
+  cat politics               n=  314 ev= 190  edge= +0.74c/sh (se 2.19, t=+0.3)  ret= -3.64%/$ (se 7.63)  hit=0.70  avg px=0.685
+  cat sports                 n=  138 ev= 113  edge= -5.92c/sh (se 3.13, t=-1.9)  ret=-23.45%/$ (se 9.98)  hit=0.47  avg px=0.513
+  cat weather                n/a
+  taker share >= .5          n=  160 ev= 126  edge= -2.77c/sh (se 2.52, t=-1.1)  ret=-22.27%/$ (se 9.21)  hit=0.44  avg px=0.449
+  taker share < .5           n=  866 ev= 546  edge= -0.78c/sh (se 1.23, t=-0.6)  ret= -5.74%/$ (se 7.14)  hit=0.61  avg px=0.610
+  conviction low third       n=  346 ev= 285  edge= -2.22c/sh (se 1.63, t=-1.4)  ret=-12.66%/$ (se 14.08)  hit=0.44  avg px=0.451
+  conviction mid third       n=  323 ev= 261  edge= -1.67c/sh (se 2.01, t=-0.8)  ret= -8.85%/$ (se 7.49)  hit=0.63  avg px=0.629
+  conviction top third       n=  357 ev= 248  edge= +0.53c/sh (se 2.17, t=+0.2)  ret= -3.64%/$ (se 5.90)  hit=0.69  avg px=0.673
+  leader $ 0-25              n=  292 ev= 239  edge= -2.28c/sh (se 1.90, t=-1.2)  ret=-15.73%/$ (se 19.12)  hit=0.33  avg px=0.338
+  leader $ 25-100            n=  184 ev= 168  edge= -1.34c/sh (se 2.68, t=-0.5)  ret=-12.23%/$ (se 9.74)  hit=0.53  avg px=0.526
+  leader $ 100-500           n=  253 ev= 204  edge= -3.20c/sh (se 2.47, t=-1.3)  ret=-10.55%/$ (se 8.43)  hit=0.62  avg px=0.639
+  leader $ 500-99999         n=  297 ev= 212  edge= +2.02c/sh (se 2.14, t=+0.9)  ret= +3.30%/$ (se 3.71)  hit=0.85  avg px=0.816
+  first half of test window  n=  568 ev= 389  edge= -2.15c/sh (se 1.40, t=-1.5)  ret= -9.10%/$ (se 10.10)  hit=0.54  avg px=0.550 | 2026-09-19
+  second half of test window n=  458 ev= 291  edge= +0.22c/sh (se 1.72, t=+0.1)  ret= -7.35%/$ (se 5.99)  hit=0.64  avg px=0.627
+per wallet edge (c/share) best5: [('0xc8b9a3', 43, np.float64(10.3)), ('0x16cbe2', 23, np.float64(6.2)), ('0x3b4484', 15, np.float64(4.9)), ('0x6560ab', 40, np.float64(4.2)), ('0x5ad5c4', 50, np.float64(3.7))] worst5: [('0x69ea0d', 38, np.float64(-6.6)), ('0xb89f54', 33, np.float64(-7.1)), ('0xed61f8', 25, np.float64(-9.4)), ('0x612f07', 12, np.float64(-11.4)), ('0xbb9c16', 45, np.float64(-17.2))]  wallets with edge>0: 11 of 28
+  without best 3 wallets     n=  945 ev= 607  edge= -1.88c/sh (se 1.14, t=-1.7)  ret=-10.89%/$ (se 6.49)  hit=0.58  avg px=0.583
+  sel-consensus k_sel=0      n=  893 ev= 617  edge= -1.60c/sh (se 1.16, t=-1.4)  ret=-10.36%/$ (se 4.30)  hit=0.60  avg px=0.605
+  sel-consensus k_sel>=1     n=  133 ev=  82  edge= +2.30c/sh (se 3.27, t=+0.7)  ret= +5.37%/$ (se 37.38)  hit=0.48  avg px=0.446
+  sel-consensus k_sel>=2     n=   19 ev=  10  edge=+10.05c/sh (se 5.90, t=+1.7)  ret= +9.56%/$ (se 10.85)  hit=0.89  avg px=0.782
+  any-wallet k_all>=2        n=   43 ev=  22  edge= +8.96c/sh (se 4.88, t=+1.8)  ret= +8.27%/$ (se 21.52)  hit=0.67  avg px=0.572
+  any-wallet k_all>=3        n=   14 ev=   6  edge=+14.94c/sh (se 5.05, t=+3.0)  ret= +7.02%/$ (se 13.91)  hit=0.86  avg px=0.695
+  ctl wallets k_all>=2       n=   25 ev=  16  edge=+10.90c/sh (se 5.40, t=+2.0)  ret= -2.65%/$ (se 19.06)  hit=0.64  avg px=0.520
+  ctl wallets k_all==0       n=  373 ev= 258  edge= +0.49c/sh (se 1.99, t=+0.2)  ret=+14.98%/$ (se 16.60)  hit=0.52  avg px=0.504
+  hold 0-1 d                 n=  467 ev= 334  edge= +0.23c/sh (se 1.61, t=+0.1)  ret= -4.44%/$ (se 12.25)  hit=0.54  avg px=0.527
+  hold 1-7 d                 n=  258 ev= 192  edge= -2.48c/sh (se 2.18, t=-1.1)  ret=-10.45%/$ (se 7.89)  hit=0.60  avg px=0.617
+  hold 7-30 d                n=  192 ev= 141  edge= -2.43c/sh (se 2.40, t=-1.0)  ret=-12.34%/$ (se 7.22)  hit=0.62  avg px=0.632
+  hold 30-inf d              n=  109 ev=  78  edge= -1.14c/sh (se 3.12, t=-0.4)  ret=-12.81%/$ (se 9.15)  hit=0.67  avg px=0.670
+  market volume $0-10000     n=  192 ev= 168  edge= -2.05c/sh (se 2.19, t=-0.9)  ret=-18.10%/$ (se 9.69)  hit=0.55  avg px=0.553
+  market volume $10000-100000 n=  341 ev= 263  edge= -0.85c/sh (se 1.76, t=-0.5)  ret= -6.36%/$ (se 6.02)  hit=0.64  avg px=0.637
+  market volume $100000-1e+06 n=  298 ev= 182  edge= -2.35c/sh (se 1.93, t=-1.2)  ret= -9.21%/$ (se 18.08)  hit=0.49  avg px=0.501
+  market volume $1e+06-1e+12 n=  195 ev=  77  edge= +1.36c/sh (se 3.45, t=+0.4)  ret= -0.77%/$ (se 10.26)  hit=0.68  avg px=0.651
+
+=== price path around leader entry (cents, last trade price of the bought token; sel / ctl)
+sel {'-900->0': None, '-60->0': '+0.16 (se 0.13, n=1296)', '0->30': '+1.24 (se 0.22, n=1296)', '0->120': '+2.69 (se 0.32, n=1296)', '0->600': '+2.84 (se 0.37, n=1296)', '0->3600': '+2.27 (se 0.43, n=1238)'}
+ctl {'-900->0': None, '-60->0': '-0.00 (se 0.08, n=530)', '0->30': '+0.33 (se 0.17, n=530)', '0->120': '+1.36 (se 0.31, n=530)', '0->600': '+1.72 (se 0.39, n=530)', '0->3600': '+1.81 (se 0.56, n=523)'}
+
+$10 per followed entry, delay 120s, resolved only: n=1026 over 125 days; sample total $-321.1, per active day mean $-2.63, worst day $-142.4, best day $805.3
+signals: 36 selected wallets made 7007 openings in the test window (56.1 per day for the group, 1.56 per wallet-day)
+
+=== leader (taker share>=0.7) price minus last-trade level before entry (c): n=131 mean +1.16 median +0.50 p25 +0.43 p75 +1.23
+   px 0.00-0.20 n=52 mean +0.61 median +0.50
+   px 0.20-0.50 n=26 mean -0.32 median +0.50
+   px 0.50-0.80 n=27 mean +3.61 median +0.50
+   px 0.80-0.95 n=11 mean +2.41 median +1.34
+   px 0.95-1.01 n=15 mean +0.32 median +0.05
+history coverage: entries with >=1 history sample: 2096 of 2128

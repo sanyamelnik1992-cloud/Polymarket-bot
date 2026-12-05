@@ -1,0 +1,114 @@
+=== (i) univariate AUC for STALE (edge<0 at fill) and for TOXIC (v30 < -3c) from EX-ANTE features (0.5 = no information); 0.5 +- ~0.05 is noise at these n
+dataset       rel    price    adist        q     qage      spr     cushhist_same hist_opp     sp60  pulls30  sigma_f    depth     rung
+target stale
+HON         0.525    0.659    0.453    0.524    0.528    0.443    0.333    0.437    0.503    0.438    0.538    0.419    0.491    0.463
+V2calm      0.524    0.490    0.334    0.607    0.569    0.419    0.376    0.471    0.535    0.525    0.486    0.611        -    0.500
+LIVE        0.513    0.702    0.604    0.520    0.477    0.510    0.440    0.444    0.450    0.416    0.590    0.509        -    0.500
+V2hot       0.561    0.527    0.270    0.631    0.621    0.339    0.248    0.504    0.592    0.657    0.369    0.531        -    0.500
+target toxic
+HON         0.523    0.513    0.487    0.502    0.516    0.501    0.461    0.521    0.510    0.487    0.515    0.472    0.505    0.506
+V2calm      0.523    0.481    0.455    0.537    0.553    0.455    0.461    0.503    0.523    0.533    0.476    0.502        -    0.500
+LIVE        0.572    0.506    0.500    0.460    0.443    0.489    0.492    0.513    0.550    0.445    0.569    0.481        -    0.500
+V2hot       0.501    0.473    0.458    0.487    0.496    0.526    0.449    0.519    0.549    0.501    0.491    0.486        -    0.500
+   (bn2 / gap / dps10 are FILL-TIME, for reference:)
+HON      stale: AUC(bn2)=0.247 AUC(gap)=0.172 AUC(lag_ms)=0.497 | toxic: AUC(bn2)=0.445 AUC(gap)=0.412 AUC(lag_ms)=0.521
+V2calm   stale: AUC(bn2)=0.109 AUC(gap)=0.257 AUC(lag_ms)=0.644 | toxic: AUC(bn2)=0.463 AUC(gap)=0.474 AUC(lag_ms)=0.485
+LIVE     stale: AUC(bn2)=0.136 AUC(gap)=0.143 AUC(lag_ms)=0.473 | toxic: AUC(bn2)=0.411 AUC(gap)=0.430 AUC(lag_ms)=0.464
+V2hot    stale: AUC(bn2)=0.136 AUC(gap)=0.242 AUC(lag_ms)=0.616 | toxic: AUC(bn2)=0.507 AUC(gap)=0.497 AUC(lag_ms)=0.519
+
+stale share of shares: HON 35.5% | V2calm 3.8% | LIVE 32.0% | V2hot 3.4%
+stale / non-stale v30: HON -3.7 / 4.3 | V2calm -8.1 / 1.4 | LIVE -5.9 / 0.5 | V2hot -9.4 / 5.5
+
+=== (ii) multi-feature EX-ANTE linear model, trained on one set, tested on another. slope = realised on predicted (1 = calibrated, 0 = no info); t cluster-robust by window
+target v30c
+   HON even -> HON odd    slope   0.36 (se  0.26, t  1.36)  OOS R2 -0.021
+   HON odd -> HON even    slope   0.57 (se  0.27, t  2.12)  OOS R2  0.001
+   HON -> V2calm          slope   0.46 (se  0.13, t  3.64)  OOS R2 -0.004
+   HON -> LIVE            slope   0.17 (se  0.30, t  0.58)  OOS R2 -0.035
+   V2calm -> HON          slope   0.14 (se  0.09, t  1.52)  OOS R2 -0.206
+   V2calm -> LIVE         slope   0.09 (se  0.18, t  0.49)  OOS R2 -0.098
+   V2calm even -> odd     slope   0.57 (se  0.17, t  3.30)  OOS R2  0.007
+   HON 3Dec -> 4Dec       slope   0.44 (se  0.18, t  2.42)  OOS R2 -0.008
+target stale
+   HON even -> HON odd    slope   1.02 (se  0.11, t  9.30)  OOS R2  0.168
+   HON odd -> HON even    slope   0.67 (se  0.07, t  9.44)  OOS R2  0.068
+   HON -> V2calm          slope   0.08 (se  0.02, t  3.54)  OOS R2 -5.442
+   HON -> LIVE            slope   0.26 (se  0.12, t  2.19)  OOS R2 -0.231
+   V2calm -> HON          slope   0.69 (se  0.14, t  5.01)  OOS R2 -0.646
+   V2calm -> LIVE         slope   0.33 (se  0.33, t  1.00)  OOS R2 -0.433
+   V2calm even -> odd     slope   0.66 (se  0.17, t  3.89)  OOS R2  0.010
+   HON 3Dec -> 4Dec       slope   0.66 (se  0.05, t 12.56)  OOS R2  0.095
+
+HON v30c ~ standardised ex-ante features: const 1.39 (t 2.4), rel -0.79 (t -1.1), price -0.01 (t -0.0), adist 0.84 (t 1.1), lq -1.93 (t -2.6), qage -0.75 (t -1.2), spr 0.03 (t 0.0), cush 1.98 (t 2.0), i_add 0.52 (t 0.8), i_opp 1.31 (t 1.9), i_both -0.16 (t -0.2), sp60 0.41 (t 0.2), pl30 -1.12 (t -0.6)
+V2calm v30c ~ standardised ex-ante features: const 1.15 (t 2.5), rel -0.42 (t -0.7), price -2.38 (t -1.8), adist 2.36 (t 1.9), lq -1.26 (t -2.2), qage 0.35 (t 0.9), spr 0.23 (t 0.3), cush 1.07 (t 1.1), i_add 0.97 (t 1.8), i_opp -1.03 (t -1.7), i_both -0.64 (t -1.1), sp60 -1.89 (t -1.0), pl30 -0.87 (t -0.5)
+
+=== (iii) ladder units by rung and by quote-time cushion (fair - our price at placement)
+maker-v7
+    rung 0: win 146 sh   1360 | v30   1.76 (se 0.89) | out  -0.87 (se  2.53) | stale 31.0% | edge  2.51
+    rung 1: win  99 sh    636 | v30   1.63 (se 1.34) | out  -1.20 (se  3.49) | stale 24.4% | edge  3.03
+    rung 2: win  47 sh    265 | v30  -1.44 (se 2.19) | out   1.57 (se  7.05) | stale 32.1% | edge  2.28
+maker-v7e
+    rung 0: win  64 sh    468 | v30   2.98 (se 1.37) | out   0.19 (se  4.60) | stale 30.3% | edge  2.77
+    rung 1: win  38 sh    215 | v30  -1.93 (se 2.57) | out  -9.18 (se  6.07) | stale 27.9% | edge  2.25
+    rung 2: win  16 sh    100 | v30   3.50 (se 3.27) | out   5.70 (se 10.20) | stale 40.0% | edge  3.94
+maker-v7f
+    rung 0: win  42 sh    255 | v30   5.30 (se 2.14) | out   1.47 (se  5.79) | stale 31.4% | edge  3.20
+    rung 1: win  16 sh     75 | v30  -0.50 (se 5.51) | out -18.78 (se 11.24) | stale 26.7% | edge  2.00
+    rung 2: win   7 sh     38 | v30 -10.18 (se 5.81) | out -28.57 (se 17.36) | stale 49.4% | edge  2.12
+ladder pooled by cushion at placement (c):
+    [3, 4)       win  39 sh    210 | v30   0.70 (se 1.99) | out   0.91 | stale 54.8%
+    [4, 5)       win  58 sh    324 | v30   0.14 (se 2.03) | out  -5.95 | stale 49.8%
+    [5, 6)       win  66 sh    407 | v30   0.78 (se 1.67) | out  -4.30 | stale 38.1%
+    [6, 8)       win 103 sh    961 | v30   0.40 (se 1.24) | out  -3.86 | stale 31.2%
+    [8, 10)      win  81 sh    591 | v30   0.87 (se 1.80) | out   2.48 | stale 27.1%
+    [10, 40)     win 100 sh    919 | v30   4.22 (se 1.80) | out   0.82 | stale 14.3%
+
+=== (iv) window class (HON units separately): both sides filled vs one side only; outcome $ and v30 $ (sum size*v30)
+  maker-v2h   one side   win  72 sh    367 | v30   6.25 c/sh = $  22.93 | outcome  20.84 c/sh = $  76.49
+  maker-v2h   both sides win  83 sh   1240 | v30  -0.27 c/sh = $  -3.40 | outcome  -0.20 c/sh = $  -2.44
+  maker-v3h   one side   win  61 sh    299 | v30   1.22 c/sh = $   3.64 | outcome  -0.99 c/sh = $  -2.97
+  maker-v3h   both sides win  20 sh    205 | v30   1.41 c/sh = $   2.90 | outcome  -0.14 c/sh = $  -0.29
+  maker-v7    one side   win  90 sh    918 | v30  -0.65 c/sh = $  -5.96 | outcome -13.23 c/sh = $-121.47
+  maker-v7    both sides win  68 sh   1343 | v30   2.71 c/sh = $  36.37 | outcome   7.91 c/sh = $ 106.14
+  maker-v7e   one side   win  52 sh    443 | v30   0.92 c/sh = $   4.08 | outcome  -0.76 c/sh = $  -3.38
+  maker-v7e   both sides win  19 sh    340 | v30   2.71 c/sh = $   9.20 | outcome  -2.88 c/sh = $  -9.79
+  maker-v7f   one side   win  42 sh    283 | v30   3.36 c/sh = $   9.51 | outcome  -7.14 c/sh = $ -20.23
+  maker-v7f   both sides win   5 sh     85 | v30  -0.34 c/sh = $  -0.29 | outcome  -1.28 c/sh = $  -1.09
+
+=== (v) HON by lag_ms (honest-broker notification delay) and by sigma
+    lag [0.0, 300.0)   win 132 sh   1258 | edge  1.71 mo30 -0.64 v30   1.06 (se 1.03) | out  -1.01 | stale 35.2%
+    lag [300.0, 700.0) win 162 sh   1649 | edge  2.15 mo30 -0.92 v30   1.24 (se 1.04) | out  -1.39 | stale 35.5%
+    lag [700.0, 1200.0) win 142 sh   1106 | edge  2.04 mo30 -0.17 v30   1.87 (se 1.08) | out  -2.16 | stale 36.3%
+    lag [1200.0, 2000.0) win 124 sh    978 | edge  2.04 mo30 -0.36 v30   1.69 (se 1.36) | out   2.59 | stale 34.7%
+    lag [2000.0, 100000.0) win  83 sh    532 | edge  2.81 mo30 -1.31 v30   1.50 (se 1.85) | out  10.36 | stale 36.5%
+    sigma [0.0, 1.8)   win  26 sh    521 | edge  1.02 mo30 -0.97 v30   0.06 (se 2.37) | out  -2.91 | stale 44.8%
+    sigma [1.8, 2.3)   win  94 sh   1772 | edge  1.23 mo30 -1.30 v30  -0.07 (se 0.89) | out   1.43 | stale 43.1%
+    sigma [2.3, 3.0)   win  59 sh   1815 | edge  2.79 mo30  0.25 v30   3.04 (se 1.08) | out  -0.38 | stale 31.2%
+    sigma [3.0, 9.0)   win  55 sh   1415 | edge  2.60 mo30 -0.85 v30   1.75 (se 1.01) | out   1.25 | stale 28.1%
+
+=== (vi) V2 plain by day and by sigma (regime dependence of the SAME rule on the kind broker)
+    11-26 win  29 sh    269 | sigma med 0.45 | edge  3.55 mo30 -4.51 v30  -0.96 (se 2.59) | out   5.40 (se  3.79)
+    11-27 win 164 sh   1527 | sigma med 0.64 | edge  3.41 mo30 -1.61 v30   1.80 (se 1.04) | out   1.25 (se  1.74)
+    11-28 win 155 sh   1533 | sigma med 0.48 | edge  3.88 mo30 -3.22 v30   0.66 (se 1.14) | out   1.38 (se  1.77)
+    11-29 win 140 sh   1394 | sigma med 0.86 | edge  3.97 mo30 -2.33 v30   1.65 (se 0.92) | out   2.07 (se  1.86)
+    11-30 win 142 sh   1209 | sigma med 0.96 | edge  3.28 mo30 -1.62 v30   1.66 (se 1.20) | out   1.25 (se  2.09)
+    12-01 win 134 sh   1158 | sigma med 0.75 | edge  3.78 mo30 -1.26 v30   2.52 (se 1.21) | out   0.04 (se  2.19)
+    12-02 win 137 sh   1253 | sigma med 0.68 | edge  2.89 mo30 -1.95 v30   0.95 (se 1.26) | out   0.12 (se  2.11)
+    12-03 win 149 sh   1427 | sigma med 2.30 | edge  4.64 mo30 -0.77 v30   3.87 (se 1.13) | out   5.89 (se  1.73)
+    12-04 win 121 sh   1036 | sigma med 2.16 | edge  4.53 mo30  0.37 v30   4.89 (se 1.31) | out   8.85 (se  2.25)
+    sigma [0.0, 0.6)   win 353 sh   3278 | edge  3.75 mo30 -3.24 v30   0.51 (se 0.78) | stale  1.9%
+    sigma [0.6, 0.9)   win 362 sh   3220 | edge  3.25 mo30 -1.51 v30   1.74 (se 0.74) | stale  5.1%
+    sigma [0.9, 1.3)   win 160 sh   1477 | edge  3.59 mo30 -2.89 v30   0.70 (se 0.97) | stale  4.8%
+    sigma [1.3, 2.0)   win 119 sh   1140 | edge  4.18 mo30  0.02 v30   4.20 (se 1.15) | stale  3.5%
+    sigma [2.0, 3.0)   win 119 sh   1091 | edge  5.03 mo30  1.41 v30   6.45 (se 1.13) | stale  2.3%
+    sigma [3.0, 9.0)   win  70 sh    601 | edge  4.36 mo30 -0.39 v30   3.97 (se 1.74) | stale  5.0%
+
+=== (vii) clock: V2calm and LIVE by UTC 6-hour block
+    V2calm  [0, 6)    win 248 sh   2318 | v30   0.72 (se 0.92) | out   0.89 (se  1.46)
+    V2calm  [6, 12)   win 191 sh   1747 | v30   2.56 (se 0.99) | out   1.21 (se  1.79)
+    V2calm  [12, 18)  win 182 sh   1716 | v30   0.06 (se 0.96) | out   0.32 (se  1.62)
+    V2calm  [18, 24)  win 246 sh   2195 | v30   0.93 (se 0.89) | out   1.60 (se  1.49)
+    LIVE    [0, 6)    win  46 sh    489 | v30  -1.80 (se 1.57) | out  -1.84 (se  2.81)
+    LIVE    [6, 12)   win  32 sh    425 | v30  -1.73 (se 1.63) | out  -2.03 (se  2.64)
+    LIVE    [12, 18)  win  13 sh    185 | v30  -0.25 (se 2.26) | out  -2.86 (se  3.15)
+    LIVE    [18, 24)  win  34 sh    354 | v30  -1.64 (se 1.87) | out   2.01 (se  3.17)

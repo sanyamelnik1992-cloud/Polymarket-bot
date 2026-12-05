@@ -1,0 +1,45 @@
+windows 5m 141 15m 95
+5m (same quarter-hours)  windows 113 maker sh/window    34341  v30  0.04 (0.22)  outcome  0.37 ( 0.50)
+15m                      windows  95 maker sh/window    26491  v30  0.66 (0.20)  outcome  1.42 ( 0.56)
+
+wallets with >=3000 maker shares in the 15m sample: 133  positive outcome PnL: 94  positive v30: 96  median outcome 0.58 median v30 0.48
+  of which also >=1500 shares on 5m same hours: 59  15m outcome mean(w) 0.44 vs 5m 0.68 ;  15m v30 0.58 vs 5m 0.33
+  wallets better on 15m than 5m (v30): 33 of 59 ; (outcome): 21 of 59
+
+15m selection test: 103 wallets; top fifth by FIRST-half outcome (20): first 11.21 -> second -1.08 c/sh ; rank corr outcome -0.05, v30 0.10
+15m: share of windows with positive market-wide maker outcome PnL: 0.59 ; top wallets share of volume: 0.31
+
+v30 (all makers, centre 0.2-0.8) at EQUAL time left, 5m vs 15m vs 1h:
+  5m: T[30,120) -0.20(0.40) sh/win   4250 | T[120,240) -0.38(0.41) sh/win  12437 | T[240,500)  0.28(0.52) sh/win   3010 | T[500,1000)  0.91(4.08) sh/win    124
+  15m: T[30,120)  1.19(0.93) sh/win   1440 | T[120,240)  1.41(0.94) sh/win   1659 | T[240,500)  0.40(0.40) sh/win   3462 | T[500,1000)  0.41(0.24) sh/win   6953 | T[1000,2000) -1.39(2.10) sh/win    213
+  1h: T[30,120)  4.67(1.52) sh/win    259 | T[120,240) -1.26(1.39) sh/win    463 | T[240,500) -1.55(1.19) sh/win    655 | T[500,1000)  0.08(0.32) sh/win   1265 | T[1000,2000)  0.16(0.38) sh/win   1667 | T[2000,3600)  0.36(0.35) sh/win   6996
+
+15m centre by depth in tx:
+   depth [-100.0,0.5) win  95 sh  1022883 v30  0.20 (0.24) outcome  0.62 ( 0.93)
+   depth [0.5,1.5) win  95 sh   186337 v30  1.40 (0.44) outcome  1.92 ( 1.78)
+   depth [1.5,2.5) win  88 sh    55798 v30  1.71 (0.97) outcome -2.89 ( 3.48)
+   depth [2.5,4.5) win  69 sh    28622 v30  4.82 (2.10) outcome  1.96 ( 6.40)
+   depth [4.5,100.0) win  24 sh    11342 v30  5.41 (6.34) outcome  2.36 (12.00)
+15m by edge:
+   edge [-100,-2) sh   344779 v30 -3.69 (0.97)
+   edge [-2,0) sh   211329 v30 -0.70 (0.44)
+   edge [0,1) sh   128439 v30  0.21 (0.58)
+   edge [1,2) sh   118713 v30  1.32 (0.45)
+   edge [2,3) sh   104918 v30  1.73 (0.45)
+   edge [3,5) sh   155038 v30  2.49 (0.66)
+   edge [5,100) sh   241766 v30  5.91 (1.37)
+
+1h centre by depth in tx:
+   depth [-100.0,0.5) win  47 sh   430249 v30 -0.30 (0.20) outcome -0.49 ( 1.05)
+   depth [0.5,1.5) win  47 sh    82593 v30  1.36 (0.46) outcome -4.38 ( 4.36)
+   depth [1.5,2.5) win  45 sh    24369 v30  3.41 (0.52) outcome -17.90 ( 7.57)
+   depth [2.5,4.5) win  32 sh    10818 v30  5.41 (1.26) outcome -10.04 (11.40)
+   depth [4.5,100.0) win  12 sh     1697 v30  8.59 (4.68) outcome 36.86 (19.35)
+1h by edge:
+   edge [-100,-2) sh   131099 v30 -5.55 (0.57)
+   edge [-2,0) sh    91136 v30 -1.17 (0.34)
+   edge [0,1) sh    55345 v30  0.22 (0.29)
+   edge [1,2) sh    59046 v30  1.34 (0.32)
+   edge [2,3) sh    47790 v30  2.16 (0.28)
+   edge [3,5) sh    79158 v30  3.13 (0.38)
+   edge [5,100) sh    86150 v30  6.15 (0.65)

@@ -1141,7 +1141,7 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
 - **`reports/117_maker_debate_round2_v8.md` (5 Dec night, owner: "запусти спор ещё, второй раунд"): round 2 of the maker debate; PAPER ONLY.** Retracted: 15m (all-maker plus +0.61 c, top wallets +11 -> -1),
   pull at >= 1 sigma (only ~6 % of those fills avoidable), the taker version of the gap (the Interceptor again, reports 83/86), gap-aware depth (no data support). The gap gate |fair - book mid| >= 4 c is the only idea with a
   consistent sign but on real ticks only t 1.6-1.9 (v7 family), live G1 ~0, money not shown (outcome t <= 2.3, Bonferroni |t| 3.3); the four agents' odds of a real-money plus >= +1 c: 10 / 12 / 12 / 20 %. The
-  ladder (futures feed, ~20 % of shares on a lagging bot price) ranks BELOW v2h on the market mark. Built (paper, flag-gated, default OFF, 582 tests, A/B journals byte-identical): `config/maker_v8.toml` +
+  ladder (futures feed, ~20 % of shares on a lagging bot price) ranks BELOW v2h on the market mark. Built (paper, flag-gated, default OFF, 582 tests, A/B journals byte-identical; the CODE is on branch `claude/maker-v8`, NOT in main: pushing it restarts every unit, so it waits for the owner's "заливай"): `config/maker_v8.toml` +
   `deploy/pmbot-maker-v8.service` = v7 + gap gate (`gap_min_c` 4, `gap_mode` G2/G1) + feed guard (`feed_guard_ms`, `feed_silent_ms`) + `cancel_task` + `log_feed`; the hook `LockBot.fut_lag_sink` (None by default) is the
   only change in shared code. Rules before data (section 4): `python reports/116_tools/verdict.py data` v3 = primary v2h / v7 at 500 / 1000 hot windows; gate on ungated journals (G1, drift); v8 vs v7 paired at 300 / 850
   hot windows; feed health; real-money probe only after a PASS and only on the owner's word. Proposed: stop v3h, v7e, v7f.
@@ -1150,6 +1150,12 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   of the 3 Dec notes / reports 110, 111, 115 is WRONG or was a misreading; everything else in them (cancel answers 195 ms calm, 435-743 ms after a Binance move; the HonestPaperBroker latency tables, which are
   measured, not taken from the docs) is unaffected. Effect on the maker: with 150 ms a cancel loses the race even more often (the median cancel answer is 195 ms), so the verdict only gets firmer. The NEX
   question for the owner is now: "does the 150 ms taker delay stay?".
+- **`reports/118_new_income_search_5dec.md` (5 Dec, owner: "пусть ищут на чём можно заработать на полимаркете ... нужны деньги и срочно", then "заработок только на ступенях, где мы и сидим?"): five research agents, PAPER / research only.**
+  No fast money: nothing reaches $50 a day at $354. Dead: copying wallets (-1 c / share, 80 % of leaders are makers), generic biases, negRisk / complete-set arbitrage, rewards, near-certain "bonds" >= 0.97 within 24 h
+  (33 394 prints: second half EV <= 0, losses mostly in-play sports), crypto daily / touch ladders (within 1-3 c of Deribit). Answer to the owner: yes, the money is in the sniper family ("Ступени · 15 мин", "Снайпер · 5 мин",
+  "Ранний снайпер · 15 мин", ~$3 a day); the new candidates are the SAME edge elsewhere: finance daily Up/Down + "closes above" late favourite 0.85-0.95 in the last 10 min before 16:00 ET (n=526, 96.0 % vs 90.7 % priced,
+  +4.3 % after costs, t 4.6, but last / mid prices: paper logger, 12 trading days), US macro releases (prices reprice 4-19 s after CPI / jobs / JOLTS: free recording test 10 Dec 08:30 ET = 15:30 Kyiv, then a $20 probe
+  only after >= 3 releases), Ornn GPU monthly-average markets (untested). Best case all together $10-15 a day, likely $3-8. Scripts: `reports/118_tools/`. Nothing built or deployed for them yet (owner decides).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

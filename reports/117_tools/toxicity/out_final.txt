@@ -1,0 +1,87 @@
+=== 1. does the qgap slope survive controls? WLS v30c ~ qgp + controls; cluster-robust by window
+   HON     n= 1446 win= 217 | qgp slope alone  0.90 (t  3.9) -> with controls  0.94 (t  4.0) | price -0.6 price2 -1.6 |p-.5|  1.2 rel -0.4 add  0.5 opp  2.1
+   V2calm  n= 1903 win= 867 | qgp slope alone  1.01 (t  4.5) -> with controls  0.43 (t  1.6) | price -3.7 price2 -2.6 |p-.5|  3.6 rel -0.1 add -0.3 opp -1.3
+   V2hot   n=  670 win= 304 | qgp slope alone  0.83 (t  3.0) -> with controls  0.34 (t  1.0) | price -2.1 price2 -1.2 |p-.5|  2.3 rel  1.5 add -1.3 opp -1.1
+   LIVE    n=  382 win= 125 | qgp slope alone  0.07 (t  0.2) -> with controls -0.21 (t -0.4) | price -1.0 price2  0.0 |p-.5|  0.1 rel  0.4 add -1.5 opp -1.5
+
+=== 2. adverse flow in sigma units, per unit: share of shares with z2<-1 and their v30 vs the rest (fill-time diagnostic)
+   maker-live  z2<-1: 26.6% of shares | v30  -6.07 (se 1.77) out  -2.99 | rest v30   0.10 out  -0.40 | total v30 $ in z2<-1 set  -23.49
+   maker-v2    z2<-1:  1.7% of shares | v30  -6.64 (se 3.38) out -17.87 | rest v30   2.23 out   2.91 | total v30 $ in z2<-1 set  -12.30
+   maker-v2h   z2<-1: 18.4% of shares | v30  -6.40 (se 2.41) out -11.25 | rest v30   2.93 out   8.19 | total v30 $ in z2<-1 set  -18.92
+   maker-v3h   z2<-1: 30.4% of shares | v30   2.07 (se 4.00) out   6.81 | rest v30   0.96 out  -3.90 | total v30 $ in z2<-1 set    3.17
+   maker-v7    z2<-1: 31.3% of shares | v30  -1.00 (se 1.78) out  -4.92 | rest v30   2.42 out   1.26 | total v30 $ in z2<-1 set   -7.08
+   maker-v7e   z2<-1: 28.1% of shares | v30  -3.78 (se 3.03) out -12.84 | rest v30   3.83 out   2.68 | total v30 $ in z2<-1 set   -8.31
+   maker-v7f   z2<-1: 39.6% of shares | v30   1.50 (se 3.92) out  -9.62 | rest v30   3.16 out  -3.27 | total v30 $ in z2<-1 set    2.19
+   (pull trigger in the configs = 2.5 sigma*sqrt(2) = |z2| >= 2.5; fills are already toxic from z2 <= -1)
+
+=== 3. $/day (sum of size*value; per unit-day, i.e. divided by number of units; 5-share rungs): baseline vs gated.  v30 = value30, out = settle outcome
+--- HON3 (v2h,v3h,v7; 25.2 h each): units 3, shares/unit-day   1388
+   none                             kept shares 100% | v30 $/unit-day   17.93 | out $/unit-day   17.61
+   a1 rel>120 removed               kept shares  46.1% | v30 $/unit-day    6.13 (delta  -11.80) | out $/unit-day  -12.77 (delta  -30.37)
+   a1 rel>150 removed               kept shares  67.2% | v30 $/unit-day   10.55 (delta   -7.38) | out $/unit-day   -9.01 (delta  -26.61)
+   a1 rel>180 removed               kept shares  84.9% | v30 $/unit-day   13.39 (delta   -4.55) | out $/unit-day    8.26 (delta   -9.35)
+   d1 |price-.5|>.25 removed        kept shares  82.2% | v30 $/unit-day   14.43 (delta   -3.50) | out $/unit-day   20.81 (delta   +3.21)
+   b1 add-same removed              kept shares  58.7% | v30 $/unit-day   10.65 (delta   -7.28) | out $/unit-day    5.28 (delta  -12.33)
+   q1 q>200 removed                 kept shares  36.2% | v30 $/unit-day   18.08 (delta   +0.15) | out $/unit-day   37.44 (delta  +19.84)
+   q2 qage>5s removed               kept shares  80.8% | v30 $/unit-day   20.22 (delta   +2.29) | out $/unit-day   17.77 (delta   +0.16)
+   G1(4) keep qgap>=4               kept shares  19.9% | v30 $/unit-day   18.34 (delta   +0.40) | out $/unit-day   15.62 (delta   -1.99)
+   G2(4) keep |qgap|>=4             kept shares  26.6% | v30 $/unit-day   23.61 (delta   +5.68) | out $/unit-day   26.48 (delta   +8.88)
+   [fill-time] z2<-1 removed        kept shares  73.5% | v30 $/unit-day   25.18 (delta   +7.25) | out $/unit-day   35.92 (delta  +18.31)
+   [fill-time] edge<0 removed       kept shares  63.3% | v30 $/unit-day   36.58 (delta  +18.65) | out $/unit-day   39.46 (delta  +21.86)
+   [fill-time] bn2<-1.5bp removed   kept shares  49.8% | v30 $/unit-day   23.04 (delta   +5.11) | out $/unit-day   41.02 (delta  +23.41)
+--- HON-ladder-e/f (v7e,v7f; 8.7 h each): units 2, shares/unit-day   1588
+   none                             kept shares 100% | v30 $/unit-day   31.03 | out $/unit-day  -47.58
+   a1 rel>120 removed               kept shares  59.6% | v30 $/unit-day   13.06 (delta  -17.97) | out $/unit-day  -56.88 (delta   -9.31)
+   a1 rel>150 removed               kept shares  78.0% | v30 $/unit-day   25.56 (delta   -5.47) | out $/unit-day  -48.17 (delta   -0.59)
+   a1 rel>180 removed               kept shares  87.5% | v30 $/unit-day   34.91 (delta   +3.87) | out $/unit-day  -52.37 (delta   -4.80)
+   d1 |price-.5|>.25 removed        kept shares  73.9% | v30 $/unit-day   20.52 (delta  -10.52) | out $/unit-day  -18.96 (delta  +28.62)
+   b1 add-same removed              kept shares  51.4% | v30 $/unit-day   23.46 (delta   -7.58) | out $/unit-day   -9.93 (delta  +37.64)
+   q1 q>200 removed                 kept shares  21.7% | v30 $/unit-day    3.69 (delta  -27.34) | out $/unit-day  -34.98 (delta  +12.60)
+   q2 qage>5s removed               kept shares  75.3% | v30 $/unit-day   22.57 (delta   -8.46) | out $/unit-day  -10.02 (delta  +37.56)
+   G1(4) keep qgap>=4               kept shares  24.3% | v30 $/unit-day   21.71 (delta   -9.32) | out $/unit-day   15.86 (delta  +63.44)
+   G2(4) keep |qgap|>=4             kept shares  30.4% | v30 $/unit-day   24.77 (delta   -6.26) | out $/unit-day   11.79 (delta  +59.37)
+   [fill-time] z2<-1 removed        kept shares  68.2% | v30 $/unit-day   39.48 (delta   +8.44) | out $/unit-day   10.76 (delta  +58.34)
+   [fill-time] edge<0 removed       kept shares  68.7% | v30 $/unit-day   50.16 (delta  +19.12) | out $/unit-day   10.93 (delta  +58.51)
+   [fill-time] bn2<-1.5bp removed   kept shares  44.6% | v30 $/unit-day   24.64 (delta   -6.40) | out $/unit-day   -2.11 (delta  +45.47)
+--- LIVE (21.0 h): units 1, shares/unit-day   1662
+   none                             kept shares 100% | v30 $/unit-day  -25.66 | out $/unit-day  -18.10
+   a1 rel>120 removed               kept shares  30.6% | v30 $/unit-day   -7.52 (delta  +18.15) | out $/unit-day   15.95 (delta  +34.05)
+   a1 rel>150 removed               kept shares  65.1% | v30 $/unit-day  -23.69 (delta   +1.98) | out $/unit-day  -20.53 (delta   -2.43)
+   a1 rel>180 removed               kept shares  79.2% | v30 $/unit-day  -12.25 (delta  +13.42) | out $/unit-day   -1.73 (delta  +16.37)
+   d1 |price-.5|>.25 removed        kept shares  84.5% | v30 $/unit-day  -24.40 (delta   +1.26) | out $/unit-day   -0.90 (delta  +17.20)
+   b1 add-same removed              kept shares  61.5% | v30 $/unit-day   -9.33 (delta  +16.33) | out $/unit-day    9.30 (delta  +27.40)
+   q1 q>200 removed                 kept shares  36.2% | v30 $/unit-day  -12.66 (delta  +13.00) | out $/unit-day  -34.92 (delta  -16.82)
+   q2 qage>5s removed               kept shares  84.4% | v30 $/unit-day  -20.01 (delta   +5.65) | out $/unit-day  -17.19 (delta   +0.90)
+   G1(4) keep qgap>=4               kept shares  12.4% | v30 $/unit-day    2.54 (delta  +28.21) | out $/unit-day   -4.57 (delta  +13.52)
+   G2(4) keep |qgap|>=4             kept shares  26.8% | v30 $/unit-day   10.22 (delta  +35.89) | out $/unit-day   31.17 (delta  +49.26)
+   [fill-time] z2<-1 removed        kept shares  73.4% | v30 $/unit-day    1.18 (delta  +26.84) | out $/unit-day   -4.87 (delta  +13.22)
+   [fill-time] edge<0 removed       kept shares  68.0% | v30 $/unit-day    5.79 (delta  +31.45) | out $/unit-day  -23.54 (delta   -5.44)
+   [fill-time] bn2<-1.5bp removed   kept shares  86.9% | v30 $/unit-day  -11.94 (delta  +13.72) | out $/unit-day  -11.29 (delta   +6.81)
+--- V2calm (plain, calm): units 1, shares/unit-day   1247
+   none                             kept shares 100% | v30 $/unit-day   12.98 | out $/unit-day   12.92
+   a1 rel>120 removed               kept shares  25.3% | v30 $/unit-day    5.29 (delta   -7.69) | out $/unit-day   11.71 (delta   -1.21)
+   a1 rel>150 removed               kept shares  56.3% | v30 $/unit-day    5.95 (delta   -7.02) | out $/unit-day   11.29 (delta   -1.62)
+   a1 rel>180 removed               kept shares  79.6% | v30 $/unit-day   11.93 (delta   -1.05) | out $/unit-day   16.88 (delta   +3.97)
+   d1 |price-.5|>.25 removed        kept shares  94.8% | v30 $/unit-day   11.47 (delta   -1.51) | out $/unit-day   12.44 (delta   -0.48)
+   b1 add-same removed              kept shares  71.4% | v30 $/unit-day    8.48 (delta   -4.50) | out $/unit-day   20.39 (delta   +7.47)
+   q1 q>200 removed                 kept shares  67.1% | v30 $/unit-day   12.70 (delta   -0.28) | out $/unit-day   10.64 (delta   -2.27)
+   q2 qage>5s removed               kept shares  90.6% | v30 $/unit-day   12.41 (delta   -0.57) | out $/unit-day   10.83 (delta   -2.09)
+   G1(4) keep qgap>=4               kept shares  14.0% | v30 $/unit-day   12.02 (delta   -0.96) | out $/unit-day   -1.22 (delta  -14.14)
+   G2(4) keep |qgap|>=4             kept shares  26.0% | v30 $/unit-day   10.88 (delta   -2.10) | out $/unit-day    4.80 (delta   -8.12)
+   [fill-time] z2<-1 removed        kept shares  98.1% | v30 $/unit-day   14.55 (delta   +1.57) | out $/unit-day   18.40 (delta   +5.48)
+   [fill-time] edge<0 removed       kept shares  96.2% | v30 $/unit-day   16.78 (delta   +3.80) | out $/unit-day   19.23 (delta   +6.31)
+   [fill-time] bn2<-1.5bp removed   kept shares  99.3% | v30 $/unit-day   13.03 (delta   +0.05) | out $/unit-day   13.56 (delta   +0.64)
+--- V2hot (plain, 3-4 Dec): units 1, shares/unit-day    364
+   none                             kept shares 100% | v30 $/unit-day   18.26 | out $/unit-day   24.93
+   a1 rel>120 removed               kept shares  21.1% | v30 $/unit-day    3.68 (delta  -14.59) | out $/unit-day    6.15 (delta  -18.78)
+   a1 rel>150 removed               kept shares  50.9% | v30 $/unit-day    7.59 (delta  -10.68) | out $/unit-day   11.43 (delta  -13.50)
+   a1 rel>180 removed               kept shares  75.9% | v30 $/unit-day   13.37 (delta   -4.89) | out $/unit-day   18.84 (delta   -6.09)
+   d1 |price-.5|>.25 removed        kept shares  97.1% | v30 $/unit-day   18.02 (delta   -0.24) | out $/unit-day   24.22 (delta   -0.71)
+   b1 add-same removed              kept shares  71.6% | v30 $/unit-day   13.84 (delta   -4.42) | out $/unit-day   21.47 (delta   -3.47)
+   q1 q>200 removed                 kept shares  86.9% | v30 $/unit-day   16.97 (delta   -1.29) | out $/unit-day   25.20 (delta   +0.27)
+   q2 qage>5s removed               kept shares  99.5% | v30 $/unit-day   18.20 (delta   -0.06) | out $/unit-day   24.61 (delta   -0.32)
+   G1(4) keep qgap>=4               kept shares  24.0% | v30 $/unit-day    7.23 (delta  -11.03) | out $/unit-day    3.70 (delta  -21.23)
+   G2(4) keep |qgap|>=4             kept shares  27.3% | v30 $/unit-day    7.89 (delta  -10.37) | out $/unit-day    6.04 (delta  -18.89)
+   [fill-time] z2<-1 removed        kept shares  98.9% | v30 $/unit-day   18.56 (delta   +0.29) | out $/unit-day   24.68 (delta   -0.25)
+   [fill-time] edge<0 removed       kept shares  96.6% | v30 $/unit-day   19.41 (delta   +1.15) | out $/unit-day   24.40 (delta   -0.53)
+   [fill-time] bn2<-1.5bp removed   kept shares  94.5% | v30 $/unit-day   17.82 (delta   -0.44) | out $/unit-day   24.21 (delta   -0.73)

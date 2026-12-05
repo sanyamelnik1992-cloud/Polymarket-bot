@@ -1,0 +1,44 @@
+$ per unit-day (hot regime, paper, honest broker, 5-share rungs), bootstrap by window (3000): mean (95% CI)
+  all    mid-marked     -0.2 (   -0.6,    0.2)
+  all    outcome       -37.4 ( -162.2,   90.8)
+  all    fair-marked    40.0 (   -2.9,   81.8)
+  G1(4)  mid-marked      0.1 (   -0.1,    0.3)
+  G1(4)  outcome        29.4 (  -18.1,   78.4)
+  G1(4)  fair-marked    38.7 (   20.1,   59.2)
+  G2(4)  mid-marked      0.2 (   -0.0,    0.3)
+  G2(4)  outcome        25.3 (  -26.6,   79.5)
+  G2(4)  fair-marked    44.5 (   24.5,   66.2)
+  G1(5)  mid-marked      0.1 (   -0.1,    0.2)
+  G1(5)  outcome        11.4 (  -25.3,   49.7)
+  G1(5)  fair-marked    30.1 (   13.6,   48.6)
+  G2(5)  mid-marked      0.1 (   -0.0,    0.3)
+  G2(5)  outcome         8.6 (  -37.3,   55.5)
+  G2(5)  fair-marked    34.4 (   16.6,   53.9)
+  G2(3)  mid-marked     -0.0 (   -0.3,    0.3)
+  G2(3)  outcome       -11.2 (  -75.9,   55.9)
+  G2(3)  fair-marked    36.8 (    9.8,   64.4)
+difference to the ungated unit ($ per unit-day): mean (95% CI), P(diff>0)
+  G1(4)  mid-marked      0.3 (   -0.1,    0.7)  P>0 0.929
+  G1(4)  outcome        67.0 (  -45.8,  178.5)  P>0 0.879
+  G1(4)  fair-marked    -1.4 (  -38.6,   37.8)  P>0 0.463
+  G2(4)  mid-marked      0.3 (   -0.0,    0.7)  P>0 0.958
+  G2(4)  outcome        62.8 (  -47.9,  173.7)  P>0 0.866
+  G2(4)  fair-marked     4.4 (  -32.2,   42.7)  P>0 0.582
+  G1(5)  mid-marked      0.2 (   -0.1,    0.6)  P>0 0.900
+  G1(5)  outcome        49.0 (  -70.8,  162.8)  P>0 0.797
+  G1(5)  fair-marked   -10.0 (  -48.8,   30.9)  P>0 0.309
+  G2(5)  mid-marked      0.3 (   -0.1,    0.7)  P>0 0.932
+  G2(5)  outcome        46.1 (  -70.9,  160.2)  P>0 0.788
+  G2(5)  fair-marked    -5.7 (  -44.3,   34.4)  P>0 0.374
+  G2(3)  mid-marked      0.2 (   -0.2,    0.5)  P>0 0.831
+  G2(3)  outcome        26.6 (  -64.8,  116.9)  P>0 0.724
+  G2(3)  fair-marked    -3.2 (  -34.7,   27.8)  P>0 0.419
+all: windows with a fill 162 of 184 (88%), shares 3573, fills 949
+G1(4): windows with a fill 88 of 184 (48%), shares 787, fills 205
+G2(4): windows with a fill 93 of 184 (51%), shares 997, fills 259
+power G1(4) mmd: mean diff per window $0.002, sd $0.02; windows for t=2.5: 589 (~2.0 days at 288 windows/day, one unit)
+power G1(4) outd: mean diff per window $0.479, sd $5.45; windows for t=2.5: 809 (~2.8 days at 288 windows/day, one unit)
+power G2(4) mmd: mean diff per window $0.002, sd $0.02; windows for t=2.5: 410 (~1.4 days at 288 windows/day, one unit)
+power G2(4) outd: mean diff per window $0.450, sd $5.37; windows for t=2.5: 892 (~3.1 days at 288 windows/day, one unit)
+v7 under G1(4): windows with fills 68/184 = 37%, shares per observed window 2.62
+v7 under G2(4): windows with fills 75/184 = 41%, shares per observed window 3.35

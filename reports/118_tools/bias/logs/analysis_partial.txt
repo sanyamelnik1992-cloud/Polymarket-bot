@@ -1,0 +1,146 @@
+markets with prices: 839 loaded 839 rows(market x horizon): 2737
+population (valid resolved vol>=5k) by cat: {'sports': 261258, 'crypto_price': 25705, 'culture_other': 8866, 'weather': 60513, 'politics_world': 22265, 'economy_finance': 7274, 'finance_updown': 2046} | sampled: {'crypto_price': 56, 'culture_other': 163, 'economy_finance': 69, 'finance_updown': 33, 'politics_world': 177, 'sports': 215, 'weather': 20} | span days 421
+hor               90d   30d     7d     3d     1d     6h    g1h    g2h    g3h
+cat                                                                         
+crypto_price      1.0   1.0    1.0   44.0   45.0   52.0    NaN    NaN    NaN
+culture_other    17.0  43.0   61.0  110.0  120.0  102.0    NaN    NaN    NaN
+economy_finance   5.0  24.0   33.0   43.0   58.0   53.0    NaN    NaN    NaN
+finance_updown    NaN  14.0   11.0   24.0   18.0   12.0    NaN    NaN    NaN
+politics_world   36.0  91.0  137.0  147.0  162.0  150.0    NaN    NaN    NaN
+sports            1.0   4.0   94.0  129.0  166.0  183.0  184.0  176.0  146.0
+weather           NaN   NaN    NaN    NaN   20.0   19.0    NaN    NaN    NaN
+median T 2026-07-26 range 2025-12-07 .. 2027-02-01
+
+=== YES-price calibration, Yes/No markets, H=30d (exc_pp = realised YES freq - YES price; se clustered by event)
+Empty DataFrame
+Columns: []
+Index: []
+
+=== YES-price calibration, Yes/No markets, H=7d (exc_pp = realised YES freq - YES price; se clustered by event)
+Empty DataFrame
+Columns: []
+Index: []
+
+=== YES-price calibration, Yes/No markets, H=1d (exc_pp = realised YES freq - YES price; se clustered by event)
+Empty DataFrame
+Columns: []
+Index: []
+
+=== FAVOURITE calibration, non-Yes/No (two-team etc.) markets, H=1d
+Empty DataFrame
+Columns: []
+Index: []
+
+=== FAVOURITE calibration, non-Yes/No (two-team etc.) markets, H=6h
+Empty DataFrame
+Columns: []
+Index: []
+
+=== sports IN-GAME favourite calibration (two-way markets), g1h after scheduled start
+   cat           b  n  nev  price    win  exc_pp  se_pp     t
+sports [0.5, 0.65) 79   72 0.5551 0.5063   -4.87   5.11 -0.95
+
+=== sports IN-GAME favourite calibration (two-way markets), g2h after scheduled start
+Empty DataFrame
+Columns: []
+Index: []
+
+=== sports IN-GAME favourite calibration (two-way markets), g3h after scheduled start
+   cat           b  n  nev  price  win  exc_pp  se_pp    t
+sports [0.98, 1.0) 69   69 0.9985  1.0    0.15   0.03 5.76
+
+=== sports two-way favourite 6h by sub-sport
+Empty DataFrame
+Columns: []
+Index: []
+
+Number of pre-specified rule cells (F1 favourites + F2 NO-on-by-date): 210
+
+(roi = return per $ staked, hold to resolution, after fee; roi0/1/2 = extra slippage 0.5/1/2 c; t clustered by event)
+=== top 25 cells by t at 1c slippage (nev >= 25)
+     fam            cat   h   lo   hi  n  nev  price    win    lock    roi0    roi1      t1    roi2      t2  h1_n  h1_roi    h1_t  h2_n  h2_roi    h2_t  opp_day  usd_day354
+   F1fav   ALLNONSPORTS  1d 0.65 0.80 46   45 0.7253 0.8696  6.0070  0.1868  0.1787  2.6762  0.1629  2.4735    26  0.2479  3.4455    20  0.0887  0.7582  16.0878     10.5306
+   F1fav   ALLNONSPORTS  6h 0.80 0.90 34   34 0.8525 0.9412  5.8340  0.0965  0.0901  1.9168  0.0777  1.6705    19  0.1643 21.3994    15 -0.0038 -0.0375  11.5510      5.4697
+   F1fav         sports  7d 0.50 0.65 65   58 0.5350 0.6308  7.1945  0.1487  0.1383  1.4723  0.1180  1.2791    22 -0.0985 -0.5726    43  0.2594  2.3994 187.5203      6.8047
+   F1fav         sports  6h 0.65 0.80 49   49 0.7371 0.8163  0.4410  0.0851  0.0780  1.0577  0.0639  0.8782    19  0.1791  1.8982    30  0.0139  0.1351 141.3614     62.5853
+   F1fav         sports  1d 0.50 0.65 80   77 0.5590 0.6250  1.2323  0.1003  0.0906  1.0004  0.0718  0.8067    40  0.0374  0.2961    40  0.1439  1.1116 230.7942     26.0308
+   F1fav   ALLNONSPORTS  1d 0.50 0.65 43   42 0.5691 0.6512  4.5868  0.1276  0.1178  0.9690  0.0989  0.8272    27  0.0713  0.4725    16  0.1965  0.9662  14.0373      9.0952
+   F1fav         sports  1d 0.65 0.80 52   52 0.7231 0.7692  1.1972  0.0392  0.0322  0.4074  0.0185  0.2370    20  0.0898  0.7301    32 -0.0038 -0.0375 150.0162      9.5177
+F3ingame         sports g1h 0.80 0.90 30   30 0.8414 0.8667  0.1349  0.0264  0.0203  0.2767  0.0084  0.1161    16  0.0347  0.3530    14  0.0039  0.0351  86.5478     35.1565
+   F1fav   ALLNONSPORTS  1d 0.90 0.95 35   35 0.9277 0.9429  5.4433  0.0105  0.0051  0.1214 -0.0055 -0.1330    17  0.0686 21.3688    18 -0.0549 -0.6968  10.6228      0.3309
+   F1fav   ALLNONSPORTS  7d 0.80 0.90 37   37 0.8503 0.8649 19.5638  0.0096  0.0037  0.0567 -0.0078 -0.1207    14  0.0690  0.8659    23 -0.0360 -0.3892  10.4609      0.0672
+   F1fav         sports  6h 0.50 0.65 93   91 0.5710 0.5591  0.4413 -0.0406 -0.0488 -0.5683 -0.0648 -0.7679    50  0.0103  0.0900    43 -0.1175 -0.9133 268.2983   -261.7054
+   F1fav   ALLNONSPORTS  7d 0.65 0.80 40   39 0.7253 0.7000  9.9353 -0.0488 -0.0552 -0.5764 -0.0679 -0.7178    16  0.1144  0.8467    24 -0.1683 -1.3347   9.6215    -10.6298
+   F1fav   ALLNONSPORTS  6h 0.65 0.80 40   40 0.7366 0.7000  6.3535 -0.0591 -0.0654 -0.6727 -0.0777 -0.8105    22  0.0341  0.2833    18 -0.1870 -1.2188  16.6529    -21.7802
+   F1fav   ALLNONSPORTS  7d 0.95 0.98 33   33 0.9622 0.9697 10.7695 -0.0189 -0.0239 -0.7086 -0.0132 -0.4345    14  0.0222 10.2794    28 -0.0469 -0.9390  11.0902     -5.2979
+   F1fav   ALLNONSPORTS  1d 0.80 0.90 45   45 0.8492 0.8222  6.5684 -0.0439 -0.0494 -0.7479 -0.0603 -0.9231    17  0.0206  0.2271    28 -0.0920 -1.0240  15.3610    -15.1880
+   F1fav politics_world  7d 0.95 0.98 25   25 0.9620 0.9600 12.0786 -0.0338 -0.0387 -0.8823 -0.0227 -0.5680    10  0.0232  8.4552    22 -0.0669 -1.0629   9.5566     -7.4033
+   F1fav   ALLNONSPORTS  1d 0.95 0.98 33   33 0.9628 0.9091  6.5734 -0.0377 -0.0426 -1.1680 -0.0754 -1.4807    25 -0.0176 -0.4378    22 -0.0711 -1.1344  13.4637    -11.4769
+   F1fav   ALLNONSPORTS  6h 0.95 0.98 37   37 0.9653 0.9189  3.4767 -0.0400 -0.0449 -1.2078 -0.0684 -1.5019    23 -0.0244 -0.5633    23 -0.0654 -1.0879  15.7080    -14.1200
+   F1fav   ALLNONSPORTS  7d 0.90 0.95 36   36 0.9253 0.8333 12.1175 -0.1039 -0.1087 -1.6350 -0.1181 -1.7960    17 -0.1243 -1.2633    19 -0.0947 -1.0530   9.0321    -19.6344
+   F1fav   ALLNONSPORTS  6h 0.90 0.95 35   35 0.9284 0.8286  6.2181 -0.1133 -0.1181 -1.7397 -0.1273 -1.8967    16 -0.2035 -1.7702    19 -0.0461 -0.6126   9.3556    -22.0886
+
+=== bottom 8 cells
+  fam            cat  h   lo   hi  n  nev  price    win    lock    roi0    roi1      t1    roi2      t2  h1_n  h1_roi    h1_t  h2_n  h2_roi    h2_t  opp_day  usd_day354
+F1fav   ALLNONSPORTS 6h 0.90 0.95 35   35 0.9284 0.8286  6.2181 -0.1133 -0.1181 -1.7397 -0.1273 -1.8967    16 -0.2035 -1.7702    19 -0.0461 -0.6126   9.3556    -22.0886
+F1fav   ALLNONSPORTS 7d 0.90 0.95 36   36 0.9253 0.8333 12.1175 -0.1039 -0.1087 -1.6350 -0.1181 -1.7960    17 -0.1243 -1.2633    19 -0.0947 -1.0530   9.0321    -19.6344
+F1fav   ALLNONSPORTS 6h 0.95 0.98 37   37 0.9653 0.9189  3.4767 -0.0400 -0.0449 -1.2078 -0.0684 -1.5019    23 -0.0244 -0.5633    23 -0.0654 -1.0879  15.7080    -14.1200
+F1fav   ALLNONSPORTS 1d 0.95 0.98 33   33 0.9628 0.9091  6.5734 -0.0377 -0.0426 -1.1680 -0.0754 -1.4807    25 -0.0176 -0.4378    22 -0.0711 -1.1344  13.4637    -11.4769
+F1fav politics_world 7d 0.95 0.98 25   25 0.9620 0.9600 12.0786 -0.0338 -0.0387 -0.8823 -0.0227 -0.5680    10  0.0232  8.4552    22 -0.0669 -1.0629   9.5566     -7.4033
+F1fav   ALLNONSPORTS 1d 0.80 0.90 45   45 0.8492 0.8222  6.5684 -0.0439 -0.0494 -0.7479 -0.0603 -0.9231    17  0.0206  0.2271    28 -0.0920 -1.0240  15.3610    -15.1880
+F1fav   ALLNONSPORTS 7d 0.95 0.98 33   33 0.9622 0.9697 10.7695 -0.0189 -0.0239 -0.7086 -0.0132 -0.4345    14  0.0222 10.2794    28 -0.0469 -0.9390  11.0902     -5.2979
+F1fav   ALLNONSPORTS 6h 0.65 0.80 40   40 0.7366 0.7000  6.3535 -0.0591 -0.0654 -0.6727 -0.0777 -0.8105    22  0.0341  0.2833    18 -0.1870 -1.2188  16.6529    -21.7802
+
+=== WALK-FORWARD: cells with first-half roi>=2% & t>=2 & n>=30: 0 of 24 cells with data
+Empty DataFrame
+Columns: [fam, cat, h, lo, hi, n, nev, price, win, lock, roi0, roi1, t1, roi2, t2, h1_n, h1_roi, h1_t, h2_n, h2_roi, h2_t, opp_day, usd_day354]
+Index: []
+
+=== sanity: pooled favourite calibration by horizon (all categories)
+hor           b   n  nev  price    win  exc_pp  se_pp     t
+ 1d [0.98, 1.0) 182  178 0.9939 0.9780   -1.58   1.08 -1.46
+ 3d [0.98, 1.0) 110  108 0.9919 1.0000    0.81   0.06 14.55
+ 6h [0.98, 1.0) 192  189 0.9949 0.9896   -0.53   0.73 -0.73
+g3h [0.98, 1.0) 102  102 0.9985 1.0000    0.15   0.03  5.64
+
+=== special slices (1c slippage + fee)
+fav 0.6-0.9, sports/soccer, 6h                       n=   24 nev=   24 price=0.765 win=0.708 roi=-0.109 se=0.119 t=-0.92 lock=0.4d losses=7
+fav 0.6-0.9, sports/tennis, 6h                       n=0 (too few)
+fav 0.6-0.9, sports/esports, 6h                      n=2 (too few)
+fav 0.6-0.9, sports/counter-strike-2, 6h             n=   12 nev=   12 price=0.682 win=0.833 roi=+0.178 se=0.156 t=+1.14 lock=0.4d losses=2
+fav 0.6-0.9, sports/league-of-legends, 6h            n=8 (too few)
+fav 0.6-0.9, sports/dota-2, 6h                       n=5 (too few)
+fav 0.6-0.9, sports/valorant, 6h                     n=2 (too few)
+fav 0.6-0.9, sports/nba, 6h                          n=1 (too few)
+fav 0.6-0.9, sports/ncaa, 6h                         n=5 (too few)
+fav 0.6-0.9, sports/mlb, 6h                          n=2 (too few)
+fav 0.6-0.9, sports/nhl, 6h                          n=1 (too few)
+fav 0.6-0.9, sports/cricket, 6h                      n=0 (too few)
+NO on mention-markets (NO price .5-.95), 90d         n=0 (too few)
+NO on neg-risk longshot YES .02-.10, 90d             n=   13 nev=   13 price=0.946 win=1.000 roi=+0.046 se=0.006 t=+7.67 lock=89.2d losses=0
+bond >=.95 non-sport/non-weather, 90d                n=   10 nev=   10 price=0.968 win=1.000 roi=+0.022 se=0.003 t=+6.85 lock=83.4d losses=0
+bond >=.95 sports, 90d                               n=0 (too few)
+weather fav .8-.98, 90d                              n=0 (too few)
+finance_updown fav .6-.98, 90d                       n=0 (too few)
+crypto_price fav .9-.98, 90d                         n=0 (too few)
+NO on mention-markets (NO price .5-.95), 30d         n=0 (too few)
+NO on neg-risk longshot YES .02-.10, 30d             n=   23 nev=   23 price=0.945 win=0.870 roi=-0.090 se=0.074 t=-1.22 lock=31.9d losses=3
+bond >=.95 non-sport/non-weather, 30d                n=   22 nev=   22 price=0.965 win=0.864 roi=-0.115 se=0.075 t=-1.54 lock=33.1d losses=3
+bond >=.95 sports, 30d                               n=0 (too few)
+weather fav .8-.98, 30d                              n=0 (too few)
+finance_updown fav .6-.98, 30d                       n=   14 nev=   14 price=0.767 win=0.714 roi=-0.088 se=0.159 t=-0.56 lock=24.9d losses=4
+crypto_price fav .9-.98, 30d                         n=0 (too few)
+NO on mention-markets (NO price .5-.95), 7d          n=2 (too few)
+NO on neg-risk longshot YES .02-.10, 7d              n=   33 nev=   33 price=0.948 win=0.818 roi=-0.146 se=0.070 t=-2.08 lock=11.5d losses=6
+bond >=.95 non-sport/non-weather, 7d                 n=   50 nev=   50 price=0.966 win=0.960 roi=-0.017 se=0.028 t=-0.60 lock=9.7d losses=2
+bond >=.95 sports, 7d                                n=2 (too few)
+weather fav .8-.98, 7d                               n=0 (too few)
+finance_updown fav .6-.98, 7d                        n=9 (too few)
+crypto_price fav .9-.98, 7d                          n=0 (too few)
+NO on mention-markets (NO price .5-.95), 1d          n=4 (too few)
+NO on neg-risk longshot YES .02-.10, 1d              n=   40 nev=   40 price=0.948 win=0.975 roi=+0.018 se=0.026 t=+0.69 lock=6.1d losses=1
+bond >=.95 non-sport/non-weather, 1d                 n=   63 nev=   63 price=0.970 win=0.937 roi=-0.045 se=0.031 t=-1.44 lock=4.2d losses=7
+bond >=.95 sports, 1d                                n=7 (too few)
+weather fav .8-.98, 1d                               n=   10 nev=   10 price=0.896 win=0.800 roi=-0.115 se=0.141 t=-0.81 lock=1.2d losses=2
+finance_updown fav .6-.98, 1d                        n=   11 nev=   10 price=0.914 win=1.000 roi=+0.081 se=0.016 t=+5.01 lock=1.0d losses=0
+crypto_price fav .9-.98, 1d                          n=5 (too few)

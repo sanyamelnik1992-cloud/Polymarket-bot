@@ -1,0 +1,54 @@
+markets whose trade list hit the 500-row page cap (older trades may be missing): 34 | markets with trades file: 700 (no trades at all: 5 ) | BUY trades within 120 min before end: 8718 | days: 217
+
+TAKER BUYS (real fills, no extra slippage): minutes-to-close x price bucket; roi per $ after taker fee; t clustered by day; $/day = total $ of such buys per calendar day across ~700 sampled markets (x ~16.7 for whole population)
+  0-  2min p[0.98,0.995) trades=   90 mkts=  52 days= 48 price=0.988 win=0.9889 loss=  1 (exp 1.1) | roi=+0.000 t=+0.03 | h1 +0.013 h2 -0.006 | $/trade med 10 | $ per day (sample) 139
+  2-  5min p[0.50,0.800) trades=   27 mkts=  11 days= 11 price=0.609 win=0.9630 loss=  1 (exp 10.6) | roi=+0.599 t=+4.30 | h1 +0.487 h2 +0.638 | $/trade med 34 | $ per day (sample) 542
+  2-  5min p[0.80,0.900) trades=   26 mkts=   7 days=  7 price=0.852 win=1.0000 loss=  0 (exp 3.8) | roi=+0.171 t=+27.40 | h1 +0.174 h2 +0.166 | $/trade med 5 | $ per day (sample) 483
+  2-  5min p[0.90,0.950) trades=   38 mkts=  10 days= 10 price=0.920 win=1.0000 loss=  0 (exp 3.0) | roi=+0.086 t=+15.26 | h1 +0.087 h2 +0.079 | $/trade med 5 | $ per day (sample) 84
+  2-  5min p[0.95,0.980) trades=   26 mkts=  14 days= 14 price=0.960 win=1.0000 loss=  0 (exp 1.0) | roi=+0.040 t=+12.68 | h1 +0.040 h2 +0.040 | $/trade med 24 | $ per day (sample) 155
+  2-  5min p[0.98,0.995) trades=  105 mkts=  49 days= 42 price=0.987 win=1.0000 loss=  0 (exp 1.3) | roi=+0.012 t=+16.78 | h1 +0.013 h2 +0.012 | $/trade med 15 | $ per day (sample) 343
+  5- 10min p[0.50,0.800) trades=   52 mkts=  12 days= 11 price=0.682 win=0.6346 loss= 19 (exp 16.5) | roi=-0.073 t=-0.25 | h1 +0.279 h2 -0.156 | $/trade med 9 | $ per day (sample) 223
+  5- 10min p[0.80,0.900) trades=   63 mkts=  12 days= 12 price=0.852 win=0.9841 loss=  1 (exp 9.3) | roi=+0.147 t=+6.40 | h1 +0.136 h2 +0.149 | $/trade med 16 | $ per day (sample) 210
+  5- 10min p[0.90,0.950) trades=   27 mkts=  12 days= 12 price=0.922 win=0.9259 loss=  2 (exp 2.1) | roi=+0.002 t=+0.03 | h1 -0.013 h2 +0.069 | $/trade med 24 | $ per day (sample) 223
+  5- 10min p[0.95,0.980) trades=   65 mkts=  21 days= 19 price=0.967 win=1.0000 loss=  0 (exp 2.2) | roi=+0.033 t=+12.03 | h1 +0.039 h2 +0.030 | $/trade med 19 | $ per day (sample) 278
+  5- 10min p[0.98,0.995) trades=  123 mkts=  55 days= 47 price=0.989 win=1.0000 loss=  0 (exp 1.3) | roi=+0.011 t=+33.87 | h1 +0.010 h2 +0.011 | $/trade med 21 | $ per day (sample) 287
+ 10- 20min p[0.50,0.800) trades=   56 mkts=  15 days= 15 price=0.697 win=0.8214 loss= 10 (exp 16.9) | roi=+0.130 t=+1.00 | h1 +0.244 h2 +0.022 | $/trade med 22 | $ per day (sample) 226
+ 10- 20min p[0.80,0.900) trades=   70 mkts=  15 days= 14 price=0.839 win=0.7429 loss= 18 (exp 11.2) | roi=-0.126 t=-0.55 | h1 +0.167 h2 -0.227 | $/trade med 16 | $ per day (sample) 138
+ 10- 20min p[0.90,0.950) trades=   33 mkts=  17 days= 17 price=0.926 win=0.9697 loss=  1 (exp 2.4) | roi=+0.045 t=+1.35 | h1 +0.079 h2 -0.009 | $/trade med 9 | $ per day (sample) 48
+ 10- 20min p[0.95,0.980) trades=   73 mkts=  19 days= 18 price=0.967 win=1.0000 loss=  0 (exp 2.4) | roi=+0.033 t=+16.06 | h1 +0.033 h2 +0.032 | $/trade med 19 | $ per day (sample) 170
+ 10- 20min p[0.98,0.995) trades=  236 mkts=  62 days= 55 price=0.987 win=0.9958 loss=  1 (exp 3.0) | roi=+0.008 t=+1.74 | h1 +0.011 h2 +0.006 | $/trade med 20 | $ per day (sample) 301
+ 20- 40min p[0.50,0.800) trades=  137 mkts=  31 days= 30 price=0.656 win=0.7518 loss= 34 (exp 47.1) | roi=+0.131 t=+1.25 | h1 +0.214 h2 +0.020 | $/trade med 14 | $ per day (sample) 197
+ 20- 40min p[0.80,0.900) trades=  117 mkts=  31 days= 29 price=0.856 win=0.9316 loss=  8 (exp 16.9) | roi=+0.082 t=+1.56 | h1 +0.164 h2 +0.042 | $/trade med 10 | $ per day (sample) 397
+ 20- 40min p[0.90,0.950) trades=   88 mkts=  30 days= 29 price=0.921 win=0.9205 loss=  7 (exp 6.9) | roi=-0.004 t=-0.06 | h1 +0.061 h2 -0.069 | $/trade med 24 | $ per day (sample) 492
+ 20- 40min p[0.95,0.980) trades=  148 mkts=  30 days= 28 price=0.965 win=1.0000 loss=  0 (exp 5.2) | roi=+0.035 t=+17.49 | h1 +0.033 h2 +0.040 | $/trade med 10 | $ per day (sample) 451
+ 20- 40min p[0.98,0.995) trades=  301 mkts=  85 days= 70 price=0.988 win=1.0000 loss=  0 (exp 3.7) | roi=+0.012 t=+27.36 | h1 +0.012 h2 +0.012 | $/trade med 20 | $ per day (sample) 343
+ 40- 60min p[0.50,0.800) trades=  251 mkts=  39 days= 35 price=0.647 win=0.6733 loss= 82 (exp 88.6) | roi=+0.027 t=+0.26 | h1 -0.091 h2 +0.092 | $/trade med 7 | $ per day (sample) 204
+ 40- 60min p[0.80,0.900) trades=  129 mkts=  24 days= 22 price=0.859 win=0.9302 loss=  9 (exp 18.1) | roi=+0.076 t=+1.16 | h1 +0.153 h2 +0.023 | $/trade med 14 | $ per day (sample) 275
+ 40- 60min p[0.90,0.950) trades=  172 mkts=  31 days= 28 price=0.923 win=0.9244 loss= 13 (exp 13.3) | roi=-0.001 t=-0.01 | h1 +0.031 h2 -0.032 | $/trade med 19 | $ per day (sample) 374
+ 40- 60min p[0.95,0.980) trades=  151 mkts=  44 days= 40 price=0.964 win=0.9735 loss=  4 (exp 5.4) | roi=+0.009 t=+0.40 | h1 -0.003 h2 +0.033 | $/trade med 10 | $ per day (sample) 150
+ 40- 60min p[0.98,0.995) trades=  529 mkts= 111 days= 89 price=0.988 win=0.9414 loss= 31 (exp 6.5) | roi=-0.047 t=-0.86 | h1 -0.072 h2 +0.005 | $/trade med 10 | $ per day (sample) 278
+ 60-120min p[0.50,0.800) trades=  888 mkts=  68 days= 57 price=0.665 win=0.7117 loss=256 (exp 297.9) | roi=+0.039 t=+0.43 | h1 -0.015 h2 +0.059 | $/trade med 10 | $ per day (sample) 673
+ 60-120min p[0.80,0.900) trades=  255 mkts=  64 days= 56 price=0.853 win=0.8863 loss= 29 (exp 37.5) | roi=+0.033 t=+0.61 | h1 -0.147 h2 +0.106 | $/trade med 17 | $ per day (sample) 280
+ 60-120min p[0.90,0.950) trades=  219 mkts=  62 days= 60 price=0.920 win=0.9132 loss= 19 (exp 17.4) | roi=-0.010 t=-0.21 | h1 -0.029 h2 +0.027 | $/trade med 8 | $ per day (sample) 404
+ 60-120min p[0.95,0.980) trades=  212 mkts=  70 days= 56 price=0.966 win=0.9811 loss=  4 (exp 7.3) | roi=+0.015 t=+1.21 | h1 +0.014 h2 +0.016 | $/trade med 48 | $ per day (sample) 445
+ 60-120min p[0.98,0.995) trades=  330 mkts= 135 days=102 price=0.987 win=0.9970 loss=  1 (exp 4.3) | roi=+0.010 t=+3.11 | h1 +0.013 h2 +0.006 | $/trade med 20 | $ per day (sample) 420
+
+ENTRY RULE: first taker BUY trade in the last W min with price in [lo,hi] (either side), +0.5c slippage + fee; one entry per market
+W=10min p[0.90,0.95) entries=  23 (0.11/day-in-sample, x16.7 for population) price=0.923 win=0.9565 losses=1 (exp 1.8) roi=+0.0277 t=+0.60 | h1 n=14 roi=+0.0009 | h2 n=9 roi=+0.0694 | median fill $12
+W=10min p[0.90,0.97) entries=  38 (0.18/day-in-sample, x16.7 for population) price=0.936 win=0.9737 losses=1 (exp 2.4) roi=+0.0325 t=+1.17 | h1 n=20 roi=+0.0130 | h2 n=18 roi=+0.0542 | median fill $17
+W=10min p[0.93,0.98) entries=  39 (0.18/day-in-sample, x16.7 for population) price=0.957 win=1.0000 losses=0 (exp 1.7) roi=+0.0385 t=+15.48 | h1 n=18 roi=+0.0446 | h2 n=21 roi=+0.0332 | median fill $20
+W=10min p[0.95,0.98) entries=  32 (0.15/day-in-sample, x16.7 for population) price=0.963 win=1.0000 losses=0 (exp 1.2) roi=+0.0321 t=+15.56 | h1 n=14 roi=+0.0363 | h2 n=18 roi=+0.0289 | median fill $20
+W=10min p[0.90,0.98) entries=  47 (0.22/day-in-sample, x16.7 for population) price=0.944 win=0.9787 losses=1 (exp 2.6) roi=+0.0295 t=+1.31 | h1 n=22 roi=+0.0137 | h2 n=25 roi=+0.0435 | median fill $20
+W=10min p[0.80,0.98) entries=  51 (0.24/day-in-sample, x16.7 for population) price=0.918 win=0.9608 losses=2 (exp 4.2) roi=+0.0384 t=+1.25 | h1 n=23 roi=+0.0423 | h2 n=28 roi=+0.0351 | median fill $23
+W=30min p[0.90,0.95) entries=  46 (0.21/day-in-sample, x16.7 for population) price=0.921 win=0.9565 losses=2 (exp 3.6) roi=+0.0298 t=+0.92 | h1 n=24 roi=+0.0377 | h2 n=22 roi=+0.0212 | median fill $12
+W=30min p[0.90,0.97) entries=  63 (0.29/day-in-sample, x16.7 for population) price=0.931 win=0.9683 losses=2 (exp 4.3) roi=+0.0318 t=+1.34 | h1 n=33 roi=+0.0378 | h2 n=30 roi=+0.0251 | median fill $15
+W=30min p[0.93,0.98) entries=  65 (0.30/day-in-sample, x16.7 for population) price=0.957 win=1.0000 losses=0 (exp 2.8) roi=+0.0383 t=+19.54 | h1 n=35 roi=+0.0386 | h2 n=30 roi=+0.0378 | median fill $24
+W=30min p[0.95,0.98) entries=  55 (0.25/day-in-sample, x16.7 for population) price=0.964 win=1.0000 losses=0 (exp 2.0) roi=+0.0313 t=+19.38 | h1 n=30 roi=+0.0322 | h2 n=25 roi=+0.0301 | median fill $22
+W=30min p[0.90,0.98) entries=  75 (0.35/day-in-sample, x16.7 for population) price=0.940 win=0.9733 losses=2 (exp 4.5) roi=+0.0282 t=+1.41 | h1 n=40 roi=+0.0327 | h2 n=35 roi=+0.0230 | median fill $19
+W=30min p[0.80,0.98) entries=  82 (0.38/day-in-sample, x16.7 for population) price=0.915 win=0.9512 losses=4 (exp 7.0) roi=+0.0314 t=+1.17 | h1 n=41 roi=+0.0554 | h2 n=41 roi=+0.0073 | median fill $20
+W=60min p[0.90,0.95) entries=  80 (0.37/day-in-sample, x16.7 for population) price=0.921 win=0.9500 losses=4 (exp 6.3) roi=+0.0235 t=+0.90 | h1 n=39 roi=+0.0246 | h2 n=41 roi=+0.0224 | median fill $12
+W=60min p[0.90,0.97) entries= 102 (0.47/day-in-sample, x16.7 for population) price=0.930 win=0.9510 losses=5 (exp 7.1) roi=+0.0148 t=+0.65 | h1 n=49 roi=+0.0038 | h2 n=53 roi=+0.0250 | median fill $12
+W=60min p[0.93,0.98) entries= 108 (0.50/day-in-sample, x16.7 for population) price=0.954 win=0.9722 losses=3 (exp 5.0) roi=+0.0125 t=+0.77 | h1 n=52 roi=+0.0026 | h2 n=56 roi=+0.0216 | median fill $19
+W=60min p[0.95,0.98) entries=  93 (0.43/day-in-sample, x16.7 for population) price=0.962 win=0.9785 losses=2 (exp 3.5) roi=+0.0105 t=+0.69 | h1 n=48 roi=-0.0086 | h2 n=45 roi=+0.0309 | median fill $15
+W=60min p[0.90,0.98) entries= 121 (0.56/day-in-sample, x16.7 for population) price=0.938 win=0.9587 losses=5 (exp 7.5) roi=+0.0147 t=+0.76 | h1 n=57 roi=+0.0060 | h2 n=64 roi=+0.0224 | median fill $12
+W=60min p[0.80,0.98) entries= 134 (0.62/day-in-sample, x16.7 for population) price=0.909 win=0.9403 losses=8 (exp 12.2) roi=+0.0261 t=+1.15 | h1 n=60 roi=+0.0352 | h2 n=74 roi=+0.0186 | median fill $11

@@ -1,0 +1,75 @@
+=== P1: remove fills after adverse Binance flow of >= x sigma (z2 = bn2/(sigma*sqrt2) <= -x)  [fill-time diagnostic = what a pull_sigmas=x trigger would avoid IF the cancel landed in time]
+-- threshold z2 <= -0.5
+   HON         removed  47.7% sh | removed v30  -0.54 (t  -0.7) mid-mk  -2.48 out  -2.63 (t  -1.1) | kept v30  3.23 vs all  1.43 | gain $/1000 orig sh   2.58
+   HON-even    removed  48.3% sh | removed v30  -0.82 (t  -0.7) mid-mk  -2.50 out  -3.00 (t  -1.0) | kept v30  2.37 vs all  0.83 | gain $/1000 orig sh   3.96
+   HON-odd     removed  47.1% sh | removed v30  -0.20 (t  -0.2) mid-mk  -2.46 out  -2.17 (t  -0.5) | kept v30  4.23 vs all  2.14 | gain $/1000 orig sh   0.93
+   HON-3Dec    removed  50.3% sh | removed v30   1.07 (t   0.7) mid-mk  -2.18 out  -0.31 (t  -0.1) | kept v30  2.60 vs all  1.83 | gain $/1000 orig sh  -5.39
+   HON-4Dec    removed  47.3% sh | removed v30  -0.84 (t  -0.9) mid-mk  -2.54 out  -3.06 (t  -1.1) | kept v30  3.33 vs all  1.36 | gain $/1000 orig sh   3.98
+   HON-v2h     removed  39.7% sh | removed v30  -2.78 (t  -1.8) mid-mk  -3.26 out  -4.55 (t  -1.2) | kept v30  3.84 vs all  1.22 | gain $/1000 orig sh  11.04
+   HON-ladder  removed  50.7% sh | removed v30   0.07 (t   0.1) mid-mk  -2.62 out  -3.58 (t  -1.1) | kept v30  3.07 vs all  1.55 | gain $/1000 orig sh  -0.37
+   LIVE        removed  39.6% sh | removed v30  -4.45 (t  -3.0) mid-mk  -5.18 out  -1.48 (t  -0.4) | kept v30  0.36 vs all -1.54 | gain $/1000 orig sh  17.62
+   LIVE-26Nov  removed  34.4% sh | removed v30   5.67 (t   1.0) mid-mk   3.00 out   2.45 (t   0.1) | kept v30 -0.50 vs all  1.62 | gain $/1000 orig sh -19.48
+   LIVE-1Dec   removed  35.3% sh | removed v30  -4.84 (t  -1.5) mid-mk  -5.90 out   7.20 (t   1.0) | kept v30  0.11 vs all -1.64 | gain $/1000 orig sh  17.07
+   LIVE-2Dec   removed  42.1% sh | removed v30  -5.73 (t  -3.4) mid-mk  -6.11 out  -4.77 (t  -1.1) | kept v30  0.63 vs all -2.05 | gain $/1000 orig sh  24.15
+   LIVE-even   removed  39.3% sh | removed v30  -4.46 (t  -2.0) mid-mk  -4.91 out   3.00 (t   0.6) | kept v30  1.10 vs all -1.08 | gain $/1000 orig sh  17.54
+   LIVE-odd    removed  39.9% sh | removed v30  -4.44 (t  -2.2) mid-mk  -5.47 out  -6.56 (t  -1.0) | kept v30 -0.50 vs all -2.07 | gain $/1000 orig sh  17.72
+   V2calm      removed   8.1% sh | removed v30  -3.16 (t  -1.8) mid-mk  -3.81 out  -6.03 (t  -1.4) | kept v30  1.41 vs all  1.04 | gain $/1000 orig sh   2.54
+-- threshold z2 <= -1.0
+   HON         removed  27.6% sh | removed v30  -1.90 (t  -1.6) mid-mk  -3.99 out  -6.56 (t  -1.9) | kept v30  2.70 vs all  1.43 | gain $/1000 orig sh   5.24
+   HON-even    removed  28.8% sh | removed v30  -1.50 (t  -0.9) mid-mk  -2.92 out  -6.56 (t  -1.5) | kept v30  1.78 vs all  0.83 | gain $/1000 orig sh   4.32
+   HON-odd     removed  26.2% sh | removed v30  -2.43 (t  -1.3) mid-mk  -5.36 out  -6.57 (t  -1.2) | kept v30  3.76 vs all  2.14 | gain $/1000 orig sh   6.34
+   HON-3Dec    removed  21.6% sh | removed v30   1.13 (t   0.5) mid-mk  -2.86 out  -4.48 (t  -0.5) | kept v30  2.03 vs all  1.83 | gain $/1000 orig sh  -2.44
+   HON-4Dec    removed  28.6% sh | removed v30  -2.30 (t  -1.7) mid-mk  -4.14 out  -6.84 (t  -1.8) | kept v30  2.83 vs all  1.36 | gain $/1000 orig sh   6.59
+   HON-v2h     removed  18.4% sh | removed v30  -6.40 (t  -2.7) mid-mk  -7.45 out -11.25 (t  -1.9) | kept v30  2.93 vs all  1.22 | gain $/1000 orig sh  11.77
+   HON-ladder  removed  31.5% sh | removed v30  -1.23 (t  -0.8) mid-mk  -3.48 out  -7.18 (t  -1.7) | kept v30  2.83 vs all  1.55 | gain $/1000 orig sh   3.87
+   LIVE        removed  26.6% sh | removed v30  -6.07 (t  -3.4) mid-mk  -6.59 out  -2.99 (t  -0.6) | kept v30  0.10 vs all -1.54 | gain $/1000 orig sh  16.16
+   LIVE-26Nov  removed  18.8% sh | removed v30   6.78 (t   1.1) mid-mk   4.92 out   3.67 (t   0.1) | kept v30  0.43 vs all  1.62 | gain $/1000 orig sh -12.71
+   LIVE-1Dec   removed  21.2% sh | removed v30  -1.50 (t  -0.3) mid-mk  -3.16 out  13.06 (t   1.6) | kept v30 -1.67 vs all -1.64 | gain $/1000 orig sh   3.18
+   LIVE-2Dec   removed  30.0% sh | removed v30  -8.65 (t  -5.0) mid-mk  -8.77 out  -7.97 (t  -1.4) | kept v30  0.78 vs all -2.05 | gain $/1000 orig sh  25.97
+   LIVE-even   removed  23.4% sh | removed v30  -8.00 (t  -2.7) mid-mk  -8.74 out  -0.84 (t  -0.1) | kept v30  1.03 vs all -1.08 | gain $/1000 orig sh  18.72
+   LIVE-odd    removed  30.3% sh | removed v30  -4.36 (t  -2.2) mid-mk  -4.74 out  -4.90 (t  -0.7) | kept v30 -1.08 vs all -2.07 | gain $/1000 orig sh  13.20
+   V2calm      removed   1.9% sh | removed v30  -6.46 (t  -1.7) mid-mk  -7.17 out -22.58 (t  -2.5) | kept v30  1.19 vs all  1.04 | gain $/1000 orig sh   1.26
+-- threshold z2 <= -1.5
+   HON         removed  15.1% sh | removed v30  -3.87 (t  -2.1) mid-mk  -5.66 out -11.48 (t  -2.8) | kept v30  2.37 vs all  1.43 | gain $/1000 orig sh   5.83
+   HON-even    removed  17.1% sh | removed v30  -2.73 (t  -1.3) mid-mk  -3.31 out  -8.44 (t  -1.7) | kept v30  1.56 vs all  0.83 | gain $/1000 orig sh   4.65
+   HON-odd     removed  12.7% sh | removed v30  -5.70 (t  -1.6) mid-mk  -9.26 out -16.37 (t  -2.5) | kept v30  3.29 vs all  2.14 | gain $/1000 orig sh   7.24
+   HON-3Dec    removed   7.5% sh | removed v30   6.56 (t   2.5) mid-mk   3.08 out   2.41 (t   0.2) | kept v30  1.45 vs all  1.83 | gain $/1000 orig sh  -4.94
+   HON-4Dec    removed  16.4% sh | removed v30  -4.71 (t  -2.4) mid-mk  -6.39 out -12.60 (t  -3.0) | kept v30  2.55 vs all  1.36 | gain $/1000 orig sh   7.72
+   HON-v2h     removed   8.3% sh | removed v30  -8.88 (t  -2.8) mid-mk  -9.94 out -20.31 (t  -2.4) | kept v30  2.13 vs all  1.22 | gain $/1000 orig sh   7.35
+   HON-ladder  removed  18.3% sh | removed v30  -3.31 (t  -1.4) mid-mk  -5.03 out -12.59 (t  -2.6) | kept v30  2.64 vs all  1.55 | gain $/1000 orig sh   6.05
+   LIVE        removed  13.4% sh | removed v30  -8.54 (t  -3.7) mid-mk  -8.96 out  -0.44 (t  -0.1) | kept v30 -0.46 vs all -1.54 | gain $/1000 orig sh  11.45
+   LIVE-1Dec   removed  11.3% sh | removed v30 -10.38 (t  -1.3) mid-mk -11.04 out   9.50 (t   0.8) | kept v30 -0.52 vs all -1.64 | gain $/1000 orig sh  11.72
+   LIVE-2Dec   removed  14.9% sh | removed v30  -9.66 (t  -5.0) mid-mk -10.27 out  -1.72 (t  -0.2) | kept v30 -0.72 vs all -2.05 | gain $/1000 orig sh  14.40
+   LIVE-even   removed  12.2% sh | removed v30 -10.43 (t  -3.5) mid-mk -11.05 out  -0.38 (t  -0.0) | kept v30  0.22 vs all -1.08 | gain $/1000 orig sh  12.74
+   LIVE-odd    removed  14.8% sh | removed v30  -6.74 (t  -1.9) mid-mk  -6.97 out  -0.50 (t  -0.1) | kept v30 -1.26 vs all -2.07 | gain $/1000 orig sh   9.97
+   V2calm      removed   0.6% sh | removed v30  -8.61 (t  -1.3) mid-mk -10.16 out -29.16 (t  -1.7) | kept v30  1.10 vs all  1.04 | gain $/1000 orig sh   0.49
+-- threshold z2 <= -2.0
+   HON         removed   8.7% sh | removed v30  -3.19 (t  -1.2) mid-mk  -4.79 out -12.49 (t  -2.2) | kept v30  1.87 vs all  1.43 | gain $/1000 orig sh   2.78
+   HON-even    removed   9.1% sh | removed v30   0.03 (t   0.0) mid-mk  -0.41 out  -8.75 (t  -1.2) | kept v30  0.91 vs all  0.83 | gain $/1000 orig sh  -0.03
+   HON-odd     removed   8.2% sh | removed v30  -7.48 (t  -1.7) mid-mk -10.53 out -17.49 (t  -2.1) | kept v30  3.01 vs all  2.14 | gain $/1000 orig sh   6.14
+   HON-4Dec    removed   9.7% sh | removed v30  -3.89 (t  -1.4) mid-mk  -5.51 out -14.21 (t  -2.5) | kept v30  1.92 vs all  1.36 | gain $/1000 orig sh   3.78
+   HON-v2h     removed   2.6% sh | removed v30 -10.54 (t  -1.6) mid-mk  -8.46 out -20.00 (t  -1.3) | kept v30  1.52 vs all  1.22 | gain $/1000 orig sh   2.69
+   HON-ladder  removed  11.4% sh | removed v30  -2.49 (t  -0.8) mid-mk  -4.67 out -13.83 (t  -2.1) | kept v30  2.07 vs all  1.55 | gain $/1000 orig sh   2.85
+   LIVE        removed   5.9% sh | removed v30  -8.38 (t  -2.0) mid-mk  -9.41 out  -3.95 (t  -0.4) | kept v30 -1.12 vs all -1.54 | gain $/1000 orig sh   4.92
+   LIVE-2Dec   removed   5.9% sh | removed v30 -10.84 (t  -3.2) mid-mk -11.90 out   1.70 (t   0.2) | kept v30 -1.50 vs all -2.05 | gain $/1000 orig sh   6.38
+   LIVE-even   removed   5.8% sh | removed v30  -9.86 (t  -2.4) mid-mk -11.62 out  -9.46 (t  -0.8) | kept v30 -0.54 vs all -1.08 | gain $/1000 orig sh   5.71
+   LIVE-odd    removed   6.0% sh | removed v30  -6.73 (t  -0.9) mid-mk  -6.94 out   2.21 (t   0.1) | kept v30 -1.78 vs all -2.07 | gain $/1000 orig sh   4.01
+-- threshold z2 <= -2.5
+   HON         removed   4.6% sh | removed v30  -0.68 (t  -0.2) mid-mk  -2.38 out -13.87 (t  -1.8) | kept v30  1.53 vs all  1.43 | gain $/1000 orig sh   0.31
+   HON-even    removed   5.8% sh | removed v30   1.60 (t   0.4) mid-mk   0.38 out -14.71 (t  -1.5) | kept v30  0.79 vs all  0.83 | gain $/1000 orig sh  -0.93
+   HON-odd     removed   3.1% sh | removed v30  -5.78 (t  -1.0) mid-mk  -8.40 out -11.99 (t  -0.9) | kept v30  2.40 vs all  2.14 | gain $/1000 orig sh   1.79
+   HON-4Dec    removed   5.1% sh | removed v30  -1.74 (t  -0.5) mid-mk  -3.22 out -16.07 (t  -2.1) | kept v30  1.52 vs all  1.36 | gain $/1000 orig sh   0.88
+   HON-ladder  removed   6.1% sh | removed v30   2.45 (t   0.6) mid-mk  -0.74 out  -9.13 (t  -1.0) | kept v30  1.49 vs all  1.55 | gain $/1000 orig sh  -1.50
+   LIVE        removed   3.4% sh | removed v30  -1.17 (t  -0.2) mid-mk  -2.81 out  -0.02 (t  -0.0) | kept v30 -1.56 vs all -1.54 | gain $/1000 orig sh   0.40
+   LIVE-2Dec   removed   3.2% sh | removed v30  -7.82 (t  -1.5) mid-mk  -9.18 out   5.31 (t   0.4) | kept v30 -1.86 vs all -2.05 | gain $/1000 orig sh   2.50
+   LIVE-even   removed   3.9% sh | removed v30  -7.56 (t  -1.5) mid-mk  -9.51 out  -8.35 (t  -0.5) | kept v30 -0.82 vs all -1.08 | gain $/1000 orig sh   2.92
+
+=== were the adverse-flow fills already inside a pull window?  (z2<=-1 fills): share with a mm_pull in the last 30 s, and median since_pull
+   HON       z2<=-1: pulls30>=1 49.0% (rest 35.1%), median since_pull   29.4s (rest   88.1s); lag_ms median    542 (rest    772)
+   HON-v2h   z2<=-1: pulls30>=1 34.2% (rest 26.9%), median since_pull  190.3s (rest  203.4s); lag_ms median    497 (rest    590)
+   LIVE      z2<=-1: pulls30>=1 39.3% (rest 24.7%), median since_pull   83.6s (rest  204.5s); lag_ms median      0 (rest      0)
+
+=== HON v30 by sigma split (regime inside the "hot" group): sigma<2.3 vs >=2.3, by unit family
+   sigma<2.3   win  114 sh   2293 | v30 -0.04 (se 0.87) mid-mk -0.60 out  0.44 (se 2.40) stale 43.5%
+   sigma>=2.3  win  108 sh   3230 | v30  2.47 (se 0.75) mid-mk  0.61 out  0.33 (se 2.09) stale 29.9%
+   diff (>=2.3 minus <2.3) v30  2.52 se 1.14 t  2.2

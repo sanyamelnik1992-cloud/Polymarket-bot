@@ -1,0 +1,40 @@
+usable markets 14760 events 7490
+markets fetched 673 of 7490 in 3010s  prints (BUY, 0.90-0.9995, last 24h before close): 33394
+trades returned per market: median 447; markets where the 1000-row page reached back >=24h: 280 of 673
+
+TAKER BUY PRINTS by price bucket x hours-before-resolution (executed prices, equal weight per print, SE clustered by market)
+        price hours_before  prints  markets  lost_prints  lost_markets  mean_p    win  ev_net_c  se_c  usd_total  med_h
+  [0.9, 0.95)       (0, 1]    5798      324          196            25  0.9231 0.9662     3.966 1.149    1674743    0.7
+  [0.9, 0.95)       (1, 6]    6256      333          472            40  0.9215 0.9246    -0.046 1.758    2160734    2.0
+  [0.9, 0.95)      (6, 24]     835       37           26             4  0.9270 0.9689     3.909 1.905     186799    9.0
+ [0.95, 0.97)       (0, 1]    3034      307           90            13  0.9583 0.9703     1.010 1.216     938615    0.7
+ [0.95, 0.97)       (1, 6]    2827      260          151            16  0.9580 0.9466    -1.330 1.816     830778    2.1
+ [0.95, 0.97)      (6, 24]     511       28            3             1  0.9584 0.9941     3.453 0.622     116897   12.4
+ [0.97, 0.98)       (0, 1]    1569      240           24             6  0.9737 0.9847     0.980 0.948     608713    0.6
+ [0.97, 0.98)       (1, 6]    1222      183           21             5  0.9736 0.9828     0.804 1.134     369748    2.0
+ [0.97, 0.98)      (6, 24]     327       23            0             0  0.9751 1.0000     2.445 0.049      63666    9.9
+ [0.98, 0.99)       (0, 1]    1676      285           25             6  0.9838 0.9851     0.054 0.894     748673    0.6
+ [0.98, 0.99)       (1, 6]    1421      202           21             7  0.9840 0.9852     0.053 0.726     540667    2.1
+ [0.98, 0.99)      (6, 24]     367       22            0             0  0.9845 1.0000     1.512 0.060     144124   15.1
+[0.99, 0.995)       (0, 1]    1003      280           10             4  0.9907 0.9900    -0.109 0.647     336675    0.5
+[0.99, 0.995)       (1, 6]     893      169            8             3  0.9912 0.9910    -0.048 0.618     449127    2.1
+[0.99, 0.995)      (6, 24]     114       16            0             0  0.9919 1.0000     0.800 0.033      28973    9.5
+ [0.995, 1.0)       (0, 1]    2416      225            3             1  0.9983 0.9988     0.043 0.125    1142968    0.5
+ [0.995, 1.0)       (1, 6]    3006      154           26             1  0.9984 0.9914    -0.710 0.879    5725730    2.0
+ [0.995, 1.0)      (6, 24]     119       11            0             0  0.9977 1.0000     0.231 0.037      34741   14.8
+
+$ available to takers at p>=0.97 within 24h of close: per sampled market (mean) $15147 ; markets with any: 611 of 673
+LOSING prints at p>=0.97:
+   ere-utr-cam-2026-11-21-cam p 0.999 tau 3.9h usd 9990
+   dota2-ts8-xtreme-2026-11-21-game2 p 0.986 tau 1.0h usd 5919
+   cs2-mglz-nemi1-2026-10-28-game2 p 0.986 tau 1.1h usd 3932
+   nhl-col-min-2026-11-27 p 0.979 tau 1.0h usd 1759
+   atp-rinderk-cerundo-2026-11-02 p 0.986 tau 1.0h usd 1504
+   cs2-g2-aur1-2026-10-25-game2 p 0.970 tau 0.8h usd 884
+   cfb-sdst-boise-2026-11-21 p 0.974 tau 0.5h usd 600
+   atp-johnso-arutiun-2026-10-18 p 0.970 tau 0.9h usd 500
+   euroleague-panathin-barcelon-2026-11-13 p 0.982 tau 2.5h usd 490
+   dota2-dawnbu-pckcp-2026-10-16-game2 p 0.980 tau 1.4h usd 409
+walk-forward p[0.97,0.9900) <=24h: early n=3305 lost=27 ev=1.224c | late n=3277 lost=64 ev=-0.002c
+walk-forward p[0.99,0.9996) <=24h: early n=3778 lost=4 ev=0.267c | late n=3773 lost=43 ev=-0.815c
+DONE
