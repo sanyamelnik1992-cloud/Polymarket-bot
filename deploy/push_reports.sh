@@ -31,6 +31,9 @@ fi
 if [ -d data/feeds ]; then
   timeout 600 nice -n 19 "$REPO/.venv/bin/python" scripts/feed_race.py data/feeds "$WT/feeds" >/dev/null 2>&1 || true
 fi
+# reports/119: the FOMC / CPI release recordings, the finance daily paper logger and the latency probe (summaries, rows, books;
+# a file only when it changed, no wallet addresses, no order journal)
+timeout 300 nice -n 19 "$REPO/.venv/bin/python" scripts/research_export.py data "$WT" >/dev/null 2>&1 || true
 cd "$WT"
 git add -A
 if git diff --cached --quiet; then exit 0; fi

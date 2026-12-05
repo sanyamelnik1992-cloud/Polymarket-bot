@@ -73,6 +73,9 @@ BOTS = {
     "pmbot-rewards": ("🎁", "Награды · R", "заявки рядом с ценой на рынках с пулами наград, после исполнения сразу хедж (paper)"),
     "pmbot-weather-rec": ("🌡", "Погода · запись", "данные рынков температуры: сводки METAR, стаканы, прогнозы; без заявок"),
     "pmbot-feedrec": ("📡", "Гонка источников цены", "какой источник показывает движение раньше Binance (отчёт 87); без заявок"),
+    "pmbot-release-rec": ("🗞", "Запись ФРС и CPI", "стаканы и сделки рынков Polymarket вокруг решения ФРС 9 дек и CPI 10 дек, когда цифра появляется у источника (отчёт 119); без заявок"),
+    "pmbot-findaily": ("🏦", "Финансы · дневные", "бумажный логгер: фаворит 0.85–0.95 за 10 мин до закрытия биржи, покупка по реальным ask (отчёты 118, 119); без заявок"),
+    "pmbot-latprobe": ("⏱", "Замер биржи", "заявки по 5 акций на 20+ ц ниже цены: как быстро биржа снимает заявку в движении (отчёт 119); реальные заявки, риск ≤ $1.5"),
     "pmbot-rewards-live": ("🧪", "Награды · живой тест", "РЕАЛЬНЫЕ ДЕНЬГИ: один рынок, две заявки ≈$20, один час; читает долю и начисления с биржи"),
     "pmbot-arb": ("⚖️", "ARB", "арбитраж 5m/15m на копейки (только гарантированные комплекты)"),
     "pmbot-hourly": ("⏱", "H", "часовой тейкер"),
@@ -116,7 +119,7 @@ RUNNING = ("active", "activating", "deactivating", "failed")
 # Strategies that are shelved or being built (not running): the end of /status, one line each. Keep it short and current.
 SHELF = [
     ("⏸", "Бумажные мейкеры на паузе", "v3, v4 (с 1–2 дек), v2f, v5, v6 (с 3 дек): обычная бумага к мейкеру слишком добрая; "
-                                     "честные v2h, v3h, v7 работают до вердикта ~6–7 дек (отчёты 110–112)"),
+                                     "v3h, v7e, v7f (с 5 дек, отчёты 116–117); честные v2h, v7 и v8 работают до вердикта (отчёт 117)"),
     ("🛠", "Больше входов для «почти решённых»", "на бумаге: часовые (7 монет), 15 мин на BNB/DOGE/HYPE, «Дневной порог», "
                                                    "4-часовые и суточные Up/Down; следующее: Снайпер на нескольких монетах (отчёты 107, 109, 113)"),
 ]
@@ -580,6 +583,8 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
     length = 3600 if unit and unit.startswith("pmbot-hourly") else 300
     if kind == "mm_report":
         return maker_report(rec, unit or "pmbot-maker-live")
+    if kind == "probe":                       # reports/119: the latency probe's own lines (a session starts / ends, a fill)
+        return f"⏱ {who}: {esc(str(rec.get('text') or ''))}"
     if kind == "settle":
         if not (live or per_window):
             return None                       # paper windows go into the hourly digest instead of 30 messages/hour

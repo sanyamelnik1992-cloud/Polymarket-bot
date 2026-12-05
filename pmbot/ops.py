@@ -20,7 +20,11 @@ BOT_UNITS = ["pmbot-5m", "pmbot-5m-b", "pmbot-5m-c", "pmbot-5m-d", "pmbot-5m-e",
 REWARD_UNITS = ["pmbot-rewards"]           # liquidity-rewards farmer (pmbot/rewards, reports/68), its own journal format
 REWARD_LIVE_UNITS = ["pmbot-rewards-live"]  # the live test of the rewards rule: REAL MONEY, one market (pmbot/rewards/live.py)
 WEATHER_UNITS = ["pmbot-weather-rec"]       # weather recorder: public data only, no orders (reports/78)
-RESEARCH_UNITS = ["pmbot-feedrec"]          # price-source race recorder: public data only, no orders (reports/87)
+# recorders and measurements (reports/87: price sources; reports/119: the FOMC / CPI release recorder and the finance daily paper
+# logger, public data only, no orders; the latency probe, REAL 5-share bids 20+ c under the price inside a few sessions, <= $1 resting)
+RESEARCH_UNITS = ["pmbot-feedrec", "pmbot-release-rec", "pmbot-findaily", "pmbot-latprobe"]
+STATUS_FILES = {"pmbot-release-rec": "data/release/status.json", "pmbot-findaily": "data/findaily/status.json",
+                "pmbot-latprobe": "data/latprobe/status.json"}   # {"t", "note"}: the one-line /status note the unit writes itself
 ALL_UNITS = BOT_UNITS + REWARD_UNITS + REWARD_LIVE_UNITS + WEATHER_UNITS + RESEARCH_UNITS + ["pmbot-arb", "pmbot-recorder", "pmbot-tg"]
 KILL_FILE = os.path.join(REPO, "STOP")
 WALLET_FILE = "data/state/wallet.json"     # written by scripts/wallet_balance.py (pmbot-wallet.timer), numbers only
@@ -475,9 +479,22 @@ def rec_note(unit):
     """The data note of a recorder unit in /status ('' for the others)."""
     if unit in WEATHER_UNITS:
         return weather_rec_note()
+    if unit in STATUS_FILES:
+        return status_file_note(unit)
     if unit in RESEARCH_UNITS:
         return feeds_note()
     return ""
+
+
+def status_file_note(unit, max_age_s=2 * 86400):
+    """The note a recorder or probe wrote into its status file (reports/119); '' when there is none or it is older than max_age_s."""
+    try:
+        d = json.load(open(os.path.join(REPO, STATUS_FILES[unit])))
+    except (OSError, ValueError, KeyError):
+        return ""
+    if time.time() - float(d.get("t") or 0) > max_age_s:
+        return ""
+    return str(d.get("note") or "")[:200]
 
 
 def feeds_note():

@@ -1,0 +1,36 @@
+# reports/119 (owner 5 Dec: "Делай все эти пункты и заливай в мейн", the points included «замер разрешаю»; plan of reports/111 step 3
+# and 112 section 3): the latency probe of the exchange's order path. REAL orders that cannot reasonably fill: 5 shares a side on BTC 5m,
+# 20+ c under the side's best bid and inside [0.05, 0.10] (<= $1 rests), cancelled in one call on a Binance futures move, a Binance spot
+# move, 0.5 s after a spot move, or a random timer (the calm baseline); every place / cancel timed with the moves before it.
+# Only inside the sessions below (hot hours), all orders gone by window second 225 (the 5m Sniper buys from ~238). Stops for good after
+# 3 fills or $1.50 of them. pmbot/latprobe.py checks the caps; unit pmbot-latprobe (--live), started once, exits after the last session.
+mode = "live"
+out_dir = "data/latprobe"
+sessions = [["2026-12-07T14:00:00Z", "2026-12-07T17:00:00Z"],    # Monday: the US open (14:30 UTC) and the first hours
+            ["2026-12-09T18:30:00Z", "2026-12-09T20:00:00Z"],    # the FOMC decision (19:00 UTC) and the press conference
+            ["2026-12-10T13:00:00Z", "2026-12-10T15:00:00Z"]]    # the US CPI (13:30 UTC)
+asset = "btc"
+shares = 5
+under = 0.20
+price_min = 0.05
+price_max = 0.10
+rel_lo = 20
+rel_hi = 200
+sweep_rel = 225
+move_bp = 1.0
+move_ms = 1000
+timer_s = [5, 20]
+max_rest_s = 30
+late_ms = 500
+min_rest_ms = 1000          # a signal counts once the pair has rested 1 s (a maker's bids rest, then the move comes)
+pause_s = 1.0
+modes = ["fut", "spot", "spot_late", "timer"]
+max_fills = 3
+max_fill_usd = 1.5
+max_orders = 9000           # all three sessions together (~1 400 an hour at most: the broker's hourly cap and the probe's pacing)
+
+[live]
+max_shares = 5
+max_resting_usd = 1.0
+reserve_usd = 40
+max_orders_hour = 1500

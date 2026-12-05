@@ -1,0 +1,21 @@
+[Unit]
+Description=pmbot latency probe of the exchange (config/latprobe.toml: REAL 5-share bids 20+ c under the price on BTC 5m, cancelled on Binance moves; reports/119)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# REAL orders (a measurement, not a strategy: <= $1 resting, stops for good after 3 fills or $1.50 of them). Not enabled at boot. Started
+# ONCE by install_units.sh (START_ONCE) on the owner's word of 5 Dec ("Делай все эти пункты" = «замер разрешаю»); it sleeps between the
+# sessions of its config and exits after the last one (done.json: a restart exits at once).
+ExecStart=__REPO__/.venv/bin/python scripts/run_latprobe.py config/latprobe.toml --live
+# its own loop's delay is part of the measurement; the live lock bots (500) still come first
+CPUWeight=300
+Restart=on-failure
+RestartSec=60
+KillSignal=SIGINT
+TimeoutStopSec=60

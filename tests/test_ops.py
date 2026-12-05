@@ -170,7 +170,10 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
               "pmbot-lock-15-early-stop",  # 4 Dec (reports/114 section 8): the twin of the live early 15m rule + the sale on a reversal, paper
               "pmbot-maker-v2h",     # 3 Dec (reports/110): the live maker rule on the honest paper broker (the broker's check), paper
               "pmbot-maker-v7",      # 3 Dec (reports/112): the resting ladder on the honest paper broker, futures signal, paper
-              "pmbot-maker-v8"}      # 5 Dec (reports/117): v8 = v7 + gap gate + feed guard, paper
+              "pmbot-maker-v8",      # 5 Dec (reports/117): v8 = v7 + gap gate + feed guard, paper
+              "pmbot-release-rec",   # 5 Dec (reports/119): recording of the FOMC / CPI releases, no orders
+              "pmbot-findaily",      # 5 Dec (reports/119): finance daily markets, paper logger, no orders
+              "pmbot-latprobe"}      # 5 Dec (reports/119): the exchange latency probe, REAL far-away 5-share bids, <= $1 resting
 PAUSED_UNITS = {"pmbot-maker-v3",                               # 1 Dec (reports/100): the CPU goes to the live maker test
                 "pmbot-maker-v4",                               # 2 Dec (reports/105): lost to v2, its CPU goes to v6
                 "pmbot-maker-v2f", "pmbot-maker-v5", "pmbot-maker-v6",   # 3 Dec: plain-broker makers, the CPU goes to the lock twins

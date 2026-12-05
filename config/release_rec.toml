@@ -1,0 +1,56 @@
+# reports/119 (owner 5 Dec: "Делай все эти пункты и заливай в мейн"; plan of reports/118 section 3.1): a FREE recording of scheduled
+# releases. No orders, no keys: Polymarket books (top 5 on every change) + trades of the events' markets from pre_s before to
+# post_s after the release, and when the number is visible at its publisher. scripts/record_release.py waits for each release,
+# records it, writes data/release/<name>/summary.txt and exits after the last one (unit pmbot-release-rec, started once).
+# Do not push to main inside a recording window (an update restarts the unit and loses a few seconds of it).
+# Polite polling: a page at most twice a second for ~70 s, the BLS API <= 20 requests (25 a day without a key), a generic client
+# name (BLS refuses fake browser names); a source that refuses 3 times is dropped.
+out_dir = "data/release"
+
+[[release]]
+# FOMC decision, statement at 14:00 ET. The rate itself was priced at 0.97 on 5 Dec: the dissent count and the speed of the
+# 0.97 -> 0.999 move are the measurement.
+name = "fomc-2026-12-09"
+t0 = "2026-12-09T19:00:00Z"
+events = ["fed-decision-in-december-20260729232808632",
+          "how-many-dissent-at-the-december-fed-meeting-20260730000304473",
+          "another-fed-rate-hike-in-2026",
+          "fed-decisions-sepdec"]
+pre_s = 900
+post_s = 1800
+
+[[release.source]]
+name = "fomc_statement"
+url = "https://www.federalreserve.gov/newsevents/pressreleases/monetary20261209a.htm"
+kind = "appear"                       # 404 before the release, the statement after
+pattern = 'Committee decided to [^.]*federal funds rate[^.]*\.'
+every_s = 0.5
+start_s = -10
+stop_s = 60
+
+[[release]]
+# US CPI for November 2026, 08:30 ET (reports/118: prices of the range markets reprice 4-19 s after a release, median 6 s).
+name = "cpi-2026-11"
+t0 = "2026-12-10T13:30:00Z"
+events = ["november-inflation-us-monthly", "november-inflation-us-annual", "core-cpi-mom-november-2026",
+          "core-cpi-yoy-november-2026", "price-of-dozen-eggs-in-november-2026"]
+pre_s = 900
+post_s = 1800
+
+[[release.source]]
+name = "bls_page"
+url = "https://www.bls.gov/news.release/cpi.nr0.htm"
+kind = "title"                        # the page title turns from "OCTOBER 2026" to "NOVEMBER 2026"
+pattern = 'CONSUMER PRICE INDEX\s*[-–]\s*([A-Z]+ \d{4})'
+expect = "NOVEMBER 2026"
+every_s = 0.5
+start_s = -10
+stop_s = 60
+
+[[release.source]]
+name = "bls_api"
+url = "https://api.bls.gov/publicAPI/v2/timeseries/data/"
+kind = "bls_api"                      # the five series of the five events in one request
+series = ["CUSR0000SA0", "CUUR0000SA0", "CUSR0000SA0L1E", "CUUR0000SA0L1E", "APU0000708111"]
+expect = "2026 M11"
+offsets = [-5, 0, 1, 2, 3, 5, 8, 12, 20, 30, 45, 60]

@@ -1,0 +1,20 @@
+# reports/119 (owner 5 Dec: "Делай все эти пункты и заливай в мейн"; plan of reports/118 section 3.2): the finance daily paper logger.
+# NO orders, no keys. The day's finance "Up or Down" and "close(s) above" markets (stocks, indices, currencies, commodities; US
+# stocks end at 21:00 UTC in winter), their books every 10 s from 20 min before each end, a virtual FAK of $10 at the real asks the
+# first time a side stands in [0.85, 0.95) in the last 10 minutes (until the last minute), settled by Gamma's result. Next to it the
+# backtest's own entry (the first mid in the band + 1 c) on the same markets. pmbot/findaily.py has the rule and the close rules:
+# > 9 lost of the first 100, or < +1 % a dollar at the real asks, or a median of < $8 available under 0.95 -> close; else live at $10
+# an entry, only on the owner's word. Unit pmbot-findaily, started once.
+out_dir = "data/findaily"
+tags = ["daily-close", "finance"]
+watch_s = 1200
+after_s = 120
+every_s = 10
+zone_lo_s = 600
+zone_hi_s = 60
+lo = 0.85
+hi = 0.95
+budget_usd = 10
+min_usd = 1
+slip_mid = 0.01
+fee_rate = 0.05

@@ -69,10 +69,20 @@ fi
 RESTARTED=()
 RUNTIME="$(echo "$CHANGED" | grep -vE '\.md$|^reports/|^tests/' || true)"
 if [ -n "$RUNTIME" ]; then
-  for u in pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-99-live pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-15-live pmbot-lock-early pmbot-lock-15-early pmbot-lock-15-early-live pmbot-lock-15-early-alt pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-fair-fut pmbot-lock-15-fair pmbot-lock-99-sigma pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-maker-live pmbot-rewards pmbot-weather-rec pmbot-feedrec pmbot-arb pmbot-hourly pmbot-hourly-last pmbot-tg; do
+  for u in pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-99-live pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-15-live pmbot-lock-early pmbot-lock-15-early pmbot-lock-15-early-live pmbot-lock-15-early-alt pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-fair-fut pmbot-lock-15-fair pmbot-lock-99-sigma pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-maker-live pmbot-rewards pmbot-weather-rec pmbot-feedrec pmbot-findaily pmbot-arb pmbot-hourly pmbot-hourly-last pmbot-tg; do
     # 3 s apart: ten Python processes starting at once (imports, tables, feeds) saturate the 2 vCPU for a minute
     if systemctl is-active -q "$u"; then systemctl restart --no-block "$u"; RESTARTED+=("$u"); sleep 3; fi
   done
+fi
+# reports/119: the release recorder and the latency probe restart only when their own code changes (a restart inside a recording
+# window or a probe session costs seconds of the measurement; both resume from their files)
+if grep -qE '^(pmbot/release.py|scripts/record_release.py|config/release_rec.toml|deploy/pmbot-release-rec.service)$' <<< "$CHANGED" \
+   && systemctl is-active -q pmbot-release-rec; then
+  systemctl restart --no-block pmbot-release-rec; RESTARTED+=("pmbot-release-rec")
+fi
+if grep -qE '^(pmbot/latprobe.py|scripts/run_latprobe.py|config/latprobe.toml|pmbot/bot/maker_live.py|deploy/pmbot-latprobe.service)$' <<< "$CHANGED" \
+   && systemctl is-active -q pmbot-latprobe; then
+  systemctl restart --no-block pmbot-latprobe; RESTARTED+=("pmbot-latprobe")
 fi
 if grep -qE '^(pmbot/recorder.py|scripts/record_live.py|deploy/pmbot-recorder.service)$' <<< "$CHANGED" \
    && systemctl is-active -q pmbot-recorder; then

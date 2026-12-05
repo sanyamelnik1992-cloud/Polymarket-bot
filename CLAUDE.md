@@ -1141,10 +1141,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
 - **`reports/117_maker_debate_round2_v8.md` (5 Dec night, owner: "запусти спор ещё, второй раунд"): round 2 of the maker debate; PAPER ONLY.** Retracted: 15m (all-maker plus +0.61 c, top wallets +11 -> -1),
   pull at >= 1 sigma (only ~6 % of those fills avoidable), the taker version of the gap (the Interceptor again, reports 83/86), gap-aware depth (no data support). The gap gate |fair - book mid| >= 4 c is the only idea with a
   consistent sign but on real ticks only t 1.6-1.9 (v7 family), live G1 ~0, money not shown (outcome t <= 2.3, Bonferroni |t| 3.3); the four agents' odds of a real-money plus >= +1 c: 10 / 12 / 12 / 20 %. The
-  ladder (futures feed, ~20 % of shares on a lagging bot price) ranks BELOW v2h on the market mark. Built (paper, flag-gated, default OFF, 582 tests, A/B journals byte-identical; the CODE is on branch `claude/maker-v8`, NOT in main: pushing it restarts every unit, so it waits for the owner's "заливай"): `config/maker_v8.toml` +
+  ladder (futures feed, ~20 % of shares on a lagging bot price) ranks BELOW v2h on the market mark. Built (paper, flag-gated, default OFF, 582 tests, A/B journals byte-identical; merged into main 5 Dec with report 119 on the owner's "Делай все эти пункты и заливай в мейн", unit started once): `config/maker_v8.toml` +
   `deploy/pmbot-maker-v8.service` = v7 + gap gate (`gap_min_c` 4, `gap_mode` G2/G1) + feed guard (`feed_guard_ms`, `feed_silent_ms`) + `cancel_task` + `log_feed`; the hook `LockBot.fut_lag_sink` (None by default) is the
   only change in shared code. Rules before data (section 4): `python reports/116_tools/verdict.py data` v3 = primary v2h / v7 at 500 / 1000 hot windows; gate on ungated journals (G1, drift); v8 vs v7 paired at 300 / 850
-  hot windows; feed health; real-money probe only after a PASS and only on the owner's word. Proposed: stop v3h, v7e, v7f.
+  hot windows; feed health; real-money probe only after a PASS and only on the owner's word. v3h, v7e, v7f are PAUSED since 5 Dec (report 119).
 - **ERRATUM, taker delay (5 Dec, found while checking an agent's claim):** the exchange docs today (`/concepts/order-lifecycle`: "Taker delay ... held for 150 ms", `itode: true` on selected crypto and
   finance up/down markets; sports markets have their own per-market delay) and `pmbot/config.py` (`TAKER_DELAY_MS = 150`, "crypto markets, since 2026-09-04") say **150 ms**. The "250 ms (docs ...; the 150 ms is out of date)"
   of the 3 Dec notes / reports 110, 111, 115 is WRONG or was a misreading; everything else in them (cancel answers 195 ms calm, 435-743 ms after a Binance move; the HonestPaperBroker latency tables, which are
@@ -1155,7 +1155,36 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   (33 394 prints: second half EV <= 0, losses mostly in-play sports), crypto daily / touch ladders (within 1-3 c of Deribit). Answer to the owner: yes, the money is in the sniper family ("Ступени · 15 мин", "Снайпер · 5 мин",
   "Ранний снайпер · 15 мин", ~$3 a day); the new candidates are the SAME edge elsewhere: finance daily Up/Down + "closes above" late favourite 0.85-0.95 in the last 10 min before 16:00 ET (n=526, 96.0 % vs 90.7 % priced,
   +4.3 % after costs, t 4.6, but last / mid prices: paper logger, 12 trading days), US macro releases (prices reprice 4-19 s after CPI / jobs / JOLTS: free recording test 10 Dec 08:30 ET = 15:30 Kyiv, then a $20 probe
-  only after >= 3 releases), Ornn GPU monthly-average markets (untested). Best case all together $10-15 a day, likely $3-8. Scripts: `reports/118_tools/`. Nothing built or deployed for them yet (owner decides).
+  only after >= 3 releases), Ornn GPU monthly-average markets (untested). Best case all together $10-15 a day, likely $3-8. Scripts: `reports/118_tools/`. Built 5 Dec: report 119.
+- **`reports/119_points_5dec_probe_releases_findaily.md` (5 Dec, owner: "Делай все эти пункты и заливай в мейн"; the points: pause v3h / v7e / v7f, v8 to main, the
+  two free tests of report 118, «замер разрешаю» + the NEX form)**. Live rules, limits and sizes untouched; the live maker stays off. Three new units, all START_ONCE,
+  `ops.RESEARCH_UNITS` (shown in /status "📡 СБОР ДАННЫХ" with the note each writes to `ops.STATUS_FILES`), outputs copied hourly to server-reports `release/`,
+  `findaily/`, `latprobe/` by `scripts/research_export.py` (content-addressed, deterministic gzip, never a wallet address or an order id: hex runs >= 40 -> `0x..`).
+  - `pmbot-release-rec` = `config/release_rec.toml` (`pmbot/release.py`, `scripts/record_release.py`; no orders, no keys): books (top 5 on every change) + socket trades
+    of the events' markets from 15 min before to 30 min after the FOMC decision (9 Dec 19:00 UTC) and the November CPI (10 Dec 13:30 UTC), polls of the publisher
+    (Fed statement page, BLS page + BLS API, polite) to time when the number is visible, the window's public trades (wallets as `wallet_tag` hashes); plain
+    `rec.jsonl` while recording, gzipped at the end (a cut gzip member breaks the file); summary = report 118's questions (seconds to visible, first book move /
+    trade, winner bid to 0.90 / 0.97, paper buy at +0.3..+10 s = an upper bound). Exits after the last release (`done.json` per release). A $20 probe only after
+    >= 3 recorded releases and on the owner's word.
+  - `pmbot-findaily` = `config/findaily.toml` (`pmbot/findaily.py`, `scripts/run_findaily.py`; PAPER, no orders, no keys): the finance daily "Up or Down on" /
+    "close(s) above" markets (Gamma tags daily-close + finance; 87 found for Mon 7 Dec, 72 ending 21:00 UTC), books every 10 s from 20 min before each end, a
+    virtual $10 FAK at the REAL asks under 0.95 the first time a side stands in [0.85, 0.95) in the last 10 min (not in the last minute; < $1 of asks = no entry),
+    fee 0.05 p (1 - p), next to the backtest's mid + 1 c entry; settled by Gamma. Close rules (`verdict`): > 9 lost of the first 100 -> close at once; after 100:
+    < +1 % a dollar at the asks or a median of < $8 under 0.95 -> close; else live at $10 an entry only on the owner's word. ~10-15 entries a weekday expected.
+  - `pmbot-latprobe` = `config/latprobe.toml` (`pmbot/latprobe.py`, `scripts/run_latprobe.py`, unit with `--live`; REAL ORDERS on the owner's «замер разрешаю»):
+    BTC 5m, window s 20-200, one post-only 5-share BUY per side >= 20 c under that side's best bid and inside [0.05, 0.10] (<= $1 resting), each pair cancelled
+    in ONE call by turns on a Binance futures move >= 1 bp / 1 s, a spot move, 0.5 s after a spot move, or a random 5-20 s timer (calm base), a signal only after
+    the pair rested `min_rest_ms` 1000; every place / cancel timed (whole call + the SDK's HTTP time) with the moves before it, summary binned like
+    `HONEST_STRESS_BP`. Sessions only: 7 Dec 14:00-17:00, 9 Dec 18:30-20:00, 10 Dec 13:00-15:00 UTC; exits after the last (`done.json`). The `MakerLiveBroker`
+    (post-only GTD, order heartbeat, cancel by id, sweep by its tokens, NEVER cancel-all) with caps checked by `latprobe.check` (BTC, 5 shares, <= $1 resting,
+    reserve >= $40, <= 1 500 orders an hour with the probe's own pacing under it, <= 9 000 in all); everything gone by window second 225 (the Sniper buys from
+    ~238); stops for good after 3 fills or $1.50 (a fill = 5 shares at <= 0.10, held); honours the kill file STOP (no orders, the pair cancelled within 0.5 s);
+    Telegram (live only, journal event `probe`): session start / end with the cancel medians by mode, every fill. Reading rules are fixed in report 119
+    section 4 (futures-early cancels near calm speed = queue, earlier pulls help; all slow = only NEX; call minus HTTP > 30 ms = our process; replace the
+    honest tables if > 30 % off), >= 30 cancels per mode in the >= 1.2 bp bucket before any conclusion.
+  - Do NOT push to main inside 7 Dec 14:00-17:00, 9 Dec 18:30-20:00, 10 Dec 13:00-15:00 UTC (tests + bot restarts load the server; changes of the probe's or the
+    recorder's own files restart them: their own blocks in `deploy/autoupdate.sh`, the general restart loop does not include them).
+  - NEX form text (report 119 section 7) is the owner's to send; never put the owner's name, mail or AWS account into the repo.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

@@ -1,0 +1,16 @@
+[Unit]
+Description=pmbot finance daily paper logger (books of the daily finance markets before the close, a virtual FAK; no orders; reports/119)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+# No orders and no keys: public data only. Started once by install_units.sh; restarts keep its state (data/findaily/state.json).
+ExecStart=__REPO__/.venv/bin/python scripts/run_findaily.py config/findaily.toml
+Nice=10
+CPUWeight=20
+Restart=on-failure
+RestartSec=30
+KillSignal=SIGINT
+TimeoutStopSec=30

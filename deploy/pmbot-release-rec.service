@@ -1,0 +1,18 @@
+[Unit]
+Description=pmbot release recorder (Polymarket books + trades around the FOMC decision and the CPI release, publisher pages; data only, no orders; reports/119)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+# No orders and no keys: public data only. Started once by install_units.sh; it waits for each release of
+# config/release_rec.toml, records it and exits after the last one (a restart after that exits at once).
+# Nice 0 / CPUWeight 50: its receive times are part of the measurement, the live bots (CPUWeight 500) still come first.
+ExecStart=__REPO__/.venv/bin/python scripts/record_release.py config/release_rec.toml
+Nice=0
+CPUWeight=50
+Restart=on-failure
+RestartSec=20
+KillSignal=SIGINT
+TimeoutStopSec=60
