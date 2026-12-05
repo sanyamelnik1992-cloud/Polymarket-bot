@@ -1,32 +1,3 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261204-182503
-mode: paper  duration: 936.9 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 5005, 'strike_published': 4, 'strike': 266, 'status': 1873, 'strike_check': 248, 'fill': 14, 'lock_entry': 14, 'provisional': 14, 'settle': 14, 'strike_mismatch': 14, 'lock_miss': 3}
-
-lock orders: sent 17  filled 14  ask gone 3  errors 0
-  signal -> exchange answer, ms: median 301  p90 556  max 557
-  decision -> order sent, ms: median 1  p90 3  max 34
-  GC pause per 30 s, ms: median 2  p90 26  max 199
-  fill price minus the ask we saw, cents: mean +0.04  worst +0.4
-  misses came 271-300 s before the end; model p 0.000-0.000
-
-окна, где модель была уверена (p >= 0.99): вход 14; без входа:
-     1  заявка ушла, продажи уже не было
-    69  фильтр Binance (движение против нас / скачок / пауза)
-
-fills: 14  shares: 302  notional: $299.25
-       fills  shares  notional  avg_price  med_rel
-asset                                             
-btc        6  145.39   143.826      0.989  626.597
-eth        3   57.00    56.430      0.990  635.939
-sol        3   65.00    64.344      0.990  603.278
-xrp        2   35.00    34.650      0.990  659.992
-
-settled windows:
-       windows     cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                               
-btc          6  143.934  1.456          1.456     0.0       1.0  0.050  0.363  0.010
-eth          3   56.470  0.530          0.530     0.0       1.0  0.046  0.279  0.009
-sol          3   64.389  0.611          0.611     0.0       1.0  0.046  0.286  0.009
-xrp          2   34.674  0.326          0.326     0.0       1.0  0.046  0.279  0.009
-
-TOTAL pnl $+2.92 (ex-rebate $+2.92) on cost $299.47 -> ROI +0.98%; windows 14, t-stat +6.96
-max drawdown $0.00; hedged windows (both sides filled): 0
+run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261205-104745
+mode: paper  duration: 13.5 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 27, 'strike': 4, 'lock_state': 4}
+no fills
