@@ -1,16 +1,16 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261204-182527
-mode: paper  duration: 576.9 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 77, 'status': 1153, 'lock_state': 12054, 'strike_check': 63, 'lock_miss': 5, 'fill': 8, 'lock_entry': 8, 'provisional': 8, 'settle': 7}
+mode: paper  duration: 636.9 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 84, 'status': 1273, 'lock_state': 12749, 'strike_check': 70, 'lock_miss': 5, 'fill': 8, 'lock_entry': 8, 'provisional': 8, 'settle': 8}
 
 lock orders: sent 13  filled 8  ask gone 5  errors 0
   signal -> exchange answer, ms: median 306  p90 337  max 360
   decision -> order sent, ms: median 3  p90 12  max 22
-  GC pause per 30 s, ms: median 9  p90 41  max 297
+  GC pause per 30 s, ms: median 8  p90 39  max 297
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
   misses came 567-860 s before the end; model p 0.000-0.000
 
 окна, где модель была уверена (p >= 0.99): вход 8; без входа:
      1  заявка ушла, продажи уже не было
-    45  фильтр Binance (движение против нас / скачок / пауза)
+    52  фильтр Binance (движение против нас / скачок / пауза)
 
 fills: 8  shares: 71  notional: $70.28
        fills  shares  notional  avg_price   med_rel
@@ -28,9 +28,9 @@ asset
 btc          2  19.814  0.186          0.186     0.0       1.0  0.093  0.093  0.009
 doge         1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 eth          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
-hype         1   4.954  0.046          0.046     0.0       1.0  0.046  0.046  0.009
+hype         2  10.886  0.114          0.114     0.0       1.0  0.046  0.067  0.010
 sol          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 xrp          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 
-TOTAL pnl $+0.61 (ex-rebate $+0.61) on cost $64.39 -> ROI +0.94%; windows 7, t-stat +12.98
+TOTAL pnl $+0.67 (ex-rebate $+0.67) on cost $70.33 -> ROI +0.96%; windows 8, t-stat +13.43
 max drawdown $0.00; hedged windows (both sides filled): 0
