@@ -1145,6 +1145,11 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   `deploy/pmbot-maker-v8.service` = v7 + gap gate (`gap_min_c` 4, `gap_mode` G2/G1) + feed guard (`feed_guard_ms`, `feed_silent_ms`) + `cancel_task` + `log_feed`; the hook `LockBot.fut_lag_sink` (None by default) is the
   only change in shared code. Rules before data (section 4): `python reports/116_tools/verdict.py data` v3 = primary v2h / v7 at 500 / 1000 hot windows; gate on ungated journals (G1, drift); v8 vs v7 paired at 300 / 850
   hot windows; feed health; real-money probe only after a PASS and only on the owner's word. Proposed: stop v3h, v7e, v7f.
+- **ERRATUM, taker delay (5 Dec, found while checking an agent's claim):** the exchange docs today (`/concepts/order-lifecycle`: "Taker delay ... held for 150 ms", `itode: true` on selected crypto and
+  finance up/down markets; sports markets have their own per-market delay) and `pmbot/config.py` (`TAKER_DELAY_MS = 150`, "crypto markets, since 2026-09-04") say **150 ms**. The "250 ms (docs ...; the 150 ms is out of date)"
+  of the 3 Dec notes / reports 110, 111, 115 is WRONG or was a misreading; everything else in them (cancel answers 195 ms calm, 435-743 ms after a Binance move; the HonestPaperBroker latency tables, which are
+  measured, not taken from the docs) is unaffected. Effect on the maker: with 150 ms a cancel loses the race even more often (the median cancel answer is 195 ms), so the verdict only gets firmer. The NEX
+  question for the owner is now: "does the 150 ms taker delay stay?".
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
