@@ -170,19 +170,28 @@
 
 Ссылка: https://docs.google.com/forms/d/e/1FAIpQLScpqt2izLI3YvRiY9Up6kcqzBcIgWmx-Y7GdkXcwiiNOYRz4g/viewform
 
-Текст для поля «что вы хотите запускать» (форма на английском):
+Поля формы (как она выглядит 5 дек) и что писать:
+- **Name, Email, Your handle** (ник в Telegram) — владелец вписывает сам. В репозиторий их не пишем.
+- **Amoy trading address** — адрес НОВОГО отдельного тестового кошелька (обычный аккаунт 0x… в MetaMask / Rabby / Trust). Туда придут тестовые pUSD.
+  Ключ теста не смешивается с ключом реальных денег: ошибка в настройке теста не тронет настоящий кошелёк.
+  Ключ этого кошелька кладётся только на сервер в `/etc/pmbot/pmbot.env`, когда придёт доступ.
+- **Preferred chat app** — Telegram. **Team or project** — необязательно, например «Independent algorithmic trader».
+- **How would you like to connect** — Public IP access: наш сервер в Дублине.
+  PrivateLink требует AWS-аккаунт и точку подключения в Лондоне, а Великобритания — только закрытие позиций; оттуда без письменного разрешения биржи не торгуем (`live.API_OK_COUNTRIES` = {IE}).
+- **Public outbound IPv4** — адрес сервера из панели хостера, тот же, что до апгрейда. В репозиторий не пишем.
+- **AWS account ID** и **Location confirmation** (только для PrivateLink) — пусто.
+- **What would you like to try on NEX** — текст ниже.
 
 ```
-Market making and last-minute "already decided" strategies on BTC / ETH / SOL / XRP 5-minute and 15-minute Up/Down markets.
-Python (polymarket-client, asyncio), about 10-20 requests per second, 3-4 WebSocket connections (market and user feeds).
-We would like to measure order and cancel latency in the sandbox, and over AWS PrivateLink (eu-west-2, euw2-az1) if that is allowed for us.
-Questions: (1) is a client hosted in London via PrivateLink allowed for an account holder in Ukraine, given that the UK is close-only?
-(2) will NEX keep the 150 ms taker delay on the crypto Up/Down markets? (3) what are the order and cancel rate limits?
-(4) when is the production launch?
+Automated trading on BTC / ETH / SOL / XRP 5- and 15-minute Up/Down markets: buying near-decided outcomes in the last minutes
+and testing a market-making strategy. Python (polymarket-client, asyncio), about 10-20 requests per second, 3-4 WebSocket
+connections (market and user feeds). We want to measure order and cancel latency on NEX from our server in Dublin (public IP).
+Questions: (1) Will NEX keep the 150 ms taker delay on the crypto Up/Down markets? (2) What are the order and cancel rate limits?
+(3) When is the production launch? (4) Is a client in London via PrivateLink allowed for an account holder in Ukraine, given that
+the UK is close-only?
 ```
 
-Имя, почту, Telegram и AWS-аккаунт (если есть) владелец вписывает сам. В репозиторий их не пишем.
-Торговля из Лондона — только с письменного разрешения биржи (`live.API_OK_COUNTRIES` = {IE}).
+Доступы из письма NEX (ключи, пароли) в чат и в репозиторий не вставлять: только на сервер в `/etc/pmbot/pmbot.env`.
 
 ## 8. Что дальше
 
