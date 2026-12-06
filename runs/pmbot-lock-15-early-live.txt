@@ -1,25 +1,25 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261206-062742
-mode: live  duration: 872.7 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 236, 'lock_state': 3793, 'strike_published': 4, 'strike': 236, 'status': 1745, 'strike_check': 232, 'order_filled': 9, 'fill': 9, 'lock_entry': 9, 'provisional': 9, 'settle': 9, 'order_rejected': 3, 'lock_miss': 3}
+mode: live  duration: 933.7 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 252, 'lock_state': 3872, 'strike_published': 4, 'strike': 252, 'status': 1867, 'strike_check': 248, 'order_filled': 10, 'fill': 10, 'lock_entry': 10, 'provisional': 10, 'settle': 9, 'order_rejected': 3, 'lock_miss': 3}
 
-lock orders: sent 12  filled 9  ask gone 3  errors 0
-  signal -> exchange answer, ms: median 248  p90 285  max 456
-  exchange call alone, ms: median 248  p90 285  max 455
+lock orders: sent 13  filled 10  ask gone 3  errors 0
+  signal -> exchange answer, ms: median 244  p90 285  max 456
+  exchange call alone, ms: median 244  p90 285  max 455
   decision -> order sent, ms: median 1  p90 1  max 1
   GC pause per 30 s, ms: median 0  p90 5  max 79
-  market prewarm (2 lookups + signing), ms: median 123  max 323  n 236
-  fill price minus the ask we saw, cents: mean +0.05  worst +0.3
+  market prewarm (2 lookups + signing), ms: median 124  max 323  n 252
+  fill price minus the ask we saw, cents: mean +0.04  worst +0.3
   misses came 270-288 s before the end; model p 0.000-0.000
   exchange rejections by code: {'fak_not_filled': 3}
 
-окна, где модель была уверена (p >= 0.99): вход 9; без входа:
+окна, где модель была уверена (p >= 0.99): вход 10; без входа:
      1  заявка ушла, продажи уже не было
-    57  фильтр Binance (движение против нас / скачок / пауза)
+    62  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 9  shares: 132  notional: $130.66
+fills: 10  shares: 162  notional: $160.36
        fills  shares  notional  avg_price  med_rel
 asset                                             
 btc        3  90.107    89.101      0.989  639.535
-sol        5  31.000    30.678      0.990  668.032
+sol        6  61.000    60.378      0.990  684.324
 xrp        1  11.000    10.878      0.989  605.261
 
 settled windows:
