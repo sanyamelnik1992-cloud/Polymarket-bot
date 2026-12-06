@@ -1,33 +1,6 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261205-201521
-mode: live  duration: 587.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 1174, 'strike_published': 4, 'prewarm': 156, 'strike': 158, 'lock_state': 1950, 'strike_check': 152, 'order_rejected': 1, 'lock_miss': 1, 'order_filled': 8, 'fill': 8, 'lock_entry': 8, 'provisional': 8, 'settle': 8, 'strike_mismatch': 2}
+run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261206-062742
+mode: live  duration: 34.5 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 12, 'lock_state': 58, 'strike_published': 4, 'strike': 12, 'status': 69, 'strike_check': 8}
 
-lock orders: sent 9  filled 8  ask gone 1  errors 0
-  signal -> exchange answer, ms: median 312  p90 880  max 880
-  exchange call alone, ms: median 312  p90 880  max 880
-  decision -> order sent, ms: median 1  p90 1  max 1
-  GC pause per 30 s, ms: median 0  p90 5  max 78
-  market prewarm (2 lookups + signing), ms: median 100  max 257  n 156
-  fill price minus the ask we saw, cents: mean +0.03  worst +0.2
-  misses came 132-132 s before the end; model p 0.000-0.000
-  exchange rejections by code: {'fak_not_filled': 1}
-
-окна, где модель была уверена (p >= 0.99): вход 7; без входа:
-     1  заявка ушла, продажи уже не было
-    43  фильтр Binance (движение против нас / скачок / пауза)
-
-fills: 8  shares: 180  notional: $178.20
-       fills  shares  notional  avg_price  med_rel
-asset                                             
-btc        3    90.0     89.10       0.99  602.294
-sol        3    45.0     44.55       0.99  706.350
-xrp        2    45.0     44.55       0.99  662.182
-
-settled windows:
-       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                              
-btc          3  89.162  0.838          0.838     0.0       1.0  0.279  0.279  0.009
-sol          3  44.581  0.419          0.419     0.0       1.0  0.046  0.279  0.009
-xrp          2  44.581  0.419          0.419     0.0       1.0  0.140  0.279  0.009
-
-TOTAL pnl $+1.68 (ex-rebate $+1.68) on cost $178.32 -> ROI +0.94%; windows 8, t-stat +5.95
-max drawdown $0.00; hedged windows (both sides filled): 0
+окна, где модель была уверена (p >= 0.99): вход 0; без входа:
+     1  фильтр Binance (движение против нас / скачок / пауза)
+no fills
