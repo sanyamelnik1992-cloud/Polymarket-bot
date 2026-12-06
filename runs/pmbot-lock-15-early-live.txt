@@ -1,16 +1,29 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261205-201521
-mode: live  duration: 286.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 572, 'strike_published': 4, 'prewarm': 76, 'strike': 76, 'lock_state': 835, 'strike_check': 72, 'order_rejected': 1, 'lock_miss': 1}
+mode: live  duration: 345.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 691, 'strike_published': 4, 'prewarm': 92, 'strike': 92, 'lock_state': 1073, 'strike_check': 88, 'order_rejected': 1, 'lock_miss': 1, 'order_filled': 2, 'fill': 2, 'lock_entry': 2, 'provisional': 2, 'settle': 2}
 
-lock orders: sent 1  filled 0  ask gone 1  errors 0
-  signal -> exchange answer, ms: median 328  p90 328  max 328
-  exchange call alone, ms: median 327  p90 327  max 327
-  decision -> order sent, ms: median 0  p90 0  max 0
+lock orders: sent 3  filled 2  ask gone 1  errors 0
+  signal -> exchange answer, ms: median 260  p90 328  max 328
+  exchange call alone, ms: median 260  p90 327  max 327
+  decision -> order sent, ms: median 1  p90 1  max 1
   GC pause per 30 s, ms: median 0  p90 5  max 78
-  market prewarm (2 lookups + signing), ms: median 115  max 257  n 76
+  market prewarm (2 lookups + signing), ms: median 111  max 257  n 92
+  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
   misses came 132-132 s before the end; model p 0.000-0.000
   exchange rejections by code: {'fak_not_filled': 1}
 
-окна, где модель была уверена (p >= 0.99): вход 0; без входа:
+окна, где модель была уверена (p >= 0.99): вход 2; без входа:
      1  заявка ушла, продажи уже не было
-    28  фильтр Binance (движение против нас / скачок / пауза)
-no fills
+    32  фильтр Binance (движение против нас / скачок / пауза)
+
+fills: 2  shares: 35  notional: $34.65
+       fills  shares  notional  avg_price  med_rel
+asset                                             
+sol        2    35.0     34.65       0.99  713.045
+
+settled windows:
+       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                              
+sol          2  34.674  0.326          0.326     0.0       1.0  0.046  0.279  0.009
+
+TOTAL pnl $+0.33 (ex-rebate $+0.33) on cost $34.67 -> ROI +0.94%; windows 2, t-stat +nan
+max drawdown $0.00; hedged windows (both sides filled): 0
