@@ -1,25 +1,25 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261206-062742
-mode: live  duration: 754.7 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 204, 'lock_state': 3446, 'strike_published': 4, 'strike': 204, 'status': 1509, 'strike_check': 200, 'order_filled': 7, 'fill': 7, 'lock_entry': 7, 'provisional': 7, 'settle': 7, 'order_rejected': 3, 'lock_miss': 3}
+mode: live  duration: 813.7 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 220, 'lock_state': 3722, 'strike_published': 4, 'strike': 220, 'status': 1627, 'strike_check': 216, 'order_filled': 8, 'fill': 8, 'lock_entry': 8, 'provisional': 8, 'settle': 7, 'order_rejected': 3, 'lock_miss': 3}
 
-lock orders: sent 10  filled 7  ask gone 3  errors 0
-  signal -> exchange answer, ms: median 248  p90 456  max 456
-  exchange call alone, ms: median 248  p90 455  max 455
+lock orders: sent 11  filled 8  ask gone 3  errors 0
+  signal -> exchange answer, ms: median 248  p90 285  max 456
+  exchange call alone, ms: median 248  p90 285  max 455
   decision -> order sent, ms: median 1  p90 1  max 1
   GC pause per 30 s, ms: median 0  p90 5  max 79
-  market prewarm (2 lookups + signing), ms: median 124  max 323  n 204
+  market prewarm (2 lookups + signing), ms: median 123  max 323  n 220
   fill price minus the ask we saw, cents: mean +0.06  worst +0.3
   misses came 270-288 s before the end; model p 0.000-0.000
   exchange rejections by code: {'fak_not_filled': 3}
 
-окна, где модель была уверена (p >= 0.99): вход 7; без входа:
+окна, где модель была уверена (p >= 0.99): вход 8; без входа:
      1  заявка ушла, продажи уже не было
-    51  фильтр Binance (движение против нас / скачок / пауза)
+    55  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 7  shares: 117  notional: $115.81
+fills: 8  shares: 127  notional: $125.71
        fills  shares  notional  avg_price  med_rel
 asset                                             
 btc        3  90.107    89.101      0.989  639.535
-sol        3  16.000    15.828      0.989  668.032
+sol        4  26.000    25.728      0.990  641.595
 xrp        1  11.000    10.878      0.989  605.261
 
 settled windows:
