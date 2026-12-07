@@ -1388,14 +1388,18 @@ def test_l3_15_live_is_its_paper_twin_with_live_limits():
     l3 = load_lock_config(os.path.join(ROOT, "config", "lock_live.toml"))
     l99 = load_lock_config(os.path.join(ROOT, "config", "lock_99_live.toml"))
     assert live.execution.mode == "live" and paper.execution.mode == "paper"
-    assert live.lock == paper.lock, "the 15m live rule must stay identical to its paper twin pmbot-lock-15-tier"
+    # reports/123 (7 Dec): live = the twin minus XRP, at 20 shares; the twin keeps XRP and 10 shares on paper
+    assert live.lock.assets == ["btc", "eth", "sol"] and paper.lock.assets == ["btc", "eth", "sol", "xrp"]
+    assert dc.replace(live.lock, assets=paper.lock.assets, big_shares=paper.lock.big_shares) == paper.lock, \
+        "the 15m live rule must stay its paper twin pmbot-lock-15-tier (minus XRP, 20 shares)"
     assert live.lock.duration == 900 and live.lock.hedge_p == 0.0
     # reports/73 (owner 15 Nov: "может увеличить деньги"): 10 shares on the strong entries, still one window at a time
-    assert live.lock.shares <= 5 and live.lock.big_shares <= 10 and live.risk.max_usd_per_entry <= 10.0
-    assert live.risk.max_open_usd <= 10.0 and live.risk.max_open_entries == 1
-    assert live.risk.daily_loss_limit <= 9.0 and live.risk.resume_next_day is False            # reports/93: 9 (was 5, reports/75)
+    assert live.lock.shares <= 5 and live.lock.big_shares <= 20 and live.risk.max_usd_per_entry <= 20.0    # reports/123: 20
+    assert live.risk.max_open_usd <= 20.0 and live.risk.max_open_entries == 1
+    assert live.risk.daily_loss_limit <= 18.0 and live.risk.resume_next_day is False          # reports/123: 18 (93: 9, 75: 5)
     assert live.lock.big_late_rel == 0.0 and min(t[0] for t in live.lock.tiers) >= 0.93         # reports/75
-    assert dc.replace(paper.risk, state_file=live.risk.state_file, resume_next_day=False) == live.risk
+    assert dc.replace(paper.risk, state_file=live.risk.state_file, resume_next_day=False, max_usd_per_entry=live.risk.max_usd_per_entry,
+                      max_open_usd=live.risk.max_open_usd, daily_loss_limit=live.risk.daily_loss_limit) == live.risk
     assert len({live.risk.state_file, paper.risk.state_file, l3.risk.state_file, l99.risk.state_file}) == 4
     assert len({live.journal_dir, paper.journal_dir, l3.journal_dir, l99.journal_dir}) == 4
     from pmbot import notify, ops
@@ -1708,10 +1712,10 @@ def test_15m_live_ten_shares_on_every_tier_on_the_owners_word():
     live = load_lock_config(os.path.join(ROOT, "config", "lock15_live.toml"))
     sniper = load_lock_config(os.path.join(ROOT, "config", "lock_99_live.toml"))
     c, r = live.lock, live.risk
-    assert c.big_shares == 10 and c.shares == 5 and c.big_calm_s == 3.0 and c.big_late_rel == 0.0
-    assert c.big_shares_p <= min(t[0] for t in c.tiers)                       # every tier is a 10-share tier
-    assert r.max_usd_per_entry == 10.0 and r.max_open_usd == 10.0 and r.max_open_entries == 1 and r.daily_loss_limit == 9.0
-    big_loss_min = c.big_shares * min(t[1] for t in c.tiers)                   # the cheapest 10-share entry, 10 x 0.91
+    assert c.big_shares == 20 and c.shares == 5 and c.big_calm_s == 3.0 and c.big_late_rel == 0.0     # reports/123: 10 -> 20
+    assert c.big_shares_p <= min(t[0] for t in c.tiers)                       # every tier is a big-share tier
+    assert r.max_usd_per_entry == 20.0 and r.max_open_usd == 20.0 and r.max_open_entries == 1 and r.daily_loss_limit == 18.0
+    big_loss_min = c.big_shares * min(t[1] for t in c.tiers)                   # the cheapest 20-share entry, 20 x 0.91
     small_loss_max = c.shares * (max(t[1] for t in c.tiers) + 0.005)            # the dearest 5-share entry + fee
     assert small_loss_max < r.daily_loss_limit <= big_loss_min
     assert sniper.lock.shares == 15 and sniper.risk.max_open_usd == 15.0          # reports/100 (owner 1 Dec): 10 -> 15

@@ -6,10 +6,14 @@
 # No insurance on a reversal (reports/64) here yet: it was measured on recorded 5m books only, the 15m record above is without it.
 # Risk: 5 shares, one entry at a time, -$5/day stop that stays stopped (no auto-resume). Same wallet as the other live bots.
 # Not enabled at boot: started on the owner's word (Telegram /restart pmbot-lock-15-live).
+# 7 Dec (reports/123): BTC / ETH / SOL only, 20 shares. 96 days of history with Polymarket's own strikes at the real lag (LAG 4):
+# without XRP the lane is PROVEN (+2.01 c a share, t 4.07, loss bound 4.89 % vs break-even 5.73 %, every month positive); XRP is
+# NO (-0.44 c, second half -6.0 c; live 30 entries -1.3 c). Live matches LAG 3-4: plan on ~+2 c a share. Check after 100 windows
+# at 20 shares: back to 10 if below +1 c a share (reports/122 section 7).
 journal_dir = "data/journal-lock-15-live"
 
 [lock]
-assets = ["btc", "eth", "sol", "xrp"]
+assets = ["btc", "eth", "sol"]   # reports/123: XRP out of live (NO on history at LAG 4); the paper twin keeps it
 duration = 900        # 15m windows; times below are seconds of the closing 5 minutes (end - 300 + rel)
 theta = 0.90          # lowest tier probability; the tiers below set the price limit per probability
 agree = 0.90
@@ -35,7 +39,8 @@ floor_free_p = 0.99   # reports/55: when the unfloored model gives >= 0.99 it de
 shock_bp = 2.5        # reports/55: no entry within 10 s of a 3 s Binance move > 2.5 bp either way (stale sigma, snap-backs)
 shock_s = 10.0
 shock_sigmas = 3.0    # reports/58: the pause threshold is max(2.5 bp, 3 sigma of a 3 s move): in a volatile market 2.5 bp is not a shock
-big_shares = 10       # reports/93 (26 Nov, REAL MONEY, owner: "Деньги закину" = the wallet goes to ~$200 for the 10-share proposal):
+big_shares = 20       # reports/123 (7 Dec): 20 (Kelly at the loss bound allows ~55 on $353; a 20-share order fills fully in 90 % of
+                      # BTC, 62 % of ETH, 42 % of SOL entries, ~17 on average). Was 10: reports/93 (26 Nov, REAL MONEY, owner: "Деньги закину" = the wallet goes to ~$200 for the 10-share proposal):
 big_shares_p = 0.93   # EVERY tier buys 10 shares (the lowest tier needs p >= 0.93, so 0.93 = all entries). Evidence: since 17 Nov 82
                       # live entries on this rule, 1 lost (1.2 % against 7.5 % priced in), +6.6 c a share. A 10-share loss is
                       # -$9.1..-9.6, <= 5 % of a ~$195 wallet. Was 0.99 (reports/76: 10 shares only at p >= 0.99). Back to 5 on every
@@ -50,10 +55,10 @@ strike_published = true   # owner 4 Dec ("для 15 минуток так же �
                           # before the closing minute (end - 62). The live unit and its twins carry it together (a test checks it)
 
 [risk]
-max_usd_per_entry = 10.0   # reports/73: a 10-share entry at <= 0.98 + fee; raised from 5 on the owner's word (15 Nov)
-max_open_usd = 10.0
-max_open_entries = 1    # still one entry at a time ($10 = one 10-share entry)
-daily_loss_limit = 9.0  # reports/93: a 10-share loss (-$9.1..-9.6) on a day without wins stops it until a human restarts it; after
+max_usd_per_entry = 20.0   # reports/123: a 20-share entry at <= 0.98 + fee (was 10, reports/73)
+max_open_usd = 20.0
+max_open_entries = 1    # still one entry at a time ($20 = one 20-share entry)
+daily_loss_limit = 18.0 # reports/123: a 20-share loss (-$18.2..-19.6) on a day without wins stops it, as 9 did for 10 shares. Was 9, reports/93: a 10-share loss (-$9.1..-9.6) on a day without wins stops it until a human restarts it; after
                         # some wins it goes on and the next loss stops it. Was 5 (reports/75), 10 for one day (reports/73).
 state_file = "data/state/lock15_live.json"
 resume_next_day = false
