@@ -1,26 +1,26 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-tier/20261206-062727
-mode: paper  duration: 2255.4 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 275, 'status': 4510, 'lock_state': 5623, 'strike_check': 259, 'strike_mismatch': 2, 'lock_miss': 2, 'fill': 2, 'lock_entry': 2, 'provisional': 2, 'settle': 2}
+mode: paper  duration: 2314.9 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 282, 'status': 4629, 'lock_state': 5869, 'strike_check': 266, 'strike_mismatch': 2, 'lock_miss': 2, 'fill': 3, 'lock_entry': 3, 'provisional': 3, 'settle': 2}
 
-lock orders: sent 4  filled 2  ask gone 2  errors 0
-  signal -> exchange answer, ms: median 301  p90 308  max 308
-  decision -> order sent, ms: median 2  p90 2  max 2
+lock orders: sent 5  filled 3  ask gone 2  errors 0
+  signal -> exchange answer, ms: median 301  p90 313  max 313
+  decision -> order sent, ms: median 1  p90 2  max 2
   GC pause per 30 s, ms: median 1  p90 17  max 1234
-  fill price minus the ask we saw, cents: mean -3.00  worst +0.0
+  fill price minus the ask we saw, cents: mean -1.37  worst +1.9
   misses came 48-48 s before the end; model p 0.933-0.935
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
   <= 2.5 bp (the fixed pause allows too)       :    1 /    1 /   0 /    +1.51
-  > 2.5 bp (only the volatility pause)         :    1 /    1 /   0 /    +0.75
+  > 2.5 bp (only the volatility pause)         :    2 /    1 /   0 /    +0.75
 
-окна, где модель была уверена (p >= 0.9): вход 1; без входа:
+окна, где модель была уверена (p >= 0.9): вход 2; без входа:
      2  заявка ушла, продажи уже не было
-   260  фильтр Binance (движение против нас / скачок / пауза)
+   266  фильтр Binance (движение против нас / скачок / пауза)
      1  модель уверена, но продавца по нашей цене нет
 
-fills: 2  shares: 20  notional: $17.60
+fills: 3  shares: 25  notional: $22.27
        fills  shares  notional  avg_price   med_rel
 asset                                              
-btc        2    20.0      17.6       0.88  3559.257
+btc        3    25.0     22.27      0.898  3578.178
 
 settled windows:
        windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi

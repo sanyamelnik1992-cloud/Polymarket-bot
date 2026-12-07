@@ -1,36 +1,36 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261206-062733
-mode: live  duration: 2254.8 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 5, 'status': 4509, 'prewarm': 604, 'strike': 616, 'lock_state': 15364, 'strike_check': 599, 'order_rejected': 8, 'lock_miss': 8, 'order_filled': 3, 'fill': 3, 'lock_entry': 3, 'provisional': 3, 'settle': 3, 'prewarm_error': 1, 'strike_mismatch': 12}
+mode: live  duration: 2314.8 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 5, 'status': 4629, 'prewarm': 620, 'strike': 632, 'lock_state': 15715, 'strike_check': 615, 'order_rejected': 10, 'lock_miss': 10, 'order_filled': 4, 'fill': 4, 'lock_entry': 4, 'provisional': 4, 'settle': 4, 'prewarm_error': 1, 'strike_mismatch': 12}
 
-lock orders: sent 11  filled 3  ask gone 8  errors 0
-  signal -> exchange answer, ms: median 283  p90 490  max 1917
-  exchange call alone, ms: median 283  p90 490  max 1916
-  decision -> order sent, ms: median 1  p90 1  max 2
+lock orders: sent 14  filled 4  ask gone 10  errors 0
+  signal -> exchange answer, ms: median 277  p90 490  max 1917
+  exchange call alone, ms: median 277  p90 490  max 1916
+  decision -> order sent, ms: median 1  p90 2  max 2
   GC pause per 30 s, ms: median 0  p90 5  max 111
-  market prewarm (2 lookups + signing), ms: median 119  max 5348  n 604
-  fill price minus the ask we saw, cents: mean -1.06  worst +0.0
-  misses came 21-59 s before the end; model p 0.931-0.970
-  exchange rejections by code: {'fak_not_filled': 8}
+  market prewarm (2 lookups + signing), ms: median 119  max 5348  n 620
+  fill price minus the ask we saw, cents: mean -0.92  worst +0.0
+  misses came 21-60 s before the end; model p 0.930-0.970
+  exchange rejections by code: {'fak_not_filled': 10}
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
   <= 2.5 bp (the fixed pause allows too)       :    2 /    2 /   0 /    +0.82
-  > 2.5 bp (only the volatility pause)         :    1 /    1 /   0 /    +0.33
+  > 2.5 bp (only the volatility pause)         :    2 /    2 /   0 /    +1.24
 
-окна, где модель была уверена (p >= 0.9): вход 3; без входа:
-     7  заявка ушла, продажи уже не было
-   587  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.9): вход 4; без входа:
+     9  заявка ушла, продажи уже не было
+   600  фильтр Binance (движение против нас / скачок / пауза)
      4  модель уверена, но продавца по нашей цене нет
 
-fills: 3  shares: 15  notional: $13.95
+fills: 4  shares: 25  notional: $23.25
        fills  shares  notional  avg_price  med_rel
 asset                                             
 btc        2  10.000      9.30      0.930  856.198
-eth        1   5.178      4.65      0.898  861.756
+eth        2  15.454     13.95      0.902  855.465
 
 settled windows:
-       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best   roi
 asset                                                                             
-btc          2  9.346  0.654          0.654     0.0       1.0  0.327  0.327  0.070
-eth          1  4.683  0.495          0.495     0.0       1.0  0.495  0.495  0.106
+btc          2   9.346  0.654          0.654     0.0       1.0  0.327  0.327  0.07
+eth          2  14.045  1.409          1.409     0.0       1.0  0.495  0.914  0.10
 
-TOTAL pnl $+1.15 (ex-rebate $+1.15) on cost $14.03 -> ROI +8.19%; windows 3, t-stat +6.86
+TOTAL pnl $+2.06 (ex-rebate $+2.06) on cost $23.39 -> ROI +8.82%; windows 4, t-stat +3.72
 max drawdown $0.00; hedged windows (both sides filled): 0
