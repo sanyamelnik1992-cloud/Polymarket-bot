@@ -1,20 +1,20 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-tier/20261206-062727
-mode: paper  duration: 1954.8 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 240, 'status': 3909, 'lock_state': 4856, 'strike_check': 224, 'strike_mismatch': 2, 'lock_miss': 2, 'fill': 2, 'lock_entry': 2, 'provisional': 2, 'settle': 1}
+mode: paper  duration: 2014.8 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 247, 'status': 4029, 'lock_state': 5061, 'strike_check': 231, 'strike_mismatch': 2, 'lock_miss': 2, 'fill': 2, 'lock_entry': 2, 'provisional': 2, 'settle': 2}
 
 lock orders: sent 4  filled 2  ask gone 2  errors 0
   signal -> exchange answer, ms: median 301  p90 308  max 308
   decision -> order sent, ms: median 2  p90 2  max 2
-  GC pause per 30 s, ms: median 1  p90 16  max 1234
+  GC pause per 30 s, ms: median 1  p90 17  max 1234
   fill price minus the ask we saw, cents: mean -3.00  worst +0.0
   misses came 48-48 s before the end; model p 0.933-0.935
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
   <= 2.5 bp (the fixed pause allows too)       :    1 /    1 /   0 /    +1.51
-  > 2.5 bp (only the volatility pause)         :    1 /    0 /   0 /    +0.00
+  > 2.5 bp (only the volatility pause)         :    1 /    1 /   0 /    +0.75
 
 окна, где модель была уверена (p >= 0.9): вход 1; без входа:
      2  заявка ушла, продажи уже не было
-   225  фильтр Binance (движение против нас / скачок / пауза)
+   232  фильтр Binance (движение против нас / скачок / пауза)
      1  модель уверена, но продавца по нашей цене нет
 
 fills: 2  shares: 20  notional: $17.60
@@ -23,9 +23,9 @@ asset
 btc        2    20.0      17.6       0.88  3559.257
 
 settled windows:
-       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                             
-btc          1  8.494  1.506          1.506     0.0       1.0  1.506  1.506  0.177
+       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                              
+btc          2  17.746  2.254          2.254     0.0       1.0  0.748  1.506  0.127
 
-TOTAL pnl $+1.51 (ex-rebate $+1.51) on cost $8.49 -> ROI +17.73%; windows 1, t-stat +nan
+TOTAL pnl $+2.25 (ex-rebate $+2.25) on cost $17.75 -> ROI +12.70%; windows 2, t-stat +nan
 max drawdown $0.00; hedged windows (both sides filled): 0
