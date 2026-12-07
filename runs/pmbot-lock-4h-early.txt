@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early/20261206-062753
-mode: paper  duration: 1113.4 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 42, 'status': 2226, 'lock_state': 15517, 'strike_check': 28, 'fill': 6, 'lock_entry': 6, 'provisional': 6, 'settle': 3}
+mode: paper  duration: 1174.4 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 42, 'status': 2348, 'lock_state': 15517, 'strike_check': 35, 'fill': 6, 'lock_entry': 6, 'provisional': 6, 'settle': 6}
 
 lock orders: sent 6  filled 6  ask gone 0  errors 0
   signal -> exchange answer, ms: median 301  p90 302  max 302
@@ -21,8 +21,10 @@ sol        3    20.1    19.899       0.99  12527.718
 settled windows:
        windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                              
+btc          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
+doge         1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 eth          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
-sol          2  19.814  0.186          0.186     0.0       1.0  0.093  0.093  0.009
+sol          3  19.913  0.187          0.187     0.0       1.0  0.001  0.093  0.009
 
-TOTAL pnl $+0.28 (ex-rebate $+0.28) on cost $29.72 -> ROI +0.94%; windows 3, t-stat +nan
+TOTAL pnl $+0.47 (ex-rebate $+0.47) on cost $49.63 -> ROI +0.94%; windows 6, t-stat +5.06
 max drawdown $0.00; hedged windows (both sides filled): 0
