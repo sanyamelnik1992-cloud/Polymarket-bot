@@ -1,25 +1,25 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261206-062755
-mode: paper  duration: 1713.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 210, 'status': 3425, 'lock_state': 21208, 'strike_check': 196, 'fill': 15, 'lock_entry': 15, 'provisional': 15, 'settle': 15, 'lock_miss': 4}
+mode: paper  duration: 1773.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 217, 'status': 3545, 'lock_state': 21275, 'strike_check': 203, 'fill': 16, 'lock_entry': 16, 'provisional': 16, 'settle': 15, 'lock_miss': 6}
 
-lock orders: sent 19  filled 15  ask gone 4  errors 0
-  signal -> exchange answer, ms: median 301  p90 310  max 312
-  decision -> order sent, ms: median 1  p90 2  max 4
+lock orders: sent 22  filled 16  ask gone 6  errors 0
+  signal -> exchange answer, ms: median 301  p90 306  max 312
+  decision -> order sent, ms: median 1  p90 3  max 16
   GC pause per 30 s, ms: median 1  p90 13  max 117
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
-  misses came 79-718 s before the end; model p 0.000-0.000
+  misses came 75-718 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 14; без входа:
+окна, где модель была уверена (p >= 0.99): вход 15; без входа:
      1  заявка ушла, продажи уже не было
-   156  фильтр Binance (движение против нас / скачок / пауза)
+   158  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 15  shares: 106  notional: $104.91
+fills: 16  shares: 116  notional: $114.81
        fills  shares  notional  avg_price   med_rel
 asset                                              
 bnb        1    10.0     9.900      0.990  3040.803
 btc        1    10.0     9.900      0.990  2997.490
 doge       2    16.0    15.828      0.989  3068.115
 eth        2    20.0    19.800      0.990  3206.227
-hype       5    14.0    13.852      0.988  2960.321
+hype       6    24.0    23.752      0.989  2985.214
 sol        2    20.0    19.800      0.990  3208.603
 xrp        2    16.0    15.828      0.989  3108.771
 
