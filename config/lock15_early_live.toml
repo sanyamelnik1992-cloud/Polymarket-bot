@@ -9,11 +9,16 @@
 # минус то я просто докину деньги"): 30 shares on the $353 wallet, without the deposit the 5 % rule asks for (~$600). A loss ~-$29.7 =
 # 8.4 % of the wallet, three windows at once ~-$89 = 25 %; the first loss still ends the day. 220 / 0 since 24 Nov; the public tape
 # 24 Nov - 3 Dec gives ~24 of 30 shares an entry (SOL / XRP books are thin). Back to 15 at 2 losses in the next 100 entries.
+# 7 Dec (reports/122 section 6, decision passed to the brother by the owner): BTC OUT of the live bot. 96 days of public history (1 Sep - 5 Dec,
+# Binance z 3.25 = the live rule, 4 s lag): BTC 2248 entries / 1.20 % lost vs break-even 0.98 % (no edge at any z up to 5.5),
+# ETH+SOL+XRP 1877 / 0.32 % (+0.62 c a share, t 4.3, positive every month); real money: BTC 123 / 2 lost / -$17.68 (both losses),
+# the other three 155 / 0 / +$11.68. The paper twin pmbot-lock-15-early keeps BTC to go on measuring it (a test keeps every other
+# [lock] number equal).
 journal_dir = "data/journal-lock-15-early-live"
 
 [lock]
 duration = 900
-assets = ["btc", "eth", "sol", "xrp"]
+assets = ["eth", "sol", "xrp"]   # reports/122: no BTC (no edge on 96 days); the paper twin keeps it
 zone = "early"
 rel_lo = 0.0          # 300 s before the end (rel is measured from the anchor end - 300)
 rel_hi = 180.0        # 120 s before the end

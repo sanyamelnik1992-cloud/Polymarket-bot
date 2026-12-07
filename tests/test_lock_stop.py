@@ -37,7 +37,8 @@ def test_stop_unit_is_the_twin_of_the_live_early_rule_plus_the_sale():
     assert stop.execution.mode == "paper" and (stop.lock.stop_price, stop.lock.stop_slip) == (0.80, 0.15)
     # every other number of the rule equal to the paper twin and the live bot, so the two paper units enter the same windows and
     # their difference is what the sale is worth
-    assert stop.lock == replace(twin.lock, stop_price=0.80, stop_slip=0.15) == replace(live.lock, stop_price=0.80, stop_slip=0.15)
+    assert stop.lock == replace(twin.lock, stop_price=0.80, stop_slip=0.15) == replace(live.lock, stop_price=0.80, stop_slip=0.15,
+                                                                         assets=twin.lock.assets)   # the live bot: no BTC (reports/122)
     assert not twin.lock.stop_price and not live.lock.stop_price            # the twin and the live bot hold every entry
     assert replace(stop.risk, state_file="") == replace(twin.risk, state_file="")
     assert stop.execution == twin.execution

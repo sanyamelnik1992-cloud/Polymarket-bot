@@ -208,7 +208,11 @@ def test_15m_early_live_is_its_paper_twin_with_real_money_limits():
     paper = load_lock_config(EARLY15)
     live = load_lock_config(os.path.join(ROOT, "config", "lock15_early_live.toml"))
     assert live.execution.mode == "live" and paper.execution.mode == "paper" and load_lock_config(EARLY5).execution.mode == "paper"
-    assert live.lock == paper.lock, "the live early sniper must stay identical to its paper twin pmbot-lock-15-early"
+    from dataclasses import replace
+    # reports/122 (7 Dec): the live bot trades ETH / SOL / XRP only (BTC has no edge on 96 days of history); the paper twin keeps
+    # BTC, every other number of the rule stays identical
+    assert live.lock.assets == ["eth", "sol", "xrp"] and paper.lock.assets == ["btc", "eth", "sol", "xrp"]
+    assert live.lock == replace(paper.lock, assets=live.lock.assets), "the live early sniper is its paper twin minus BTC"
     # reports/92 (24 Nov, owner: "Давай"): back on money at 5 shares, two windows at most, the FIRST loss ends the day;
     # reports/100 (1 Dec, owner: "давай увеличим деньги в обороте для плюсовых позиций"): 10 shares (166 / 0 at 5 since 24 Nov);
     # reports/109 (3 Dec, owner: "поднимаем лимиты для стратегий", "увеличиваем количество входов"): 15 shares, three windows
