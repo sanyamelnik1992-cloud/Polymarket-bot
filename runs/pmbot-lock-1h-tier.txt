@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-tier/20261206-062727
-mode: paper  duration: 1773.8 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 219, 'status': 3547, 'lock_state': 4313, 'strike_check': 203, 'strike_mismatch': 2, 'lock_miss': 1, 'fill': 1, 'lock_entry': 1, 'provisional': 1}
+mode: paper  duration: 1835.3 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 226, 'status': 3670, 'lock_state': 4548, 'strike_check': 210, 'strike_mismatch': 2, 'lock_miss': 1, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'settle': 1}
 
 lock orders: sent 2  filled 1  ask gone 1  errors 0
   signal -> exchange answer, ms: median 300  p90 300  max 300
@@ -9,16 +9,23 @@ lock orders: sent 2  filled 1  ask gone 1  errors 0
   misses came 48-48 s before the end; model p 0.935-0.935
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
-  <= 2.5 bp (the fixed pause allows too)       :    1 /    0 /   0 /    +0.00
+  <= 2.5 bp (the fixed pause allows too)       :    1 /    1 /   0 /    +1.51
   > 2.5 bp (only the volatility pause)         :    0 /    0 /   0 /    +0.00
 
 окна, где модель была уверена (p >= 0.9): вход 1; без входа:
      1  заявка ушла, продажи уже не было
-   206  фильтр Binance (движение против нас / скачок / пауза)
+   213  фильтр Binance (движение против нас / скачок / пауза)
      1  модель уверена, но продавца по нашей цене нет
 
 fills: 1  shares: 10  notional: $8.40
        fills  shares  notional  avg_price   med_rel
 asset                                              
 btc        1    10.0       8.4       0.84  3578.178
-no settled windows yet
+
+settled windows:
+       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                             
+btc          1  8.494  1.506          1.506     0.0       1.0  1.506  1.506  0.177
+
+TOTAL pnl $+1.51 (ex-rebate $+1.51) on cost $8.49 -> ROI +17.73%; windows 1, t-stat +nan
+max drawdown $0.00; hedged windows (both sides filled): 0

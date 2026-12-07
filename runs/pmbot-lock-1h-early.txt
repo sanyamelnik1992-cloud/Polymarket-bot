@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261206-062755
-mode: paper  duration: 1773.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 217, 'status': 3545, 'lock_state': 21275, 'strike_check': 203, 'fill': 16, 'lock_entry': 16, 'provisional': 16, 'settle': 15, 'lock_miss': 6}
+mode: paper  duration: 1834.7 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 224, 'status': 3668, 'lock_state': 23241, 'strike_check': 210, 'fill': 16, 'lock_entry': 16, 'provisional': 16, 'settle': 16, 'lock_miss': 6}
 
 lock orders: sent 22  filled 16  ask gone 6  errors 0
   signal -> exchange answer, ms: median 301  p90 306  max 312
@@ -10,7 +10,7 @@ lock orders: sent 22  filled 16  ask gone 6  errors 0
 
 окна, где модель была уверена (p >= 0.99): вход 15; без входа:
      1  заявка ушла, продажи уже не было
-   158  фильтр Binance (движение против нас / скачок / пауза)
+   165  фильтр Binance (движение против нас / скачок / пауза)
 
 fills: 16  shares: 116  notional: $114.81
        fills  shares  notional  avg_price   med_rel
@@ -30,9 +30,9 @@ bnb          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.
 btc          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 doge         2  15.840  0.160          0.160     0.0       1.0  0.067  0.093  0.010
 eth          2  19.814  0.186          0.186     0.0       1.0  0.093  0.093  0.009
-hype         5  13.862  0.138          0.138     0.0       1.0  0.011  0.093  0.010
+hype         6  23.769  0.231          0.231     0.0       1.0  0.011  0.093  0.010
 sol          2  19.814  0.186          0.186     0.0       1.0  0.093  0.093  0.009
 xrp          2  15.840  0.160          0.160     0.0       1.0  0.067  0.093  0.010
 
-TOTAL pnl $+1.02 (ex-rebate $+1.02) on cost $104.98 -> ROI +0.97%; windows 15, t-stat +7.21
+TOTAL pnl $+1.11 (ex-rebate $+1.11) on cost $114.89 -> ROI +0.97%; windows 16, t-stat +7.76
 max drawdown $0.00; hedged windows (both sides filled): 0
