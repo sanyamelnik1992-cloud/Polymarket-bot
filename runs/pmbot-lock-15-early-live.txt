@@ -1,19 +1,19 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261206-062742
-mode: live  duration: 2314.5 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 620, 'lock_state': 8749, 'strike_published': 4, 'strike': 632, 'status': 4628, 'strike_check': 616, 'order_filled': 17, 'fill': 17, 'lock_entry': 17, 'provisional': 17, 'settle': 17, 'order_rejected': 3, 'lock_miss': 3, 'prewarm_error': 2, 'strike_mismatch': 12}
+mode: live  duration: 2373.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 636, 'lock_state': 8893, 'strike_published': 4, 'strike': 648, 'status': 4746, 'strike_check': 632, 'order_filled': 17, 'fill': 17, 'lock_entry': 17, 'provisional': 17, 'settle': 17, 'order_rejected': 4, 'lock_miss': 4, 'prewarm_error': 2, 'strike_mismatch': 12}
 
-lock orders: sent 20  filled 17  ask gone 3  errors 0
-  signal -> exchange answer, ms: median 260  p90 456  max 1748
-  exchange call alone, ms: median 259  p90 455  max 1748
+lock orders: sent 21  filled 17  ask gone 4  errors 0
+  signal -> exchange answer, ms: median 260  p90 347  max 1748
+  exchange call alone, ms: median 259  p90 347  max 1748
   decision -> order sent, ms: median 1  p90 1  max 1
   GC pause per 30 s, ms: median 0  p90 5  max 80
-  market prewarm (2 lookups + signing), ms: median 118  max 10233  n 620
+  market prewarm (2 lookups + signing), ms: median 117  max 10233  n 636
   fill price minus the ask we saw, cents: mean +0.03  worst +0.3
-  misses came 270-288 s before the end; model p 0.000-0.000
-  exchange rejections by code: {'fak_not_filled': 3}
+  misses came 172-288 s before the end; model p 0.000-0.000
+  exchange rejections by code: {'fak_not_filled': 4}
 
 окна, где модель была уверена (p >= 0.99): вход 16; без входа:
-     1  заявка ушла, продажи уже не было
-   166  фильтр Binance (движение против нас / скачок / пауза)
+     2  заявка ушла, продажи уже не было
+   171  фильтр Binance (движение против нас / скачок / пауза)
 
 fills: 17  shares: 322  notional: $318.68
        fills   shares  notional  avg_price  med_rel
