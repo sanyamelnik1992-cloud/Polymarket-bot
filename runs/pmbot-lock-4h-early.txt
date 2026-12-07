@@ -1,24 +1,24 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early/20261206-062753
-mode: paper  duration: 1533.5 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 49, 'status': 3066, 'lock_state': 19519, 'strike_check': 42, 'fill': 7, 'lock_entry': 7, 'provisional': 7, 'settle': 7, 'lock_miss': 1}
+mode: paper  duration: 1593.0 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 56, 'status': 3185, 'lock_state': 22295, 'strike_check': 42, 'fill': 8, 'lock_entry': 8, 'provisional': 8, 'settle': 7, 'lock_miss': 1}
 
-lock orders: sent 8  filled 7  ask gone 1  errors 0
+lock orders: sent 9  filled 8  ask gone 1  errors 0
   signal -> exchange answer, ms: median 301  p90 321  max 321
   decision -> order sent, ms: median 1  p90 7  max 7
-  GC pause per 30 s, ms: median 1  p90 12  max 95
+  GC pause per 30 s, ms: median 1  p90 12  max 125
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
   misses came 834-834 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 7; без входа:
-    30  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 8; без входа:
+    35  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 7  shares: 60  notional: $59.50
+fills: 8  shares: 70  notional: $69.38
        fills  shares  notional  avg_price    med_rel
 asset                                               
-bnb        1    10.0     9.900       0.99  13568.840
-btc        1    10.0     9.900       0.99  14090.837
-doge       1    10.0     9.900       0.99  14049.792
-eth        1    10.0     9.900       0.99  13841.696
-sol        3    20.1    19.899       0.99  12527.718
+bnb        1    10.0     9.900      0.990  13568.840
+btc        1    10.0     9.900      0.990  14090.837
+doge       1    10.0     9.900      0.990  14049.792
+eth        2    20.0    19.780      0.989  13234.784
+sol        3    20.1    19.899      0.990  12527.718
 
 settled windows:
        windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
