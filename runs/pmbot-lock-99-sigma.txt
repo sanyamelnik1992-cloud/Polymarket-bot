@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-99-sigma/20261208-122436
-mode: paper  duration: 338.1 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 5618, 'status': 676, 'strike': 264, 'strike_check': 135, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'settle': 1}
+mode: paper  duration: 396.6 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 6662, 'status': 793, 'strike': 313, 'strike_check': 155, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'settle': 1, 'strike_mismatch': 1}
 
 lock orders: sent 1  filled 1  ask gone 0  errors 0
   signal -> exchange answer, ms: median 301  p90 301  max 301
@@ -12,7 +12,7 @@ entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled 
   > 2.5 bp (only the volatility pause)         :    1 /    1 /   0 /    +0.14
 
 окна, где модель была уверена (p >= 0.99): вход 1; без входа:
-   249  фильтр Binance (движение против нас / скачок / пауза)
+   295  фильтр Binance (движение против нас / скачок / пауза)
      1  модель уверена, но продавца по нашей цене нет
 
 fills: 1  shares: 15  notional: $14.85
