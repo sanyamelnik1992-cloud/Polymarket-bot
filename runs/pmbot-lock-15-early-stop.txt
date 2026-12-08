@@ -1,6 +1,30 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261208-122406
-mode: paper  duration: 97.5 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 195, 'strike': 28, 'lock_state': 261, 'strike_check': 24}
+mode: paper  duration: 157.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 314, 'strike': 44, 'lock_state': 458, 'strike_check': 40, 'fill': 4, 'lock_entry': 4, 'lock_miss': 2, 'provisional': 4, 'settle': 3}
 
-окна, где модель была уверена (p >= 0.99): вход 0; без входа:
-     6  фильтр Binance (движение против нас / скачок / пауза)
-no fills
+lock orders: sent 6  filled 4  ask gone 2  errors 0
+  signal -> exchange answer, ms: median 301  p90 303  max 303
+  decision -> order sent, ms: median 1  p90 2  max 2
+  GC pause per 30 s, ms: median 1  p90 7  max 60
+  fill price minus the ask we saw, cents: mean +0.03  worst +0.1
+  misses came 185-239 s before the end; model p 0.000-0.000
+
+окна, где модель была уверена (p >= 0.99): вход 4; без входа:
+     1  заявка ушла, продажи уже не было
+     9  фильтр Binance (движение против нас / скачок / пауза)
+
+fills: 4  shares: 140  notional: $138.60
+       fills  shares  notional  avg_price  med_rel
+asset                                             
+btc        1    30.0      29.7       0.99  657.868
+eth        2   100.0      99.0       0.99  633.657
+xrp        1    10.0       9.9       0.99  755.099
+
+settled windows:
+       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                              
+btc          1  29.721  0.279          0.279     0.0       1.0  0.279  0.279  0.009
+eth          1  49.535  0.465          0.465     0.0       1.0  0.465  0.465  0.009
+xrp          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
+
+TOTAL pnl $+0.84 (ex-rebate $+0.84) on cost $89.16 -> ROI +0.94%; windows 3, t-stat +2.60
+max drawdown $0.00; hedged windows (both sides filled): 0
