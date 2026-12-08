@@ -1,19 +1,19 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261206-062742
-mode: live  duration: 3035.2 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 812, 'lock_state': 10374, 'strike_published': 4, 'strike': 826, 'status': 6069, 'strike_check': 808, 'order_filled': 21, 'fill': 21, 'lock_entry': 21, 'provisional': 21, 'settle': 21, 'order_rejected': 4, 'lock_miss': 4, 'prewarm_error': 2, 'strike_mismatch': 14}
+mode: live  duration: 3093.7 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 828, 'lock_state': 10669, 'strike_published': 4, 'strike': 842, 'status': 6186, 'strike_check': 824, 'order_filled': 21, 'fill': 21, 'lock_entry': 21, 'provisional': 21, 'settle': 21, 'order_rejected': 4, 'lock_miss': 4, 'prewarm_error': 2, 'strike_mismatch': 14}
 
 lock orders: sent 25  filled 21  ask gone 4  errors 0
   signal -> exchange answer, ms: median 260  p90 355  max 1748
   exchange call alone, ms: median 259  p90 355  max 1748
   decision -> order sent, ms: median 1  p90 1  max 1
   GC pause per 30 s, ms: median 0  p90 5  max 80
-  market prewarm (2 lookups + signing), ms: median 111  max 10233  n 812
+  market prewarm (2 lookups + signing), ms: median 112  max 10233  n 828
   fill price minus the ask we saw, cents: mean +0.02  worst +0.3
   misses came 172-288 s before the end; model p 0.000-0.000
   exchange rejections by code: {'fak_not_filled': 4}
 
 окна, где модель была уверена (p >= 0.99): вход 20; без входа:
      2  заявка ушла, продажи уже не было
-   202  фильтр Binance (движение против нас / скачок / пауза)
+   210  фильтр Binance (движение против нас / скачок / пауза)
 
 fills: 21  shares: 440  notional: $435.50
        fills   shares  notional  avg_price  med_rel
