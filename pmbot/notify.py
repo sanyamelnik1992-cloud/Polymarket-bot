@@ -94,7 +94,7 @@ BOTS = {
     "pmbot-lock-fair-live": ("⚡", "Перехватчик · 5 мин", "сторона, которая в стакане на 15¢+ дешевле цены по Binance (остановлен 23 ноя, отчёт 86)"),
     "pmbot-lock-fair-fut": ("⚡", "Перехватчик 5 мин · фьючерсы", "то же правило, но сигнал по фьючерсам Binance (они обычно двигаются раньше): сравнение с обычным (paper)"),
     "pmbot-lock-15-fair": ("⚡", "Перехватчик 15 мин", "то же на 15-минутках: за 14–1 минуты до конца (paper, отчёт 83)"),
-    "pmbot-lock-15-early-live": ("🌄", "Ранний снайпер · 15 мин", "лидер за 5–2 мин до конца по 0.985–0.99, как у конкурента; 30 акций, до 3 окон сразу, стоп после проигрыша (отчёты 92, 109, 114)"),
+    "pmbot-lock-15-early-live": ("🌄", "Ранний снайпер · 15 мин", "лидер за 5–2 мин до конца по 0.985–0.99, как у конкурента; до 3 окон сразу, стоп после проигрыша (отчёты 92, 109, 114, 124)"),
     "pmbot-hourly-last": ("🕐", "Часовые · последняя минута", "часовые рынки BTC/ETH: вход в последнюю минуту, когда цена Binance далеко от открытия часа (paper)"),
     "pmbot-recorder": ("📼", "REC", "рекордер"),
     "pmbot-tg": ("🤖", "TG", "телеграм-бот"),
@@ -121,8 +121,6 @@ GROUPS = [("live", "💰 <b>РЕАЛЬНЫЕ ДЕНЬГИ</b>"), ("twin", "📄 
 RUNNING = ("active", "activating", "deactivating", "failed")
 # Strategies that are shelved or being built (not running): the end of /status, one line each. Keep it short and current.
 SHELF = [
-    ("⏸", "Бумажные мейкеры на паузе", "v3, v4 (с 1–2 дек), v2f, v5, v6 (с 3 дек): обычная бумага к мейкеру слишком добрая; "
-                                     "v3h, v7e, v7f (с 5 дек, отчёты 116–117); честные v2h, v7 и v8 работают до вердикта (отчёт 117)"),
     ("🛠", "Больше входов для «почти решённых»", "на бумаге: часовые (7 монет), 15 мин на BNB/DOGE/HYPE, «Дневной порог», "
                                                    "4-часовые и суточные Up/Down; следующее: Снайпер на нескольких монетах (отчёты 107, 109, 113)"),
 ]
@@ -138,17 +136,27 @@ def _shares_word(n):
 
 
 def limits(unit):
-    """What one window of a live unit can cost, from its config: '10 акций · стоп −$9.5 в день', '2 акции (10 при 99%+) · ...'."""
+    """What one window of a live unit can cost, from its config: '10 акций · стоп −$9.5 в день', '2 акции (10 при 99%+) · ...',
+    '40 акций (20 сразу после тревоги Binance), XRP 10 · стоп −$36 в день' (every tier big, a coin with its own size)."""
     cfg = ops.unit_config(unit)
     c = ops.load_toml(cfg) if cfg else {}
     lk, rk = c.get("lock") or {}, c.get("risk") or {}
     parts = []
     sh = (c.get("maker") or {}).get("shares") or lk.get("shares")       # the maker's bids: [maker] shares
     if sh:
-        text = f"{sh:g} {_shares_word(sh)}"
         big, big_p = lk.get("big_shares") or 0, lk.get("big_shares_p") or 0
-        if big > sh and big_p:
-            text += f" ({big:g} при {big_p * 100:.0f}%+)"
+        tiers = lk.get("tiers") or []
+        if big > sh and big_p and tiers and big_p <= min(t[0] for t in tiers) + 1e-9:   # every tier buys big (reports/93, 124)
+            text = f"{big:g} {_shares_word(big)}"
+            if lk.get("big_calm_s"):
+                text += f" ({sh:g} сразу после тревоги Binance)"
+        else:
+            text = f"{sh:g} {_shares_word(sh)}"
+            if big > sh and big_p:
+                text += f" ({big:g} при {big_p * 100:.0f}%+)"
+        caps = lk.get("asset_shares") or {}                          # reports/124: a coin that keeps a smaller size
+        if caps:
+            text += ", " + ", ".join(f"{a.upper()} {n:g}" for a, n in sorted(caps.items()))
         parts.append(text)
     if rk.get("daily_loss_limit"):
         parts.append(f"стоп −${rk['daily_loss_limit']:g} в день")

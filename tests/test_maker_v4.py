@@ -59,9 +59,9 @@ def test_the_paper_unit_is_registered_and_starts_once():
     assert "scripts/run_maker.py --config config/maker_v4.toml" in svc and "--live" not in svc and "CPUWeight=20" in svc
     inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
     start_once = re.search(r'(?m)^START_ONCE="([^"]*)"', inst).group(1).split()
-    paused = re.search(r'(?m)^PAUSED="([^"]*)"', inst).group(1).split()
+    retired = re.search(r'(?m)^RETIRED="([^"]*)"', inst).group(1).split()
     assert "pmbot-maker-v4" in start_once and " pmbot-maker-v4 " in inst
-    assert "pmbot-maker-v4" in paused                                                # 2 Dec (reports/105): paused, v6 takes its CPU
+    assert "pmbot-maker-v4" in retired          # 2 Dec (reports/105): paused, v6 takes its CPU; 8 Dec retired (reports/124: maker closed)
     assert " pmbot-maker-v4 " in open(os.path.join(ROOT, "deploy", "autoupdate.sh")).read()
     assert "pmbot-maker-v4" in ops.BOT_UNITS and not ops.unit_is_live("pmbot-maker-v4")
     assert ops.bot_paths("pmbot-maker-v4") == ("data/journal-maker-v4", "data/state/maker_v4.json", "paper")

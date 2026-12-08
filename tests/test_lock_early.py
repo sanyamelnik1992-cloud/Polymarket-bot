@@ -214,11 +214,14 @@ def test_15m_early_live_is_its_paper_twin_with_real_money_limits():
     # reports/109 (3 Dec, owner: "поднимаем лимиты для стратегий", "увеличиваем количество входов"): 15 shares, three windows
     # (212 / 0 since 24 Nov; a loss ~-$14.9 = 4.2 % of the $352 wallet);
     # reports/114 (4 Dec, REAL MONEY, owner: "Так подними лимит уже на этой сумме, если уйдем в минус то я просто докину деньги"):
-    # 30 shares on the $353 wallet (a loss ~-$29.7 = 8.4 %), still three windows and the first loss ends the day
-    assert live.lock.shares == 30 and live.risk.max_usd_per_entry == 30.0 and live.risk.max_open_entries == 3
-    assert live.risk.max_open_usd <= 3 * 30.0 and live.risk.resume_next_day is False
-    assert 0 < live.risk.daily_loss_limit < 30 * live.lock.ask_lo                                     # one loss stops it
-    assert live.risk.max_usd_per_entry >= fak_budget(live.lock.shares, live.lock.a_max)     # whole 30-share FAKs fit the dollars
+    # 30 shares on the $353 wallet (a loss ~-$29.7 = 8.4 %), still three windows and the first loss ends the day;
+    # reports/124 (8 Dec, REAL MONEY, owner: "... лимиты рабочим стратегиям по максимуму"): 50 shares on ETH / SOL / XRP, BTC keeps
+    # 30 (no edge on 96 days, reports/122 section 6); a loss up to -$49.5 = 13 % of the $370 wallet, still three windows
+    assert live.lock.shares == 50 and live.lock.asset_shares == {"btc": 30} and live.lock.big_shares == 0
+    assert live.risk.max_usd_per_entry == 50.0 and live.risk.max_open_entries == 3
+    assert live.risk.max_open_usd <= 3 * 50.0 and live.risk.resume_next_day is False
+    assert 0 < live.risk.daily_loss_limit < 30 * live.lock.ask_lo                   # one loss stops it, also a 30-share BTC one
+    assert live.risk.max_usd_per_entry >= fak_budget(live.lock.shares, live.lock.a_max)     # whole 50-share FAKs fit the dollars
     assert (paper.risk.max_open_usd, paper.risk.max_open_entries) == (live.risk.max_open_usd, live.risk.max_open_entries)
     assert live.risk.state_file not in ("", paper.risk.state_file) and live.journal_dir != paper.journal_dir
     text = open(os.path.join(ROOT, "deploy", "pmbot-lock-15-early-live.service")).read()

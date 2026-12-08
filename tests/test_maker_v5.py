@@ -77,7 +77,8 @@ def test_the_paper_unit_is_registered_and_the_live_test_runs_again():
     retired = re.search(r'(?m)^RETIRED="([^"]*)"', inst).group(1).split()
     stop_live = re.search(r'(?m)^STOP_LIVE="([^"]*)"', inst).group(1).split()
     assert "pmbot-maker-v5" in start_once and " pmbot-maker-v5 " in inst
-    assert "pmbot-maker-live" not in retired and "pmbot-maker-live" not in stop_live      # back on the owner's word (reports/104)
+    # back on the owner's word on 2 Dec (reports/104); retired for good on 8 Dec (reports/124: the maker is closed)
+    assert "pmbot-maker-live" in retired and "pmbot-maker-live" in stop_live and "pmbot-maker-v5" in retired
     assert "pmbot-maker-live@test3" in start_once
     assert " pmbot-maker-v5 " in open(os.path.join(ROOT, "deploy", "autoupdate.sh")).read()
     assert "pmbot-maker-v5" in ops.BOT_UNITS and not ops.unit_is_live("pmbot-maker-v5")

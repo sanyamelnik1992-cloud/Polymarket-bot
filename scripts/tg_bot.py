@@ -43,8 +43,8 @@ HELP = """🤖 <b>pmbot — команды</b>
 🧾 /trades — последние 10 закрытых окон
 🎁 /r — бот «Награды»: заработал, потерял, итог по дням · /rhow — как он работает
 🧪 /rlive — живой тест «Наград» на реальные деньги: доля и начисления по данным биржи
-🏦 /maker — Мейкер: последний отчёт живого теста и бумажных v2 / v3 (живой сам шлёт отчёт в :00 и :30 UTC, бумажные — раз в час одним сообщением)
-💰 /makerall — Мейкер на реальные деньги: итог С САМОГО ПЕРВОГО запуска (по запускам и дням, скорость биржи, бумажный близнец); сам приходит со сводкой в 06 / 12 / 18 UTC
+🏦 /maker — Мейкер (закрыт 8 дек): последний отчёт живого теста и бумажных, только по запросу
+💰 /makerall — Мейкер на реальные деньги: итог С САМОГО ПЕРВОГО запуска (по запускам и дням, скорость биржи, бумажный близнец)
 🖥 /server — CPU, RAM, диск
 📜 /log [юнит] — последние строки лога
 
@@ -248,7 +248,6 @@ class Watcher:
         self.states = {u: ops.unit_state(u)[0] for u in ops.ALL_UNITS}
         self.last_slot = self.slot()
         self.disk_warned = False
-        self.mm_hour = int(time.time() // 3600)    # the paper makers' hourly message: the next one, not one at start-up
 
     def tick(self):
         for u in ops.ALL_UNITS:
@@ -275,19 +274,8 @@ class Watcher:
             self.last_slot = slot
             if slot is not None:
                 self.digest(slot)
-        self.paper_makers()
-
-    def paper_makers(self, now=None):
-        """reports/96: two minutes past each hour (the paper makers write their hourly mm_report at :00), ONE message with them."""
-        now = now or time.time()
-        hour = int(now // 3600)
-        if hour == self.mm_hour or now % 3600 < 120:
-            return None
-        self.mm_hour = hour
-        msg = notify.format_maker_paper(now=now)
-        if msg:
-            send(msg)
-        return msg
+        # reports/124 (8 Dec, owner: "забери пожалуйста отчеты постоянные по мейкеру так как эта тема получается уже закрыта"): no
+        # hourly paper-maker message and no live-maker total after the digests any more; /maker and /makerall answer on request
 
     @staticmethod
     def slot():
@@ -307,26 +295,6 @@ class Watcher:
         msg = notify.format_digest(since, (slot - since) / 3600)
         if msg:
             send(msg)
-        self.maker_total()
-
-    def maker_total(self, now=None):
-        """reports/102: after each digest the live maker's whole story since its first real-money launch, while it runs (or traded in
-        the last day). A fault here never reaches the digest or the watcher loop: it is logged and the message is skipped."""
-        now = now or time.time()
-        try:
-            unit = "pmbot-maker-live"
-            if ops.unit_state(unit)[0] not in notify.RUNNING:
-                journal = ops.bot_paths(unit)[0]
-                rec = ops.last_event(journal, "mm_report") if journal else None
-                if not rec or now - float(rec.get("t") or 0) > 86400:
-                    return None
-            msg = notify.format_maker_since(unit, now=now)
-            if msg:
-                send(msg)
-            return msg
-        except Exception:  # noqa: BLE001
-            log.exception("the maker's total report failed")
-            return None
 
 
 def main():

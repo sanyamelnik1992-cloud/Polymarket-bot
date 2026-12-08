@@ -306,33 +306,17 @@ def test_the_command_is_wired_into_the_control_bot(monkeypatch):
     assert tg.COMMANDS["/makerall"]("") == "TOTAL"
 
 
-def test_the_total_comes_after_each_digest_while_the_maker_works_or_worked_today(tmp_path, monkeypatch):
-    tg = load_tg()
-    sent = []
-    monkeypatch.setattr(tg, "send", sent.append)
-    monkeypatch.setattr(tg.notify, "format_maker_since", lambda unit="u", data=None, now=None: "TOTAL")
-    w = tg.Watcher.__new__(tg.Watcher)
-    fake_repo(tmp_path, monkeypatch, state="active")
-    assert w.maker_total(now=K2 + 7300) == "TOTAL" and sent == ["TOTAL"]             # running: always
-    monkeypatch.setattr(ops, "unit_state", lambda u: ("inactive", None))
-    assert w.maker_total(now=K2 + 1800 + 3600) == "TOTAL"                            # stopped, its last report is 1 h old: still sent
-    assert w.maker_total(now=K2 + 1800 + 90000) is None and len(sent) == 2           # stopped for over a day: silent
-    monkeypatch.setattr(ops, "REPO", str(tmp_path / "empty"))
-    assert w.maker_total(now=K2 + 7300) is None                                      # never ran here: silent
-    monkeypatch.setattr(ops, "unit_state", lambda u: ("active", None))
-    monkeypatch.setattr(tg.notify, "format_maker_since", lambda *a, **k: 1 / 0)
-    assert w.maker_total(now=K2 + 7300) is None and len(sent) == 2                   # a fault is logged, never raised into the watcher
-
-
-def test_the_digest_sends_the_total_after_itself(monkeypatch):
+def test_the_digest_sends_no_maker_total_after_itself(monkeypatch):
+    """reports/124 (8 Dec, owner: "забери пожалуйста отчеты постоянные по мейкеру так как эта тема получается уже закрыта"): the
+    digest is the only message; the live maker's total comes only on /makerall."""
     tg = load_tg()
     sent = []
     monkeypatch.setattr(tg, "send", sent.append)
     monkeypatch.setattr(tg.notify, "format_digest", lambda since, hours: "DIGEST")
+    monkeypatch.setattr(tg.notify, "format_maker_since", lambda *a, **k: sent.append("TOTAL"))
     w = tg.Watcher.__new__(tg.Watcher)
-    w.maker_total = lambda now=None: sent.append("TOTAL")
     w.digest(1_800_000_000 - 1_800_000_000 % 86400 + 6 * 3600)
-    assert sent == ["DIGEST", "TOTAL"]
+    assert sent == ["DIGEST"] and not hasattr(tg.Watcher, "maker_total")
 
 
 # ---------------------------------------------------------------- the SDK's HTTP time

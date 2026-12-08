@@ -27,7 +27,11 @@ systemctl daemon-reload
 # day stop started the old makers A and C, L2 and the 5m early bot, still enabled at boot, next to the live bots. A paper unit
 # of this list is also stopped; a live one only disabled, unless it is in STOP_LIVE. Bring one back by hand: /restart <unit>
 # (it stays off at boot).
-RETIRED="pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-early pmbot-lock-fair-fut pmbot-hourly pmbot-hourly-last pmbot-arb pmbot-weather-rec pmbot-rewards pmbot-rewards-live pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-15-fair pmbot-maker pmbot-maker-safe"
+RETIRED="pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-early pmbot-lock-fair-fut pmbot-hourly pmbot-hourly-last pmbot-arb pmbot-weather-rec pmbot-rewards pmbot-rewards-live pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-15-fair pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-maker-live pmbot-latprobe"
+# 8 Dec (reports/124, owner: "забери пожалуйста отчеты постоянные по мейкеру так как эта тема получается уже закрыта"): the maker
+# direction is closed. Every paper maker (v2, v2h, v7, v8 were running; the paused ones too) and the live maker test are retired, and
+# so is the exchange latency probe (pmbot-latprobe, reports/119: it measured how fast a MAKER can pull its bids; its sessions of 9 and
+# 10 Dec are not needed any more). Their journals stay on the server. To bring one back: take it out of RETIRED (and STOP_LIVE).
 # Live units of RETIRED that are stopped too (a graceful stop: open windows settle first). reports/86 (23 Nov): the live
 # interceptor lost on the fills it can actually get (33 fills, 6 won where the prices paid implied 8.3). 24 Nov (owner: "выключай
 # перехватчика"): its paper twin pmbot-lock-fair is retired too (reports/87 section 7: no price source beats Binance).
@@ -36,7 +40,7 @@ RETIRED="pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5
 # too: two paper makers + the live one do not fit the 2 vCPU; its paper result and the tape simulation stay in reports/94 and 95).
 # 2 Dec (reports/104): the live maker test was stopped by a3c9832 and is back the same morning on the owner's word ("Живой мейкер на
 # реальных деньгах пусть работает"): not retired, started once more by START_ONCE "pmbot-maker-live@test3" (same rule and limits).
-STOP_LIVE="pmbot-lock-fair-live"
+STOP_LIVE="pmbot-lock-fair-live pmbot-maker-live pmbot-latprobe"
 # PAUSED (26 Nov, owner: "Если сервер перегружен то давай его разгрузим для нормальной работы, можем остановить пока что бумагу на время
 # что бы мейкер нормально работал, а если все ок то просто куплю более мощный сервер"): PAPER units stopped and disabled like the retired
 # ones, for as long as the 2 vCPU are too small for them. Live bots come first: in the live maker's first hour place / cancel took
@@ -55,8 +59,9 @@ STOP_LIVE="pmbot-lock-fair-live"
 # 5 Dec (reports/116-117, owner: "Делай все эти пункты и заливай в мейн"): the honest paper makers v3h (the wide rule v3: reports/96
 # and 116 rejected the idea) and the challengers v7e / v7f (rungs pulled earlier: reports/116 showed no fewer stale fills, less
 # volume, $ a window 0.13 / 0.09 vs v7 0.33) are paused; the host stole ~30-37 % of the CPU. v2, v2h, v7 and the new v8 run on.
-PAUSED="pmbot-maker-v3 pmbot-maker-v4 pmbot-maker-v2f pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v3h pmbot-maker-v7e pmbot-maker-v7f"
-RESUME_ONCE="pmbot-maker-v2 pmbot-lock-15-early pmbot-lock-99-sigma"
+# 8 Dec (reports/124): every paused unit was a paper maker; they are all in RETIRED now, so the list is empty.
+PAUSED=""
+RESUME_ONCE="pmbot-lock-15-early pmbot-lock-99-sigma"
 for u in $PAUSED; do
   f="$REPO/deploy/$u.service"
   [ -e "$f" ] || continue

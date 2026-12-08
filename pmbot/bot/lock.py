@@ -183,6 +183,10 @@ class LockCfg:
     big_late_rel: float = 0.0            # > 0: an entry at window second >= this buys big_shares whatever its tier (reports/73: late
                                          # entries are the cleanest group in every sample: 15m live + twin 16 / 0 lost, 5m 59 / 1,
                                          # tapes of 1-9 Nov 61 / 0, at ~0.90 where break-even is ~9 % lost). 0 = off
+    asset_shares: dict = field(default_factory=dict)   # coin -> its FULL size when smaller than the rule's (reports/124, owner 8 Dec:
+                                         # "подними лимиты рабочим стратегиям по максимуму": the sizes went up only on the coins with
+                                         # a proven edge; the others keep the size they had). Every size of the rule scales by the same
+                                         # fraction, in whole shares: {xrp = 10} with big_shares 40 / shares 20 = 10 / 5. {} = off
     zone: str = "close"                  # "close": the closing-minute model above (rel_lo..rel_hi inside the closing TWAP).
                                          # "early" (reports/80-81, the competitor's timing): decide BEFORE the closing TWAP, 1-5 min
                                          # before the end, when sellers at 0.99 still stand (in the last minute they are gone: 0.995+).
@@ -420,6 +424,16 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("lock.big_calm_s must be >= 0 and needs lock.big_shares")
     if c.big_shares and r.max_usd_per_entry < c.big_shares * c.a_max:
         raise ValueError("risk.max_usd_per_entry must fit lock.big_shares at lock.a_max (whole shares on every live FAK)")
+    if c.asset_shares:
+        # reports/124: a coin's own (smaller) size. Coins of the twins that do not trade it are allowed (the paper twins keep [lock]
+        # equal to the live bot's), sizes are whole shares, at least 1 and below the rule's full size (this map never raises a size)
+        full = max(c.shares, c.big_shares or 0.0)
+        coins = ("btc", "eth", "sol", "xrp") + PAPER_ASSETS
+        if c.zone not in ("close", "early") or c.entry != "taker" or not isinstance(c.asset_shares, dict) or any(
+                a not in coins or isinstance(n, bool) or not isinstance(n, (int, float)) or not float(n).is_integer()
+                or not 1 <= n < full for a, n in c.asset_shares.items()):
+            raise ValueError("lock.asset_shares: {coin = whole shares >= 1 and below max(shares, big_shares)}, zones close / early, "
+                             "taker entries")
     if r.max_open_entries < 0:
         raise ValueError("risk.max_open_entries must be >= 0")
     if c.tiers:
@@ -792,6 +806,17 @@ class PaperTaker:
         while len(self.sold) > 40:                  # the tokens of old windows
             self.sold.pop(next(iter(self.sold)))
         return (gross / got if got else 0.0), got, fee
+
+
+def asset_size(c, asset, want):
+    """reports/124: the size of an entry on `asset` when lock.asset_shares gives the coin a smaller full size than the rule's
+    max(shares, big_shares): every size scales by the same fraction, rounded down to whole shares, at least 1. Returns (size, cap)
+    with cap None when the coin is not limited."""
+    cap = (c.asset_shares or {}).get(asset)
+    full = max(c.shares, c.big_shares or 0.0)
+    if not cap or cap >= full - 1e-9:
+        return want, None
+    return max(1.0, float(math.floor(want * cap / full + 1e-9))), cap
 
 
 def min_order_shares(shares, limit, max_usd):
@@ -1545,6 +1570,9 @@ class LockBot:
             want = c.big_shares if big else c.shares
             if want > c.shares and c.big_calm_s and now - self.guard_t.get(key, -1e18) < c.big_calm_s * 1000:
                 want, ctx = c.shares, {**ctx, "calm": False}       # reports/71: an alarm a moment ago = the small size
+            want, cap = asset_size(c, w.asset, want)                # reports/124: a coin without a proven edge keeps its old size
+            if cap:
+                ctx = {**ctx, "asset_cap": cap}
             shares = min(want, math.floor(self.cfg.risk.max_usd_per_entry / sig["limit"] * 100) / 100)
             shares, raised = min_order_shares(shares, sig["limit"], self.cfg.risk.max_usd_per_entry)
             if raised:                     # reports/83 section 10: a cheap fair entry is still a valid order ($1.05+)

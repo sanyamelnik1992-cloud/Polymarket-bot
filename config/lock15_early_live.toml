@@ -9,6 +9,12 @@
 # минус то я просто докину деньги"): 30 shares on the $353 wallet, without the deposit the 5 % rule asks for (~$600). A loss ~-$29.7 =
 # 8.4 % of the wallet, three windows at once ~-$89 = 25 %; the first loss still ends the day. 220 / 0 since 24 Nov; the public tape
 # 24 Nov - 3 Dec gives ~24 of 30 shares an entry (SOL / XRP books are thin). Back to 15 at 2 losses in the next 100 entries.
+# 8 Dec (reports/124, REAL MONEY, owner: "... лимиты рабочим стратегиям по максимуму"): 50 shares on ETH / SOL / XRP, the coins
+# with a proven edge (96 days of history: 1877 entries, 0.32 % lost against 0.94 % break-even, +0.62 c a share, t 4.3, reports/122
+# section 6; Kelly at the 95 % loss bound allows ~94 shares on the $370 wallet, the books give the rest: 30-share orders filled
+# ETH 25.5 / SOL 15.5 / XRP 19.3 on average since 4 Dec). BTC keeps 30 (lock.asset_shares): no edge on the same history (1.20 %
+# lost vs 0.98 %); removing it is the owner's / brother's call (branch claude/early-no-btc-122). A loss: up to -$49.5 (13 % of
+# the wallet), BTC -$29.7; three windows at once up to -$148.5 (40 %); the FIRST loss still ends the day.
 journal_dir = "data/journal-lock-15-early-live"
 
 [lock]
@@ -28,19 +34,21 @@ jump_bp = 5.0
 a_min = 0.95
 a_max = 0.99
 ask_lo = 0.985
-shares = 30           # owner 4 Dec (reports/114 section 6): "подними лимит уже на этой сумме" = 30 at the $353 wallet (a loss
-                      # ~-$29.7 = 8.4 %; the owner tops the wallet up after losses). 15 from 3 Dec (reports/109), 10 from 1 Dec
-                      # (reports/100), 5 from 24 Nov (reports/92), 15 on 19-20 Nov (reports/82, 85)
+shares = 50           # owner 8 Dec (reports/124): "по максимуму" = 50 on ETH / SOL / XRP (a loss up to -$49.5 = 13 % of $370).
+                      # 30 from 4 Dec (reports/114 section 6), 15 from 3 Dec (reports/109), 10 from 1 Dec (reports/100), 5 from
+                      # 24 Nov (reports/92), 15 on 19-20 Nov (reports/82, 85)
+asset_shares = { btc = 30 }   # reports/124: BTC keeps its 30 (no edge on 96 days, reports/122 section 6), the others get 50
 max_entries_per_window = 1
 strike_published = true   # owner 4 Dec ("для 15 минуток так же делай", reports/113 section 7): a window whose strike prints the
                           # process missed (an update restart) takes the exchange's priceToBeat instead of being skipped; asked only
                           # before the closing minute (end - 62). The live unit and its twins carry it together (a test checks it)
 
 [risk]
-max_usd_per_entry = 30.0     # 30 shares at <= 0.99 (fee on top in fak_budget: $29.74)
-max_open_usd = 90.0          # three windows at most: the worst moment is three losses at once, ~-$89
-max_open_entries = 3   # reports/109: 2 blocked 4 signals in 14.6 h (2 Dec 21:24 - 3 Dec 12:00; 18 entries); 2 from 24 Nov, 3 before
-daily_loss_limit = 3.0       # reports/92, 100, 109, 114: the FIRST loss (~-$29.7) ends the day; a human restarts it
+max_usd_per_entry = 50.0     # reports/124: 50 shares at <= 0.99 (fee on top in fak_budget: $49.55); was 30
+max_open_usd = 150.0         # three windows of 50 at most: the worst moment is three losses at once, -$148.5 (40 % of $370); was 90
+max_open_entries = 3   # reports/109: 2 blocked 4 signals in 14.6 h (2 Dec 21:24 - 3 Dec 12:00; 18 entries); 2 from 24 Nov, 3 before.
+                       # Not 4 (reports/114 section 7: +0.5-1 entry a day, the worst moment one window larger)
+daily_loss_limit = 3.0       # reports/92, 100, 109, 114, 124: the FIRST loss (-$29.7..-49.5) ends the day; a human restarts it
 state_file = "data/state/lock15_early_live.json"
 resume_next_day = false
 

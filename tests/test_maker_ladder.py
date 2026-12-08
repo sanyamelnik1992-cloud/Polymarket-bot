@@ -245,6 +245,7 @@ def test_the_challengers_v7e_v7f_change_only_how_early_a_rung_is_pulled():
     inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
     start_once = re.search(r'^START_ONCE="([^"]*)"', inst, re.M).group(1).split()
     paused = re.search(r'^PAUSED="([^"]*)"', inst, re.M).group(1).split()
+    retired = re.search(r'^RETIRED="([^"]*)"', inst, re.M).group(1).split()     # reports/124: the maker is closed (8 Dec)
     upd = open(os.path.join(ROOT, "deploy", "autoupdate.sh")).read()
     for name, want in (("v7e", {"ladder_in": 0.7, "ladder_min": [0.04, 0.06, 0.08]}),
                        ("v7f", {"ladder_in": 0.85, "ladder_k": [1.5, 2.25, 3.0], "ladder_min": [0.05, 0.07, 0.09]})):
@@ -258,7 +259,7 @@ def test_the_challengers_v7e_v7f_change_only_how_early_a_rung_is_pulled():
         u = f"pmbot-maker-{name}"
         svc = open(os.path.join(ROOT, "deploy", f"{u}.service")).read()
         assert f"scripts/run_maker.py --config config/maker_{name}.toml" in svc and "--live" not in svc and "CPUWeight=20" in svc and "Nice=10" in svc
-        assert u in start_once and u in paused and f" {u} " in inst and f" {u} " in upd   # paused 5 Dec (reports/116-117)
+        assert u in start_once and u in retired and f" {u} " in inst and f" {u} " in upd   # paused 5 Dec (reports/116-117), retired 8 Dec
         assert u in ops.BOT_UNITS and not ops.unit_is_live(u)
         assert ops.bot_paths(u) == (f"data/journal-maker-{name}", f"data/state/maker_{name}.json", "paper")
         assert u in notify.BOTS and u in notify.PAPER_MAKERS and u not in notify.TWINS and u not in notify.TWINS.values()

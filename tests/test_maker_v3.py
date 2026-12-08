@@ -1,5 +1,5 @@
 """Мейкер v3 (reports/96): bids at least k_time x the fair value's 1 s move under their reference (x the 10-min / 1-h sigma ratio), the
-paper maker v2 back from PAUSED next to it, and ONE hourly Telegram message for the paper makers."""
+paper maker v2 back from PAUSED next to it, and ONE hourly Telegram message for the paper makers (sent until 8 Dec, reports/124)."""
 import dataclasses as dc
 import importlib.util
 import json
@@ -92,7 +92,10 @@ def test_paper_maker_v2_is_back_and_v3_starts_once():
     paused = re.search(r'(?m)^PAUSED="([^"]*)"', inst).group(1).split()
     resume = re.search(r'(?m)^RESUME_ONCE="([^"]*)"', inst).group(1).split()
     start_once = re.search(r'(?m)^START_ONCE="([^"]*)"', inst).group(1).split()
-    assert "pmbot-maker-v2" not in paused and "pmbot-maker-v2" in resume and "pmbot-maker-v3" in start_once
+    retired = re.search(r'(?m)^RETIRED="([^"]*)"', inst).group(1).split()
+    # v2 came back from PAUSED on 26 Nov (RESUME_ONCE); 8 Dec (reports/124, owner: the maker topic is closed) every maker is retired
+    assert {"pmbot-maker-v2", "pmbot-maker-v3"} <= set(retired) and not paused and "pmbot-maker-v2" not in resume
+    assert "pmbot-maker-v3" in start_once
     assert '.resumed-$u' in inst and 'rm -f "$REPO/data/state/.resumed-$u"' in inst          # once, and again after a later pause
     assert " pmbot-maker-v3 " in inst and " pmbot-maker-v3 " in open(os.path.join(ROOT, "deploy", "autoupdate.sh")).read()
     svc = open(os.path.join(ROOT, "deploy", "pmbot-maker-v3.service")).read()
@@ -145,18 +148,24 @@ def test_a_stopped_or_silent_paper_maker_is_left_out(tmp_path, monkeypatch):
     assert "Мейкер v2" in notify.format_maker() and "Мейкеры на бумаге" in notify.format_maker()   # /maker shows them too
 
 
-def test_the_control_bot_sends_the_paper_makers_once_an_hour(monkeypatch):
+def test_the_control_bot_sends_no_periodic_maker_messages(monkeypatch):
+    """reports/124 (8 Dec, owner: "забери пожалуйста отчеты постоянные по мейкеру так как эта тема получается уже закрыта"): the watcher
+    no longer sends the paper makers' hourly message (reports/96) nor anything else of the maker; /maker answers on request."""
     spec = importlib.util.spec_from_file_location("tg", os.path.join(ROOT, "scripts", "tg_bot.py"))
     tg = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tg)
     sent = []
     monkeypatch.setattr(tg, "send", sent.append)
-    monkeypatch.setattr(tg.notify, "format_maker_paper", lambda now=None: f"MSG {int(now)}")
+    for name in ("format_maker_paper", "format_maker_since", "maker_report"):
+        monkeypatch.setattr(tg.notify, name, lambda *a, _n=name, **k: sent.append(_n))
+    monkeypatch.setattr(tg.notify, "format_digest", lambda since, hours: "DIGEST")
+    monkeypatch.setattr(tg.ops, "ALL_UNITS", ["pmbot-maker-v2"])
+    monkeypatch.setattr(tg.ops, "unit_state", lambda u: ("active", 0))
+    monkeypatch.setattr(tg.ops, "server_health", lambda: {"disk_free_gb": 50.0})
+    monkeypatch.setattr(tg.Watcher, "slot", staticmethod(lambda: 1_800_000_000))
     w = tg.Watcher.__new__(tg.Watcher)
-    h = 500_000
-    w.mm_hour = h
-    assert w.paper_makers(now=h * 3600 + 1000) is None                                 # the same hour as the start
-    assert w.paper_makers(now=(h + 1) * 3600 + 60) is None                             # too early: the makers write at :00
-    assert w.paper_makers(now=(h + 1) * 3600 + 130) == f"MSG {(h + 1) * 3600 + 130}"
-    assert w.paper_makers(now=(h + 1) * 3600 + 900) is None                            # once an hour
-    assert sent == [f"MSG {(h + 1) * 3600 + 130}"]
+    w.states, w.last_slot, w.disk_warned = {"pmbot-maker-v2": "active"}, 1_799_978_400, False
+    for k in range(3):                                   # a new digest slot, then the same slot over an hour boundary
+        w.tick()
+    assert sent == ["DIGEST"]
+    assert not hasattr(tg.Watcher, "paper_makers") and not hasattr(tg.Watcher, "maker_total")

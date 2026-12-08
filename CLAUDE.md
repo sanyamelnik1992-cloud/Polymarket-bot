@@ -1239,6 +1239,35 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     trading system or model without the company's written consent; `reports/120_tools/gpu_data.py` deleted, downloaded data wiped. Only if
     Ornn agrees in writing (the owner's call).
   - New units: START_ONCE, in `ops.BOT_UNITS`, `notify.BOTS`, autoupdate and KEEP_UNITS (tests/test_ops.py).
+- **The brother's `reports/122_professor_review_6dec.md` + `reports/123_steps_daily_maker_8dec.md` (6-8 Dec, docs only)**: evidence
+  per bot.
+  - Early sniper 15m on 96 days of history: ETH / SOL / XRP 1877 entries, 0.32 % lost vs 0.94 % break-even, +0.62 c a share, t 4.3
+    (proven); BTC 1.20 % vs 0.98 % (no edge); DOGE / BNB / HYPE 0.37 %, t 4.0; 5m about zero.
+  - 15m Ступени (live 189 windows, +4.5 c a share, t 3.0) on Polymarket's own strikes at the real lag: +1.54 c, t 3.2; without XRP
+    +2.01 c, t 4.1 (1316 entries, 3.72 % lost vs 5.73 % break-even); XRP -0.44 c, second half -6 c.
+  - Losses of coins are correlated (11 Sep 03:15 UTC BTC, ETH and SOL lost in one window). Kelly at the loss bound allows ~94
+    shares on the early alts and ~55 on Ступени: the books are the limit.
+  - His unmerged proposals (branches): `claude/early-no-btc-122` (early sniper without BTC) and `claude/steps-20-no-xrp-123`
+    (Ступени without XRP, 20 shares); the Sniper 5m stays as it is.
+- **`reports/124_max_limits_maker_closed_8dec.md` (8 Dec, owner: "забери ... отчеты постоянные по мейкеру так как эта тема получается
+  уже закрыта и подними лимиты рабочим стратегиям по максимуму"; REAL MONEY)**.
+  - Early sniper live `lock15_early_live.toml` + twins (`lock15_early`, `lock15_early_alt`, `lock15_early_stop`): 50 shares, BTC 30
+    (new `lock.asset_shares`), $50 an entry, $150 open, 3 windows, the first loss still ends the day (up to -$49.5, three at once
+    -$148.5 = 40 % of the $370 wallet).
+  - 15m Ступени live `lock15_live.toml` + twins (`lock15_tier`, `lock15_alt`): 40 shares on every tier (20 within 3 s of a Binance
+    guard block), XRP 10 / 5, $40 / $40 / one window, day stop 36 (a 40-share loss -$36.4..-39.3 stops it, a 20-share or an XRP
+    one does not; worst day ~-$69). The Sniper 5m and the hourly paper Ступени (`lock_1h_tier.toml`, 10 / 5) are unchanged.
+  - `lock.asset_shares` = { coin = n }: that coin's sizes scale by n / max(shares, big_shares), whole shares, >= 1 (`asset_size`;
+    zones close / early, taker entry; journal `asset_cap`). It is how a coin without a proven edge keeps its old size.
+  - Back: early 2 losses in the next 100 entries -> 30; Ступени >= 4 lost in the first 40 entries at 40, or < +1 c a share after
+    100 -> 20; a wallet under ~$250 -> 30 / 20; any early BTC loss or a new Ступени XRP loss -> propose removing that coin.
+  - MAKER CLOSED: the hourly paper-maker message (`Watcher.paper_makers`) and the live maker's total after the digests
+    (`Watcher.maker_total`) are gone; /maker and /makerall answer on request only; the maker is off the Telegram shelf.
+  - Every maker unit (`pmbot-maker-v2` ... `-v8`, `-live`) and `pmbot-latprobe` are in RETIRED (`pmbot-maker-live` and
+    `pmbot-latprobe` also in STOP_LIVE); `PAUSED` is empty; their journals stay on the server. The brother's free v8 check (report 123
+    section 4) is dropped; to bring a unit back, take it out of RETIRED / STOP_LIVE.
+  - Final paper numbers: v2 +$488 (13 days, plain paper), v2h +$66, v7 -$34, v8 +$42; real money -$37.11 on 128 windows.
+  - The no-push windows 9 Dec 18:30-20:00 and 10 Dec 13:00-15:00 UTC still hold: `pmbot-release-rec` records FOMC / CPI then.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

@@ -340,8 +340,10 @@ def test_unit_and_registration():
     assert "scripts/run_latprobe.py config/latprobe.toml --live" in svc and "EnvironmentFile=/etc/pmbot/pmbot.env" in svc
     inst = open("deploy/install_units.sh").read()
     assert "pmbot-latprobe" in inst.split('START_ONCE="')[1].split('"')[0]
-    for lst in ("RETIRED", "STOP_LIVE", "PAUSED"):
-        assert "pmbot-latprobe" not in inst.split(f'\n{lst}="')[1].split('"')[0]
+    # reports/124 (8 Dec, owner: the maker topic is closed): the probe measured how fast a maker pulls its bids; retired and stopped
+    for lst in ("RETIRED", "STOP_LIVE"):
+        assert "pmbot-latprobe" in inst.split(f'\n{lst}="')[1].split('"')[0].split(), lst
+    assert "pmbot-latprobe" not in inst.split('\nPAUSED="')[1].split('"')[0].split()
     from pmbot import notify, ops
     assert "pmbot-latprobe" in ops.RESEARCH_UNITS and "pmbot-latprobe" in notify.BOTS
     assert "pmbot-latprobe" not in ops.BOT_UNITS                              # not a trading bot: no settles, no PnL

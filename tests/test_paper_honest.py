@@ -264,13 +264,14 @@ def test_the_units_are_registered_paper_only_and_start_once():
         svc = open(os.path.join(ROOT, "deploy", f"{u}.service")).read()
         assert f"scripts/run_maker.py --config config/maker_{name}.toml" in svc and "--live" not in svc
         assert "CPUWeight=20" in svc and "Nice=10" in svc
-        assert u in start_once and u not in retired and f" {u} " in inst and f" {u} " in auto
-        # 5 Dec (reports/116-117, owner: "Делай все эти пункты"): v3h (the wide rule, rejected) is paused, v2h runs on
-        assert (u in paused) == (name == "v3h")
+        assert u in start_once and f" {u} " in inst and f" {u} " in auto
+        # 5 Dec (reports/116-117, owner: "Делай все эти пункты"): v3h (the wide rule, rejected) was paused, v2h ran on;
+        # 8 Dec (reports/124, owner: the maker topic is closed): both retired
+        assert u in retired and u not in paused
         assert u in ops.BOT_UNITS and not ops.unit_is_live(u)
         assert ops.bot_paths(u) == (f"data/journal-maker-{name}", f"data/state/maker_{name}.json", "paper")
         assert u in notify.BOTS and u in notify.PAPER_MAKERS
         assert u not in notify.TWINS and u not in notify.TWINS.values()
     # the unit v2h is measured against keeps running (3 Dec evening, owner: "сосредотачиваемся ... на рабочих стратегиях": the other
     # plain-broker makers v2f / v5 / v6 are paused, v2 stays as the pair of v2h)
-    assert "pmbot-maker-v2" not in paused and "pmbot-maker-v2f" in paused
+    assert {"pmbot-maker-v2", "pmbot-maker-v2f"} <= set(retired) and not paused          # 8 Dec (reports/124): all retired

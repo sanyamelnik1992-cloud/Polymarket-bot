@@ -159,8 +159,7 @@ def test_quality_shows_lock_orders_misses_and_latency(tmp_path, monkeypatch):
     assert "прогрев рынка 95 мс" in text and "цикл опоздал > 100 мс 7 раз" in text
 
 
-KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbot-tg", "pmbot-lock-15-early-live", "pmbot-maker-live",
-              "pmbot-maker-v2",      # 26 Nov evening (reports/96): the paper maker v2 is back (the live maker test's twin)
+KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbot-tg", "pmbot-lock-15-early-live",
               "pmbot-lock-15-early", # 3 Dec: back from PAUSED (4 vCPU), the paper twin of the live early 15m sniper
               "pmbot-lock-99-sigma", # 3 Dec: back from PAUSED (4 vCPU), the Sniper with the volatility pause, paper (reports/88)
               "pmbot-lock-1h-early", # 2 Dec (reports/108): the early sniper on the hourly markets, 7 coins, paper
@@ -171,16 +170,14 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
               "pmbot-lock-1h-tier",  # 5 Dec (reports/121): "Ступени · 1 час", the live 15m Ступени rule on the hourly markets, paper
               "pmbot-lock-15-early-alt",   # 3 Dec (reports/109): the live early 15m rule on BNB / DOGE / HYPE, paper
               "pmbot-lock-15-early-stop",  # 4 Dec (reports/114 section 8): the twin of the live early 15m rule + the sale on a reversal, paper
-              "pmbot-maker-v2h",     # 3 Dec (reports/110): the live maker rule on the honest paper broker (the broker's check), paper
-              "pmbot-maker-v7",      # 3 Dec (reports/112): the resting ladder on the honest paper broker, futures signal, paper
-              "pmbot-maker-v8",      # 5 Dec (reports/117): v8 = v7 + gap gate + feed guard, paper
               "pmbot-release-rec",   # 5 Dec (reports/119): recording of the FOMC / CPI releases, no orders
-              "pmbot-findaily",      # 5 Dec (reports/119): finance daily markets, paper logger, no orders
-              "pmbot-latprobe"}      # 5 Dec (reports/119): the exchange latency probe, REAL far-away 5-share bids, <= $1 resting
-PAUSED_UNITS = {"pmbot-maker-v3",                               # 1 Dec (reports/100): the CPU goes to the live maker test
-                "pmbot-maker-v4",                               # 2 Dec (reports/105): lost to v2, its CPU goes to v6
-                "pmbot-maker-v2f", "pmbot-maker-v5", "pmbot-maker-v6",   # 3 Dec: plain-broker makers, the CPU goes to the lock twins
-                "pmbot-maker-v3h", "pmbot-maker-v7e", "pmbot-maker-v7f"}   # 5 Dec (reports/116-117): rejected ideas, the server was at 30-37 % steal
+              "pmbot-findaily"}      # 5 Dec (reports/119): finance daily markets, paper logger, no orders
+# 8 Dec (reports/124, owner: "забери пожалуйста отчеты постоянные по мейкеру так как эта тема получается уже закрыта"): the maker is
+# closed. Every maker unit (the live test, v2, v2h, v7, v8 and the paused ones) and the latency probe are retired; nothing is paused.
+MAKER_UNITS = {"pmbot-maker-live", "pmbot-maker-v2", "pmbot-maker-v2f", "pmbot-maker-v2h", "pmbot-maker-v3", "pmbot-maker-v3h",
+               "pmbot-maker-v4", "pmbot-maker-v5", "pmbot-maker-v6", "pmbot-maker-v7", "pmbot-maker-v7e", "pmbot-maker-v7f",
+               "pmbot-maker-v8", "pmbot-latprobe"}
+PAUSED_UNITS = set()
 # the current lineup (24 Nov: the interceptor retired, live 23 Nov and its paper twin 24 Nov, reports/86-87; the two paper
 # makers of reports/89 added); every other unit is retired
 
@@ -203,7 +200,7 @@ def test_retired_units_are_disabled_and_the_lineup_is_not():
         assert os.path.exists(f"deploy/{u}.service"), u
     stop_live = set(re.search(r'(?m)^STOP_LIVE="([^"]*)"', text).group(1).split())
     assert stop_live <= retired and "pmbot-lock-fair-live" in stop_live          # reports/86: stopped, not only disabled
-    assert "pmbot-maker-live" not in stop_live                                   # reports/104: stopped, then back on the owner's word
+    assert MAKER_UNITS <= retired and {"pmbot-maker-live", "pmbot-latprobe"} <= stop_live   # reports/124: the maker is closed
     for u in stop_live:
         assert "--live" in open(f"deploy/{u}.service").read(), u
 

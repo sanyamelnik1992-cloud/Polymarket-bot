@@ -6,6 +6,12 @@
 # No insurance on a reversal (reports/64) here yet: it was measured on recorded 5m books only, the 15m record above is without it.
 # Risk: 5 shares, one entry at a time, -$5/day stop that stays stopped (no auto-resume). Same wallet as the other live bots.
 # Not enabled at boot: started on the owner's word (Telegram /restart pmbot-lock-15-live).
+# 8 Dec (reports/124, REAL MONEY, owner: "... лимиты рабочим стратегиям по максимуму"): 40 shares (20 within 3 s of a Binance guard
+# block) on BTC / ETH / SOL, the coins with a proven edge: 96 days of history with Polymarket's own strikes at the real lag, without
+# XRP 1316 entries, 3.72 % lost (bound 4.89 %) vs 5.73 % break-even, +2.01 c a share, t 4.1 (reports/123); live 189 windows, +4.5 c,
+# t 3.0 (reports/122). Kelly at the loss bound allows ~57 shares on the $370 wallet; 40 leaves room for the early sniper's windows of
+# the same 15 minutes. XRP keeps 10 / 5 (lock.asset_shares): no edge on that history (-0.44 c, second half -6 c); removing it is
+# the owner's / brother's call (branch claude/steps-20-no-xrp-123). A 40-share loss is -$36.4..-39.3 (~10 % of the wallet).
 journal_dir = "data/journal-lock-15-live"
 
 [lock]
@@ -22,8 +28,10 @@ a_max = 0.98
 min_edge = 0.005
 rel_lo = 240.0
 rel_hi = 299.5
-shares = 5            # reports/93 (26 Nov): the size of an entry within 3 s of a Binance guard block (big_calm_s, reports/71);
-                      # every other entry buys big_shares = 10. History: 2 since 16 Nov (reports/76), 5 below p 0.99 since 24 Nov
+shares = 20           # reports/124 (8 Dec): the size of an entry within 3 s of a Binance guard block (big_calm_s, reports/71), still
+                      # half of big_shares. They grow with the rest: live since 26 Nov the entries under 10 shares (mostly these)
+                      # made 31 / 1 lost / +4.4 c a share, those of 10+ 26 / 2 / +0.1 c (small samples, no reason to keep the near-
+                      # guard ones at 5). Was 5 (reports/93); 2 since 16 Nov (reports/76), 5 below p 0.99 since 24 Nov
                       # (reports/90: at ~0.91 a win is ~+8 c a share and a loss ~-92 c, one loss = ~11 wins).
 max_entries_per_window = 1
 tiers = [[0.99, 0.98], [0.97, 0.95], [0.95, 0.93], [0.93, 0.91]]   # reports/75 (16 Nov): the bottom tier needs p >= 0.93 (was 0.90). At p 0.90-0.93 the market
@@ -35,8 +43,9 @@ floor_free_p = 0.99   # reports/55: when the unfloored model gives >= 0.99 it de
 shock_bp = 2.5        # reports/55: no entry within 10 s of a 3 s Binance move > 2.5 bp either way (stale sigma, snap-backs)
 shock_s = 10.0
 shock_sigmas = 3.0    # reports/58: the pause threshold is max(2.5 bp, 3 sigma of a 3 s move): in a volatile market 2.5 bp is not a shock
-big_shares = 10       # reports/93 (26 Nov, REAL MONEY, owner: "Деньги закину" = the wallet goes to ~$200 for the 10-share proposal):
-big_shares_p = 0.93   # EVERY tier buys 10 shares (the lowest tier needs p >= 0.93, so 0.93 = all entries). Evidence: since 17 Nov 82
+big_shares = 40       # reports/124 (8 Dec, REAL MONEY, owner: "по максимуму"): 40 on every tier (BTC / ETH / SOL). Was 10 from
+                      # reports/93 (26 Nov, REAL MONEY, owner: "Деньги закину" = the wallet goes to ~$200 for the 10-share proposal):
+big_shares_p = 0.93   # EVERY tier buys big_shares (the lowest tier needs p >= 0.93, so 0.93 = all entries). Evidence: since 17 Nov 82
                       # live entries on this rule, 1 lost (1.2 % against 7.5 % priced in), +6.6 c a share. A 10-share loss is
                       # -$9.1..-9.6, <= 5 % of a ~$195 wallet. Was 0.99 (reports/76: 10 shares only at p >= 0.99). Back to 5 on every
                       # tier below 0.99 (big_shares_p = 0.99) at 2 losses in 30 entries. That rule fired (30 Nov: 2 of 26; 1 Dec: 3 of
@@ -44,17 +53,18 @@ big_shares_p = 0.93   # EVERY tier buys 10 shares (the lowest tier needs p >= 0.
                       # увеличим деньги в обороте для плюсовых позиций"): since 17 Nov 113 entries / 4 lost (3.5 % vs ~7.5 % priced in).
                       # New review: 4 or more lost in the next 40 entries -> propose 0.99 again (the change is in reports/98).
 big_late_rel = 0.0    # reports/75: the "late = strong" half of reports/73 is off (late p 0.90-0.93 entries lose 8-10 % like early ones)
-big_calm_s = 3.0      # reports/71: within 3 s of a Binance guard block the entry buys `shares` (5), not 10
+big_calm_s = 3.0      # reports/71: within 3 s of a Binance guard block the entry buys `shares` (20), not 40
+asset_shares = { xrp = 10 }   # reports/124: XRP keeps its 10 (and 5 near a guard block): no edge on 96 days (reports/123)
 strike_published = true   # owner 4 Dec ("для 15 минуток так же делай", reports/113 section 7): a window whose strike prints the
                           # process missed (an update restart) takes the exchange's priceToBeat instead of being skipped; asked only
                           # before the closing minute (end - 62). The live unit and its twins carry it together (a test checks it)
 
 [risk]
-max_usd_per_entry = 10.0   # reports/73: a 10-share entry at <= 0.98 + fee; raised from 5 on the owner's word (15 Nov)
-max_open_usd = 10.0
-max_open_entries = 1    # still one entry at a time ($10 = one 10-share entry)
-daily_loss_limit = 9.0  # reports/93: a 10-share loss (-$9.1..-9.6) on a day without wins stops it until a human restarts it; after
-                        # some wins it goes on and the next loss stops it. Was 5 (reports/75), 10 for one day (reports/73).
+max_usd_per_entry = 40.0   # reports/124: a 40-share entry at <= 0.98 + fee ($39.27). 10 from 15 Nov (reports/73)
+max_open_usd = 40.0
+max_open_entries = 1    # still one entry at a time ($40 = one 40-share entry)
+daily_loss_limit = 36.0 # reports/124: a 40-share loss (-$36.4..-39.3) on a day without wins stops it until a human restarts it; a
+                        # 20-share one (<= -$19.7) or an XRP one does not, the next loss does. Was 9 (reports/93), 5 (reports/75).
 state_file = "data/state/lock15_live.json"
 resume_next_day = false
 
