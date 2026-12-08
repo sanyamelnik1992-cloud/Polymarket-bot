@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early/20261206-062743
-mode: paper  duration: 2434.7 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 8788, 'strike_published': 5, 'strike': 664, 'status': 4868, 'strike_check': 647, 'lock_miss': 12, 'fill': 18, 'lock_entry': 18, 'provisional': 18, 'settle': 17, 'strike_mismatch': 12}
+mode: paper  duration: 2493.2 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 8927, 'strike_published': 5, 'strike': 680, 'status': 4985, 'strike_check': 663, 'lock_miss': 12, 'fill': 18, 'lock_entry': 18, 'provisional': 18, 'settle': 18, 'strike_mismatch': 12}
 
 lock orders: sent 30  filled 18  ask gone 12  errors 0
   signal -> exchange answer, ms: median 302  p90 313  max 356
@@ -10,7 +10,7 @@ lock orders: sent 30  filled 18  ask gone 12  errors 0
 
 окна, где модель была уверена (p >= 0.99): вход 17; без входа:
      6  заявка ушла, продажи уже не было
-   169  фильтр Binance (движение против нас / скачок / пауза)
+   173  фильтр Binance (движение против нас / скачок / пауза)
 
 fills: 18  shares: 396  notional: $391.01
        fills  shares  notional  avg_price  med_rel
@@ -23,10 +23,10 @@ xrp        3   88.00     86.91      0.988  614.947
 settled windows:
        windows     cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                               
-btc          6  149.455  1.545          1.545     0.0       1.0  0.009  0.391  0.010
+btc          7  179.176  1.824          1.824     0.0       1.0  0.009  0.391  0.010
 eth          1   10.898  0.102          0.102     0.0       1.0  0.102  0.102  0.009
 sol          7  114.294  1.686          1.686     0.0       1.0  0.046  0.839  0.015
 xrp          3   86.985  1.015          1.015     0.0       1.0  0.261  0.419  0.012
 
-TOTAL pnl $+4.35 (ex-rebate $+4.35) on cost $361.63 -> ROI +1.20%; windows 17, t-stat +5.37
+TOTAL pnl $+4.63 (ex-rebate $+4.63) on cost $391.35 -> ROI +1.18%; windows 18, t-stat +5.72
 max drawdown $0.00; hedged windows (both sides filled): 0
