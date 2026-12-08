@@ -1268,6 +1268,25 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     section 4) is dropped; to bring a unit back, take it out of RETIRED / STOP_LIVE.
   - Final paper numbers: v2 +$488 (13 days, plain paper), v2h +$66, v7 -$34, v8 +$42; real money -$37.11 on 128 windows.
   - The no-push windows 9 Dec 18:30-20:00 and 10 Dec 13:00-15:00 UTC still hold: `pmbot-release-rec` records FOMC / CPI then.
+- **Other venues: the brother's `reports/124_other_venues_btc_xrp.md` (branch `claude/report-124`, not merged; it needs the next free
+  number) + `reports/125_venues_check_hl_okx.md` (8 Dec, owner: "глянь и проанализируй"; analysis only, nothing changed)**.
+  - The only live candidates are Hyperliquid HIP-4 outcome markets and OKX Event Contracts.
+  - Kalshi and its partners are closed to Ukraine (never route around); Limitless, Opinion and Gemini are dead; Predict.fun was
+    hacked; PancakeSwap and Thales take bets before the round starts.
+  - The brother runs a read-only 72 h book recorder on the server (transient unit `xvenue-rec`, to 11 Dec 12:09 UTC,
+    `/root/research/xvenue/`); a replay of our rules on it is the next step.
+  - Report 125 judges the leader's ask against the model's chance (`reports/125_tools`: `hl_sample.py`, `hl_trades.py`,
+    `hl_edge.py`, `hl_cheap.py`), not against Polymarket:
+    - 5m fox candle markets: the leader costs 3-35 c MORE than its chance, spreads up to 90 c;
+    - 15m markets (Outcome on the HL mark averaged 60 s, fox candle, fox Chainlink 60 s TWAP): within a few cents of fair;
+    - the brother's own 11:45 table re-scored: leader 0.5-8 c above its chance;
+    - at our live z >= 4: no 0.99 seller in the windows of 15:30 / 15:45; volume ~1.1k contracts per window on the busiest
+      market.
+  - HIP-4 deployer markets are settled by the deployer's own keys, with no published dispute process.
+  - OKX: a real order book, taker fee 0.045 P (1 - P), no settlement fee since 6 May; average of the OKX index over the last
+    30 s (5m) / 60 s (15m); not sold in the EEA (our server is in Ireland): only with OKX's written yes.
+  - No money moves to another venue before the replay shows an edge and the owner says so (money would come out of the same
+    wallet).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
