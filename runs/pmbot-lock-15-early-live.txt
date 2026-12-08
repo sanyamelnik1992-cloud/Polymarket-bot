@@ -1,19 +1,20 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261208-122359
-mode: live  duration: 577.7 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 1155, 'prewarm': 156, 'strike': 157, 'lock_state': 1260, 'strike_check': 152, 'order_filled': 5, 'fill': 5, 'lock_entry': 5, 'order_rejected': 1, 'lock_miss': 1, 'provisional': 5, 'settle': 5, 'strike_mismatch': 1}
+mode: live  duration: 637.2 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 1274, 'prewarm': 172, 'strike': 173, 'lock_state': 1318, 'strike_check': 168, 'order_filled': 5, 'fill': 5, 'lock_entry': 5, 'order_rejected': 2, 'lock_miss': 2, 'provisional': 5, 'settle': 5, 'strike_mismatch': 1}
 
-lock orders: sent 6  filled 5  ask gone 1  errors 0
-  signal -> exchange answer, ms: median 288  p90 367  max 367
-  exchange call alone, ms: median 287  p90 367  max 367
+lock orders: sent 7  filled 5  ask gone 2  errors 0
+  signal -> exchange answer, ms: median 274  p90 367  max 367
+  exchange call alone, ms: median 274  p90 367  max 367
   decision -> order sent, ms: median 1  p90 1  max 1
   GC pause per 30 s, ms: median 0  p90 5  max 91
-  market prewarm (2 lookups + signing), ms: median 123  max 258  n 156
+  market prewarm (2 lookups + signing), ms: median 116  max 258  n 172
   fill price minus the ask we saw, cents: mean -0.04  worst +0.0
-  misses came 239-239 s before the end; model p 0.000-0.000
-  exchange rejections by code: {'fak_not_filled': 1}
+  misses came 216-239 s before the end; model p 0.000-0.000
+  exchange rejections by code: {'fak_not_filled': 2}
 
 окна, где модель была уверена (p >= 0.99): вход 5; без входа:
      1  сигнал был, но уже открыт вход (одно окно за раз)
-    31  фильтр Binance (движение против нас / скачок / пауза)
+     1  заявка ушла, продажи уже не было
+    34  фильтр Binance (движение против нас / скачок / пауза)
     max_open: xrp-1796740200 D p None ask 0.99
 
 fills: 5  shares: 170  notional: $168.30
