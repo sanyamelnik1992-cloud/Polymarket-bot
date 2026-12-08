@@ -1,24 +1,31 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-tier/20261208-122411
-mode: paper  duration: 516.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 70, 'status': 1033, 'lock_state': 1570, 'strike_check': 56, 'lock_miss': 1, 'fill': 1, 'lock_entry': 1, 'provisional': 1}
+mode: paper  duration: 577.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 77, 'status': 1155, 'lock_state': 1603, 'strike_check': 63, 'lock_miss': 1, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'settle': 1}
 
 lock orders: sent 2  filled 1  ask gone 1  errors 0
   signal -> exchange answer, ms: median 302  p90 302  max 302
   decision -> order sent, ms: median 1  p90 1  max 1
-  GC pause per 30 s, ms: median 1  p90 13  max 177
+  GC pause per 30 s, ms: median 1  p90 14  max 177
   fill price minus the ask we saw, cents: mean +1.00  worst +1.0
   misses came 14-14 s before the end; model p 0.981-0.981
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
-  <= 2.5 bp (the fixed pause allows too)       :    1 /    0 /   0 /    +0.00
+  <= 2.5 bp (the fixed pause allows too)       :    1 /    1 /   0 /    +0.09
   > 2.5 bp (only the volatility pause)         :    0 /    0 /   0 /    +0.00
 
 окна, где модель была уверена (p >= 0.9): вход 1; без входа:
      1  заявка ушла, продажи уже не было
-    60  фильтр Binance (движение против нас / скачок / пауза)
-     1  модель уверена, но продавца по нашей цене нет
+    64  фильтр Binance (движение против нас / скачок / пауза)
+     2  модель уверена, но продавца по нашей цене нет
 
 fills: 1  shares: 5  notional: $4.90
        fills  shares  notional  avg_price   med_rel
 asset                                              
 eth        1     5.0       4.9       0.98  3552.364
-no settled windows yet
+
+settled windows:
+       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                             
+eth          1  4.907  0.093          0.093     0.0       1.0  0.093  0.093  0.019
+
+TOTAL pnl $+0.09 (ex-rebate $+0.09) on cost $4.91 -> ROI +1.90%; windows 1, t-stat +nan
+max drawdown $0.00; hedged windows (both sides filled): 0
