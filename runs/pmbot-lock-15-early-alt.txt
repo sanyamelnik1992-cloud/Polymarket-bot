@@ -1,28 +1,28 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-alt/20261206-062746
-mode: paper  duration: 2974.2 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 8079, 'strike_published': 3, 'strike': 607, 'status': 5947, 'strike_check': 594, 'fill': 18, 'lock_entry': 18, 'provisional': 18, 'settle': 18, 'lock_miss': 8, 'strike_mismatch': 10}
+mode: paper  duration: 3035.2 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 8300, 'strike_published': 3, 'strike': 619, 'status': 6069, 'strike_check': 606, 'fill': 19, 'lock_entry': 19, 'provisional': 19, 'settle': 19, 'lock_miss': 9, 'strike_mismatch': 10}
 
-lock orders: sent 26  filled 18  ask gone 8  errors 0
+lock orders: sent 28  filled 19  ask gone 9  errors 0
   signal -> exchange answer, ms: median 301  p90 308  max 312
   decision -> order sent, ms: median 1  p90 1  max 1
   GC pause per 30 s, ms: median 0  p90 3  max 161
-  fill price minus the ask we saw, cents: mean -0.00  worst +0.1
-  misses came 150-272 s before the end; model p 0.000-0.000
+  fill price minus the ask we saw, cents: mean -0.02  worst +0.1
+  misses came 140-272 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 17; без входа:
-     4  заявка ушла, продажи уже не было
-   181  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 18; без входа:
+     5  заявка ушла, продажи уже не было
+   185  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 18  shares: 429  notional: $424.59
+fills: 19  shares: 459  notional: $454.20
        fills  shares  notional  avg_price  med_rel
 asset                                             
 doge       2   60.00    59.400      0.990  707.353
-hype      16  369.27   365.186      0.989  648.836
+hype      17  399.27   394.796      0.989  654.563
 
 settled windows:
        windows     cost     pnl  pnl_ex_rebate  rebate  win_rate   worst   best    roi
 asset                                                                                 
 doge         2   59.442   0.558          0.558     0.0     1.000   0.279  0.279  0.009
-hype        16  365.469 -26.199        -26.199     0.0     0.938 -29.721  0.466 -0.072
+hype        17  395.106 -25.836        -25.836     0.0     0.941 -29.721  0.466 -0.065
 
-TOTAL pnl $-25.64 (ex-rebate $-25.64) on cost $424.91 -> ROI -6.03%; windows 18, t-stat -0.86
+TOTAL pnl $-25.28 (ex-rebate $-25.28) on cost $454.55 -> ROI -5.56%; windows 19, t-stat -0.84
 max drawdown $-29.72; hedged windows (both sides filled): 0
