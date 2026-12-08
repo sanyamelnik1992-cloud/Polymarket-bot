@@ -1268,6 +1268,17 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     section 4) is dropped; to bring a unit back, take it out of RETIRED / STOP_LIVE.
   - Final paper numbers: v2 +$488 (13 days, plain paper), v2h +$66, v7 -$34, v8 +$42; real money -$37.11 on 128 windows.
   - The no-push windows 9 Dec 18:30-20:00 and 10 Dec 13:00-15:00 UTC still hold: `pmbot-release-rec` records FOMC / CPI then.
+- **`reports/125_misses_btc_band_topups_8dec.md` (8 Dec, owner: "анализируй ещё что мы можем улучшить ... я тебе доверяю"; branch
+  `claude/improve-125`, live part only on «заливай»)**.
+  - Missed orders are money, not protection: Ступени live 11 Nov - 8 Dec, 99 signalled windows never bought (the level was swept in the
+    ~0.27 s of the order) lost 4.0 % = the bought ones (4.1 %), +3.5 c a share; early 49 never bought, 0 lost. `retry_ms` 1000 -> 300 on
+    the 15m Ступени (+ twins, + `lock_1h_tier`) and the early sniper (+ twins).
+  - BTC on the early rule loses exactly at 0.990 (96 days: 25 of 2166); at 0.991-0.995 2 of 832 (+0.40 c). `lock.asset_band`
+    = { coin = [ask_lo, a_max] } (zone early) with BTC [0.991, 0.995]; `decide_early(band=)` marks a cap off the 0.01 grid `fine`,
+    `_execute` sends 3 decimals only when `fine_tick_ok` (tick 0.001 seen or the ask has a 3rd decimal, ask > 0.96).
+  - Early top-ups: `max_entries_per_window` 3, `fair_gap_s` 5 also in zone early; a top-up asks floor(full size - held) on the held side,
+    >= `TOPUP_MIN_SHARES` 2, never after a paper sale; a top-up does not count as a new open window. `ask_lo` 0.985 -> 0.98.
+  - Hourly / 4h / daily early paper units keep their rule (0.985, one entry, retry 1 s). Checks in report section 5.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

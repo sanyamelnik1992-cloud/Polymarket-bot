@@ -33,12 +33,22 @@ adv3_bp = 2.0
 jump_bp = 5.0
 a_min = 0.95
 a_max = 0.99
-ask_lo = 0.985
+ask_lo = 0.98         # reports/125 (8 Dec): 0.98, was 0.985. 96 days (7 Dec top-up study): ETH/SOL/XRP at 0.98 add 57 windows
+                      # with 0 lost and cheaper fills in the windows taken anyway (+$0.4-0.5 a day at 30 shares). BTC has its own band
 shares = 50           # owner 8 Dec (reports/124): "по максимуму" = 50 on ETH / SOL / XRP (a loss up to -$49.5 = 13 % of $370).
                       # 30 from 4 Dec (reports/114 section 6), 15 from 3 Dec (reports/109), 10 from 1 Dec (reports/100), 5 from
                       # 24 Nov (reports/92), 15 on 19-20 Nov (reports/82, 85)
 asset_shares = { btc = 30 }   # reports/124: BTC keeps its 30 (no edge on 96 days, reports/122 section 6), the others get 50
-max_entries_per_window = 1
+asset_band = { btc = [0.991, 0.995] }   # reports/125: BTC buys only when its book stands at 0.991-0.995. 96 days, z 3.25 LAG 4:
+                      # at 0.985-0.99 BTC lost 27 of 2248 (1.20 % vs 1.00 % break-even, -0.20 c a share), at 0.991-0.995 2 of 832
+                      # (0.24 % vs 0.64 %, +0.40 c, t 2.4; Sep -0.06 / Oct +0.36 / Nov +0.63 / Dec +0.65 c). Exactly 0.990 is
+                      # the bad price (25 of 2166 lost): the deep BTC sellers there know more. BTC keeps 30 shares (asset_shares)
+max_entries_per_window = 3   # reports/125: the first entry and up to 2 top-ups to the coin's full size (50, BTC 30), each asking only
+                      # what is missing. 96 days: 2nd entries 2 lost of 941, 3rd 0 of 223; the extra shares earned +0.90 c
+                      # against +0.59 c of first entries (no adverse selection); 30-share orders got ETH 25 / SOL 15 / XRP 19
+fair_gap_s = 5.0      # reports/125: a top-up at the earliest 5 s after a fill (2 s and 5 s gave the same, 10 s a fifth less)
+retry_ms = 300        # reports/125: after a missed FAK the next try in 0.3 s (was 1 s). Live 19 Nov - 8 Dec: 49 windows never
+                      # filled after a miss, 0 lost (+0.97 c a share at the ask seen); 26 filled on a later try, 0 lost
 strike_published = true   # owner 4 Dec ("для 15 минуток так же делай", reports/113 section 7): a window whose strike prints the
                           # process missed (an update restart) takes the exchange's priceToBeat instead of being skipped; asked only
                           # before the closing minute (end - 62). The live unit and its twins carry it together (a test checks it)

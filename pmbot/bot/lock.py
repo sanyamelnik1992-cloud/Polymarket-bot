@@ -187,7 +187,13 @@ class LockCfg:
                                          # "подними лимиты рабочим стратегиям по максимуму": the sizes went up only on the coins with
                                          # a proven edge; the others keep the size they had). Every size of the rule scales by the same
                                          # fraction, in whole shares: {xrp = 10} with big_shares 40 / shares 20 = 10 / 5. {} = off
-    zone: str = "close"                  # "close": the closing-minute model above (rel_lo..rel_hi inside the closing TWAP).
+    asset_band: dict = field(default_factory=dict)     # zone "early" (reports/125): coin -> [ask_lo, a_max], the coin's own price band
+                                         # in place of [ask_lo, a_max]. 96 days of public history (Binance z 3.25, LAG 4): BTC bought at
+                                         # 0.985-0.99 lost 27 of 2248 (1.20 %, break-even 1.00 %), at 0.991-0.995 2 of 832 (0.24 %,
+                                         # break-even 0.64 %, +0.40 c a share): when the deep BTC book stands at 0.99 its sellers know
+                                         # more. A cap off the 0.01 grid goes out with 3 decimals when the market's tick is 0.001
+                                         # (prices above 0.96), else on the 0.01 grid (a miss, never a wrong price). {} = off
+    zone: str = "close"                 # "close": the closing-minute model above (rel_lo..rel_hi inside the closing TWAP).
                                          # "early" (reports/80-81, the competitor's timing): decide BEFORE the closing TWAP, 1-5 min
                                          # before the end, when sellers at 0.99 still stand (in the last minute they are gone: 0.995+).
                                          # Signal: the leader by z = ln(S / K) / (sigma_1h * sqrt(tau0 + 19.5)) >= z_min, the same z on
@@ -219,7 +225,9 @@ class LockCfg:
     fair_gap_s: float = 0.0              # seconds after a fill before the next entry of the same window (max_entries_per_window > 1):
                                          # a new lag, not the rest of the same stale ask (reports/83 section 12: on 18-21 Nov the 2nd and
                                          # 3rd entries 15 s apart earned like the first, +34 % / +43 % of the money). Zone "above": the
-                                         # seconds between the entries of one strike (60 in the replay of reports/109)
+                                         # seconds between the entries of one strike (60 in the replay of reports/109). Zone "early"
+                                         # (reports/125, top-ups): the seconds after a fill before the next entry of the window, which
+                                         # asks only what is missing to the coin's full size (96 days: 2nd entries 2 lost of 941)
     slow_sigma_h: float = 6.0            # zone "above" (reports/109): sigma = max(the 60 s Binance returns of the last slow_sigma_h hours,
                                          # the 1 s ones of sigma_window_s); the daily markets look up to 2 h ahead, 1 s returns understate that
     stop_price: float = 0.0              # > 0, zone "early", PAPER only (reports/114 section 8, owner 4 Dec: "Делай"): sell a held position
@@ -382,8 +390,22 @@ def load_lock_config(path=None, overrides=None):
             raise ValueError("lock.zone = 'early': a_min <= ask_lo <= a_max")
         if not 600 <= c.sigma_window_s <= 7200 or not 60 <= c.min_sigma_s <= c.sigma_window_s:
             raise ValueError("lock.zone = 'early': 600 <= sigma_window_s <= 7200 and 60 <= min_sigma_s <= sigma_window_s")
-        if c.tiers or c.hedge_p or c.big_shares or c.entry != "taker" or c.max_entries_per_window != 1:
-            raise ValueError("lock.zone = 'early': one taker entry per window, no tiers / insurance / big_shares")
+        if c.tiers or c.hedge_p or c.big_shares or c.entry != "taker" or not 1 <= c.max_entries_per_window <= 3:
+            raise ValueError("lock.zone = 'early': taker entries (the first and up to 2 top-ups a window), no tiers / insurance / "
+                             "big_shares")
+        if c.max_entries_per_window > 1 and not 5 <= c.fair_gap_s <= 120:
+            # reports/125 (the 7 Dec top-up study): 2 s and 5 s gaps gave the same, 10 s a fifth less; under 5 s the replay cannot
+            # tell whether a fresh ask would be ours
+            raise ValueError("lock.zone = 'early': top-ups (max_entries_per_window > 1) need 5 <= fair_gap_s <= 120")
+    if c.asset_band:
+        coins = ("btc", "eth", "sol", "xrp") + PAPER_ASSETS
+        bad = c.zone != "early" or not isinstance(c.asset_band, dict)
+        for a, b in ({} if bad else c.asset_band).items():
+            if a not in coins or not isinstance(b, (list, tuple)) or len(b) != 2 or any(
+                    isinstance(x, bool) or not isinstance(x, (int, float)) for x in b) or not c.a_min <= b[0] <= b[1] <= 0.999:
+                bad = True
+        if bad:
+            raise ValueError("lock.asset_band: {coin = [ask_lo, a_max]} with a_min <= ask_lo <= a_max <= 0.999, zone 'early' only")
     if c.stop_price:
         # reports/114 section 8: the sale on a reversal is measured on paper first; the live taker has no sale code
         if e.mode != "paper":
@@ -463,6 +485,18 @@ def load_lock_config(path=None, overrides=None):
 # ------------------------------------------------------------------------------------------------ decision
 def tick_floor(x, tick):
     return math.floor(x / tick + 1e-9) * tick
+
+
+TOPUP_MIN_SHARES = 2.0     # reports/125: an early top-up smaller than this is not sent (2 shares at >= 0.98 = the $1 minimum and more)
+
+
+def fine_tick_ok(ask, tick):
+    """reports/125: may a cap with 3 decimals go out? Only when the market's tick is 0.001 now: the exchange uses 0.001 above 0.96
+    (tick_size_change; Window.tick keeps the smallest seen) or the best ask itself is off the 0.01 grid. Otherwise the cap goes on
+    the 0.01 grid: at worst a miss, never an order the client refuses."""
+    if ask is None or ask <= 0.96:
+        return False
+    return tick <= 0.001 + 1e-12 or abs(ask * 100 - round(ask * 100)) > 1e-6
 
 
 def shock_from_samples(mids, look_s):
@@ -601,10 +635,13 @@ def decide(c: LockCfg, tables, asset, T, K, now_ms_, cl_by_sec, cl_last, sigma, 
     return {"side": side, "limit": limit, "ask": a, "p": p}, ctx
 
 
-def decide_early(c: LockCfg, T, K, now_ms_, cl_last, sigma, bn_now, bn_at_last, bn_1s, bn_3s, ask_up, ask_dn, shock=None):
+def decide_early(c: LockCfg, T, K, now_ms_, cl_last, sigma, bn_now, bn_at_last, bn_1s, bn_3s, ask_up, ask_dn, shock=None,
+                 band=None):
     """lock.zone = "early" (reports/80-81): the leader 1-5 minutes before the end, bought only at 0.985-0.99.
     T = the anchor (end - 300, as in decide), K = strike, cl_last = (value, ts_ms, rx_ms), sigma = HourSigma (1 s returns),
-    ask_* = (price, size) or None. Returns (signal or None, ctx); signal = dict(side, limit, ask, p, z)."""
+    ask_* = (price, size) or None, band = the coin's own [ask_lo, a_max] (lock.asset_band, reports/125) or None.
+    Returns (signal or None, ctx); signal = dict(side, limit, ask, p, z[, fine]): fine = the cap is off the 0.01 grid."""
+    ask_lo, a_max = (float(band[0]), float(band[1])) if band else (c.ask_lo, c.a_max)
     now_s = now_ms_ / 1000.0
     rel = now_s - T
     ctx = {"rel": round(rel, 2)}
@@ -645,13 +682,18 @@ def decide_early(c: LockCfg, T, K, now_ms_, cl_last, sigma, bn_now, bn_at_last, 
     if not ask:
         return None, {**ctx, "why": "no_ask"}
     a = ask[0]
-    ctx.update(ask=a, ask_sz=ask[1], limit=c.a_max)
-    if a < c.ask_lo - 1e-9:
+    ctx.update(ask=a, ask_sz=ask[1], limit=a_max)
+    if band:
+        ctx["band"] = [ask_lo, a_max]
+    if a < ask_lo - 1e-9:
         return None, {**ctx, "why": "ask_too_low"}
-    if a > c.a_max + 1e-9:
+    if a > a_max + 1e-9:
         return None, {**ctx, "why": "ask_too_high"}
     p = 0.5 * math.erfc(-sgn * z / math.sqrt(2))       # Gaussian reading of z, for the journal only (the tails are fatter)
-    return {"side": "U" if up else "D", "limit": c.a_max, "ask": a, "p": round(p, 6), "z": round(sgn * z, 3)}, ctx
+    sig = {"side": "U" if up else "D", "limit": a_max, "ask": a, "p": round(p, 6), "z": round(sgn * z, 3)}
+    if abs(a_max * 100 - round(a_max * 100)) > 1e-6:
+        sig["fine"] = True             # reports/125: e.g. BTC 0.995; _execute sends 3 decimals only at the market's 0.001 tick
+    return sig, ctx
 
 
 def decide_fair(c: LockCfg, T, K_bn, now_ms_, bn_now, sigma, ask_up, ask_dn):
@@ -1507,6 +1549,10 @@ class LockBot:
                 continue
             if key in self.busy or len(self.entries.get(key, [])) >= c.max_entries_per_window:
                 continue
+            if self.early and self.entries.get(key) and (any(e.get("sale") for e in self.entries[key]) or
+                                                         asset_size(c, w.asset, c.shares)[0] - self.filled(key)
+                                                         < TOPUP_MIN_SHARES - 1e-9):
+                continue                   # reports/125: the window holds the coin's full size (or was sold: never bought back)
             wait = self.next_try.get(key, 0)
             if now < wait and (wait == float("inf") or not c.big_calm_s):
                 continue
@@ -1547,7 +1593,7 @@ class LockBot:
                 sig, ctx = decide_early(c, Tc, K, now, cl, self.hsig[w.asset].sigma(c.min_sigma_s), bn_now, bn_at_last,
                                         px.bn_mid_at(now - 1000), px.bn_mid_at(now - 3000),
                                         self._book_ask(w.token_up), self._book_ask(w.token_down),
-                                        shock=lambda a=w.asset: self._shock(a, now))
+                                        shock=lambda a=w.asset: self._shock(a, now), band=c.asset_band.get(w.asset))
             else:
                 sig, ctx = decide(c, self.tables, w.asset, Tc, K, now, px.cl_by_sec, cl, self.sig[w.asset].sigma()
                                   if self.sig[w.asset].n >= c.min_sigma_prints else None, bn_now, bn_at_last,
@@ -1573,6 +1619,17 @@ class LockBot:
             want, cap = asset_size(c, w.asset, want)                # reports/124: a coin without a proven edge keeps its old size
             if cap:
                 ctx = {**ctx, "asset_cap": cap}
+            if self.early and self.entries.get(key):
+                # reports/125: a top-up asks only what is missing to the coin's full size, on the side already held
+                es = self.entries[key]
+                if any(e["side"] != sig["side"] for e in es):
+                    self._why(key, "topup_side", ctx)
+                    continue
+                held = self.filled(key)
+                want = float(math.floor(want - held + 1e-9))
+                ctx = {**ctx, "topup": len(es), "held": round(held, 4)}
+                if want < TOPUP_MIN_SHARES:
+                    continue
             shares = min(want, math.floor(self.cfg.risk.max_usd_per_entry / sig["limit"] * 100) / 100)
             shares, raised = min_order_shares(shares, sig["limit"], self.cfg.risk.max_usd_per_entry)
             if raised:                     # reports/83 section 10: a cheap fair entry is still a valid order ($1.05+)
@@ -1586,7 +1643,12 @@ class LockBot:
         for _, w, sig, shares, ctx in sorted(cands, key=lambda x: -x[0]):
             need = shares * sig["limit"]
             n_max = self.cfg.risk.max_open_entries
-            if (n_max and self.open_windows() + len(self.pending) >= n_max) or shares < 1 or \
+            # reports/125: a top-up (or an order in flight for a window already held) adds shares, not a window
+            prov = self.risk["provisional"]
+            held_open = lambda k: bool(self.entries.get(k)) and k not in prov      # noqa: E731
+            new_w = 0 if held_open(w.key) else 1
+            inflight = sum(1 for k in self.pending if not held_open(k))
+            if (n_max and self.open_windows() + inflight + new_w > n_max) or shares < 1 or \
                     self.open_cost() + sum(self.pending.values()) + need > self.cfg.risk.max_open_usd + 1e-9:
                 self.stats["skipped_risk"] += 1
                 self._why(w.key, "risk:max_open", ctx)
@@ -1821,6 +1883,8 @@ class LockBot:
         # always on the 0.01 grid: valid whether the market tick is 0.01 or 0.001 (a 3-decimal cap on a 0.01 market
         # is rejected by the client); the limit is only a cap, fills happen at the resting asks
         limit = round(tick_floor(sig["limit"], 0.01), 2)
+        if sig.get("fine") and fine_tick_ok(sig["ask"], getattr(w, "tick", 0.01)):
+            limit = round(tick_floor(sig["limit"], 0.001), 3)     # reports/125: a band cap such as BTC 0.995
         t_sent = now_ms()
         self.stats["orders"] += 1
         err = False
@@ -1856,7 +1920,8 @@ class LockBot:
             self.j.log("lock_hedge_miss" if hedge else "lock_miss", **{**rec, "error": err})
             return
         self.stats["filled"] += 1
-        if self.fair and self.cfg.lock.fair_gap_s > 0:      # the next entry of this window only on a new lag (reports/83 s. 12)
+        if (self.fair or self.early) and self.cfg.lock.fair_gap_s > 0:
+            # the next entry of this window only on a new lag (reports/83 s. 12); early: a top-up after the gap (reports/125)
             self.next_try[key] = now_ms() + int(self.cfg.lock.fair_gap_s * 1000)
         e = {"side": sig["side"], "shares": round(got, 4), "price": round(px, 4), "cost": round(px * got, 6),
              "fee": round(fee, 6), "t": time.time(), "limit": limit, "p": sig["p"]}
