@@ -1,16 +1,16 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-99-live/20261209-131731
-mode: live  duration: 224.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 448, 'prewarm': 180, 'lock_state': 4813, 'strike': 179, 'strike_check': 122, 'strike_mismatch': 3, 'order_rejected': 1, 'lock_miss': 1}
+mode: live  duration: 284.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 569, 'prewarm': 228, 'lock_state': 5723, 'strike': 229, 'strike_check': 158, 'strike_mismatch': 5, 'order_rejected': 1, 'lock_miss': 1}
 
 lock orders: sent 1  filled 0  ask gone 1  errors 0
   signal -> exchange answer, ms: median 383  p90 383  max 383
   exchange call alone, ms: median 382  p90 382  max 382
   decision -> order sent, ms: median 1  p90 1  max 1
   GC pause per 30 s, ms: median 1  p90 9  max 84
-  market prewarm (2 lookups + signing), ms: median 140  max 340  n 180
+  market prewarm (2 lookups + signing), ms: median 138  max 340  n 228
   misses came 20-20 s before the end; model p 0.998-0.998
   exchange rejections by code: {'fak_not_filled': 1}
 
 окна, где модель была уверена (p >= 0.99): вход 0; без входа:
      1  заявка ушла, продажи уже не было
-   169  фильтр Binance (движение против нас / скачок / пауза)
+   216  фильтр Binance (движение против нас / скачок / пауза)
 no fills

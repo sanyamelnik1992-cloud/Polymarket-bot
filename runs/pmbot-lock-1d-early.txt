@@ -1,10 +1,10 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1d-early/20261209-131752
-mode: paper  duration: 224.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 14, 'status': 448, 'lock_state': 9062, 'fill': 4, 'lock_entry': 4, 'provisional': 4}
+mode: paper  duration: 284.2 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 14, 'status': 568, 'lock_state': 9062, 'fill': 4, 'lock_entry': 4, 'provisional': 4, 'settle': 4, 'strike_check': 7}
 
 lock orders: sent 4  filled 4  ask gone 0  errors 0
   signal -> exchange answer, ms: median 427  p90 438  max 438
   decision -> order sent, ms: median 2  p90 2  max 2
-  GC pause per 30 s, ms: median 2  p90 18  max 90
+  GC pause per 30 s, ms: median 2  p90 18  max 131
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
 
 окна, где модель была уверена (p >= 0.99): вход 1; без входа:
@@ -17,4 +17,14 @@ doge       1    0.89     0.881       0.99  81382.026
 eth        1   10.00     9.900       0.99  79200.446
 sol        1   10.00     9.900       0.99  79200.453
 xrp        1   10.00     9.900       0.99  79200.462
-no settled windows yet
+
+settled windows:
+       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                             
+doge         1  0.882  0.008          0.008     0.0       1.0  0.008  0.008  0.009
+eth          1  9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
+sol          1  9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
+xrp          1  9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
+
+TOTAL pnl $+0.29 (ex-rebate $+0.29) on cost $30.60 -> ROI +0.94%; windows 4, t-stat +3.39
+max drawdown $0.00; hedged windows (both sides filled): 0

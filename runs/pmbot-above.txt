@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-above/20261209-131755
-mode: paper  duration: 224.1 min  events: {'start': 1, 'gc_freeze': 2, 'above_event': 4, 'status': 448, 'lock_state': 3533, 'fill': 12, 'lock_entry': 12, 'lock_miss': 273, 'provisional': 4}
+mode: paper  duration: 284.1 min  events: {'start': 1, 'gc_freeze': 2, 'above_event': 4, 'status': 568, 'lock_state': 3533, 'fill': 12, 'lock_entry': 12, 'lock_miss': 273, 'provisional': 4, 'settle': 4}
 
 lock orders: sent 285  filled 12  ask gone 273  errors 0
   signal -> exchange answer, ms: median 301  p90 307  max 410
@@ -18,4 +18,14 @@ btc@50000      3  300.00   296.500      0.988  85281.992
 btc@52000      5  500.00   494.100      0.988  83475.698
 btc@54000      1  100.00    99.000      0.990  80120.320
 eth@1600       3  239.46   235.868      0.985  82083.060
-no settled windows yet
+
+settled windows:
+           windows     cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                                   
+btc@50000        1  296.535  3.465          3.465     0.0       1.0  3.465  3.465  0.012
+btc@52000        1  494.158  5.842          5.842     0.0       1.0  5.842  5.842  0.012
+btc@54000        1   99.010  0.990          0.990     0.0       1.0  0.990  0.990  0.010
+eth@1600         1  235.904  3.556          3.556     0.0       1.0  3.556  3.556  0.015
+
+TOTAL pnl $+13.85 (ex-rebate $+13.85) on cost $1125.61 -> ROI +1.23%; windows 4, t-stat +3.50
+max drawdown $0.00; hedged windows (both sides filled): 0
