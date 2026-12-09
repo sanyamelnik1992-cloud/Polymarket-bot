@@ -1,16 +1,16 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261209-131743
-mode: paper  duration: 344.7 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 49, 'status': 689, 'lock_state': 2277, 'strike_check': 35, 'fill': 8, 'lock_entry': 8, 'provisional': 8, 'settle': 5, 'lock_miss': 2}
+mode: paper  duration: 403.7 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 56, 'status': 807, 'lock_state': 4129, 'strike_check': 42, 'fill': 8, 'lock_entry': 8, 'provisional': 8, 'settle': 8, 'lock_miss': 2}
 
 lock orders: sent 10  filled 8  ask gone 2  errors 0
   signal -> exchange answer, ms: median 302  p90 332  max 332
   decision -> order sent, ms: median 1  p90 1  max 1
-  GC pause per 30 s, ms: median 2  p90 18  max 227
+  GC pause per 30 s, ms: median 2  p90 22  max 227
   fill price minus the ask we saw, cents: mean -0.06  worst +0.0
   misses came 289-655 s before the end; model p 0.000-0.000
 
 окна, где модель была уверена (p >= 0.99): вход 7; без входа:
      1  заявка ушла, продажи уже не было
-    20  фильтр Binance (движение против нас / скачок / пауза)
+    27  фильтр Binance (движение против нас / скачок / пауза)
 
 fills: 8  shares: 70  notional: $69.07
        fills  shares  notional  avg_price   med_rel
@@ -23,13 +23,14 @@ sol        1    10.0      9.85      0.985  2927.382
 xrp        1    10.0      9.86      0.986  2700.346
 
 settled windows:
-       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                             
-bnb          1  4.954  0.046          0.046     0.0       1.0  0.046  0.046  0.009
-btc          1  9.823  0.177          0.177     0.0       1.0  0.177  0.177  0.018
-eth          1  9.860  0.140          0.140     0.0       1.0  0.140  0.140  0.014
-sol          1  9.860  0.140          0.140     0.0       1.0  0.140  0.140  0.014
-xrp          1  9.870  0.130          0.130     0.0       1.0  0.130  0.130  0.013
+       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                              
+bnb          2   9.907  0.093          0.093     0.0       1.0  0.046  0.046  0.009
+btc          1   9.823  0.177          0.177     0.0       1.0  0.177  0.177  0.018
+doge         1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
+eth          2  19.767  0.233          0.233     0.0       1.0  0.093  0.140  0.012
+sol          1   9.860  0.140          0.140     0.0       1.0  0.140  0.140  0.014
+xrp          1   9.870  0.130          0.130     0.0       1.0  0.130  0.130  0.013
 
-TOTAL pnl $+0.63 (ex-rebate $+0.63) on cost $44.37 -> ROI +1.43%; windows 5, t-stat +5.87
+TOTAL pnl $+0.87 (ex-rebate $+0.87) on cost $69.13 -> ROI +1.25%; windows 8, t-stat +6.55
 max drawdown $0.00; hedged windows (both sides filled): 0
