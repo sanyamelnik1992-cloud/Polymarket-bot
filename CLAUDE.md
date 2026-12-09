@@ -1269,7 +1269,8 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Final paper numbers: v2 +$488 (13 days, plain paper), v2h +$66, v7 -$34, v8 +$42; real money -$37.11 on 128 windows.
   - The no-push windows 9 Dec 18:30-20:00 and 10 Dec 13:00-15:00 UTC still hold: `pmbot-release-rec` records FOMC / CPI then.
 - **`reports/126_night_check_9dec.md` (night 8-9 Dec, owner: "проверь всё по 5 раз ... будь уверен ... отчёт в бота, брат прочитает,
-  потом зальём"; branch `claude/improve-125`, live part only on «заливай»; 126 because 125 is taken by `claude/keen-tesla-ns5ptk`)**.
+  потом зальём"; REAL MONEY: merged to main a692fea 9 Dec 13:16 UTC on the owner's word "если ты уверен ... заливай", the live early
+  sniper runs it since 13:17:41 UTC; 126 because 125 is taken by `claude/keen-tesla-ns5ptk`)**.
   The first pass of 8 Dec (missed orders, BTC band, top-ups, floor, retry) checked 5 ways by 9 independent agents (recompute, out of
   sample, real money, code + order path, devil's advocate); only what passed goes live:
   - Early 15m: ETH / SOL / XRP `ask_lo` 0.98 (was 0.985) and top-ups (`max_entries_per_window` 3, `fair_gap_s` 5: a top-up asks
