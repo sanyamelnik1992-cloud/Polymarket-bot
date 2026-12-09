@@ -1,10 +1,10 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261209-131740
-mode: paper  duration: 103.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 207, 'strike': 28, 'lock_state': 446, 'strike_check': 24, 'fill': 3, 'lock_entry': 3, 'provisional': 3, 'settle': 3}
+mode: paper  duration: 163.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 327, 'strike': 44, 'lock_state': 462, 'strike_check': 40, 'fill': 3, 'lock_entry': 3, 'provisional': 3, 'settle': 3}
 
 lock orders: sent 3  filled 3  ask gone 0  errors 0
   signal -> exchange answer, ms: median 311  p90 662  max 662
   decision -> order sent, ms: median 1  p90 2  max 2
-  GC pause per 30 s, ms: median 1  p90 21  max 296
+  GC pause per 30 s, ms: median 2  p90 19  max 296
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
 
 окна, где модель была уверена (p >= 0.99): вход 3; без входа:

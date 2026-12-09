@@ -1,20 +1,21 @@
 run: /home/pmbot/Polymarket-bot/data/journal-range/20261209-131757
-mode: paper  duration: 103.7 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 8, 'status': 207, 'lock_state': 777, 'fill': 4, 'lock_entry': 4, 'lock_miss': 30}
+mode: paper  duration: 163.6 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 8, 'status': 327, 'lock_state': 4264, 'fill': 13, 'lock_entry': 13, 'lock_miss': 447}
 
-lock orders: sent 34  filled 4  ask gone 30  errors 0
-  signal -> exchange answer, ms: median 301  p90 323  max 390
-  decision -> order sent, ms: median 4  p90 23  max 55
-  GC pause per 30 s, ms: median 0  p90 13  max 122
-  fill price minus the ask we saw, cents: mean +0.58  worst +1.5
-  misses came 7102-7139 s before the end; model p 0.000-0.000
+lock orders: sent 460  filled 13  ask gone 447  errors 0
+  signal -> exchange answer, ms: median 302  p90 312  max 601
+  decision -> order sent, ms: median 3  p90 12  max 73
+  GC pause per 30 s, ms: median 1  p90 13  max 122
+  fill price minus the ask we saw, cents: mean +0.17  worst +1.5
+  misses came 3636-7139 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 1; без входа:
-    34  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 4; без входа:
+    36  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 4  shares: 156  notional: $153.43
-             fills  shares  notional  avg_price    med_rel
-asset                                                     
-sol#50_60        1   70.00    68.810      0.983  79200.590
-sol#60_70        2   46.00    45.487      0.989  79232.908
-xrp#0.7_0.8      1   39.99    39.130      0.978  79243.273
+fills: 13  shares: 644  notional: $635.87
+                 fills  shares  notional  avg_price    med_rel
+asset                                                         
+btc#52000_54000      5  420.00   415.500      0.989  82638.119
+sol#50_60            2   82.99    81.384      0.976  79886.645
+sol#60_70            5  101.00    99.854      0.988  79325.681
+xrp#0.7_0.8          1   39.99    39.130      0.978  79243.273
 no settled windows yet

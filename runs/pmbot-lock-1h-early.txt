@@ -1,14 +1,14 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261209-131743
-mode: paper  duration: 103.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 21, 'status': 207, 'lock_state': 1122, 'strike_check': 7, 'fill': 5, 'lock_entry': 5, 'provisional': 5, 'settle': 2}
+mode: paper  duration: 163.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 28, 'status': 327, 'lock_state': 1189, 'strike_check': 14, 'fill': 5, 'lock_entry': 5, 'provisional': 5, 'settle': 5}
 
 lock orders: sent 5  filled 5  ask gone 0  errors 0
   signal -> exchange answer, ms: median 304  p90 332  max 332
   decision -> order sent, ms: median 1  p90 1  max 1
-  GC pause per 30 s, ms: median 2  p90 19  max 227
+  GC pause per 30 s, ms: median 2  p90 21  max 227
   fill price minus the ask we saw, cents: mean -0.10  worst +0.0
 
 окна, где модель была уверена (p >= 0.99): вход 4; без входа:
-     5  фильтр Binance (движение против нас / скачок / пауза)
+     7  фильтр Binance (движение против нас / скачок / пауза)
 
 fills: 5  shares: 45  notional: $44.32
        fills  shares  notional  avg_price   med_rel
@@ -22,8 +22,11 @@ xrp        1    10.0      9.86      0.986  2700.346
 settled windows:
        windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                             
+bnb          1  4.954  0.046          0.046     0.0       1.0  0.046  0.046  0.009
 btc          1  9.823  0.177          0.177     0.0       1.0  0.177  0.177  0.018
 eth          1  9.860  0.140          0.140     0.0       1.0  0.140  0.140  0.014
+sol          1  9.860  0.140          0.140     0.0       1.0  0.140  0.140  0.014
+xrp          1  9.870  0.130          0.130     0.0       1.0  0.130  0.130  0.013
 
-TOTAL pnl $+0.32 (ex-rebate $+0.32) on cost $19.68 -> ROI +1.61%; windows 2, t-stat +nan
+TOTAL pnl $+0.63 (ex-rebate $+0.63) on cost $44.37 -> ROI +1.43%; windows 5, t-stat +5.87
 max drawdown $0.00; hedged windows (both sides filled): 0
