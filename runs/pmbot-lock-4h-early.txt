@@ -1,32 +1,3 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early/20261208-122414
-mode: paper  duration: 1478.0 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 13579, 'strike_published': 7, 'strike': 56, 'status': 2955, 'provisional': 9, 'strike_check': 42, 'settle': 6, 'lock_miss': 2, 'fill': 7, 'lock_entry': 7}
-
-lock orders: sent 9  filled 7  ask gone 2  errors 0
-  signal -> exchange answer, ms: median 301  p90 339  max 339
-  decision -> order sent, ms: median 1  p90 10  max 10
-  GC pause per 30 s, ms: median 1  p90 10  max 164
-  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
-  misses came 4969-4986 s before the end; model p 0.000-0.000
-
-окна, где модель была уверена (p >= 0.99): вход 7; без входа:
-     1  заявка ушла, продажи уже не было
-    34  фильтр Binance (движение против нас / скачок / пауза)
-
-fills: 7  shares: 65  notional: $64.28
-       fills  shares  notional  avg_price    med_rel
-asset                                               
-btc        2    20.0     19.78      0.989  12818.416
-eth        1     5.0      4.95      0.990  12975.390
-sol        3    30.0     29.66      0.989  12672.665
-xrp        1    10.0      9.89      0.989  11268.248
-
-settled windows:
-       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                              
-btc          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
-hype         1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
-sol          2  19.804  0.196          0.196     0.0       1.0  0.093  0.102  0.010
-xrp          2  19.804  0.196          0.196     0.0       1.0  0.093  0.102  0.010
-
-TOTAL pnl $+0.58 (ex-rebate $+0.58) on cost $59.42 -> ROI +0.97%; windows 6, t-stat +49.07
-max drawdown $0.00; hedged windows (both sides filled): 0
+run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early/20261209-131757
+mode: paper  duration: 45.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 7, 'status': 90}
+no fills

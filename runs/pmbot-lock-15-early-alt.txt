@@ -1,30 +1,6 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-alt/20261208-122404
-mode: paper  duration: 1478.3 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 3, 'status': 2956, 'strike': 298, 'lock_state': 3341, 'strike_check': 294, 'fill': 9, 'lock_entry': 9, 'lock_miss': 6, 'provisional': 9, 'settle': 9, 'strike_mismatch': 1}
+run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-alt/20261209-131745
+mode: paper  duration: 45.0 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 3, 'status': 90, 'strike': 9, 'lock_state': 299, 'strike_check': 6}
 
-lock orders: sent 15  filled 9  ask gone 6  errors 0
-  signal -> exchange answer, ms: median 301  p90 312  max 335
-  decision -> order sent, ms: median 1  p90 2  max 25
-  GC pause per 30 s, ms: median 0  p90 3  max 111
-  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
-  misses came 144-222 s before the end; model p 0.000-0.000
-
-окна, где модель была уверена (p >= 0.99): вход 8; без входа:
-     2  заявка ушла, продажи уже не было
-    83  фильтр Binance (движение против нас / скачок / пауза)
-
-fills: 9  shares: 318  notional: $314.72
-       fills  shares  notional  avg_price  med_rel
-asset                                             
-bnb        1    10.0      9.90       0.99  757.164
-doge       1    50.0     49.50       0.99  675.402
-hype       7   258.0    255.32       0.99  636.812
-
-settled windows:
-       windows     cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                               
-bnb          1    9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
-doge         1   49.535  0.465          0.465     0.0       1.0  0.465  0.465  0.009
-hype         7  255.505  2.495          2.495     0.0       1.0  0.093  0.558  0.010
-
-TOTAL pnl $+3.05 (ex-rebate $+3.05) on cost $314.95 -> ROI +0.97%; windows 9, t-stat +5.65
-max drawdown $0.00; hedged windows (both sides filled): 0
+окна, где модель была уверена (p >= 0.99): вход 0; без входа:
+     3  фильтр Binance (движение против нас / скачок / пауза)
+no fills
