@@ -1,26 +1,27 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-tier/20261208-122411
-mode: paper  duration: 937.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 120, 'status': 1875, 'lock_state': 2119, 'strike_check': 105, 'lock_miss': 2, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'settle': 1, 'strike_mismatch': 1}
+mode: paper  duration: 996.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 127, 'status': 1993, 'lock_state': 2154, 'strike_check': 112, 'lock_miss': 3, 'fill': 2, 'lock_entry': 2, 'provisional': 2, 'settle': 1, 'strike_mismatch': 1}
 
-lock orders: sent 3  filled 1  ask gone 2  errors 0
-  signal -> exchange answer, ms: median 301  p90 302  max 302
-  decision -> order sent, ms: median 1  p90 1  max 1
-  GC pause per 30 s, ms: median 1  p90 13  max 464
-  fill price minus the ask we saw, cents: mean +1.00  worst +1.0
-  misses came 14-40 s before the end; model p 0.949-0.981
+lock orders: sent 5  filled 2  ask gone 3  errors 0
+  signal -> exchange answer, ms: median 302  p90 303  max 303
+  decision -> order sent, ms: median 1  p90 2  max 2
+  GC pause per 30 s, ms: median 1  p90 12  max 464
+  fill price minus the ask we saw, cents: mean +0.50  worst +1.0
+  misses came 14-58 s before the end; model p 0.949-0.981
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
-  <= 2.5 bp (the fixed pause allows too)       :    1 /    1 /   0 /    +0.09
+  <= 2.5 bp (the fixed pause allows too)       :    2 /    1 /   0 /    +0.09
   > 2.5 bp (only the volatility pause)         :    0 /    0 /   0 /    +0.00
 
-окна, где модель была уверена (p >= 0.9): вход 1; без входа:
+окна, где модель была уверена (p >= 0.9): вход 2; без входа:
      2  заявка ушла, продажи уже не было
-   100  фильтр Binance (движение против нас / скачок / пауза)
-     4  модель уверена, но продавца по нашей цене нет
+   104  фильтр Binance (движение против нас / скачок / пауза)
+     6  модель уверена, но продавца по нашей цене нет
 
-fills: 1  shares: 5  notional: $4.90
+fills: 2  shares: 10  notional: $9.50
        fills  shares  notional  avg_price   med_rel
 asset                                              
 eth        1     5.0       4.9       0.98  3552.364
+sol        1     5.0       4.6       0.92  3547.940
 
 settled windows:
        windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
