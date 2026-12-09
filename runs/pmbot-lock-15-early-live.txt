@@ -1,17 +1,17 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261209-131741
-mode: live  duration: 403.7 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 807, 'prewarm': 108, 'strike': 112, 'lock_state': 1943, 'strike_check': 104, 'order_filled': 4, 'fill': 4, 'lock_entry': 4, 'provisional': 4, 'settle': 4, 'strike_mismatch': 4}
+mode: live  duration: 464.2 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 928, 'prewarm': 124, 'strike': 128, 'lock_state': 2003, 'strike_check': 120, 'order_filled': 4, 'fill': 4, 'lock_entry': 4, 'provisional': 4, 'settle': 4, 'strike_mismatch': 4}
 
 lock orders: sent 4  filled 4  ask gone 0  errors 0
   signal -> exchange answer, ms: median 299  p90 416  max 416
   exchange call alone, ms: median 299  p90 416  max 416
   decision -> order sent, ms: median 1  p90 2  max 2
   GC pause per 30 s, ms: median 1  p90 10  max 99
-  market prewarm (2 lookups + signing), ms: median 133  max 422  n 108
+  market prewarm (2 lookups + signing), ms: median 143  max 422  n 124
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
 
 окна, где модель была уверена (p >= 0.99): вход 4; без входа:
      1  сигнал был, но уже открыт вход (одно окно за раз)
-    18  фильтр Binance (движение против нас / скачок / пауза)
+    21  фильтр Binance (движение против нас / скачок / пауза)
     max_open: sol-1796826600 U p None ask 0.99
 
 fills: 4  shares: 160  notional: $158.40
