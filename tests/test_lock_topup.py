@@ -1,6 +1,8 @@
-"""reports/125 (8 Dec): the early 15m sniper (1) tops a window up to the coin's full size (up to 3 entries, 5 s apart, each asking only
-what is missing), (2) buys BTC in its own price band 0.991-0.995 (lock.asset_band), sending a 3-decimal cap only when the market's
-tick is 0.001, and (3) takes asks down to 0.98; the 15m Ступени and the early sniper retry a missed FAK after 0.3 s."""
+"""reports/126 (night check 9 Dec): the early 15m sniper (1) tops an ETH / SOL / XRP window up to the full size (up to 3 entries,
+5 s apart, each asking only what is missing), BTC and the paper coins keep one entry (lock.asset_entries), (2) takes ETH / SOL / XRP
+asks down to 0.98 while BTC and the paper coins keep 0.985-0.99 (lock.asset_band; a band off the 0.01 grid such as the rejected BTC
+0.991-0.995 sends a 3-decimal cap only when the market's tick is 0.001); the 15m Ступени and the early sniper retry a missed FAK
+after 0.3 s."""
 import asyncio
 import math
 import os
@@ -28,10 +30,12 @@ class _J:
         return [kw for k, kw in self.ev if k == kind]
 
 
-def _bot(tmp_path, asset, asks, cfg_path=TWIN, start_shift=0):
+def _bot(tmp_path, asset, asks, cfg_path=TWIN, start_shift=0, lock=None):
     """An early 15m paper bot at anchor second 100 (200 s before the end) with a 60 bp lead on `asset`: the rule wants Up."""
-    cfg = load_lock_config(cfg_path, overrides={"risk": {"state_file": str(tmp_path / f"s{asset}{start_shift}.json"), "kill_file": ""},
-                                                "execution": {"mode": "paper"}})
+    over = {"risk": {"state_file": str(tmp_path / f"s{asset}{start_shift}.json"), "kill_file": ""}, "execution": {"mode": "paper"}}
+    if lock:
+        over["lock"] = lock
+    cfg = load_lock_config(cfg_path, overrides=over)
     j = _J()
     st = State(cfg.lock.assets)
     bot = LockBot(cfg, j, broker=PaperTaker(st, exec_ms=0))
@@ -93,23 +97,34 @@ def test_live_rule_and_twins_carry_the_changes():
     c = live.lock
     assert live.execution.mode == "live"
     assert (c.ask_lo, c.a_max, c.max_entries_per_window, c.fair_gap_s, c.retry_ms) == (0.98, 0.99, 3, 5.0, 300)
-    assert c.asset_band == {"btc": [0.991, 0.995]} and c.asset_shares == {"btc": 30} and c.shares == 50
+    keep = [0.985, 0.99]
+    assert c.asset_band == {"btc": keep, "doge": keep, "bnb": keep, "hype": keep} and c.asset_shares == {"btc": 30} and c.shares == 50
+    assert c.asset_entries == {"btc": 1, "doge": 1, "bnb": 1, "hype": 1}         # no top-ups for BTC (they lost) and the paper coins
     # the risk limits did not move: a top-up fills the window up to its full size, never past it
     assert (live.risk.max_usd_per_entry, live.risk.max_open_usd, live.risk.max_open_entries) == (50.0, 150.0, 3)
     steps = load_lock_config(os.path.join(ROOT, "config", "lock15_live.toml"))
-    assert steps.lock.retry_ms == 300 and steps.lock.max_entries_per_window == 1
+    assert steps.lock.retry_ms == 1000 and steps.lock.max_entries_per_window == 1   # reports/126: Ступени keep 1 s (later-try fills earned less)
 
 
-def test_band_moves_btc_off_0_99_and_leaves_the_others():
+def test_band_keeps_btc_at_0_985_and_gives_the_others_0_98():
     c = load_lock_config(LIVE).lock
     T, K = 1000.0, 100.0
     now = int((T + 100) * 1000)
     v = K * math.exp(60e-4)
     cl = (v, now - 1000, now - 300)
     args = dict(sigma=1e-4, bn_now=75000.0, bn_at_last=75000.0, bn_1s=75000.0, bn_3s=75000.0, ask_dn=(0.02, 300.0))
-    band = c.asset_band["btc"]
+    for coin in ("btc", "doge", "bnb", "hype"):                                               # today's band, unchanged
+        band = c.asset_band[coin]
+        for a, ok in ((0.98, False), (0.984, False), (0.985, True), (0.99, True), (0.991, False)):
+            sig, ctx = decide_early(c, T, K, now, cl, ask_up=(a, 300.0), band=band, **args)
+            assert (sig is not None) == ok, (coin, a)
+            if sig:
+                assert sig["limit"] == 0.99 and "fine" not in sig
+            else:
+                assert ctx["why"] == ("ask_too_low" if a < 0.985 else "ask_too_high") and ctx["band"] == [0.985, 0.99]
+    band = [0.991, 0.995]                     # the band mechanics (reports/126 first pass, not live): a cap off the 0.01 grid
     sig, ctx = decide_early(c, T, K, now, cl, ask_up=(0.99, 300.0), band=band, **args)
-    assert sig is None and ctx["why"] == "ask_too_low" and ctx["band"] == [0.991, 0.995]     # BTC at 0.990: the bad price
+    assert sig is None and ctx["why"] == "ask_too_low" and ctx["band"] == [0.991, 0.995]
     sig, ctx = decide_early(c, T, K, now, cl, ask_up=(0.993, 300.0), band=band, **args)
     assert sig["limit"] == 0.995 and sig["fine"] and sig["side"] == "U"
     sig, ctx = decide_early(c, T, K, now, cl, ask_up=(0.996, 300.0), band=band, **args)
@@ -128,14 +143,29 @@ def test_fine_tick_only_when_the_market_tick_is_0_001():
     assert not fine_tick_ok(0.95, 0.001) and not fine_tick_ok(None, 0.001)
 
 
-def test_btc_buys_at_0_995_with_a_3_decimal_cap(tmp_path):
-    bot, j, w, now = _bot(tmp_path, "btc", {0.995: 300.0})
+def test_a_band_off_the_grid_buys_with_a_3_decimal_cap(tmp_path):
+    lock = {"asset_band": {"btc": [0.991, 0.995]}}                                         # not the live band: the mechanics only
+    bot, j, w, now = _bot(tmp_path, "btc", {0.995: 300.0}, lock=lock)
     _pass(bot, now)
     es = bot.entries[w.key]
-    assert len(es) == 1 and es[0]["price"] == 0.995 and es[0]["shares"] == 30 and es[0]["limit"] == 0.995   # BTC keeps 30 shares
-    bot2, j2, w2, now2 = _bot(tmp_path, "btc", {0.99: 300.0}, start_shift=1)
+    assert len(es) == 1 and es[0]["price"] == 0.995 and es[0]["shares"] == 30 and es[0]["limit"] == 0.995
+    bot2, j2, w2, now2 = _bot(tmp_path, "btc", {0.99: 300.0}, start_shift=1, lock=lock)
     _pass(bot2, now2)
-    assert not bot2.entries.get(w2.key)                                                    # 0.990 is not bought any more
+    assert not bot2.entries.get(w2.key)
+
+
+def test_live_btc_buys_0_99_once_and_never_tops_up(tmp_path):
+    bot, j, w, now = _bot(tmp_path, "btc", {0.995: 300.0})
+    _pass(bot, now)
+    assert not bot.entries.get(w.key)                                                      # 0.995 is above BTC's 0.985-0.99
+    bot2, j2, w2, now2 = _bot(tmp_path, "btc", {0.99: 10.0}, start_shift=1)
+    _pass(bot2, now2)
+    es = bot2.entries[w2.key]
+    assert len(es) == 1 and es[0]["price"] == 0.99 and es[0]["shares"] == 10 and es[0]["limit"] == 0.99
+    bot2.st.books["tubtc"].asks = {0.99: 300.0}
+    for k in (1, 2, 3):
+        _pass(bot2, now2 + k * 6000)
+    assert len(bot2.entries[w2.key]) == 1 and bot2.filled(w2.key) == 10.0                 # asset_entries btc = 1: no top-up
 
 
 def test_top_ups_fill_the_window_to_the_full_size(tmp_path):
@@ -201,6 +231,12 @@ def test_no_top_up_on_the_other_side(tmp_path):
     {"asset_band": {"ada": [0.991, 0.995]}},
     {"asset_band": {"btc": [0.991]}},
     {"asset_band": {"btc": [True, 0.995]}},
+    {"asset_entries": {"btc": 0}},
+    {"asset_entries": {"btc": 4}},                          # above max_entries_per_window 3
+    {"asset_entries": {"btc": True}},
+    {"asset_entries": {"btc": 1.5}},
+    {"asset_entries": {"ada": 1}},
+    {"asset_entries": {"eth": 2}, "max_entries_per_window": 1},
 ])
 def test_validation(bad):
     with pytest.raises(ValueError):
@@ -210,5 +246,7 @@ def test_validation(bad):
 def test_band_is_early_only():
     with pytest.raises(ValueError, match="asset_band"):
         load_lock_config(os.path.join(ROOT, "config", "lock15_live.toml"), overrides={"lock": {"asset_band": {"btc": [0.991, 0.995]}}})
+    with pytest.raises(ValueError, match="asset_entries"):
+        load_lock_config(os.path.join(ROOT, "config", "lock15_live.toml"), overrides={"lock": {"asset_entries": {"btc": 1}}})
     c = load_lock_config(LIVE, overrides={"lock": {"max_entries_per_window": 1}}).lock      # one entry is still a valid early rule
     assert replace(c, max_entries_per_window=3) == load_lock_config(LIVE).lock

@@ -1268,17 +1268,24 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     section 4) is dropped; to bring a unit back, take it out of RETIRED / STOP_LIVE.
   - Final paper numbers: v2 +$488 (13 days, plain paper), v2h +$66, v7 -$34, v8 +$42; real money -$37.11 on 128 windows.
   - The no-push windows 9 Dec 18:30-20:00 and 10 Dec 13:00-15:00 UTC still hold: `pmbot-release-rec` records FOMC / CPI then.
-- **`reports/125_misses_btc_band_topups_8dec.md` (8 Dec, owner: "анализируй ещё что мы можем улучшить ... я тебе доверяю"; branch
-  `claude/improve-125`, live part only on «заливай»)**.
-  - Missed orders are money, not protection: Ступени live 11 Nov - 8 Dec, 99 signalled windows never bought (the level was swept in the
-    ~0.27 s of the order) lost 4.0 % = the bought ones (4.1 %), +3.5 c a share; early 49 never bought, 0 lost. `retry_ms` 1000 -> 300 on
-    the 15m Ступени (+ twins, + `lock_1h_tier`) and the early sniper (+ twins).
-  - BTC on the early rule loses exactly at 0.990 (96 days: 25 of 2166); at 0.991-0.995 2 of 832 (+0.40 c). `lock.asset_band`
-    = { coin = [ask_lo, a_max] } (zone early) with BTC [0.991, 0.995]; `decide_early(band=)` marks a cap off the 0.01 grid `fine`,
-    `_execute` sends 3 decimals only when `fine_tick_ok` (tick 0.001 seen or the ask has a 3rd decimal, ask > 0.96).
-  - Early top-ups: `max_entries_per_window` 3, `fair_gap_s` 5 also in zone early; a top-up asks floor(full size - held) on the held side,
-    >= `TOPUP_MIN_SHARES` 2, never after a paper sale; a top-up does not count as a new open window. `ask_lo` 0.985 -> 0.98.
-  - Hourly / 4h / daily early paper units keep their rule (0.985, one entry, retry 1 s). Checks in report section 5.
+- **`reports/126_night_check_9dec.md` (night 8-9 Dec, owner: "проверь всё по 5 раз ... будь уверен ... отчёт в бота, брат прочитает,
+  потом зальём"; branch `claude/improve-125`, live part only on «заливай»; 126 because 125 is taken by `claude/keen-tesla-ns5ptk`)**.
+  The first pass of 8 Dec (missed orders, BTC band, top-ups, floor, retry) checked 5 ways by 9 independent agents (recompute, out of
+  sample, real money, code + order path, devil's advocate); only what passed goes live:
+  - Early 15m: ETH / SOL / XRP `ask_lo` 0.98 (was 0.985) and top-ups (`max_entries_per_window` 3, `fair_gap_s` 5: a top-up asks
+    floor(full size - held) on the held side, >= `TOPUP_MIN_SHARES` 2, never after a paper sale, not a new open window); `retry_ms` 300.
+  - BTC and DOGE / BNB / HYPE keep 0.985-0.99 and one entry: `lock.asset_band` {coin = [ask_lo, a_max]} and the new `lock.asset_entries`
+    {coin = n} (zone early; `max_entries(c, asset)`). BTC 0.991-0.995 FAILED the check (gap only Sep - mid Oct, Nov-Dec ~$1/day worse,
+    ordinary among 1330 splits); BTC top-ups at 0.985-0.99 lost money in both halves. The 3-decimal cap path (`fine_tick_ok`) stays,
+    dormant (no live band is off the 0.01 grid).
+  - Ступени keep `retry_ms` 1000: windows bought on a later try earned +0.5 c a share vs +5.5 c first try (26 windows, 2 lost).
+  - Ступени entries fell 7.8 -> 1.7 a day from 3 Dec 05:00 UTC: the MARKET (Binance 1 s vol 2.7-3.8 bp on 3-5 Dec, the only days > 2 bp
+    in 96; FAK misses 41 % -> 67 %; latency not worse; the guard "Binance against the leader" (1 / 2 bp) blocks 26-38 % of decided
+    seconds), not the 3 Dec server move (15 h later). No fix. Side finding: the RTDS Chainlink socket times out in every unit since
+    30 Nov ~13-14 UTC: the bots run on PolyBolt alone (to fix separately).
+  - Fee: the bot's 0.07*p*(1-p) (`pmbot/fees.py`) matches the wallet (journal P&L vs wallet within ~$1 on 3 and 8 Dec; report 77: $6.72
+    charged vs $6.73); a reading of the public fee table as 0.01 / 0.05 did not match the wallet. Tests: `tests/test_lock_topup.py`,
+    `tests/test_lock_night_review.py`.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

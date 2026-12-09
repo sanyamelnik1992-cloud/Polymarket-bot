@@ -832,11 +832,9 @@ def test_l3_on_15m_is_the_live_rule_with_another_duration():
               "asset_shares",                                       # reports/124: 15m XRP keeps the old size
               "late_tier_rel", "late_tier_p", "big_calm_s",         # reports/71 (weak tier from second 260): 5m-only
               "big_late_rel", "tiers",                              # reports/75: the 15m bottom tier needs p >= 0.93
-              "strike_published",                                   # reports/113 s. 7: 15m only (Gamma has no 5m priceToBeat in time)
-              "retry_ms"):                                          # reports/125: the 15m Ступени retry a missed FAK after 0.3 s
+              "strike_published"):                                  # reports/113 s. 7: 15m only (Gamma has no 5m priceToBeat in time)
         a.pop(k), b.pop(k)
     assert a == b, "L3-15 must keep the L3 rule"
-    assert (l15.lock.retry_ms, l3.lock.retry_ms) == (300, 1000)
     # reports/75 (16 Nov): at p 0.90-0.93 the price was the real odds (527 states, 8.0 % lost; every live 15m loss was there)
     assert l15.lock.tiers == [[0.99, 0.98], [0.97, 0.95], [0.95, 0.93], [0.93, 0.91]] and l15.lock.theta == 0.90
     assert l15.risk.max_open_entries == 1 and l3.risk.max_open_entries == 1                            # one entry at a time

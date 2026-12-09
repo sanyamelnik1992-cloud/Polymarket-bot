@@ -1,5 +1,5 @@
 """Run on the server in data/ (read-only): the lock_entry / lock_miss / settle / order events of the two 15m live units as one JSON list
-(reports/125 section 2). Then: python gamma_win.py miss_keys.json gamma_win.json (outcomes of the missed windows) and miss.py."""
+(reports/126 section 2). Then: python gamma_win.py miss_keys.json gamma_win.json (outcomes of the missed windows) and miss.py."""
 import glob
 import json
 

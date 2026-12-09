@@ -73,7 +73,7 @@ def test_configs_are_paper_and_early():
         assert cfg.execution.mode == "paper" and c.zone == "early" and c.duration == dur
         assert (c.rel_lo, c.rel_hi) == (lo, hi)               # 5m: 180-62 s before the end; 15m: 300-120 s (reports/80-81)
         assert c.z_min == 4.0 and c.z_agree == 3.5 and c.a_max == 0.99 and c.sigma_window_s == 3600
-        assert c.ask_lo == (0.98 if dur == 900 else 0.985)  # reports/125: 15m floor 0.98 (5m paper unchanged)
+        assert c.ask_lo == (0.98 if dur == 900 else 0.985)  # reports/126: 15m floor 0.98 (5m paper unchanged)
         assert not c.tiers and not c.hedge_p and not c.big_shares
     a, b = load_lock_config(EARLY5), load_lock_config(EARLY15)
     assert a.lock.assets == ["btc", "sol", "xrp"] and b.lock.assets == ["btc", "eth", "sol", "xrp"]   # reports/81: no ETH on 5m
@@ -270,9 +270,13 @@ def test_1h_early_config_is_the_15m_rule_on_hourly_markets():
     for f in ("z_min", "z_agree", "a_min", "a_max", "sigma_window_s", "min_sigma_s", "adv1_bp", "adv3_bp", "jump_bp",
               "shock_bp", "tiers", "hedge_p", "big_shares", "entry", "cl_max_age_ms"):
         assert getattr(h.lock, f) == getattr(q.lock, f), f
-    # reports/125: the 15m floor 0.98, BTC band, top-ups and 0.3 s retry are 15m changes; the hourly paper keeps measuring its own rule
-    assert (h.lock.ask_lo, h.lock.max_entries_per_window, h.lock.asset_band, h.lock.retry_ms) == (0.985, 1, {}, 1000)
-    assert (q.lock.ask_lo, q.lock.max_entries_per_window, q.lock.asset_band, q.lock.retry_ms) == (0.98, 3, {"btc": [0.991, 0.995]}, 300)
+    # reports/126: the 15m floor 0.98 (ETH / SOL / XRP), the per-coin bands and entries, top-ups and the 0.3 s retry are 15m changes;
+    # the hourly paper keeps measuring its own rule
+    assert (h.lock.ask_lo, h.lock.max_entries_per_window, h.lock.asset_band, h.lock.asset_entries, h.lock.retry_ms) == (0.985, 1, {}, {}, 1000)
+    keep = [0.985, 0.99]
+    assert (q.lock.ask_lo, q.lock.max_entries_per_window, q.lock.retry_ms) == (0.98, 3, 300)
+    assert q.lock.asset_band == {"btc": keep, "doge": keep, "bnb": keep, "hype": keep}
+    assert q.lock.asset_entries == {"btc": 1, "doge": 1, "bnb": 1, "hype": 1}
     assert h.lock.shares == 10            # the hourly paper unit keeps measuring at 10 shares (the 15m live went to 15 on 3 Dec, reports/109)
     assert not h.lock.tiers and not h.lock.hedge_p and not h.lock.big_shares
     assert h.lock.strike_tol_bp == 5.0 and h.lock.strike_block is True and h.lock.strike_published is True   # reports/113

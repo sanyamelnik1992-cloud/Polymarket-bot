@@ -27,13 +27,14 @@ adv3_bp = 2.0
 jump_bp = 5.0
 a_min = 0.95
 a_max = 0.99
-ask_lo = 0.98   # = the live early sniper (reports/125; a test keeps [lock] equal)
+ask_lo = 0.98   # = the live early sniper (reports/126; a test keeps [lock] equal)
 shares = 50           # = the twin and the live bot (reports/124)
 asset_shares = { btc = 30 }   # = the twin and the live bot
-asset_band = { btc = [0.991, 0.995] }   # = the live early sniper (reports/125; a test keeps [lock] equal)
-max_entries_per_window = 3   # = the live early sniper (reports/125; a test keeps [lock] equal)
-fair_gap_s = 5.0   # = the live early sniper (reports/125; a test keeps [lock] equal)
-retry_ms = 300   # = the live early sniper (reports/125; a test keeps [lock] equal)
+asset_band = { btc = [0.985, 0.99], doge = [0.985, 0.99], bnb = [0.985, 0.99], hype = [0.985, 0.99] }   # = the live early sniper (reports/126; a test keeps [lock] equal)
+asset_entries = { btc = 1, doge = 1, bnb = 1, hype = 1 }   # = the live early sniper (reports/126; a test keeps [lock] equal)
+max_entries_per_window = 3   # = the live early sniper (reports/126; a test keeps [lock] equal)
+fair_gap_s = 5.0   # = the live early sniper (reports/126; a test keeps [lock] equal)
+retry_ms = 300   # = the live early sniper (reports/126; a test keeps [lock] equal)
 strike_published = true   # = the twin (reports/113 section 7)
 stop_price = 0.80     # sell when the best ask of our side is <= 0.80 (tape: 16 sales in 23 days at the early rule, 4 of them losers)
 stop_slip = 0.15      # down to 15 c under that ask: never into a bid side pulled far below the price
