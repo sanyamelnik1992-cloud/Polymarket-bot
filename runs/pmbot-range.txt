@@ -1,10 +1,10 @@
 run: /home/pmbot/Polymarket-bot/data/journal-range/20261209-131757
-mode: paper  duration: 284.1 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 8, 'status': 568, 'lock_state': 5665, 'fill': 25, 'lock_entry': 25, 'lock_miss': 447, 'provisional': 8, 'settle': 7}
+mode: paper  duration: 344.6 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 8, 'status': 689, 'lock_state': 5665, 'fill': 25, 'lock_entry': 25, 'lock_miss': 447, 'provisional': 8, 'settle': 8}
 
 lock orders: sent 472  filled 25  ask gone 447  errors 0
   signal -> exchange answer, ms: median 302  p90 312  max 601
   decision -> order sent, ms: median 3  p90 12  max 73
-  GC pause per 30 s, ms: median 1  p90 9  max 122
+  GC pause per 30 s, ms: median 1  p90 7  max 122
   fill price minus the ask we saw, cents: mean +0.15  worst +1.5
   misses came 3636-7139 s before the end; model p 0.000-0.000
 
@@ -27,6 +27,7 @@ settled windows:
                  windows     cost     pnl  pnl_ex_rebate  rebate  win_rate   worst    best    roi
 asset                                                                                            
 btc#0_50000            1  485.541  14.459         14.459     0.0       1.0  14.459  14.459  0.030
+btc#50000_52000        1  485.673  14.327         14.327     0.0       1.0  14.327  14.327  0.029
 btc#52000_54000        1  415.544   4.456          4.456     0.0       1.0   4.456   4.456  0.011
 eth#1400_1500          1   98.020   1.980          1.980     0.0       1.0   1.980   1.980  0.020
 eth#1500_1600          1   98.863   1.137          1.137     0.0       1.0   1.137   1.137  0.012
@@ -34,5 +35,5 @@ sol#50_60              1   81.400   1.590          1.590     0.0       1.0   1.5
 sol#60_70              1   99.864   1.136          1.136     0.0       1.0   1.136   1.136  0.011
 xrp#0.7_0.8            1   39.139   0.851          0.851     0.0       1.0   0.851   0.851  0.022
 
-TOTAL pnl $+25.61 (ex-rebate $+25.61) on cost $1318.37 -> ROI +1.94%; windows 7, t-stat +1.97
+TOTAL pnl $+39.94 (ex-rebate $+39.94) on cost $1804.04 -> ROI +2.21%; windows 8, t-stat +2.39
 max drawdown $0.00; hedged windows (both sides filled): 0

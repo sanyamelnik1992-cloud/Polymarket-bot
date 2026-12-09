@@ -1,21 +1,24 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261209-131743
-mode: paper  duration: 284.5 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 42, 'status': 568, 'lock_state': 1980, 'strike_check': 29, 'fill': 5, 'lock_entry': 5, 'provisional': 5, 'settle': 5}
+mode: paper  duration: 344.7 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 49, 'status': 689, 'lock_state': 2277, 'strike_check': 35, 'fill': 8, 'lock_entry': 8, 'provisional': 8, 'settle': 5, 'lock_miss': 2}
 
-lock orders: sent 5  filled 5  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 304  p90 332  max 332
+lock orders: sent 10  filled 8  ask gone 2  errors 0
+  signal -> exchange answer, ms: median 302  p90 332  max 332
   decision -> order sent, ms: median 1  p90 1  max 1
-  GC pause per 30 s, ms: median 2  p90 19  max 227
-  fill price minus the ask we saw, cents: mean -0.10  worst +0.0
+  GC pause per 30 s, ms: median 2  p90 18  max 227
+  fill price minus the ask we saw, cents: mean -0.06  worst +0.0
+  misses came 289-655 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 4; без входа:
-    19  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 7; без входа:
+     1  заявка ушла, продажи уже не было
+    20  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 5  shares: 45  notional: $44.32
+fills: 8  shares: 70  notional: $69.07
        fills  shares  notional  avg_price   med_rel
 asset                                              
-bnb        1     5.0      4.95      0.990  2704.296
+bnb        2    10.0      9.90      0.990  3009.806
 btc        1    10.0      9.81      0.981  2946.781
-eth        1    10.0      9.85      0.985  2700.604
+doge       1    10.0      9.90      0.990  3312.494
+eth        2    20.0     19.75      0.988  2997.123
 sol        1    10.0      9.85      0.985  2927.382
 xrp        1    10.0      9.86      0.986  2700.346
 
