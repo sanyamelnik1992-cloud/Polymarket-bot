@@ -1,20 +1,20 @@
 run: /home/pmbot/Polymarket-bot/data/journal-above/20261209-131755
-mode: paper  duration: 1544.3 min  events: {'start': 1, 'gc_freeze': 2, 'above_event': 6, 'status': 3088, 'lock_state': 3931, 'fill': 16, 'lock_entry': 16, 'lock_miss': 273, 'provisional': 4, 'settle': 4}
+mode: paper  duration: 1605.4 min  events: {'start': 1, 'gc_freeze': 2, 'above_event': 6, 'status': 3210, 'lock_state': 7316, 'fill': 19, 'lock_entry': 19, 'lock_miss': 273, 'provisional': 4, 'settle': 4}
 
-lock orders: sent 289  filled 16  ask gone 273  errors 0
+lock orders: sent 292  filled 19  ask gone 273  errors 0
   signal -> exchange answer, ms: median 301  p90 307  max 410
   decision -> order sent, ms: median 2  p90 5  max 24
-  GC pause per 30 s, ms: median 0  p90 2  max 145
-  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+  GC pause per 30 s, ms: median 0  p90 3  max 145
+  fill price minus the ask we saw, cents: mean +0.05  worst +0.9
   misses came 3867-4257 s before the end; model p 0.000-0.000
 
 окна, где модель была уверена (p >= 0.99): вход 6; без входа:
     34  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 16  shares: 1539  notional: $1519.47
+fills: 19  shares: 1839  notional: $1816.36
            fills  shares  notional  avg_price    med_rel
 asset                                                   
-btc@50000      5  500.00   492.500      0.985  85221.584
+btc@50000      8  800.00   789.390      0.987  79452.943
 btc@52000      5  500.00   494.100      0.988  83475.698
 btc@54000      1  100.00    99.000      0.990  80120.320
 eth@1400       2  200.00   198.000      0.990  79257.673

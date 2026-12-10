@@ -1,29 +1,29 @@
 run: /home/pmbot/Polymarket-bot/data/journal-range/20261209-131757
-mode: paper  duration: 1544.4 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 12, 'status': 3087, 'lock_state': 6381, 'fill': 33, 'lock_entry': 33, 'lock_miss': 447, 'provisional': 8, 'settle': 8}
+mode: paper  duration: 1605.4 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 12, 'status': 3209, 'lock_state': 13020, 'fill': 48, 'lock_entry': 48, 'lock_miss': 531, 'provisional': 8, 'settle': 8}
 
-lock orders: sent 480  filled 33  ask gone 447  errors 0
+lock orders: sent 579  filled 48  ask gone 531  errors 0
   signal -> exchange answer, ms: median 302  p90 314  max 601
   decision -> order sent, ms: median 3  p90 13  max 73
-  GC pause per 30 s, ms: median 0  p90 6  max 191
-  fill price minus the ask we saw, cents: mean +0.12  worst +1.5
-  misses came 3636-7139 s before the end; model p 0.000-0.000
+  GC pause per 30 s, ms: median 0  p90 7  max 191
+  fill price minus the ask we saw, cents: mean +0.15  worst +1.5
+  misses came 3396-7139 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 9; без входа:
+окна, где модель была уверена (p >= 0.99): вход 13; без входа:
     69  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 33  shares: 2644  notional: $2589.26
-                 fills  shares  notional  avg_price    med_rel
-asset                                                         
-btc#0_46000          2  200.00   194.900      0.974  79230.652
-btc#0_50000          5  500.00   485.400      0.971  84672.617
-btc#50000_52000      8  800.00   779.540      0.974  84271.446
-btc#52000_54000      5  420.00   415.500      0.989  82638.119
-eth#1300_1400        3  300.00   296.700      0.989  79260.809
-eth#1400_1500        1  100.00    98.000      0.980  86166.390
-eth#1500_1600        1  100.00    98.850      0.988  86166.396
-sol#50_60            2   82.99    81.384      0.976  79886.645
-sol#60_70            5  101.00    99.854      0.988  79325.681
-xrp#0.7_0.8          1   39.99    39.130      0.978  79243.273
+fills: 48  shares: 4029  notional: $3956.03
+                 fills   shares  notional  avg_price    med_rel
+asset                                                          
+btc#0_46000          5   500.00   488.900      0.978  80011.548
+btc#0_50000          5   500.00   485.400      0.971  84672.617
+btc#50000_52000     10  1000.00   977.540      0.978  81833.753
+btc#52000_54000      5   420.00   415.500      0.989  82638.119
+eth#1300_1400        5   500.00   494.510      0.989  79321.313
+eth#1400_1500        6   600.00   591.590      0.986  82854.393
+eth#1500_1600        4   285.23   282.221      0.990  82830.913
+sol#50_60            2    82.99    81.384      0.976  79886.645
+sol#60_70            5   101.00    99.854      0.988  79325.681
+xrp#0.7_0.8          1    39.99    39.130      0.978  79243.273
 
 settled windows:
                  windows     cost     pnl  pnl_ex_rebate  rebate  win_rate   worst    best    roi
