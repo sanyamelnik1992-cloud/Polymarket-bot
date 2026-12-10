@@ -1,15 +1,15 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261209-131740
-mode: paper  duration: 584.2 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 1168, 'strike': 161, 'lock_state': 2063, 'strike_check': 152, 'fill': 5, 'lock_entry': 5, 'provisional': 5, 'settle': 5, 'strike_mismatch': 5, 'lock_stop': 1, 'lock_stop_result': 1}
+mode: paper  duration: 644.7 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 1289, 'strike': 177, 'lock_state': 2390, 'strike_check': 168, 'fill': 5, 'lock_entry': 5, 'provisional': 5, 'settle': 5, 'strike_mismatch': 5, 'lock_stop': 1, 'lock_stop_result': 1}
 
 lock orders: sent 5  filled 5  ask gone 0  errors 0
   signal -> exchange answer, ms: median 311  p90 662  max 662
   decision -> order sent, ms: median 1  p90 2  max 2
-  GC pause per 30 s, ms: median 1  p90 16  max 296
+  GC pause per 30 s, ms: median 1  p90 15  max 296
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
 
 окна, где модель была уверена (p >= 0.99): вход 5; без входа:
      1  сигнал был, но уже открыт вход (одно окно за раз)
-    25  фильтр Binance (движение против нас / скачок / пауза)
+    36  фильтр Binance (движение против нас / скачок / пауза)
     max_open: sol-1796826600 U p None ask 0.99
 
 sales on a reversal (lock.stop_price): windows 1, sales 1, tries that found no bid >= the floor 0
