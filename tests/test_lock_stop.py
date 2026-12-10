@@ -197,7 +197,7 @@ def test_the_twin_holds_where_the_stop_unit_sells(tmp_path):
 
 def _signal_bot(tmp_path, cfg_path):
     """An early 15m bot at window second 100 of its anchor (200 s before the end) with a 60 bp lead (z ~4.8 at sigma 1 bp / s):
-    the rule buys Up at 0.99."""
+    the rule buys Up at 0.993 (BTC buys only at 0.991-0.995, reports/127)."""
     cfg = load_lock_config(cfg_path, overrides={"risk": {"state_file": str(tmp_path / "s.json"), "kill_file": ""}})
     j = _J()
     st = State(cfg.lock.assets)
@@ -219,7 +219,7 @@ def _signal_bot(tmp_path, cfg_path):
     h = bot.hsig["btc"]
     h.last_sec, h.last_v = now_s - 1, v
     h.buckets = {(now_s - 1) // 60: [3600 * 1e-8, 3600]}                    # sigma 1 bp / s over the last hour
-    st.books["tu"].asks = {0.99: 300.0}
+    st.books["tu"].asks = {0.993: 300.0}
     st.books["tu"].bids = {0.98: 300.0}
     st.books["td"].asks = {0.02: 300.0}
     st.feed_alive["clob"]["btc"] = now_s * 1000
@@ -233,7 +233,7 @@ def test_stop_unit_enters_like_the_twin_and_only_then_sells(tmp_path):
         _pass(bot, now)
         _pass(bot, now + 50)
         es = bot.entries.get(w.key)
-        assert es and len(es) == 1 and es[0]["side"] == "U" and es[0]["price"] == 0.99 and es[0]["shares"] == 30
+        assert es and len(es) == 1 and es[0]["side"] == "U" and es[0]["price"] == 0.993 and es[0]["shares"] == 30
         bot.st.books["tu"].asks = {0.78: 50.0}                               # the market turns: Up offered at 0.78, bid 0.77
         bot.st.books["tu"].bids = {0.77: 50.0}
         _pass(bot, now + 100)

@@ -40,13 +40,15 @@ shares = 50           # owner 8 Dec (reports/124): "по максимуму" = 5
                       # 30 from 4 Dec (reports/114 section 6), 15 from 3 Dec (reports/109), 10 from 1 Dec (reports/100), 5 from
                       # 24 Nov (reports/92), 15 on 19-20 Nov (reports/82, 85)
 asset_shares = { btc = 30 }   # reports/124: BTC keeps its 30 (no edge on 96 days, reports/122 section 6), the others get 50
-asset_band = { btc = [0.985, 0.99], doge = [0.985, 0.99], bnb = [0.985, 0.99], hype = [0.985, 0.99] }   # reports/126: these
-                      # coins keep the band they had. BTC 0.991-0.995 (reports/126, first pass) did NOT pass the night check: the gap
-                      # to 0.990 is Sep - mid Oct only, Nov 1 - Dec 5 it earns ~$1 a day less than today's band, and it is an
-                      # ordinary split among 1330 tried. Review: BTC loses 2 at 0.990 in its next 100 entries -> the band again
+asset_band = { btc = [0.991, 0.995], doge = [0.985, 0.99], bnb = [0.985, 0.99], hype = [0.985, 0.99] }   # reports/127 (10 Dec,
+                      # owner: "самое главное, чтобы минусов было меньше"): BTC buys only at 0.991-0.995. 96 days with the bot's
+                      # limits: BTC losing windows 21 -> 2, losing days of the unit 21 -> 5 (z 3.25; 25 -> 9 at per-coin live z),
+                      # worst week -$107 -> -$50, $/day +3.19 -> +4.75 (Nov 1 - Dec 5 about equal to -$0.8). Fewer losing days in
+                      # both halves and every month; neighbouring bands above 0.990 give the same. Both live BTC losses (19-20 Nov)
+                      # were at 0.990, and a BTC loss also stopped ETH / SOL / XRP for the day. DOGE / BNB / HYPE keep their band
 asset_entries = { btc = 1, doge = 1, bnb = 1, hype = 1 }   # reports/126: one entry a window for these coins (no top-ups). BTC
-                      # top-ups at 0.985-0.99 (77 % at exactly 0.990) lost money in both halves of 96 days (364 fills, 4 lost,
-                      # -0.30 c a share); DOGE / BNB / HYPE keep the paper rule they are measured on (>= 100 entries, <= 1 lost)
+                      # top-ups at 0.985-0.99 lost money in both halves of 96 days; a BTC entry is always 30 shares (at the 0.995
+                      # cap = $29.85 exactly: no odd amounts); DOGE / BNB / HYPE keep the paper rule they are measured on
 max_entries_per_window = 3   # reports/126: ETH / SOL / XRP take the first entry and up to 2 top-ups to the full 50, each asking
                       # only what is missing, same side, the full rule again (z, zone, ask in band). 96 days: their top-ups 1 lost
                       # of 911 fills (+0.74 c a share, halves 2 of 1237 / 0 of 548), the window's outcome does not depend on a

@@ -275,7 +275,7 @@ def test_1h_early_config_is_the_15m_rule_on_hourly_markets():
     assert (h.lock.ask_lo, h.lock.max_entries_per_window, h.lock.asset_band, h.lock.asset_entries, h.lock.retry_ms) == (0.985, 1, {}, {}, 1000)
     keep = [0.985, 0.99]
     assert (q.lock.ask_lo, q.lock.max_entries_per_window, q.lock.retry_ms) == (0.98, 3, 300)
-    assert q.lock.asset_band == {"btc": keep, "doge": keep, "bnb": keep, "hype": keep}
+    assert q.lock.asset_band == {"btc": [0.991, 0.995], "doge": keep, "bnb": keep, "hype": keep}   # reports/127: BTC 0.991-0.995
     assert q.lock.asset_entries == {"btc": 1, "doge": 1, "bnb": 1, "hype": 1}
     assert h.lock.shares == 10            # the hourly paper unit keeps measuring at 10 shares (the 15m live went to 15 on 3 Dec, reports/109)
     assert not h.lock.tiers and not h.lock.hedge_p and not h.lock.big_shares

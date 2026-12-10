@@ -98,7 +98,8 @@ def test_live_rule_and_twins_carry_the_changes():
     assert live.execution.mode == "live"
     assert (c.ask_lo, c.a_max, c.max_entries_per_window, c.fair_gap_s, c.retry_ms) == (0.98, 0.99, 3, 5.0, 300)
     keep = [0.985, 0.99]
-    assert c.asset_band == {"btc": keep, "doge": keep, "bnb": keep, "hype": keep} and c.asset_shares == {"btc": 30} and c.shares == 50
+    assert c.asset_band == {"btc": [0.991, 0.995], "doge": keep, "bnb": keep, "hype": keep}        # reports/127: BTC 0.991-0.995
+    assert c.asset_shares == {"btc": 30} and c.shares == 50
     assert c.asset_entries == {"btc": 1, "doge": 1, "bnb": 1, "hype": 1}         # no top-ups for BTC (they lost) and the paper coins
     # the risk limits did not move: a top-up fills the window up to its full size, never past it
     assert (live.risk.max_usd_per_entry, live.risk.max_open_usd, live.risk.max_open_entries) == (50.0, 150.0, 3)
@@ -106,14 +107,22 @@ def test_live_rule_and_twins_carry_the_changes():
     assert steps.lock.retry_ms == 1000 and steps.lock.max_entries_per_window == 1   # reports/126: Ступени keep 1 s (later-try fills earned less)
 
 
-def test_band_keeps_btc_at_0_985_and_gives_the_others_0_98():
+def test_band_moves_btc_to_0_991_and_gives_the_others_0_98():
     c = load_lock_config(LIVE).lock
     T, K = 1000.0, 100.0
     now = int((T + 100) * 1000)
     v = K * math.exp(60e-4)
     cl = (v, now - 1000, now - 300)
     args = dict(sigma=1e-4, bn_now=75000.0, bn_at_last=75000.0, bn_1s=75000.0, bn_3s=75000.0, ask_dn=(0.02, 300.0))
-    for coin in ("btc", "doge", "bnb", "hype"):                                               # today's band, unchanged
+    band = c.asset_band["btc"]                                                                  # reports/127: BTC 0.991-0.995
+    for a, ok in ((0.985, False), (0.99, False), (0.991, True), (0.993, True), (0.995, True), (0.996, False)):
+        sig, ctx = decide_early(c, T, K, now, cl, ask_up=(a, 300.0), band=band, **args)
+        assert (sig is not None) == ok, ("btc", a)
+        if sig:
+            assert sig["limit"] == 0.995 and sig["fine"]
+        else:
+            assert ctx["why"] == ("ask_too_low" if a < 0.991 else "ask_too_high") and ctx["band"] == [0.991, 0.995]
+    for coin in ("doge", "bnb", "hype"):                                                       # the paper coins keep their band
         band = c.asset_band[coin]
         for a, ok in ((0.98, False), (0.984, False), (0.985, True), (0.99, True), (0.991, False)):
             sig, ctx = decide_early(c, T, K, now, cl, ask_up=(a, 300.0), band=band, **args)
@@ -154,15 +163,15 @@ def test_a_band_off_the_grid_buys_with_a_3_decimal_cap(tmp_path):
     assert not bot2.entries.get(w2.key)
 
 
-def test_live_btc_buys_0_99_once_and_never_tops_up(tmp_path):
-    bot, j, w, now = _bot(tmp_path, "btc", {0.995: 300.0})
+def test_live_btc_buys_in_its_band_once_and_never_tops_up(tmp_path):
+    bot, j, w, now = _bot(tmp_path, "btc", {0.99: 300.0})
     _pass(bot, now)
-    assert not bot.entries.get(w.key)                                                      # 0.995 is above BTC's 0.985-0.99
-    bot2, j2, w2, now2 = _bot(tmp_path, "btc", {0.99: 10.0}, start_shift=1)
+    assert not bot.entries.get(w.key)                                                      # 0.990 is below BTC's 0.991-0.995
+    bot2, j2, w2, now2 = _bot(tmp_path, "btc", {0.993: 10.0}, start_shift=1)
     _pass(bot2, now2)
     es = bot2.entries[w2.key]
-    assert len(es) == 1 and es[0]["price"] == 0.99 and es[0]["shares"] == 10 and es[0]["limit"] == 0.99
-    bot2.st.books["tubtc"].asks = {0.99: 300.0}
+    assert len(es) == 1 and es[0]["price"] == 0.993 and es[0]["shares"] == 10 and es[0]["limit"] == 0.995
+    bot2.st.books["tubtc"].asks = {0.993: 300.0}
     for k in (1, 2, 3):
         _pass(bot2, now2 + k * 6000)
     assert len(bot2.entries[w2.key]) == 1 and bot2.filled(w2.key) == 10.0                 # asset_entries btc = 1: no top-up

@@ -149,8 +149,8 @@ def test_topup_bound_with_exchange_like_dollar_fills(tmp_path):
     assert [c["shares"] for c in calls] == [50, 30.0]
     assert bot.filled(key) == pytest.approx(30 * 0.99 / 0.98 + 20, abs=1e-3)          # 50.31 shares
     assert sum(e["cost"] for e in bot.entries[key]) <= 50 * 0.99 + 1e-6
-    # BTC: the first fill under its 0.99 cap already holds more than 30 -> no top-up (and asset_entries btc = 1 anyway)
-    bot2, _, ws2, now2 = _make(tmp_path, {"btc": {0.985: 500.0}}, broker=Exchange, state="b.json", start_shift=3)
+    # BTC: the first fill under its 0.995 cap already holds more than 30 -> no top-up (and asset_entries btc = 1 anyway)
+    bot2, _, ws2, now2 = _make(tmp_path, {"btc": {0.991: 500.0}}, broker=Exchange, state="b.json", start_shift=3)
     _pass(bot2, now2)
     _pass(bot2, now2 + 6000)
     assert len(bot2.broker.calls) == 1 and bot2.filled(ws2["btc"].key) > 30.0
@@ -238,15 +238,15 @@ def test_stop_unit_never_tops_up_a_sold_window(tmp_path):
 
 
 # ------------------------------------------------------------------------------------------------ 2. BTC band
-@pytest.mark.parametrize("off_grid", [False, True])
+@pytest.mark.parametrize("off_grid", [True, False])
 def test_btc_band_every_ask_and_tick(tmp_path, off_grid):
-    """Every ask 0.950-0.999 at Window.tick 0.01 / 0.001. Live: BTC sends only for asks 0.985-0.990 and only the cap 0.99. With a
-    band off the grid (0.991-0.995, mechanics): only for asks 0.991-0.995 and only the cap 0.995. ETH only for 0.98-0.99 and only
+    """Every ask 0.950-0.999 at Window.tick 0.01 / 0.001. Live (reports/127): BTC sends only for asks 0.991-0.995 and only the cap
+    0.995. With the old on-grid band 0.985-0.99: only for asks 0.985-0.990 and only the cap 0.99. ETH only for 0.98-0.99 and only
     the 2-decimal cap 0.99. No cap ever below the band or with 3 decimals on the 0.01 grid."""
     seen = {}
     for asset in ("btc", "eth"):
         bot, j, ws, now = _make(tmp_path, {asset: {0.5: 1.0}}, broker=lambda st: Exchange(st, ["miss"] * 1000),
-                                state=f"band-{asset}.json", overrides=({"lock": {"asset_band": {"btc": [0.991, 0.995]}}} if off_grid else None))
+                                state=f"band-{asset}.json", overrides=(None if off_grid else {"lock": {"asset_band": {"btc": [0.985, 0.99]}}}))
         w = ws[asset]
         for tick in (0.01, 0.001):
             w.tick = tick

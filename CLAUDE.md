@@ -1287,6 +1287,14 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Fee: the bot's 0.07*p*(1-p) (`pmbot/fees.py`) matches the wallet (journal P&L vs wallet within ~$1 on 3 and 8 Dec; report 77: $6.72
     charged vs $6.73); a reading of the public fee table as 0.01 / 0.05 did not match the wallet. Tests: `tests/test_lock_topup.py`,
     `tests/test_lock_night_review.py`.
+- **`reports/127_fewer_minuses_10dec.md` (10 Dec, owner: "самое главное, чтобы минусов было меньше", "почему только BTC?";
+  branch `claude/fewer-minuses-127`, REAL MONEY only on the owner's word)**. Three agents went through every loss of the early
+  sniper and Ступени (96-day tape, bot limits, choose on one half / test on the other):
+  - Early: BTC at 0.985-0.99 = 20 of 24 losing windows (a BTC loss also stopped ETH/SOL/XRP for the day). `asset_band.btc =
+    [0.991, 0.995]`: losing days 21 -> 5 (Nov-Dec 2 -> 0), worst week -$107 -> -$50, $/day +3.19 -> +4.75 (Nov-Dec +6.22 -> +5.44);
+    both halves and every month, neighbouring bands the same. ETH/SOL/XRP: no filter survives (~285 variants).
+  - Ступени: no feature separates losses (~70 variants per LAG); no change. Portfolio guards (2 windows a slot, per-coin stop, half
+    size after a loss): next to nothing once the BTC band is on.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
