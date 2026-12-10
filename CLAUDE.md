@@ -1306,6 +1306,37 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Fee: the bot's 0.07*p*(1-p) (`pmbot/fees.py`) matches the wallet (journal P&L vs wallet within ~$1 on 3 and 8 Dec; report 77: $6.72
     charged vs $6.73); a reading of the public fee table as 0.01 / 0.05 did not match the wallet. Tests: `tests/test_lock_topup.py`,
     `tests/test_lock_night_review.py`.
+- **`reports/129_debate_plan_50_a_day.md` (10 Dec, owner: "создай 3-5 агентов ... план действий как нам выйти до 50$ в день ...
+  подискутируют", then "продолжай сам, когда появляются лимиты"; analysis + plan, NOTHING changed on the server; 127 / 128 are the
+  brother's, branch `claude/fewer-minuses-127`)**. Five agents (scale + execution, daily markets, explorer, model, skeptic), two rounds:
+  - Status: real money since the 8 Dec raise to 10 Dec 21:00 = 48 windows, 0 lost, +$49.44 (early 29 / +$10.19, Ступени 19 / +$39.25
+    at 0.911 average cost): a loss-free run, not the norm.
+  - Expectation at today's sizes: MC `reports/129_tools/month_mc.py` (wallet $400) +$4.56/day (sd of a day ~$15, ~20 % negative days,
+    P(month < 0) 5.7 %); ~$5-6 with the 9 Dec top-ups.
+  - $50/day is NOT reachable with the decided-outcome family at our speed: all takers together make ~$480/day in our zones at our
+    prices (`fifty.py`); books give ETH ~66 / SOL ~37 / XRP ~19 shares a window; Ступени entries get 23 of 40 shares. Ladder:
+    $400 -> $4.5-6, $1000 -> $7-10, $3000 -> $11-18, family ceiling ~$20-25 (proven part ~$10.6).
+  - The sellers we miss go to others 6-21 s earlier (our z threshold, not ms): speed is worth ~$0, top-ups are the lever.
+  - Today's sizes already break the 5 % rule (early loss -$49.5 = 12 % of $409): no size growth before ~$1000.
+  - Proposals (owner's word): BTC early = the brother's band 0.991-0.995 (report 127; report 126 had rejected it as a money rule, it
+    returns as a losing-days guard) or remove BTC (MC +$0.45/day); Ступени S1 = 10 shares instead of 40 on the p 0.95-0.97 tier when
+    the price is > 0.91 (tail -$37 -> -$9; weak evidence; code); early `max_open_entries` 3 -> 2 (worst slot -$148.5 -> -$99, ~$0.03/day);
+    pre-registered SPRT back-off rules (early: 3 losses in the first 167 entries, 4 in 341, 5 in 516, 6 in 691 -> 30; Ступени:
+    n <= 15.7 k - 42 -> 20); a wallet fuse (-25 % from the peak -> half sizes, -40 % -> paper) that MUST count positions, because
+    the hourly wallet line is cash only (21:00 10 Dec showed $341 while ~$79 of the 21:00 slot awaited payout).
+  - New lanes: early 1h / 4h / 1d (paper 87 / 45 / 21 windows, 0 lost) -> 96-day history replay (>= 1000 entries) -> live 10-20 share
+    measurement with a $30 budget (needs `LIVE_DURATIONS`); daily "above" V3 at the 5 % size: $0.4-0.5 / $0.8-1.0 / $1.6-2.2 a day at
+    $400 / $1000 / $3000 (turnover fell 3-5x; the paper above / range bots run rule P, not V3).
+  - WEATHER RACE: the only lead with a pool larger than our family. A bucket dies when a routine METAR passes its edge, and its NO is
+    then decided. 5-9 Dec: 746 dead buckets; the public AWC API serves the METAR 70 / 272 / 492 s after the observation; NO <= 0.99
+    after the observation in 187 buckets, after AWC in 4 ($63 in 5 days); all takers ~$294/day within 120 s. Data risk: °F from the
+    body instead of the T group is off by 1 °F in 43 % of reports (`wx_risk.py`); SPECI 6 %, COR 0.65 %. Next: a free arrival-time
+    recorder of permitted public METAR sources (no orders). NWS needs a contact in its User-Agent: the owner decides which, never the
+    owner's personal mail without asking. Gate: >= 60 s ahead of AWC in >= 50 % of deaths, and NO <= 0.97 with >= 50 shares in >= 1/3 of the
+    dead buckets; then paper with zero data errors. Chance 10-30 %.
+  - Closed: macro releases (FOMC 9 Dec / CPI 10 Dec: the market priced the number before our public source; $0 after it, 2 of 2);
+    the touch bot (0 buys in 25 touches); the daily after-close race; 15m alts to money (paper 70 / 2 / -$35); Sniper -> 100.
+  - Owner decisions: report 129 section 7. Strike mismatches since 9 Dec (5 / 344 15m, 15 / 702 5m) are not yet sized in bp.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
