@@ -1295,6 +1295,19 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     both halves and every month, neighbouring bands the same. ETH/SOL/XRP: no filter survives (~285 variants).
   - Ступени: no feature separates losses (~70 variants per LAG); no change. Portfolio guards (2 windows a slot, per-coin stop, half
     size after a loss): next to nothing once the BTC band is on.
+- **`reports/128_insurance_10dec.md` (10 Dec, owner: "guards cut income, we need $50 a day; how can we insure?"; docs only, same
+  branch)**. Every insurance the bot could run was tested on the 96-day tape with bot limits (exit / hedge = sell into the real
+  later tape trades after a LAG 4 Binance signal, with fee):
+  - Early sniper: selling on a reversal is fair-priced (exit 0.78-0.86 where 80-87 % still win), turns one big loss into several small
+    ones and trips the day stop (losing days 21 -> 34-36). "Smart" exit (Binance z < 2 while the price is still >= 0.95) helps
+    only without the BTC band and fails one half; with the band C it adds nothing (1 saved / 28 needless exits).
+  - Ступени smart exit (z < 0, price >= 0.90): +$1.6/day and 29 -> 23 losing days on 96 days, all from September; choose on one
+    half / test on the other: +$0.08 and -$0.14 a day. Not added.
+  - Buying the other side at entry costs 2-5x its expected payout (ETH/SOL/XRP lose 0.3-0.6 %, the other side costs 1-2 c); a
+    wait-after-spike delay (1-10 s Binance move > 2-6 sigma) removes 0-1 loss and costs $0.1-1.0/day; a Binance short or the 5m
+    window cannot hedge a binary cheaply. Real "insurance" = refuse underpriced risk (BTC band, report 127) + more independent
+    lanes (paper 1h early 80/0, 4h 41/0, 1d 18/0 on 10 Dec; 15m DOGE/BNB/HYPE paper lost 2 in 8 days) + capital.
+  - Live 9 Dec 21:4x UTC: ETH spiked -26 bp in 3 s and came back; the paper twin lost at 0.99, the live FAK was not filled (luck).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
