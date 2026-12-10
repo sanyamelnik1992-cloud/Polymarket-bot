@@ -1,25 +1,25 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early/20261209-131735
-mode: paper  duration: 1123.9 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 2247, 'strike': 305, 'lock_state': 3175, 'strike_check': 296, 'fill': 12, 'lock_entry': 12, 'provisional': 12, 'settle': 12, 'strike_mismatch': 5, 'lock_miss': 3}
+mode: paper  duration: 1185.4 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 2370, 'strike': 321, 'lock_state': 3986, 'strike_check': 312, 'fill': 13, 'lock_entry': 13, 'provisional': 13, 'settle': 13, 'strike_mismatch': 5, 'lock_miss': 4}
 
-lock orders: sent 15  filled 12  ask gone 3  errors 0
+lock orders: sent 17  filled 13  ask gone 4  errors 0
   signal -> exchange answer, ms: median 301  p90 362  max 429
   decision -> order sent, ms: median 1  p90 3  max 6
   GC pause per 30 s, ms: median 1  p90 13  max 167
   fill price minus the ask we saw, cents: mean +0.01  worst +0.1
-  misses came 124-172 s before the end; model p 0.000-0.000
+  misses came 124-209 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 11; без входа:
+окна, где модель была уверена (p >= 0.99): вход 12; без входа:
      1  сигнал был, но уже открыт вход (одно окно за раз)
-     1  заявка ушла, продажи уже не было
-    62  фильтр Binance (движение против нас / скачок / пауза)
+     2  заявка ушла, продажи уже не было
+    72  фильтр Binance (движение против нас / скачок / пауза)
     max_open: sol-1796826600 U p None ask 0.99
 
-fills: 12  shares: 457  notional: $452.01
+fills: 13  shares: 507  notional: $501.51
        fills  shares  notional  avg_price  med_rel
 asset                                             
 btc        4  120.00   118.800       0.99  615.793
 eth        3  105.00   103.950       0.99  623.044
-sol        4  181.58   179.764       0.99  740.094
+sol        5  231.58   229.264       0.99  735.579
 xrp        1   50.00    49.500       0.99  603.500
 
 settled windows:
@@ -27,8 +27,8 @@ settled windows:
 asset                                                                               
 btc          4  118.883  1.117          1.117     0.0     1.000  0.279  0.279  0.009
 eth          3  104.023 -4.023         -4.023     0.0     0.667 -4.954  0.465 -0.039
-sol          4  179.890  1.690          1.690     0.0     1.000  0.355  0.465  0.009
+sol          5  229.424  2.156          2.156     0.0     1.000  0.355  0.465  0.009
 xrp          1   49.535  0.465          0.465     0.0     1.000  0.465  0.465  0.009
 
-TOTAL pnl $-0.75 (ex-rebate $-0.75) on cost $452.33 -> ROI -0.17%; windows 12, t-stat -0.14
+TOTAL pnl $-0.29 (ex-rebate $-0.29) on cost $501.87 -> ROI -0.06%; windows 13, t-stat -0.05
 max drawdown $-4.95; hedged windows (both sides filled): 0

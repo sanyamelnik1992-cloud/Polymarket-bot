@@ -1,17 +1,17 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261209-131740
-mode: paper  duration: 1123.9 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 2247, 'strike': 305, 'lock_state': 3182, 'strike_check': 296, 'fill': 11, 'lock_entry': 11, 'provisional': 11, 'settle': 11, 'strike_mismatch': 5, 'lock_stop': 1, 'lock_stop_result': 1, 'lock_miss': 4}
+mode: paper  duration: 1185.4 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 2370, 'strike': 321, 'lock_state': 3977, 'strike_check': 312, 'fill': 12, 'lock_entry': 12, 'provisional': 12, 'settle': 12, 'strike_mismatch': 5, 'lock_stop': 1, 'lock_stop_result': 1, 'lock_miss': 5}
 
-lock orders: sent 15  filled 11  ask gone 4  errors 0
+lock orders: sent 17  filled 12  ask gone 5  errors 0
   signal -> exchange answer, ms: median 302  p90 366  max 662
   decision -> order sent, ms: median 1  p90 2  max 2
   GC pause per 30 s, ms: median 1  p90 13  max 296
   fill price minus the ask we saw, cents: mean +0.01  worst +0.1
-  misses came 124-172 s before the end; model p 0.000-0.000
+  misses came 124-209 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 10; без входа:
+окна, где модель была уверена (p >= 0.99): вход 11; без входа:
      1  сигнал был, но уже открыт вход (одно окно за раз)
-     2  заявка ушла, продажи уже не было
-    62  фильтр Binance (движение против нас / скачок / пауза)
+     3  заявка ушла, продажи уже не было
+    72  фильтр Binance (движение против нас / скачок / пауза)
     max_open: sol-1796826600 U p None ask 0.99
 
 sales on a reversal (lock.stop_price): windows 1, sales 1, tries that found no bid >= the floor 0
@@ -19,12 +19,12 @@ sales on a reversal (lock.stop_price): windows 1, sales 1, tries that found no b
   settled sold windows 1: the side won after all 0 (the sales cost $0.00), it lost 1 (the sales saved $3.68); net against holding $+3.68
     eth-1796851800 D sold 5 at 0.75 -> Up: window -1.27, held -4.95, saved +3.68
 
-fills: 11  shares: 413  notional: $409.00
+fills: 12  shares: 463  notional: $458.50
        fills  shares  notional  avg_price  med_rel
 asset                                             
 btc        4  120.00   118.800       0.99  615.574
 eth        3  105.00   103.950       0.99  622.852
-sol        3  138.13   136.749       0.99  735.588
+sol        4  188.13   186.249       0.99  703.150
 xrp        1   50.00    49.500       0.99  603.573
 
 settled windows:
@@ -32,8 +32,8 @@ settled windows:
 asset                                                                               
 btc          4  118.883  1.117          1.117     0.0     1.000  0.279  0.279  0.009
 eth          3  100.338 -0.338         -0.338     0.0     0.667 -1.269  0.465 -0.003
-sol          3  136.844  1.286          1.286     0.0     1.000  0.355  0.465  0.009
+sol          4  186.379  1.751          1.751     0.0     1.000  0.355  0.465  0.009
 xrp          1   49.535  0.465          0.465     0.0     1.000  0.465  0.465  0.009
 
-TOTAL pnl $+2.53 (ex-rebate $+2.53) on cost $405.60 -> ROI +0.62%; windows 11, t-stat +1.51
+TOTAL pnl $+3.00 (ex-rebate $+3.00) on cost $455.14 -> ROI +0.66%; windows 12, t-stat +1.78
 max drawdown $-1.27; hedged windows (both sides filled): 0
