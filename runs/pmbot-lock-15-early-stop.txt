@@ -1,7 +1,7 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261209-131740
-mode: paper  duration: 1903.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 3805, 'strike': 517, 'lock_state': 5230, 'strike_check': 504, 'fill': 19, 'lock_entry': 19, 'provisional': 19, 'settle': 18, 'strike_mismatch': 9, 'lock_stop': 1, 'lock_stop_result': 1, 'lock_miss': 5}
+mode: paper  duration: 1963.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 3926, 'strike': 533, 'lock_state': 5269, 'strike_check': 520, 'fill': 19, 'lock_entry': 19, 'provisional': 19, 'settle': 19, 'strike_mismatch': 9, 'lock_stop': 1, 'lock_stop_result': 1, 'lock_miss': 7}
 
-lock orders: sent 24  filled 19  ask gone 5  errors 0
+lock orders: sent 26  filled 19  ask gone 7  errors 0
   signal -> exchange answer, ms: median 302  p90 318  max 662
   decision -> order sent, ms: median 1  p90 2  max 6
   GC pause per 30 s, ms: median 1  p90 13  max 296
@@ -10,7 +10,7 @@ lock orders: sent 24  filled 19  ask gone 5  errors 0
 
 окна, где модель была уверена (p >= 0.99): вход 15; без входа:
      2  сигнал был, но уже открыт вход (одно окно за раз)
-     3  заявка ушла, продажи уже не было
+     4  заявка ушла, продажи уже не было
    106  фильтр Binance (движение против нас / скачок / пауза)
     max_open: sol-1796826600 U p None ask 0.99
     max_open: xrp-1796900400 U p None ask 0.99
@@ -33,8 +33,8 @@ settled windows:
 asset                                                                               
 btc          7  203.092  1.908          1.908     0.0      1.00  0.233  0.279  0.009
 eth          4  149.873  0.127          0.127     0.0      0.75 -1.269  0.465  0.001
-sol          6  285.448  2.682          2.682     0.0      1.00  0.355  0.465  0.009
+sol          7  334.983  3.147          3.147     0.0      1.00  0.355  0.465  0.009
 xrp          1   49.535  0.465          0.465     0.0      1.00  0.465  0.465  0.009
 
-TOTAL pnl $+5.18 (ex-rebate $+5.18) on cost $687.95 -> ROI +0.75%; windows 18, t-stat +3.06
+TOTAL pnl $+5.65 (ex-rebate $+5.65) on cost $737.48 -> ROI +0.77%; windows 19, t-stat +3.32
 max drawdown $-1.27; hedged windows (both sides filled): 0

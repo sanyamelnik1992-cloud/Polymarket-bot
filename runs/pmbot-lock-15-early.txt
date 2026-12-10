@@ -1,7 +1,7 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early/20261209-131735
-mode: paper  duration: 1903.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 3805, 'strike': 517, 'lock_state': 5256, 'strike_check': 504, 'fill': 20, 'lock_entry': 20, 'provisional': 20, 'settle': 19, 'strike_mismatch': 9, 'lock_miss': 4}
+mode: paper  duration: 1963.2 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 3925, 'strike': 533, 'lock_state': 5295, 'strike_check': 520, 'fill': 20, 'lock_entry': 20, 'provisional': 20, 'settle': 20, 'strike_mismatch': 9, 'lock_miss': 7}
 
-lock orders: sent 24  filled 20  ask gone 4  errors 0
+lock orders: sent 27  filled 20  ask gone 7  errors 0
   signal -> exchange answer, ms: median 301  p90 326  max 429
   decision -> order sent, ms: median 1  p90 4  max 6
   GC pause per 30 s, ms: median 1  p90 12  max 199
@@ -10,7 +10,7 @@ lock orders: sent 24  filled 20  ask gone 4  errors 0
 
 окна, где модель была уверена (p >= 0.99): вход 16; без входа:
      2  сигнал был, но уже открыт вход (одно окно за раз)
-     2  заявка ушла, продажи уже не было
+     3  заявка ушла, продажи уже не было
    106  фильтр Binance (движение против нас / скачок / пауза)
     max_open: sol-1796826600 U p None ask 0.99
     max_open: xrp-1796900400 U p None ask 0.99
@@ -28,8 +28,8 @@ settled windows:
 asset                                                                               
 btc          7  203.092  1.908          1.908     0.0      1.00  0.233  0.279  0.009
 eth          4  153.557 -3.557         -3.557     0.0      0.75 -4.954  0.465 -0.023
-sol          7  328.494  3.086          3.086     0.0      1.00  0.355  0.465  0.009
+sol          8  378.028  3.552          3.552     0.0      1.00  0.355  0.465  0.009
 xrp          1   49.535  0.465          0.465     0.0      1.00  0.465  0.465  0.009
 
-TOTAL pnl $+1.90 (ex-rebate $+1.90) on cost $734.68 -> ROI +0.26%; windows 19, t-stat +0.36
+TOTAL pnl $+2.37 (ex-rebate $+2.37) on cost $784.21 -> ROI +0.30%; windows 20, t-stat +0.44
 max drawdown $-4.95; hedged windows (both sides filled): 0

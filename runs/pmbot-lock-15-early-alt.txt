@@ -1,16 +1,16 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-alt/20261209-131745
-mode: paper  duration: 1903.0 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 3, 'status': 3805, 'strike': 388, 'lock_state': 4392, 'strike_check': 378, 'fill': 14, 'lock_entry': 14, 'lock_miss': 9, 'provisional': 14, 'settle': 14, 'strike_mismatch': 7}
+mode: paper  duration: 1963.0 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 3, 'status': 3925, 'strike': 400, 'lock_state': 4418, 'strike_check': 390, 'fill': 14, 'lock_entry': 14, 'lock_miss': 9, 'provisional': 14, 'settle': 14, 'strike_mismatch': 7}
 
 lock orders: sent 23  filled 14  ask gone 9  errors 0
   signal -> exchange answer, ms: median 302  p90 306  max 309
   decision -> order sent, ms: median 1  p90 3  max 105
-  GC pause per 30 s, ms: median 0  p90 5  max 310
+  GC pause per 30 s, ms: median 0  p90 4  max 310
   fill price minus the ask we saw, cents: mean -0.00  worst +0.0
   misses came 193-300 s before the end; model p 0.000-0.000
 
 окна, где модель была уверена (p >= 0.99): вход 13; без входа:
      1  заявка ушла, продажи уже не было
-    92  фильтр Binance (движение против нас / скачок / пауза)
+    93  фильтр Binance (движение против нас / скачок / пауза)
 
 fills: 14  shares: 337  notional: $333.37
        fills  shares  notional  avg_price  med_rel
