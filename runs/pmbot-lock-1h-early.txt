@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261209-131743
-mode: paper  duration: 1423.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 175, 'status': 2846, 'lock_state': 12361, 'strike_check': 161, 'fill': 17, 'lock_entry': 17, 'provisional': 17, 'settle': 16, 'lock_miss': 10}
+mode: paper  duration: 1484.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 182, 'status': 2967, 'lock_state': 12470, 'strike_check': 168, 'fill': 17, 'lock_entry': 17, 'provisional': 17, 'settle': 17, 'lock_miss': 10}
 
 lock orders: sent 27  filled 17  ask gone 10  errors 0
   signal -> exchange answer, ms: median 301  p90 309  max 332
@@ -10,7 +10,7 @@ lock orders: sent 27  filled 17  ask gone 10  errors 0
 
 окна, где модель была уверена (p >= 0.99): вход 16; без входа:
      3  заявка ушла, продажи уже не было
-   107  фильтр Binance (движение против нас / скачок / пауза)
+   110  фильтр Binance (движение против нас / скачок / пауза)
 
 fills: 17  shares: 160  notional: $158.17
        fills  shares  notional  avg_price   med_rel
@@ -30,9 +30,9 @@ bnb          4  29.721  0.279          0.279     0.0       1.0  0.046  0.093  0.
 btc          2  19.730  0.270          0.270     0.0       1.0  0.093  0.177  0.014
 doge         1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 eth          3  29.674  0.326          0.326     0.0       1.0  0.093  0.140  0.011
-hype         3  29.721  0.279          0.279     0.0       1.0  0.093  0.093  0.009
+hype         4  39.628  0.372          0.372     0.0       1.0  0.093  0.093  0.009
 sol          1   9.860  0.140          0.140     0.0       1.0  0.140  0.140  0.014
 xrp          2  19.777  0.223          0.223     0.0       1.0  0.093  0.130  0.011
 
-TOTAL pnl $+1.61 (ex-rebate $+1.61) on cost $148.39 -> ROI +1.09%; windows 16, t-stat +12.26
+TOTAL pnl $+1.70 (ex-rebate $+1.70) on cost $158.30 -> ROI +1.08%; windows 17, t-stat +12.97
 max drawdown $0.00; hedged windows (both sides filled): 0
