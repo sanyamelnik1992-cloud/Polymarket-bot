@@ -1,22 +1,24 @@
 run: /home/pmbot/Polymarket-bot/data/journal-range/20261209-131757
-mode: paper  duration: 1483.9 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 12, 'status': 2967, 'lock_state': 5665, 'fill': 25, 'lock_entry': 25, 'lock_miss': 447, 'provisional': 8, 'settle': 8}
+mode: paper  duration: 1544.4 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 12, 'status': 3087, 'lock_state': 6381, 'fill': 33, 'lock_entry': 33, 'lock_miss': 447, 'provisional': 8, 'settle': 8}
 
-lock orders: sent 472  filled 25  ask gone 447  errors 0
-  signal -> exchange answer, ms: median 302  p90 312  max 601
-  decision -> order sent, ms: median 3  p90 12  max 73
-  GC pause per 30 s, ms: median 0  p90 6  max 122
-  fill price minus the ask we saw, cents: mean +0.15  worst +1.5
+lock orders: sent 480  filled 33  ask gone 447  errors 0
+  signal -> exchange answer, ms: median 302  p90 314  max 601
+  decision -> order sent, ms: median 3  p90 13  max 73
+  GC pause per 30 s, ms: median 0  p90 6  max 191
+  fill price minus the ask we saw, cents: mean +0.12  worst +1.5
   misses came 3636-7139 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 8; без входа:
-    36  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 9; без входа:
+    69  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 25  shares: 1844  notional: $1803.66
+fills: 33  shares: 2644  notional: $2589.26
                  fills  shares  notional  avg_price    med_rel
 asset                                                         
+btc#0_46000          2  200.00   194.900      0.974  79230.652
 btc#0_50000          5  500.00   485.400      0.971  84672.617
-btc#50000_52000      5  500.00   485.540      0.971  84672.624
+btc#50000_52000      8  800.00   779.540      0.974  84271.446
 btc#52000_54000      5  420.00   415.500      0.989  82638.119
+eth#1300_1400        3  300.00   296.700      0.989  79260.809
 eth#1400_1500        1  100.00    98.000      0.980  86166.390
 eth#1500_1600        1  100.00    98.850      0.988  86166.396
 sol#50_60            2   82.99    81.384      0.976  79886.645
