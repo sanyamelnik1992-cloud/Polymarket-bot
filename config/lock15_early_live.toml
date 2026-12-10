@@ -33,12 +33,27 @@ adv3_bp = 2.0
 jump_bp = 5.0
 a_min = 0.95
 a_max = 0.99
-ask_lo = 0.985
+ask_lo = 0.98         # reports/126 (night check 9 Dec): 0.98 for ETH / SOL / XRP, was 0.985. 96 days: 42 more windows, 0 lost
+                      # (+1.8 c a share), and in 165 windows the old rule took anyway the 0.98 floor buys earlier and cheaper (0.980
+                      # vs 0.990). BTC and DOGE / BNB / HYPE keep 0.985 (asset_band below): BTC at 0.98 lost 4 of 105 new windows
 shares = 50           # owner 8 Dec (reports/124): "по максимуму" = 50 on ETH / SOL / XRP (a loss up to -$49.5 = 13 % of $370).
                       # 30 from 4 Dec (reports/114 section 6), 15 from 3 Dec (reports/109), 10 from 1 Dec (reports/100), 5 from
                       # 24 Nov (reports/92), 15 on 19-20 Nov (reports/82, 85)
 asset_shares = { btc = 30 }   # reports/124: BTC keeps its 30 (no edge on 96 days, reports/122 section 6), the others get 50
-max_entries_per_window = 1
+asset_band = { btc = [0.985, 0.99], doge = [0.985, 0.99], bnb = [0.985, 0.99], hype = [0.985, 0.99] }   # reports/126: these
+                      # coins keep the band they had. BTC 0.991-0.995 (reports/126, first pass) did NOT pass the night check: the gap
+                      # to 0.990 is Sep - mid Oct only, Nov 1 - Dec 5 it earns ~$1 a day less than today's band, and it is an
+                      # ordinary split among 1330 tried. Review: BTC loses 2 at 0.990 in its next 100 entries -> the band again
+asset_entries = { btc = 1, doge = 1, bnb = 1, hype = 1 }   # reports/126: one entry a window for these coins (no top-ups). BTC
+                      # top-ups at 0.985-0.99 (77 % at exactly 0.990) lost money in both halves of 96 days (364 fills, 4 lost,
+                      # -0.30 c a share); DOGE / BNB / HYPE keep the paper rule they are measured on (>= 100 entries, <= 1 lost)
+max_entries_per_window = 3   # reports/126: ETH / SOL / XRP take the first entry and up to 2 top-ups to the full 50, each asking
+                      # only what is missing, same side, the full rule again (z, zone, ask in band). 96 days: their top-ups 1 lost
+                      # of 911 fills (+0.74 c a share, halves 2 of 1237 / 0 of 548), the window's outcome does not depend on a
+                      # top-up (odds ratio 1.01, p 0.79). 30-share orders got ETH 25.5 / SOL 15.5 / XRP 19.3 on average
+fair_gap_s = 5.0      # reports/126: a top-up at the earliest 5 s after a fill (2 s gave the same, 10 s ~18 % fewer shares)
+retry_ms = 300        # reports/126: after a missed FAK the next try in 0.3 s (was 1 s). Live 19 Nov - 8 Dec: 49 windows never
+                      # filled after a miss, 0 lost; 26 filled on a later try, 0 lost. Safe: an unclear reply still blocks the window
 strike_published = true   # owner 4 Dec ("для 15 минуток так же делай", reports/113 section 7): a window whose strike prints the
                           # process missed (an update restart) takes the exchange's priceToBeat instead of being skipped; asked only
                           # before the closing minute (end - 62). The live unit and its twins carry it together (a test checks it)

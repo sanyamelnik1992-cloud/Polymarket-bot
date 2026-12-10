@@ -1287,6 +1287,25 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     30 s (5m) / 60 s (15m); not sold in the EEA (our server is in Ireland): only with OKX's written yes.
   - No money moves to another venue before the replay shows an edge and the owner says so (money would come out of the same
     wallet).
+- **`reports/126_night_check_9dec.md` (night 8-9 Dec, owner: "проверь всё по 5 раз ... будь уверен ... отчёт в бота, брат прочитает,
+  потом зальём"; REAL MONEY: merged to main a692fea 9 Dec 13:16 UTC on the owner's word "если ты уверен ... заливай", the live early
+  sniper runs it since 13:17:41 UTC; 126 because 125 is taken by `claude/keen-tesla-ns5ptk`)**.
+  The first pass of 8 Dec (missed orders, BTC band, top-ups, floor, retry) checked 5 ways by 9 independent agents (recompute, out of
+  sample, real money, code + order path, devil's advocate); only what passed goes live:
+  - Early 15m: ETH / SOL / XRP `ask_lo` 0.98 (was 0.985) and top-ups (`max_entries_per_window` 3, `fair_gap_s` 5: a top-up asks
+    floor(full size - held) on the held side, >= `TOPUP_MIN_SHARES` 2, never after a paper sale, not a new open window); `retry_ms` 300.
+  - BTC and DOGE / BNB / HYPE keep 0.985-0.99 and one entry: `lock.asset_band` {coin = [ask_lo, a_max]} and the new `lock.asset_entries`
+    {coin = n} (zone early; `max_entries(c, asset)`). BTC 0.991-0.995 FAILED the check (gap only Sep - mid Oct, Nov-Dec ~$1/day worse,
+    ordinary among 1330 splits); BTC top-ups at 0.985-0.99 lost money in both halves. The 3-decimal cap path (`fine_tick_ok`) stays,
+    dormant (no live band is off the 0.01 grid).
+  - Ступени keep `retry_ms` 1000: windows bought on a later try earned +0.5 c a share vs +5.5 c first try (26 windows, 2 lost).
+  - Ступени entries fell 7.8 -> 1.7 a day from 3 Dec 05:00 UTC: the MARKET (Binance 1 s vol 2.7-3.8 bp on 3-5 Dec, the only days > 2 bp
+    in 96; FAK misses 41 % -> 67 %; latency not worse; the guard "Binance against the leader" (1 / 2 bp) blocks 26-38 % of decided
+    seconds), not the 3 Dec server move (15 h later). No fix. Side finding: the RTDS Chainlink socket times out in every unit since
+    30 Nov ~13-14 UTC: the bots run on PolyBolt alone (to fix separately).
+  - Fee: the bot's 0.07*p*(1-p) (`pmbot/fees.py`) matches the wallet (journal P&L vs wallet within ~$1 on 3 and 8 Dec; report 77: $6.72
+    charged vs $6.73); a reading of the public fee table as 0.01 / 0.05 did not match the wallet. Tests: `tests/test_lock_topup.py`,
+    `tests/test_lock_night_review.py`.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
