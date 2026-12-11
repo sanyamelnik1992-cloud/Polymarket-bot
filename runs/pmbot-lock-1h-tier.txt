@@ -1,27 +1,27 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-tier/20261209-131751
-mode: paper  duration: 2564.4 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 314, 'status': 5128, 'lock_state': 4905, 'strike_check': 294, 'fill': 8, 'lock_entry': 8, 'provisional': 8, 'settle': 8, 'lock_miss': 3, 'strike_mismatch': 6}
+mode: paper  duration: 2624.4 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 321, 'status': 5248, 'lock_state': 4961, 'strike_check': 301, 'fill': 9, 'lock_entry': 9, 'provisional': 9, 'settle': 8, 'lock_miss': 3, 'strike_mismatch': 6}
 
-lock orders: sent 11  filled 8  ask gone 3  errors 0
+lock orders: sent 12  filled 9  ask gone 3  errors 0
   signal -> exchange answer, ms: median 301  p90 302  max 304
-  decision -> order sent, ms: median 1  p90 1  max 3
+  decision -> order sent, ms: median 1  p90 2  max 3
   GC pause per 30 s, ms: median 2  p90 16  max 302
-  fill price minus the ask we saw, cents: mean -0.13  worst +0.0
+  fill price minus the ask we saw, cents: mean -0.11  worst +0.0
   misses came 42-60 s before the end; model p 0.935-0.992
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
-  <= 2.5 bp (the fixed pause allows too)       :    6 /    6 /   0 /    +1.48
+  <= 2.5 bp (the fixed pause allows too)       :    7 /    6 /   0 /    +1.48
   > 2.5 bp (only the volatility pause)         :    2 /    2 /   0 /    +0.84
 
-окна, где модель была уверена (p >= 0.9): вход 8; без входа:
+окна, где модель была уверена (p >= 0.9): вход 9; без входа:
      3  заявка ушла, продажи уже не было
-   284  фильтр Binance (движение против нас / скачок / пауза)
-     2  модель уверена, но продавца по нашей цене нет
+   289  фильтр Binance (движение против нас / скачок / пауза)
+     3  модель уверена, но продавца по нашей цене нет
 
-fills: 8  shares: 56  notional: $53.38
+fills: 9  shares: 61  notional: $58.23
        fills  shares  notional  avg_price   med_rel
 asset                                              
 doge       1    2.91     2.764      0.950  3544.589
-hype       4   35.00    33.550      0.960  3575.336
+hype       5   40.00    38.400      0.962  3579.327
 sol        2    7.95     7.561      0.955  3559.391
 xrp        1   10.00     9.500      0.950  3549.151
 
