@@ -1,27 +1,27 @@
 run: /home/pmbot/Polymarket-bot/data/journal-range/20261209-131757
-mode: paper  duration: 2983.8 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 16, 'status': 5966, 'lock_state': 15117, 'fill': 54, 'lock_entry': 54, 'lock_miss': 659, 'provisional': 14, 'settle': 14}
+mode: paper  duration: 3044.4 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 16, 'status': 6087, 'lock_state': 20695, 'fill': 69, 'lock_entry': 69, 'lock_miss': 925, 'provisional': 14, 'settle': 14}
 
-lock orders: sent 713  filled 54  ask gone 659  errors 0
-  signal -> exchange answer, ms: median 302  p90 313  max 601
-  decision -> order sent, ms: median 3  p90 12  max 73
+lock orders: sent 994  filled 69  ask gone 925  errors 0
+  signal -> exchange answer, ms: median 302  p90 311  max 601
+  decision -> order sent, ms: median 3  p90 11  max 73
   GC pause per 30 s, ms: median 0  p90 5  max 191
-  fill price minus the ask we saw, cents: mean +0.13  worst +1.5
+  fill price minus the ask we saw, cents: mean +0.10  worst +1.5
   misses came 3191-7140 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 15; без входа:
-   107  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 18; без входа:
+   108  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 54  shares: 4357  notional: $4279.38
+fills: 69  shares: 5787  notional: $5689.55
                  fills   shares  notional  avg_price    med_rel
 asset                                                          
 btc#0_46000          5   500.00   488.900      0.978  80011.548
 btc#0_50000          5   500.00   485.400      0.971  84672.617
-btc#42000_44000      1   100.00    98.020      0.980  79285.685
-btc#48000_50000      2   112.33   111.107      0.990  79249.755
+btc#42000_44000      5   500.00   491.260      0.983  79452.635
+btc#48000_50000      5   342.33   338.337      0.989  81481.611
 btc#50000_52000     10  1000.00   977.540      0.978  81833.753
 btc#52000_54000      5   420.00   415.500      0.989  82638.119
-eth#1300_1400        5   500.00   494.510      0.989  79321.313
-eth#1400_1500        6   600.00   591.590      0.986  82854.393
+eth#1300_1400        8   800.00   791.510      0.989  79420.278
+eth#1400_1500       11  1100.00  1084.290      0.986  82703.357
 eth#1500_1600        6   350.61   346.947      0.990  83004.712
 sol#50_60            2    82.99    81.384      0.976  79886.645
 sol#60_70            6   151.00   149.354      0.989  79370.443
