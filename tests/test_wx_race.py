@@ -110,6 +110,7 @@ def test_routine_minutes_and_windows():
     assert race.routine_minutes(lines) == (20, 50) and race.routine_minutes([]) == ()
     at = lambda hh, mm: datetime.datetime(2026, 12, 11, hh, mm, tzinfo=datetime.timezone.utc).timestamp()  # noqa: E731
     assert race.in_window(at(13, 49), (51,)) and race.in_window(at(14, 0), (51,)) and not race.in_window(at(14, 1), (51,))
+    assert race.near_minute(53, (51,)) and race.near_minute(1, (59,)) and not race.near_minute(58, (51,))
     assert not race.in_window(at(13, 40), (51,)) and race.in_window(at(14, 1), (0,)) and race.in_window(at(13, 58), (0,))
 
 
@@ -245,3 +246,27 @@ def test_unit_is_registered_everywhere():
     assert text.count("pmbot-wx-race") == 2 and "pmbot-wx-race" in open("deploy/autoupdate.sh").read()
     unit = open("deploy/pmbot-wx-race.service").read()
     assert "--live" not in unit and "record_wx_race.py" in unit and "EnvironmentFile" not in unit        # no keys are read
+
+
+def test_two_events_of_one_station_and_date_both_get_the_death(tmp_path):
+    ev2 = dict(EVENT, slug="highest-temperature-in-nyc-on-december-11-2026-alt",
+               markets=[dict(m, no=m["no"] + "b") for m in EVENT["markets"]])
+
+    def setup(net):
+        net.evs = [EVENT, ev2]
+        net.add(OLD, awc=T0 - 3000)
+        net.add(NEW, tgftp=T0 + 13 * 60)
+
+    rec, clock, net = make(tmp_path, setup)
+    run(rec, clock, T0 + 20 * 60)
+    deaths = [x for x in rows(tmp_path) if x["type"] == "death"]
+    assert sorted(x["ev"] for x in deaths) == sorted([EVENT["slug"], ev2["slug"]]) and rec.dm[("KLGA", "2026-12-11", "F")] == 52
+
+
+def test_summary_drops_a_death_that_awc_calls_a_special():
+    base = dict(type="obs", t=100.0, t_req=99.8, prev=50.0, st="KLGA", grp="111358Z", cor=False, hist=False)
+    rows_ = [dict(base, src="iem", kind="?"), dict(base, src="awc", t=200.0, kind="SPECI"),
+             dict(type="death", t=100.0, did=1, ev="e", st="KLGA", date="d", unit="C", old=1, new=9, src="iem", grp="111358Z", kind="?",
+                  cor=False, has_t=True, buckets=[dict(label="8°C", hi=8, no="n1")])]
+    d = race_summary.summarize(rows_)
+    assert d["deaths"] == 0 and d["speci_excluded"] == 1

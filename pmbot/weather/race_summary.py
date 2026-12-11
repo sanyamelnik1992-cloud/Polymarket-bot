@@ -83,10 +83,15 @@ def summarize(rows, ask_max=ASK_MAX, min_size=MIN_SIZE, shares=SHARES):
         if r.get("type") == "book":
             books.setdefault(r["did"], {}).setdefault(r["label"], {})[r["off"]] = r
     deaths = [r for r in rows if r.get("type") == "death" and r.get("kind") != "SPECI"]
-    n_lead = n_lead60 = n_buckets = n_ok = n_ok_awc = n_doubt = 0
+    n_lead = n_lead60 = n_buckets = n_ok = n_ok_awc = n_doubt = n_speci = 0
+    kept = []
     money = money_awc = 0.0
     for r in deaths:
         per = by.get((r["st"], r["grp"], r["cor"]), {})
+        if (per.get("awc") or {}).get("kind") == "SPECI":                # a label-less first sighting that AWC calls a special: not a death
+            n_speci += 1
+            continue
+        kept.append(r)
         a, doubt = per.get("awc"), r["unit"] == "F" and not r.get("has_t")
         n_doubt += bool(doubt)
         lead = None
@@ -106,7 +111,7 @@ def summarize(rows, ask_max=ASK_MAX, min_size=MIN_SIZE, shares=SHARES):
                 near = samples[min(samples, key=lambda o: abs(o - lead))]
                 n_ok_awc += near.get("ask") is not None and near["ask"] <= ask_max and (near.get("ask_sz") or 0) >= min_size
                 money_awc += profit(near, ask_max, shares)
-    d.update(deaths=len(deaths), doubtful_F_without_T=n_doubt, deaths_with_awc=n_lead, lead60=n_lead60, dead_buckets_sampled=n_buckets,
+    d.update(deaths=len(kept), speci_excluded=n_speci, doubtful_F_without_T=n_doubt, deaths_with_awc=n_lead, lead60=n_lead60, dead_buckets_sampled=n_buckets,
              buyable_at_first=n_ok, buyable_at_awc=n_ok_awc, money_day_first=round(money / days, 2) if days else None,
              money_day_awc=round(money_awc / days, 2) if days else None)
     a = n_lead60 / n_lead if n_lead else None
@@ -116,6 +121,7 @@ def summarize(rows, ask_max=ASK_MAX, min_size=MIN_SIZE, shares=SHARES):
                       a_pass=bool(a is not None and a >= 0.5), b_pass=bool(b is not None and b >= 1 / 3),
                       c_pass=bool(d["money_day_first"] is not None and d["money_day_first"] >= 10))
     g = d["gates"]
+    d["gates"]["deaths_enough"] = len(kept) >= MIN_DEATHS
     d["verdict"] = ("мало данных" if not g["deaths_enough"] else
                     "ВОРОТА ПРОЙДЕНЫ" if g["a_pass"] and g["b_pass"] and g["c_pass"] else "НЕ ПРОШЛО: погоду закрываем")
     return d

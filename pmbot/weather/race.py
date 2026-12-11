@@ -99,6 +99,11 @@ def routine_minutes(lines):
     return tuple(sorted(keep))
 
 
+def near_minute(minute, learned, tol=3):
+    """True when `minute` is within `tol` minutes of one of the learned routine minutes (the exact minute of a station drifts a little)."""
+    return any(abs((minute - m + 30) % 60 - 30) <= tol for m in learned)
+
+
 def in_window(now, minutes):
     """True while `now` is within [m - WIN_BEFORE_MIN, m + WIN_AFTER_MIN] minutes of a routine minute m."""
     mm = (now % 3600) / 60.0
@@ -429,32 +434,36 @@ class Recorder:
     def new_observation(self, obs, t, source, key, confirmed=False):
         st = obs["st"]
         learned = self.minutes.get(st)
-        if obs["kind"] == "?" and learned and not confirmed and int((obs["obs_t"] % 3600) // 60) not in learned:
+        if obs["kind"] == "?" and learned and not confirmed and not near_minute(int((obs["obs_t"] % 3600) // 60), learned):
             self.pending[key] = obs                       # no label and off the routine minutes: it may be a SPECI; AWC will label it
             self.n["held_back"] += 1
             return
-        for ev in self.by_station.get(st, []):
-            if str(rules.local_dt(obs["obs_t"], self.tz_of(st)).date()) != ev["date"]:
-                continue
-            q = rules.qualifying(obs["temp_c"], ev["unit"])
-            key = (st, ev["date"], ev["unit"])
-            known = key in self.dm
-            old = self.dm.get(key)
+        groups = {}
+        for ev in self.by_station.get(st, []):                      # events of the same station, date and unit share one maximum
+            if str(rules.local_dt(obs["obs_t"], self.tz_of(st)).date()) == ev["date"]:
+                groups.setdefault((st, ev["date"], ev["unit"]), []).append(ev)
+        for gk, evs in groups.items():
+            q = rules.qualifying(obs["temp_c"], evs[0]["unit"])
+            known = gk in self.dm
+            old = self.dm.get(gk)
             if known and old is not None and q <= old:
                 continue
-            self.dm[key] = q
-            dead = dead_buckets(ev, old, q) if known else []                 # a station without history only starts its maximum
-            if not dead:
+            self.dm[gk] = q
+            if not known:                                           # a station without history only starts its maximum
                 continue
-            self.death_id += 1
-            did = self.death_id
-            self.n["deaths"] += 1
-            self.write(dict(type="death", t=round(t, 2), did=did, ev=ev["slug"], st=st, date=ev["date"], unit=ev["unit"], old=old,
-                            new=q, src=source, grp=obs["grp"], kind=obs["kind"], cor=obs["cor"], has_t=obs["has_t"],
-                            temp=obs["temp_c"], buckets=[dict(label=b["label"], hi=b["hi"], no=b["no"]) for b in dead]))
-            for off in self.offsets:
-                self.seq += 1
-                heapq.heappush(self.heap, (t + off, self.seq, did, ev["slug"], off, [(b["label"], b["no"]) for b in dead]))
+            for ev in evs:
+                dead = dead_buckets(ev, old, q)
+                if not dead:
+                    continue
+                self.death_id += 1
+                did = self.death_id
+                self.n["deaths"] += 1
+                self.write(dict(type="death", t=round(t, 2), did=did, ev=ev["slug"], st=st, date=ev["date"], unit=ev["unit"], old=old,
+                                new=q, src=source, grp=obs["grp"], kind=obs["kind"], cor=obs["cor"], has_t=obs["has_t"],
+                                temp=obs["temp_c"], buckets=[dict(label=b["label"], hi=b["hi"], no=b["no"]) for b in dead]))
+                for off in self.offsets:
+                    self.seq += 1
+                    heapq.heappush(self.heap, (t + off, self.seq, did, ev["slug"], off, [(b["label"], b["no"]) for b in dead]))
 
     # ---- book samples
     def schedule_samples(self, now):
@@ -522,7 +531,11 @@ class Recorder:
     def run(self, minutes=None, tick=1.0):
         t0 = time.time()
         while not self.stop:
-            self.step()
+            try:
+                self.step()
+            except Exception:  # noqa: BLE001  (a bad row must not stop the recording; systemd would lose the in-memory state)
+                log.exception("step failed")
+                self.n["loop_error"] += 1
             if minutes and time.time() - t0 > minutes * 60:
                 break
             time.sleep(tick)
