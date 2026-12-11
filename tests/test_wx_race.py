@@ -70,7 +70,7 @@ def make(tmp_path, net_setup, stations=None):
     clock = Clock(T0)
     net = FakeNet(clock)
     net_setup(net)
-    rec = race.Recorder(str(tmp_path), clock=clock, pool=ImmediatePool(), net=net, summary=False,
+    rec = race.Recorder(str(tmp_path), clock=clock, pool=ImmediatePool(), net=net, summary=False, sources=("awc", "tgftp", "iem"),
                         stations=stations or {"KLGA": {"tz": "America/New_York"}})
     return rec, clock, net
 
@@ -270,3 +270,10 @@ def test_summary_drops_a_death_that_awc_calls_a_special():
                   cor=False, has_t=True, buckets=[dict(label="8°C", hi=8, no="n1")])]
     d = race_summary.summarize(rows_)
     assert d["deaths"] == 0 and d["speci_excluded"] == 1
+
+
+def test_iem_is_off_by_default(tmp_path):
+    assert race.DEFAULT_SOURCES == ("awc", "tgftp")
+    rec = race.Recorder(str(tmp_path), clock=Clock(T0), pool=ImmediatePool(), net=FakeNet(Clock(T0)), summary=False,
+                        stations={"KLGA": {"tz": "America/New_York"}})
+    assert rec.sources == ("awc", "tgftp")

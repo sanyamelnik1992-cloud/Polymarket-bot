@@ -1300,11 +1300,14 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   recorded plan = report section 6 (weather, Ступени on 2 windows, 1h / 4h / 1d, 5m XRP, V3 dailies, capital, close the touch bot; the BTC band 0.991-0.995 of
   `claude/fewer-minuses-127` waits). **WEATHER RACE recorder `pmbot-wx-race`** (`scripts/record_wx_race.py`, `pmbot/weather/race.py`, `race_summary.py`; `ops.RESEARCH_UNITS`, `START_ONCE`,
   restarted by autoupdate only when its own code changes; public data, a neutral User-Agent, no keys, no orders; NOT in main until the owner says so): the first sighting of every METAR
-  per source (AWC API = the public baseline, NOAA tgftp station files, IEM `asos.py`; the NWS API `latest` has an empty `rawMessage` and was 30 min old: dropped; base poll 60 s, fast 6 / 10 / 20 s inside
+  per source (AWC API = the public baseline, NOAA tgftp station files; IEM `asos.py` is 5-10 min behind AWC and rate-limited: `iem` stays an opt-in source; the NWS API `latest` has an empty `rawMessage` and was 30 min old: dropped; base poll 60 s, fast 6 / 10 / 20 s inside
   [m-2, m+9] min of each station's routine minute learned from 30 h of AWC history), a `death` row when a routine report lifts the day's maximum above buckets of the event's local date (SPECI and 5-minute
   MADIS reports never count; a label-less report off the routine minutes waits for AWC's METAR label), the dead buckets' "No" books 0..300 s after the first sighting, `summary.txt` every 30 min with the three
   gates of report 129 section 5.3 (a: a source >= 60 s ahead of AWC in >= 50 % of deaths; b: "No" <= 0.97 with >= 50 shares in >= 1/3 of the dead buckets; c: upper bound >= $10 a day at 100 shares; >= 300 deaths
-  or weather is closed), exported hourly to `server-reports/wxrace/` (summary + the last 14 finished days). Tests `tests/test_wx_race.py`. A flaky test to look at: `test_lock_night_review.py::test_restart_mid_window_tops_up_only_what_is_missing` (1 failure in 5 full runs, never alone).
+  or weather is closed), exported hourly to `server-reports/wxrace/` (summary + the last 14 finished days). FIRST HOUR (11 Dec, 12 deaths / 20 dead buckets, 48 stations):
+  tgftp shows a report 39 s before AWC (>= 60 s in 27 %), IEM 330 s after; at the first public sighting the dead buckets' "No" had NO seller in 20 of 20 (bids 0.99-0.999 only; 7 asks of
+  299 samples, all 0.999): gates (b) and (c) fail, the buyers of report 129 act ~53 s after the observation time, minutes before any open mirror has the METAR. Weather by open sources = CLOSED
+  (report 130 section 5.1); the recorder stays in the branch, NOT deployed. Tests `tests/test_wx_race.py`. A flaky test to look at: `test_lock_night_review.py::test_restart_mid_window_tops_up_only_what_is_missing` (1 failure in 5 full runs, never alone).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

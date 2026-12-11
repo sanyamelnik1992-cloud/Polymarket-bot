@@ -13,8 +13,9 @@ an observation earlier than the public API (aviationweather.gov) and what the de
 
 Sources (all public, polite, a neutral User-Agent without any contact data): the AWC API (the baseline, one request for every
 station), NOAA tgftp station files (one request a station), the Iowa Environmental Mesonet `asos.py` (one request for every station: it
-returns the raw METAR texts, the routine ones and the 5-minute MADIS reports, `kind = "MADIS"`, which never count). The NWS API was
-tried and dropped: its `latest` observation has an empty `rawMessage` (no tenths of a degree) and was 30 minutes old. Cadence: a base
+returns the raw METAR texts, the routine ones and the 5-minute MADIS reports, `kind = "MADIS"`, which never count; measured on 11 Dec
+it is 5-10 minutes behind AWC, so it is OFF by default: `sources=`). The NWS API was tried and dropped: its `latest` observation has an
+empty `rawMessage` (no tenths of a degree) and was 30 minutes old. Cadence: a base
 poll every minute, a fast poll inside the window around each station's routine observation minute (learned from the last day of AWC
 reports). NWWS-OI and FAA SWIM need a registration (the owner decides), Ogimet and paid feeds are not used.
 
@@ -52,6 +53,7 @@ OFFSETS = (0, 1, 2, 3, 5, 8, 12, 20, 30, 45, 60, 90, 120, 180, 300)   # seconds 
 EVERY = {"awc": (60.0, 6.0), "iem": (60.0, 10.0), "tgftp": (90.0, 30.0)}  # (base, fast) seconds; awc, iem: one request for all stations
 MAX_INFLIGHT = {"awc": 1, "iem": 1, "tgftp": 4}
 ALL_AT_ONCE = ("awc", "iem")                                                # sources that answer for every station in one request
+DEFAULT_SOURCES = ("awc", "tgftp")          # IEM measured on 11 Dec: 5-10 minutes behind AWC (and a 429 at a 10 s cadence): off by default
 HIST_AGE_S = 2400            # an observation older than this at its first sighting is history (start-up back-fill): never a trigger
 HIST_HOURS = 30              # AWC history used to learn the routine minutes and to start the day's maximum
 WIN_BEFORE_MIN, WIN_AFTER_MIN = 2, 9
@@ -201,8 +203,9 @@ class Net:
 # ---------------------------------------------------------------- the recorder
 
 class Recorder:
-    def __init__(self, out, clock=time.time, pool=None, net=None, stations=None, offsets=OFFSETS, every=None, summary=True):
-        self.out, self.clock, self.net = out, clock, net or Net()
+    def __init__(self, out, clock=time.time, pool=None, net=None, stations=None, offsets=OFFSETS, every=None, summary=True,
+                 sources=DEFAULT_SOURCES):
+        self.out, self.clock, self.net, self.sources = out, clock, net or Net(), tuple(sources)
         self.pool = pool or ThreadPoolExecutor(max_workers=6, thread_name_prefix="wx")
         self.offsets, self.every = tuple(offsets), dict(every or EVERY)
         if stations is None:
@@ -348,7 +351,7 @@ class Recorder:
         return in_window(now, self.minutes.get(st) or DEFAULT_MINUTES)
 
     def schedule_polls(self, now):
-        for source in ("awc", "iem", "tgftp"):
+        for source in self.sources:
             if now < self.cool.get(source, 0):
                 continue
             base, fast = self.every[source]
