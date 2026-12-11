@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-range/20261209-131757
-mode: paper  duration: 3163.4 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 16, 'status': 6325, 'lock_state': 22462, 'fill': 77, 'lock_entry': 77, 'lock_miss': 928, 'provisional': 20, 'settle': 16}
+mode: paper  duration: 3224.4 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 16, 'status': 6447, 'lock_state': 22462, 'fill': 77, 'lock_entry': 77, 'lock_miss': 928, 'provisional': 20, 'settle': 20}
 
 lock orders: sent 1005  filled 77  ask gone 928  errors 0
   signal -> exchange answer, ms: median 302  p90 311  max 601
@@ -34,6 +34,10 @@ settled windows:
 asset                                                                                             
 btc#0_46000            1   489.008  10.992         10.992     0.0       1.0  10.992  10.992  0.022
 btc#0_50000            1   485.541  14.459         14.459     0.0       1.0  14.459  14.459  0.030
+btc#42000_44000        1   491.346   8.654          8.654     0.0       1.0   8.654   8.654  0.018
+btc#44000_46000        1   127.624   2.376          2.376     0.0       1.0   2.376   2.376  0.019
+btc#46000_48000        1   423.465   6.535          6.535     0.0       1.0   6.535   6.535  0.015
+btc#48000_50000        1   338.376   3.954          3.954     0.0       1.0   3.954   3.954  0.012
 btc#50000_52000        2   977.749  22.251         22.251     0.0       1.0   7.924  14.327  0.023
 btc#52000_54000        1   415.544   4.456          4.456     0.0       1.0   4.456   4.456  0.011
 eth#1300_1400          2   791.590   8.410          8.410     0.0       1.0   2.970   5.440  0.011
@@ -43,5 +47,5 @@ sol#50_60              1    81.400   1.590          1.590     0.0       1.0   1.
 sol#60_70              2   149.369   1.631          1.631     0.0       1.0   0.495   1.136  0.011
 xrp#0.7_0.8            1    39.139   0.851          0.851     0.0       1.0   0.851   0.851  0.022
 
-TOTAL pnl $+83.82 (ex-rebate $+83.82) on cost $4860.77 -> ROI +1.72%; windows 16, t-stat +4.50
+TOTAL pnl $+105.34 (ex-rebate $+105.34) on cost $6241.58 -> ROI +1.69%; windows 20, t-stat +5.50
 max drawdown $0.00; hedged windows (both sides filled): 0
