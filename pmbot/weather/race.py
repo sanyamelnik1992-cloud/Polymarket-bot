@@ -49,7 +49,7 @@ IEM_URL = "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py"
 STATIONS_FILE = os.path.join(os.path.dirname(__file__), "..", "..", "config", "weather_stations.json")
 
 OFFSETS = (0, 1, 2, 3, 5, 8, 12, 20, 30, 45, 60, 90, 120, 180, 300)   # seconds after the first sighting
-EVERY = {"awc": (60.0, 6.0), "iem": (60.0, 10.0), "tgftp": (60.0, 20.0)}  # (base, fast) seconds; awc, iem: one request for all stations
+EVERY = {"awc": (60.0, 6.0), "iem": (60.0, 10.0), "tgftp": (90.0, 30.0)}  # (base, fast) seconds; awc, iem: one request for all stations
 MAX_INFLIGHT = {"awc": 1, "iem": 1, "tgftp": 4}
 ALL_AT_ONCE = ("awc", "iem")                                                # sources that answer for every station in one request
 HIST_AGE_S = 2400            # an observation older than this at its first sighting is history (start-up back-fill): never a trigger

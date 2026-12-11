@@ -146,7 +146,7 @@ def test_flow_first_sighting_death_and_book_samples(tmp_path):
     assert all(x["ask"] == 0.6 and x["ask_sz"] == 80.0 for x in books)
     assert rec.n["deaths"] == 1 and not any(x["type"] == "obs" and x["hist"] and x["grp"] == "111351Z" for x in r)
     d = race_summary.summarize(r)
-    assert d["deaths"] == 1 and d["lead"]["tgftp"]["n"] == 1 and d["lead"]["tgftp"]["median"] > 150 and d["lead"]["iem"]["median"] >= 90
+    assert d["deaths"] == 1 and d["lead"]["tgftp"]["n"] == 1 and d["lead"]["tgftp"]["median"] > 120 and d["lead"]["iem"]["median"] >= 90
     assert d["lead60"] == 1 and d["gates"]["a_pass"] and d["gates"]["b_pass"]
     assert d["gates"]["c_pass"] and d["verdict"] == "мало данных"                        # 1 death of the 300 that are needed
     text = race_summary.render(d)
