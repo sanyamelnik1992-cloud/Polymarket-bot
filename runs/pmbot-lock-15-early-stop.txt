@@ -1,17 +1,17 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261209-131740
-mode: paper  duration: 2143.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 4286, 'strike': 581, 'lock_state': 5680, 'strike_check': 568, 'fill': 24, 'lock_entry': 24, 'provisional': 24, 'settle': 24, 'strike_mismatch': 9, 'lock_stop': 1, 'lock_stop_result': 1, 'lock_miss': 8}
+mode: paper  duration: 2205.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 4409, 'strike': 597, 'lock_state': 5723, 'strike_check': 584, 'fill': 24, 'lock_entry': 24, 'provisional': 24, 'settle': 24, 'strike_mismatch': 9, 'lock_stop': 1, 'lock_stop_result': 1, 'lock_miss': 8}
 
 lock orders: sent 32  filled 24  ask gone 8  errors 0
   signal -> exchange answer, ms: median 302  p90 317  max 662
   decision -> order sent, ms: median 1  p90 2  max 6
-  GC pause per 30 s, ms: median 1  p90 13  max 296
+  GC pause per 30 s, ms: median 1  p90 12  max 296
   fill price minus the ask we saw, cents: mean +0.00  worst +0.1
   misses came 124-209 s before the end; model p 0.000-0.000
 
 окна, где модель была уверена (p >= 0.99): вход 20; без входа:
      2  сигнал был, но уже открыт вход (одно окно за раз)
      4  заявка ушла, продажи уже не было
-   117  фильтр Binance (движение против нас / скачок / пауза)
+   120  фильтр Binance (движение против нас / скачок / пауза)
     max_open: sol-1796826600 U p None ask 0.99
     max_open: xrp-1796900400 U p None ask 0.99
 
