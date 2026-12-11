@@ -1,27 +1,27 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-tier/20261209-131751
-mode: paper  duration: 2323.4 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 286, 'status': 4646, 'lock_state': 4519, 'strike_check': 266, 'fill': 6, 'lock_entry': 6, 'provisional': 6, 'settle': 6, 'lock_miss': 3, 'strike_mismatch': 6}
+mode: paper  duration: 2383.4 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 293, 'status': 4766, 'lock_state': 4598, 'strike_check': 273, 'fill': 7, 'lock_entry': 7, 'provisional': 7, 'settle': 6, 'lock_miss': 3, 'strike_mismatch': 6}
 
-lock orders: sent 9  filled 6  ask gone 3  errors 0
+lock orders: sent 10  filled 7  ask gone 3  errors 0
   signal -> exchange answer, ms: median 301  p90 304  max 304
   decision -> order sent, ms: median 1  p90 3  max 3
   GC pause per 30 s, ms: median 2  p90 17  max 302
-  fill price minus the ask we saw, cents: mean -0.17  worst +0.0
+  fill price minus the ask we saw, cents: mean -0.14  worst +0.0
   misses came 42-60 s before the end; model p 0.935-0.992
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
-  <= 2.5 bp (the fixed pause allows too)       :    4 /    4 /   0 /    +0.97
+  <= 2.5 bp (the fixed pause allows too)       :    5 /    4 /   0 /    +0.97
   > 2.5 bp (only the volatility pause)         :    2 /    2 /   0 /    +0.84
 
-окна, где модель была уверена (p >= 0.9): вход 6; без входа:
+окна, где модель была уверена (p >= 0.9): вход 7; без входа:
      3  заявка ушла, продажи уже не было
-   258  фильтр Binance (движение против нас / скачок / пауза)
+   264  фильтр Binance (движение против нас / скачок / пауза)
      2  модель уверена, но продавца по нашей цене нет
 
-fills: 6  shares: 41  notional: $38.93
+fills: 7  shares: 51  notional: $48.53
        fills  shares  notional  avg_price   med_rel
 asset                                              
 doge       1    2.91     2.764      0.950  3544.589
-hype       2   20.00    19.100      0.955  3578.123
+hype       3   30.00    28.700      0.957  3579.327
 sol        2    7.95     7.561      0.955  3559.391
 xrp        1   10.00     9.500      0.950  3549.151
 
