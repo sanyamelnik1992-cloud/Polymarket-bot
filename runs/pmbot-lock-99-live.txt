@@ -1,23 +1,23 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-99-live/20261209-131731
-mode: live  duration: 2444.3 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 4888, 'prewarm': 1956, 'lock_state': 36199, 'strike': 1977, 'strike_check': 1212, 'strike_mismatch': 25, 'order_rejected': 5, 'lock_miss': 5, 'prewarm_error': 1, 'order_filled': 1, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'settle': 1}
+mode: live  duration: 2504.8 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 5009, 'prewarm': 2004, 'lock_state': 36811, 'strike': 2025, 'strike_check': 1241, 'strike_mismatch': 25, 'order_rejected': 7, 'lock_miss': 7, 'prewarm_error': 1, 'order_filled': 1, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'settle': 1}
 
-lock orders: sent 6  filled 1  ask gone 5  errors 0
+lock orders: sent 8  filled 1  ask gone 7  errors 0
   signal -> exchange answer, ms: median 236  p90 383  max 383
   exchange call alone, ms: median 236  p90 382  max 382
   decision -> order sent, ms: median 1  p90 9  max 9
   GC pause per 30 s, ms: median 1  p90 8  max 120
-  market prewarm (2 lookups + signing), ms: median 118  max 5119  n 1956
+  market prewarm (2 lookups + signing), ms: median 118  max 5119  n 2004
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
-  misses came 15-33 s before the end; model p 0.992-0.998
-  exchange rejections by code: {'fak_not_filled': 5}
+  misses came 15-41 s before the end; model p 0.992-0.999
+  exchange rejections by code: {'fak_not_filled': 7}
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
   <= 2.5 bp (the fixed pause allows too)       :    1 /    1 /   0 /    +0.42
   > 2.5 bp (only the volatility pause)         :    0 /    0 /   0 /    +0.00
 
 окна, где модель была уверена (p >= 0.99): вход 1; без входа:
-     3  заявка ушла, продажи уже не было
-  1816  фильтр Binance (движение против нас / скачок / пауза)
+     5  заявка ушла, продажи уже не было
+  1858  фильтр Binance (движение против нас / скачок / пауза)
      5  модель уверена, но продавца по нашей цене нет
 
 fills: 1  shares: 15  notional: $14.70
