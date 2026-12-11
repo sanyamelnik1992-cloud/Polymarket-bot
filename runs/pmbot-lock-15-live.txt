@@ -1,15 +1,15 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261209-131728
-mode: live  duration: 3283.9 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 6567, 'prewarm': 876, 'strike': 887, 'lock_state': 15459, 'strike_check': 872, 'order_rejected': 18, 'lock_miss': 18, 'order_filled': 17, 'fill': 17, 'lock_entry': 17, 'provisional': 17, 'settle': 17, 'strike_mismatch': 11}
+mode: live  duration: 3344.5 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 6688, 'prewarm': 892, 'strike': 903, 'lock_state': 15728, 'strike_check': 888, 'order_rejected': 20, 'lock_miss': 20, 'order_filled': 17, 'fill': 17, 'lock_entry': 17, 'provisional': 17, 'settle': 17, 'strike_mismatch': 11}
 
-lock orders: sent 35  filled 17  ask gone 18  errors 0
+lock orders: sent 37  filled 17  ask gone 20  errors 0
   signal -> exchange answer, ms: median 261  p90 658  max 2299
   exchange call alone, ms: median 260  p90 658  max 2298
   decision -> order sent, ms: median 1  p90 2  max 9
   GC pause per 30 s, ms: median 1  p90 7  max 102
-  market prewarm (2 lookups + signing), ms: median 122  max 672  n 876
+  market prewarm (2 lookups + signing), ms: median 122  max 672  n 892
   fill price minus the ask we saw, cents: mean -0.53  worst +2.0
-  misses came 12-60 s before the end; model p 0.931-0.974
-  exchange rejections by code: {'fak_not_filled': 18}
+  misses came 10-60 s before the end; model p 0.931-0.981
+  exchange rejections by code: {'fak_not_filled': 20}
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
   <= 2.5 bp (the fixed pause allows too)       :   12 /   12 /   0 /   +28.04
@@ -17,8 +17,8 @@ entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled 
 
 окна, где модель была уверена (p >= 0.9): вход 16; без входа:
      3  сигнал был, но уже открыт вход (одно окно за раз)
-    11  заявка ушла, продажи уже не было
-   816  фильтр Binance (движение против нас / скачок / пауза)
+    12  заявка ушла, продажи уже не было
+   831  фильтр Binance (движение против нас / скачок / пауза)
     11  модель уверена, но продавца по нашей цене нет
     max_open: btc-1796904000 D p 0.965309 ask 0.928
     max_open: eth-1796966100 D p 0.95376 ask 0.91
