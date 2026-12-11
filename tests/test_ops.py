@@ -171,6 +171,7 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
               "pmbot-lock-15-early-alt",   # 3 Dec (reports/109): the live early 15m rule on BNB / DOGE / HYPE, paper
               "pmbot-lock-15-early-stop",  # 4 Dec (reports/114 section 8): the twin of the live early 15m rule + the sale on a reversal, paper
               "pmbot-release-rec",   # 5 Dec (reports/119): recording of the FOMC / CPI releases, no orders
+              "pmbot-wx-race",       # 11 Dec (reports/130): the weather race recorder (METAR first sightings per source), no orders
               "pmbot-findaily"}      # 5 Dec (reports/119): finance daily markets, paper logger, no orders
 # 8 Dec (reports/124, owner: "забери пожалуйста отчеты постоянные по мейкеру так как эта тема получается уже закрыта"): the maker is
 # closed. Every maker unit (the live test, v2, v2h, v7, v8 and the paused ones) and the latency probe are retired; nothing is paused.

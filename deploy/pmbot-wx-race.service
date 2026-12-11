@@ -1,0 +1,17 @@
+[Unit]
+Description=pmbot weather race recorder (first sighting of each METAR per source + the dead buckets' "No" books; no orders, no keys; reports/130)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+# Public data only (AWC, NOAA tgftp, NWS API with a neutral User-Agent, Gamma, CLOB books): no wallet keys, no orders. Started once by
+# install_units.sh (START_ONCE); /off sticks. It restarts only when its own code changes (deploy/autoupdate.sh).
+ExecStart=__REPO__/.venv/bin/python scripts/record_wx_race.py --out data/wxrace
+Nice=10
+CPUWeight=20
+Restart=on-failure
+RestartSec=30
+KillSignal=SIGINT
+TimeoutStopSec=30

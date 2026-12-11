@@ -1287,6 +1287,24 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Fee: the bot's 0.07*p*(1-p) (`pmbot/fees.py`) matches the wallet (journal P&L vs wallet within ~$1 on 3 and 8 Dec; report 77: $6.72
     charged vs $6.73); a reading of the public fee table as 0.01 / 0.05 did not match the wallet. Tests: `tests/test_lock_topup.py`,
     `tests/test_lock_night_review.py`.
+- **`reports/130_loss_research_and_income_plan_11dec.md` (11 Dec, owner after the brother's report 129: "я не понимаю, это не решает проблему, мы должны зарабатывать
+  больше ... мы же можем знать когда проиграли и не заходить? или застраховаться ... с агентами"; then "это бред, а не страховки, убираем акции и зарабатываем ещё меньше" and
+  "давай с погоды начнем, остальные пункты запиши"; research + a RECORDER with no orders, real money untouched)**: two agents (`reports/130_research/`, ~30 min each) found NO loss
+  predictor: 46 095 pooled entries / 659 losses (+62 k / 1 574 for power), 34 decision-time features (price path, cross-coin state, tape counter-flow), chronological / blocked /
+  lane-transfer / price-transfer / BTC-removed protocols: no gain over coin / price / z (near-misses ARE predictable, losses are not: the market price already holds it); 29
+  pre-registered calendar / regime / day / cool-down flags + 6 post-hoc: none passed both periods and the 15m gate (a x2 danger state on >= 6 % of entries would have been found);
+  losses cluster inside one 15-min slot (3 slots with >= 2 losses vs 0.2 expected), not across the day; 6 of 8 early-lane losses are razor-thin (< 0.6 sigma); skip / half-size
+  rules cost $0.4-1.3 a day in the quiet 32 days. Journal autopsy of the 10 live losses (7 of 8 Ступени were p 0.90-0.955; "fill below the seen ask" is NOT a signal: 2.8 % vs
+  5.3 % lost, p 0.28). The owner REJECTED any package that cuts shares / windows / size (4th time: never lead with a cut; the one-line argument: we SELL the insurance, 1-2 c a share is
+  the premium). Tape numbers (96 d): Ступени 24 entries / $15 a day at one window per slot, +$3.3 with two (worst slot -$39 -> -$49), whole family ceiling $20-25 a day. The
+  recorded plan = report section 6 (weather, Ступени on 2 windows, 1h / 4h / 1d, 5m XRP, V3 dailies, capital, close the touch bot; the BTC band 0.991-0.995 of
+  `claude/fewer-minuses-127` waits). **WEATHER RACE recorder `pmbot-wx-race`** (`scripts/record_wx_race.py`, `pmbot/weather/race.py`, `race_summary.py`; `ops.RESEARCH_UNITS`, `START_ONCE`,
+  restarted by autoupdate only when its own code changes; public data, a neutral User-Agent, no keys, no orders; NOT in main until the owner says so): the first sighting of every METAR
+  per source (AWC API = the public baseline, NOAA tgftp station files, IEM `asos.py`; the NWS API `latest` has an empty `rawMessage` and was 30 min old: dropped; base poll 60 s, fast 6 / 10 / 20 s inside
+  [m-2, m+9] min of each station's routine minute learned from 30 h of AWC history), a `death` row when a routine report lifts the day's maximum above buckets of the event's local date (SPECI and 5-minute
+  MADIS reports never count; a label-less report off the routine minutes waits for AWC's METAR label), the dead buckets' "No" books 0..300 s after the first sighting, `summary.txt` every 30 min with the three
+  gates of report 129 section 5.3 (a: a source >= 60 s ahead of AWC in >= 50 % of deaths; b: "No" <= 0.97 with >= 50 shares in >= 1/3 of the dead buckets; c: upper bound >= $10 a day at 100 shares; >= 300 deaths
+  or weather is closed), exported hourly to `server-reports/wxrace/` (summary + the last 14 finished days). Tests `tests/test_wx_race.py`. A flaky test to look at: `test_lock_night_review.py::test_restart_mid_window_tops_up_only_what_is_missing` (1 failure in 5 full runs, never alone).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

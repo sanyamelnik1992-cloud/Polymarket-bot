@@ -8,6 +8,8 @@ server report (branch server-reports, deploy/push_reports.sh), so they can be an
   DATA_DIR/findaily/         -> OUT_DIR/findaily/         summary.txt, summary.json, entries.csv; books/<UTC date>.jsonl.gz of the
                                                           days that are over
   DATA_DIR/latprobe/         -> OUT_DIR/latprobe/         summary.txt, summary.json, rows.jsonl as rows.jsonl.gz
+  DATA_DIR/wxrace/           -> OUT_DIR/wxrace/           summary.txt, summary.json, YYYYmmdd.jsonl.gz of the days that are over (the
+                                                          last 14; public weather reports and public order books only)
 
 A file is written only when its content changed (gzip with mtime 0), so an unchanged hour adds no commit. Nothing here holds a wallet
 address or a key: the release trades carry a short hash of the wallet (pmbot/release.py wallet_tag), the probe's rows its own timings,
@@ -109,14 +111,41 @@ def export_latprobe(src, out):
     return n
 
 
+def export_wxrace(src, out, now=None, keep_days=14):
+    """reports/130: the weather race recorder's summary and its finished days (public METAR texts, public books; no wallet data)."""
+    n = 0
+    for f in ("summary.txt", "summary.json"):
+        n += copy(os.path.join(src, f), os.path.join(out, f))
+    t = now if now is not None else time.time()
+    today, oldest = time.strftime("%Y%m%d", time.gmtime(t)), time.strftime("%Y%m%d", time.gmtime(t - keep_days * 86400))
+    try:
+        names = sorted(os.listdir(src))
+    except OSError:
+        names = []
+    for f in names:
+        if re.fullmatch(r"\d{8}\.jsonl", f) and oldest <= f[:8] < today:      # a day still being written is copied the next day
+            data = _read(os.path.join(src, f))
+            if data and len(data) <= 4 * MAX_BYTES:
+                n += put(os.path.join(out, f + ".gz"), gz(HEX_RE.sub(b"0x..", data)))
+    try:
+        for f in os.listdir(out):                                                # older exported days leave the public branch
+            if re.fullmatch(r"\d{8}\.jsonl\.gz", f) and f[:8] < oldest:
+                os.remove(os.path.join(out, f))
+                n += 1
+    except OSError:
+        pass
+    return n
+
+
 def main(data_dir, out_dir, now=None):
     n = 0
-    for name, fn in (("release", export_release), ("findaily", export_findaily), ("latprobe", export_latprobe)):
+    for name, fn in (("release", export_release), ("findaily", export_findaily), ("latprobe", export_latprobe),
+                     ("wxrace", export_wxrace)):
         src = os.path.join(data_dir, name)
         if not os.path.isdir(src):
             continue
         try:
-            n += fn(src, os.path.join(out_dir, name), now) if fn is export_findaily else fn(src, os.path.join(out_dir, name))
+            n += fn(src, os.path.join(out_dir, name), now) if fn in (export_findaily, export_wxrace) else fn(src, os.path.join(out_dir, name))
         except Exception as e:  # noqa: BLE001  (the hourly report must go out whatever happens here)
             print(f"{name}: {type(e).__name__}: {e}", file=sys.stderr)
     return n

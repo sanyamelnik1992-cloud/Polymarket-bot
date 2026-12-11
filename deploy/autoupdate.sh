@@ -84,6 +84,11 @@ if grep -qE '^(pmbot/latprobe.py|scripts/run_latprobe.py|config/latprobe.toml|pm
    && systemctl is-active -q pmbot-latprobe; then
   systemctl restart --no-block pmbot-latprobe; RESTARTED+=("pmbot-latprobe")
 fi
+# reports/130: the weather race recorder restarts only when its own code changes (a restart inside a METAR window costs a few seconds)
+if grep -qE '^(pmbot/weather/(race|race_summary|sources|rules)\.py|scripts/record_wx_race.py|config/weather_stations.json|deploy/pmbot-wx-race.service)$' <<< "$CHANGED" \
+   && systemctl is-active -q pmbot-wx-race; then
+  systemctl restart --no-block pmbot-wx-race; RESTARTED+=("pmbot-wx-race")
+fi
 if grep -qE '^(pmbot/recorder.py|scripts/record_live.py|deploy/pmbot-recorder.service)$' <<< "$CHANGED" \
    && systemctl is-active -q pmbot-recorder; then
   systemctl restart --no-block pmbot-recorder; RESTARTED+=("pmbot-recorder")

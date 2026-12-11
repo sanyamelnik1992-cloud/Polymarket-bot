@@ -22,9 +22,9 @@ REWARD_LIVE_UNITS = ["pmbot-rewards-live"]  # the live test of the rewards rule:
 WEATHER_UNITS = ["pmbot-weather-rec"]       # weather recorder: public data only, no orders (reports/78)
 # recorders and measurements (reports/87: price sources; reports/119: the FOMC / CPI release recorder and the finance daily paper
 # logger, public data only, no orders; the latency probe, REAL 5-share bids 20+ c under the price inside a few sessions, <= $1 resting)
-RESEARCH_UNITS = ["pmbot-feedrec", "pmbot-release-rec", "pmbot-findaily", "pmbot-latprobe"]
+RESEARCH_UNITS = ["pmbot-feedrec", "pmbot-release-rec", "pmbot-findaily", "pmbot-latprobe", "pmbot-wx-race"]
 STATUS_FILES = {"pmbot-release-rec": "data/release/status.json", "pmbot-findaily": "data/findaily/status.json",
-                "pmbot-latprobe": "data/latprobe/status.json"}   # {"t", "note"}: the one-line /status note the unit writes itself
+                "pmbot-latprobe": "data/latprobe/status.json", "pmbot-wx-race": "data/wxrace/status.json"}   # {"t", "note"}: the one-line /status note the unit writes itself
 ALL_UNITS = BOT_UNITS + REWARD_UNITS + REWARD_LIVE_UNITS + WEATHER_UNITS + RESEARCH_UNITS + ["pmbot-arb", "pmbot-recorder", "pmbot-tg"]
 KILL_FILE = os.path.join(REPO, "STOP")
 WALLET_FILE = "data/state/wallet.json"     # written by scripts/wallet_balance.py (pmbot-wallet.timer), numbers only
