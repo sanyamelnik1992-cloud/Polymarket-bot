@@ -1268,6 +1268,25 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     section 4) is dropped; to bring a unit back, take it out of RETIRED / STOP_LIVE.
   - Final paper numbers: v2 +$488 (13 days, plain paper), v2h +$66, v7 -$34, v8 +$42; real money -$37.11 on 128 windows.
   - The no-push windows 9 Dec 18:30-20:00 and 10 Dec 13:00-15:00 UTC still hold: `pmbot-release-rec` records FOMC / CPI then.
+- **Other venues: the brother's `reports/124_other_venues_btc_xrp.md` (branch `claude/report-124`, not merged; it needs the next free
+  number) + `reports/125_venues_check_hl_okx.md` (8 Dec, owner: "глянь и проанализируй"; analysis only, nothing changed)**.
+  - The only live candidates are Hyperliquid HIP-4 outcome markets and OKX Event Contracts.
+  - Kalshi and its partners are closed to Ukraine (never route around); Limitless, Opinion and Gemini are dead; Predict.fun was
+    hacked; PancakeSwap and Thales take bets before the round starts.
+  - The brother runs a read-only 72 h book recorder on the server (transient unit `xvenue-rec`, to 11 Dec 12:09 UTC,
+    `/root/research/xvenue/`); a replay of our rules on it is the next step.
+  - Report 125 judges the leader's ask against the model's chance (`reports/125_tools`: `hl_sample.py`, `hl_trades.py`,
+    `hl_edge.py`, `hl_cheap.py`), not against Polymarket:
+    - 5m fox candle markets: the leader costs 3-35 c MORE than its chance, spreads up to 90 c;
+    - 15m markets (Outcome on the HL mark averaged 60 s, fox candle, fox Chainlink 60 s TWAP): within a few cents of fair;
+    - the brother's own 11:45 table re-scored: leader 0.5-8 c above its chance;
+    - at our live z >= 4: no 0.99 seller in the windows of 15:30 / 15:45; volume ~1.1k contracts per window on the busiest
+      market.
+  - HIP-4 deployer markets are settled by the deployer's own keys, with no published dispute process.
+  - OKX: a real order book, taker fee 0.045 P (1 - P), no settlement fee since 6 May; average of the OKX index over the last
+    30 s (5m) / 60 s (15m); not sold in the EEA (our server is in Ireland): only with OKX's written yes.
+  - No money moves to another venue before the replay shows an edge and the owner says so (money would come out of the same
+    wallet).
 - **`reports/126_night_check_9dec.md` (night 8-9 Dec, owner: "проверь всё по 5 раз ... будь уверен ... отчёт в бота, брат прочитает,
   потом зальём"; REAL MONEY: merged to main a692fea 9 Dec 13:16 UTC on the owner's word "если ты уверен ... заливай", the live early
   sniper runs it since 13:17:41 UTC; 126 because 125 is taken by `claude/keen-tesla-ns5ptk`)**.
@@ -1275,7 +1294,8 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   sample, real money, code + order path, devil's advocate); only what passed goes live:
   - Early 15m: ETH / SOL / XRP `ask_lo` 0.98 (was 0.985) and top-ups (`max_entries_per_window` 3, `fair_gap_s` 5: a top-up asks
     floor(full size - held) on the held side, >= `TOPUP_MIN_SHARES` 2, never after a paper sale, not a new open window); `retry_ms` 300.
-  - BTC and DOGE / BNB / HYPE keep 0.985-0.99 and one entry: `lock.asset_band` {coin = [ask_lo, a_max]} and the new `lock.asset_entries`
+  - BTC and DOGE / BNB / HYPE keep 0.985-0.99 and one entry (BTC: superseded on 12 Dec by the band 0.991-0.995, reports/127 + 132):
+    `lock.asset_band` {coin = [ask_lo, a_max]} and the new `lock.asset_entries`
     {coin = n} (zone early; `max_entries(c, asset)`). BTC 0.991-0.995 FAILED the check (gap only Sep - mid Oct, Nov-Dec ~$1/day worse,
     ordinary among 1330 splits); BTC top-ups at 0.985-0.99 lost money in both halves. The 3-decimal cap path (`fine_tick_ok`) stays,
     dormant (no live band is off the 0.01 grid).
@@ -1288,8 +1308,9 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     charged vs $6.73); a reading of the public fee table as 0.01 / 0.05 did not match the wallet. Tests: `tests/test_lock_topup.py`,
     `tests/test_lock_night_review.py`.
 - **`reports/127_fewer_minuses_10dec.md` (10 Dec, owner: "самое главное, чтобы минусов было меньше", "почему только BTC?";
-  branch `claude/fewer-minuses-127`, REAL MONEY only on the owner's word)**. Three agents went through every loss of the early
-  sniper and Ступени (96-day tape, bot limits, choose on one half / test on the other):
+  branch `claude/fewer-minuses-127`, REAL MONEY: in main since 12 Dec evening on the owner's "Вливай в мейн", reports/132
+  section 6)**. Three agents went through every loss of the early sniper and Ступени (96-day tape, bot limits, choose on one
+  half / test on the other):
   - Early: BTC at 0.985-0.99 = 20 of 24 losing windows (a BTC loss also stopped ETH/SOL/XRP for the day). `asset_band.btc =
     [0.991, 0.995]`: losing days 21 -> 5 (Nov-Dec 2 -> 0), worst week -$107 -> -$50, $/day +3.19 -> +4.75 (Nov-Dec +6.22 -> +5.44);
     both halves and every month, neighbouring bands the same. ETH/SOL/XRP: no filter survives (~285 variants).
@@ -1308,6 +1329,84 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     window cannot hedge a binary cheaply. Real "insurance" = refuse underpriced risk (BTC band, report 127) + more independent
     lanes (paper 1h early 80/0, 4h 41/0, 1d 18/0 on 10 Dec; 15m DOGE/BNB/HYPE paper lost 2 in 8 days) + capital.
   - Live 9 Dec 21:4x UTC: ETH spiked -26 bp in 3 s and came back; the paper twin lost at 0.99, the live FAK was not filled (luck).
+- **`reports/129_debate_plan_50_a_day.md` (10 Dec, owner: "создай 3-5 агентов ... план действий как нам выйти до 50$ в день ...
+  подискутируют", then "продолжай сам, когда появляются лимиты"; analysis + plan, NOTHING changed on the server; 127 / 128 are the
+  brother's, branch `claude/fewer-minuses-127`)**. Five agents (scale + execution, daily markets, explorer, model, skeptic), two rounds:
+  - Status: real money since the 8 Dec raise to 10 Dec 21:00 = 48 windows, 0 lost, +$49.44 (early 29 / +$10.19, Ступени 19 / +$39.25
+    at 0.911 average cost): a loss-free run, not the norm.
+  - Expectation at today's sizes: MC `reports/129_tools/month_mc.py` (wallet $400) +$4.56/day (sd of a day ~$15, ~20 % negative days,
+    P(month < 0) 5.7 %); ~$5-6 with the 9 Dec top-ups.
+  - $50/day is NOT reachable with the decided-outcome family at our speed: all takers together make ~$480/day in our zones at our
+    prices (`fifty.py`); books give ETH ~66 / SOL ~37 / XRP ~19 shares a window; Ступени entries get 23 of 40 shares. Ladder:
+    $400 -> $4.5-6, $1000 -> $7-10, $3000 -> $11-18, family ceiling ~$20-25 (proven part ~$10.6).
+  - The sellers we miss go to others 6-21 s earlier (our z threshold, not ms): speed is worth ~$0, top-ups are the lever.
+  - Today's sizes already break the 5 % rule (early loss -$49.5 = 12 % of $409): no size growth before ~$1000.
+  - Proposals (owner's word): BTC early = the brother's band 0.991-0.995 (report 127; report 126 had rejected it as a money rule, it
+    returns as a losing-days guard) or remove BTC (MC +$0.45/day); Ступени S1 = 10 shares instead of 40 on the p 0.95-0.97 tier when
+    the price is > 0.91 (tail -$37 -> -$9; weak evidence; code); early `max_open_entries` 3 -> 2 (worst slot -$148.5 -> -$99, ~$0.03/day);
+    pre-registered SPRT back-off rules (early: 3 losses in the first 167 entries, 4 in 341, 5 in 516, 6 in 691 -> 30; Ступени:
+    n <= 15.7 k - 42 -> 20); a wallet fuse (-25 % from the peak -> half sizes, -40 % -> paper) that MUST count positions, because
+    the hourly wallet line is cash only (21:00 10 Dec showed $341 while ~$79 of the 21:00 slot awaited payout).
+  - New lanes: early 1h / 4h / 1d (paper 87 / 45 / 21 windows, 0 lost) -> 96-day history replay (>= 1000 entries) -> live 10-20 share
+    measurement with a $30 budget (needs `LIVE_DURATIONS`); daily "above" V3 at the 5 % size: $0.4-0.5 / $0.8-1.0 / $1.6-2.2 a day at
+    $400 / $1000 / $3000 (turnover fell 3-5x; the paper above / range bots run rule P, not V3).
+  - WEATHER RACE: the only lead with a pool larger than our family. A bucket dies when a routine METAR passes its edge, and its NO is
+    then decided. 5-9 Dec: 746 dead buckets; the public AWC API serves the METAR 70 / 272 / 492 s after the observation; NO <= 0.99
+    after the observation in 187 buckets, after AWC in 4 ($63 in 5 days); all takers ~$294/day within 120 s. Data risk: °F from the
+    body instead of the T group is off by 1 °F in 43 % of reports (`wx_risk.py`); SPECI 6 %, COR 0.65 %. Next: a free arrival-time
+    recorder of permitted public METAR sources (no orders). NWS needs a contact in its User-Agent: the owner decides which, never the
+    owner's personal mail without asking. Gate: >= 60 s ahead of AWC in >= 50 % of deaths, and NO <= 0.97 with >= 50 shares in >= 1/3 of the
+    dead buckets; then paper with zero data errors. Chance 10-30 %.
+  - Closed: macro releases (FOMC 9 Dec / CPI 10 Dec: the market priced the number before our public source; $0 after it, 2 of 2);
+    the touch bot (0 buys in 25 touches); the daily after-close race; 15m alts to money (paper 70 / 2 / -$35); Sniper -> 100.
+  - Owner decisions: report 129 section 7. Strike mismatches since 9 Dec (5 / 344 15m, 15 / 702 5m) are not yet sized in bp.
+  - The brother's answer, report 130 (branch `claude/wx-race-130`, not merged; 11 Dec): the owner rejected every share cut ("убираем акции и
+    зарабатываем ещё меньше"): do not lead with cuts; propose income at the same risk per trade, or a real insurance priced against income.
+    Losses are not predictable from what the bot sees (two agents, 1 Sep - 5 Dec). The weather race is closed on open sources: no seller of a
+    dead bucket's NO at the first public sighting, 20 of 20.
+- **`reports/131_loss_12dec_flip_dollar_order.md` (12 Dec, owner: "сегодня был первый минус ... на бтс, посмотри почему и случайно это не на
+  той стратегии где ты говорил изменить что то с бтс"; analysis only, nothing changed)**.
+  - The loss was 15m Ступени: BTC 03:00-03:15 UTC, -$38.36. It was not the early sniper, whose BTC entries won 9 of 9 that day. Neither the BTC
+    band nor S1 would have touched it: it was a bottom-tier entry, p 0.93-0.95 at <= 0.91.
+  - What happened:
+    - BTC sat 0.7 bp under the start for 34 s, then rose +3.8 bp in 2 s, ~27 s before the end.
+    - Our FAK left on the first sign (Down ask 0.96 -> 0.91, makers raising their Up bids), before our Binance feed showed the jump;
+      `adv1_bp` 1.0 would have stopped it.
+    - It matched at 0.23, after the flip. Up won by 0.56 bp.
+  - Why the loss was that big: the live FAK BUY is a DOLLAR budget (shares x limit; `LiveTaker.buy` -> `place_market_order(amount=...)`).
+    At 0.23 it bought 158 shares instead of 40: -$38.36 instead of -$9.70 at the planned 40.
+  - The same on 11 Dec 18:24 UTC: Sniper XRP 5m, +24 bp in the last 10 s, filled at 0.27, 55 shares instead of 15, -$15.61 (-$4.23 at the
+    planned size). The Sniper has been OFF since then (its day stop); `/restart pmbot-lock-99-live` is the owner's call.
+  - All live windows 6 Nov - 12 Dec (union of the `settles.csv` versions): 11 fills >= 5 c below the rule's lowest ask, 8 won / 3 lost.
+    - Result -$43.06, vs -$11.03 at the planned share count: +$32 (losses $41.47 smaller, lucky cheap wins $9.44 smaller).
+    - They won 8 vs 7.15 priced: no edge on the extra shares, so on average ~0. Capping is a cut of big losses, not income.
+  - Proposal (owner's word; live order code): never hold more than the planned shares.
+    - Option 1, sell the excess at once: the lock bots have no live sale code yet, and the on-chain lag of 2-5 s may block an immediate sale.
+    - Option 2, a share-sized order: the SDK's FAK / FOK BUY is in dollars only, and a GTC / GTD limit leaves a resting remainder.
+  - Tools: `reports/131_tools` (public trades, Gamma, Binance; wallets only as hash tags).
+  - Section 7 (owner: "остановили ступени до нового дня, что это даёт?"): 15m Ступени did NOT stop on 12 Dec (two wins first, the
+    day was -$33.68 of its -$36 stop; it won 4 more windows, +$9.71); only the Sniper is off (its -$14 stop = the first loss; at the
+    planned 15 shares the XRP loss -$4.23 would not have stopped it). Losses do not bunch within a UTC day (`cluster.py` on the union of
+    daily `settles.csv` versions: Ступени family 621 windows after a day's first loss, 53 lost vs 57.2 expected; the 0.98-0.99 family
+    42 / 0 without the closed 5m early paper). The 15m Ступени -$36 stop fires about once in 24-52 days and costs $0.06-0.15 a day
+    (`stop_mc.py`); a -$76 stop changes nothing in money. Keep the stops: they cost little and stop a broken day after one big loss;
+    the real cost is the manual restart of a stopped live bot (`killed_for_good` refuses a start on the day of the stop).
+- **`reports/132_brother_fewer_losses_check.md` (12 Dec, owner: "брат провёл исследование ... уменьшить проигрыши, проанализируй гит";
+  analysis only, nothing changed)**: the brother's reports 127 (BTC band 0.991-0.995 for the early sniper, branch
+  `claude/fewer-minuses-127`, 704 tests green on 12 Dec, a fast-forward on today's main), 128 (no insurance adds money) and 130
+  (losses not predictable; they bunch inside one slot) checked on the fresh public tape 6-12 Dec (out of sample for both).
+  - BTC (Binance z >= 3.25, LAG 4, 300-120 s): 0.985-0.990 40 entries / 0 lost / +1.01 c / +$1.83 a day at 30 shares; the band
+    47 / 0 / +0.60 c / +$1.27 (LAG 2: +$2.18 vs +$1.24). Our 48 live BTC windows (+$13.86): a seller at 0.991-0.995 in 30 (median 185
+    shares) -> ~$9.6 with the band. The band is insurance: ~$0.6-0.9 a day in a calm week, one avoided BTC loss = ~$31 (30 shares +
+    the day stop of ETH / SOL / XRP), break-even one avoided loss per ~34-52 days (live: 2 in the first 23 days, 0 in the next 22).
+  - Near miss 9 Dec 21:40 UTC (also in the brother's report 128): ETH -85 bp on Binance in 15 s and back (Up won by 1.1 bp); the
+    paper twin lost ETH at 0.99 (5 shares), the alt paper lost BNB in the same slot, the live FAK found no seller at 0.99 (luck).
+    Not a BTC case: the day stop is the protection.
+  - MERGED INTO MAIN 12 Dec evening on the owner's "Вливай в мейн" (REAL MONEY): the brother's band (BTC 30 shares, one entry, only
+    0.991-0.995; review: >= 3 BTC losses in 150 band entries; the old rule's shadow = `ask_too_low` in the journal) + reports 129,
+    131, 132. Next: the share cap of report 131 in this branch, main only on the owner's word. Ступени and ETH / SOL / XRP unchanged.
+  - 12 Dec: Ступени live stopped by its day stop at 14:33 UTC (second loss, SOL -$19.15, day -$43.12; 37 entries / 2 lost / +$22.74
+    since the 40-share raise, report 124's back-off not hit); the owner restarts it on 13 Dec. Real money 12 Dec -$31.74.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
