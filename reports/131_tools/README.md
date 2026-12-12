@@ -15,3 +15,9 @@ The server journals are not needed: the public trade tape, Gamma and Binance sho
    versions in the `server-reports` history (command in the report, section 6).
 
 Condition ids and the strike / final price: `https://gamma-api.polymarket.com/events?slug=btc-updown-15m-<start>` (`eventMetadata`).
+6. `python cluster.py settles_union.csv UNIT [UNIT ...]` (section 7): windows after each unit's first loss of a UTC day, their
+   losses against the unit's own loss rate (a Poisson tail), their money. `settles_union.csv` = one `settles.csv` a day from the
+   `server-reports` history plus the current one, deduplicated; the script keeps the last row of a (unit, window).
+7. `python stop_mc.py settles_union.csv` (section 7): Monte Carlo of the 15m Ступени day stop at the live 40-share sizes since
+   8 Dec (no stop / -$36 / -$76): money a day, how often it fires, the worst 1 % and 5 % days. Losses independent (what
+   `cluster.py` found); cheap fills are left out of the entry prices.

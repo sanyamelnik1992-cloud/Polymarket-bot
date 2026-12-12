@@ -1361,6 +1361,13 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     - Option 1, sell the excess at once: the lock bots have no live sale code yet, and the on-chain lag of 2-5 s may block an immediate sale.
     - Option 2, a share-sized order: the SDK's FAK / FOK BUY is in dollars only, and a GTC / GTD limit leaves a resting remainder.
   - Tools: `reports/131_tools` (public trades, Gamma, Binance; wallets only as hash tags).
+  - Section 7 (owner: "остановили ступени до нового дня, что это даёт?"): 15m Ступени did NOT stop on 12 Dec (two wins first, the
+    day was -$33.68 of its -$36 stop; it won 4 more windows, +$9.71); only the Sniper is off (its -$14 stop = the first loss; at the
+    planned 15 shares the XRP loss -$4.23 would not have stopped it). Losses do not bunch within a UTC day (`cluster.py` on the union of
+    daily `settles.csv` versions: Ступени family 621 windows after a day's first loss, 53 lost vs 57.2 expected; the 0.98-0.99 family
+    42 / 0 without the closed 5m early paper). The 15m Ступени -$36 stop fires about once in 24-52 days and costs $0.06-0.15 a day
+    (`stop_mc.py`); a -$76 stop changes nothing in money. Keep the stops: they cost little and stop a broken day after one big loss;
+    the real cost is the manual restart of a stopped live bot (`killed_for_good` refuses a start on the day of the stop).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
