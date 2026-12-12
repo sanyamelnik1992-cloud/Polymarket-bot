@@ -1,12 +1,12 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261209-131728
-mode: live  duration: 3583.5 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 7166, 'prewarm': 956, 'strike': 967, 'lock_state': 16288, 'strike_check': 952, 'order_rejected': 20, 'lock_miss': 20, 'order_filled': 21, 'fill': 21, 'lock_entry': 21, 'provisional': 21, 'settle': 21, 'strike_mismatch': 11}
+mode: live  duration: 3644.0 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 7287, 'prewarm': 972, 'strike': 983, 'lock_state': 16402, 'strike_check': 968, 'order_rejected': 20, 'lock_miss': 20, 'order_filled': 21, 'fill': 21, 'lock_entry': 21, 'provisional': 21, 'settle': 21, 'strike_mismatch': 11}
 
 lock orders: sent 41  filled 21  ask gone 20  errors 0
   signal -> exchange answer, ms: median 255  p90 561  max 2299
   exchange call alone, ms: median 256  p90 560  max 2298
   decision -> order sent, ms: median 1  p90 2  max 9
   GC pause per 30 s, ms: median 1  p90 6  max 102
-  market prewarm (2 lookups + signing), ms: median 121  max 672  n 956
+  market prewarm (2 lookups + signing), ms: median 121  max 672  n 972
   fill price minus the ask we saw, cents: mean -0.45  worst +2.0
   misses came 10-60 s before the end; model p 0.931-0.981
   exchange rejections by code: {'fak_not_filled': 20}
@@ -18,8 +18,8 @@ entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled 
 окна, где модель была уверена (p >= 0.9): вход 20; без входа:
      4  сигнал был, но уже открыт вход (одно окно за раз)
     12  заявка ушла, продажи уже не было
-   878  фильтр Binance (движение против нас / скачок / пауза)
-    16  модель уверена, но продавца по нашей цене нет
+   892  фильтр Binance (движение против нас / скачок / пауза)
+    17  модель уверена, но продавца по нашей цене нет
     max_open: btc-1796904000 D p 0.965309 ask 0.928
     max_open: eth-1796966100 D p 0.95376 ask 0.91
     max_open: eth-1796994000 U p 0.946919 ask 0.9
