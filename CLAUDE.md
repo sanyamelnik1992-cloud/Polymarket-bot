@@ -1368,6 +1368,18 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     42 / 0 without the closed 5m early paper). The 15m Ступени -$36 stop fires about once in 24-52 days and costs $0.06-0.15 a day
     (`stop_mc.py`); a -$76 stop changes nothing in money. Keep the stops: they cost little and stop a broken day after one big loss;
     the real cost is the manual restart of a stopped live bot (`killed_for_good` refuses a start on the day of the stop).
+- **`reports/132_brother_fewer_losses_check.md` (12 Dec, owner: "брат провёл исследование ... уменьшить проигрыши, проанализируй гит";
+  analysis only, nothing changed)**: the brother's reports 127 (BTC band 0.991-0.995 for the early sniper, branch
+  `claude/fewer-minuses-127`, 704 tests green on 12 Dec, a fast-forward on today's main), 128 (no insurance adds money) and 130
+  (losses not predictable; they bunch inside one slot) checked on the fresh public tape 6-12 Dec (out of sample for both).
+  - BTC (Binance z >= 3.25, LAG 4, 300-120 s): 0.985-0.990 40 entries / 0 lost / +1.01 c / +$1.83 a day at 30 shares; the band
+    47 / 0 / +0.60 c / +$1.27 (LAG 2: +$2.18 vs +$1.24). Our 48 live BTC windows (+$13.86): a seller at 0.991-0.995 in 30 (median 185
+    shares) -> ~$9.6 with the band. The band is insurance: ~$0.6-0.9 a day in a calm week, one avoided BTC loss = ~$31 (30 shares +
+    the day stop of ETH / SOL / XRP), break-even one avoided loss per ~34-52 days (live: 2 in the first 23 days, 0 in the next 22).
+  - Near miss 9 Dec 21:40 UTC: ETH -85 bp on Binance in 15 s and back (Up won by 1.1 bp); the paper twin lost ETH at 0.99 (5
+    shares), the alt paper lost BNB in the same slot, live had no fill. Not a BTC case: the day stop is the protection.
+  - Proposal (owner's word): merge the brother's band (no share cut; review: >= 3 BTC losses in 150 band entries); build the share
+    cap of report 131 in this branch. Ступени and ETH / SOL / XRP unchanged (no filter survives, his ~70 variants, mine).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
