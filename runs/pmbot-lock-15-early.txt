@@ -1,35 +1,3 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early/20261209-131735
-mode: paper  duration: 4723.8 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 9445, 'strike': 1271, 'lock_state': 10160, 'strike_check': 1256, 'fill': 75, 'lock_entry': 75, 'provisional': 70, 'settle': 70, 'strike_mismatch': 11, 'lock_miss': 25}
-
-lock orders: sent 100  filled 75  ask gone 25  errors 0
-  signal -> exchange answer, ms: median 301  p90 310  max 429
-  decision -> order sent, ms: median 1  p90 2  max 7
-  GC pause per 30 s, ms: median 1  p90 9  max 199
-  fill price minus the ask we saw, cents: mean +0.01  worst +0.3
-  misses came 122-300 s before the end; model p 0.000-0.000
-
-окна, где модель была уверена (p >= 0.99): вход 60; без входа:
-     2  сигнал был, но уже открыт вход (одно окно за раз)
-    16  заявка ушла, продажи уже не было
-   233  фильтр Binance (движение против нас / скачок / пауза)
-    max_open: sol-1796826600 U p None ask 0.99
-    max_open: xrp-1796900400 U p None ask 0.99
-
-fills: 75  shares: 2461  notional: $2435.86
-       fills   shares  notional  avg_price  med_rel
-asset                                              
-btc       35  1019.99  1009.169      0.989  627.330
-eth        7   280.04   277.240      0.990  635.579
-sol       26  1010.83  1000.722      0.990  700.669
-xrp        7   150.23   148.728      0.990  683.404
-
-settled windows:
-       windows      cost     pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                                 
-btc         35  1009.919  10.071         10.071     0.0     1.000  0.046  0.419  0.010
-eth          7   277.434  -2.394         -2.394     0.0     0.857 -4.954  0.465 -0.009
-sol         23  1001.421   9.409          9.409     0.0     1.000  0.046  0.465  0.009
-xrp          5   148.832   1.398          1.398     0.0     1.000  0.044  0.465  0.009
-
-TOTAL pnl $+18.48 (ex-rebate $+18.48) on cost $2437.61 -> ROI +0.76%; windows 70, t-stat +3.44
-max drawdown $-4.95; hedged windows (both sides filled): 0
+run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early/20261212-210036
+mode: paper  duration: 1.5 min  events: {'start': 1, 'gc_freeze': 1, 'strike_published': 1, 'status': 3}
+no fills
