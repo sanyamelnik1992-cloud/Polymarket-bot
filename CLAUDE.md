@@ -1337,6 +1337,30 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Closed: macro releases (FOMC 9 Dec / CPI 10 Dec: the market priced the number before our public source; $0 after it, 2 of 2);
     the touch bot (0 buys in 25 touches); the daily after-close race; 15m alts to money (paper 70 / 2 / -$35); Sniper -> 100.
   - Owner decisions: report 129 section 7. Strike mismatches since 9 Dec (5 / 344 15m, 15 / 702 5m) are not yet sized in bp.
+  - The brother's answer, report 130 (branch `claude/wx-race-130`, not merged; 11 Dec): the owner rejected every share cut ("убираем акции и
+    зарабатываем ещё меньше"): do not lead with cuts; propose income at the same risk per trade, or a real insurance priced against income.
+    Losses are not predictable from what the bot sees (two agents, 1 Sep - 5 Dec). The weather race is closed on open sources: no seller of a
+    dead bucket's NO at the first public sighting, 20 of 20.
+- **`reports/131_loss_12dec_flip_dollar_order.md` (12 Dec, owner: "сегодня был первый минус ... на бтс, посмотри почему и случайно это не на
+  той стратегии где ты говорил изменить что то с бтс"; analysis only, nothing changed)**.
+  - The loss was 15m Ступени: BTC 03:00-03:15 UTC, -$38.36. It was not the early sniper, whose BTC entries won 9 of 9 that day. Neither the BTC
+    band nor S1 would have touched it: it was a bottom-tier entry, p 0.93-0.95 at <= 0.91.
+  - What happened:
+    - BTC sat 0.7 bp under the start for 34 s, then rose +3.8 bp in 2 s, ~27 s before the end.
+    - Our FAK left on the first sign (Down ask 0.96 -> 0.91, makers raising their Up bids), before our Binance feed showed the jump;
+      `adv1_bp` 1.0 would have stopped it.
+    - It matched at 0.23, after the flip. Up won by 0.56 bp.
+  - Why the loss was that big: the live FAK BUY is a DOLLAR budget (shares x limit; `LiveTaker.buy` -> `place_market_order(amount=...)`).
+    At 0.23 it bought 158 shares instead of 40: -$38.36 instead of -$9.70 at the planned 40.
+  - The same on 11 Dec 18:24 UTC: Sniper XRP 5m, +24 bp in the last 10 s, filled at 0.27, 55 shares instead of 15, -$15.61 (-$4.23 at the
+    planned size). The Sniper has been OFF since then (its day stop); `/restart pmbot-lock-99-live` is the owner's call.
+  - All live windows 6 Nov - 12 Dec (union of the `settles.csv` versions): 11 fills >= 5 c below the rule's lowest ask, 8 won / 3 lost.
+    - Result -$43.06, vs -$11.03 at the planned share count: +$32 (losses $41.47 smaller, lucky cheap wins $9.44 smaller).
+    - They won 8 vs 7.15 priced: no edge on the extra shares, so on average ~0. Capping is a cut of big losses, not income.
+  - Proposal (owner's word; live order code): never hold more than the planned shares.
+    - Option 1, sell the excess at once: the lock bots have no live sale code yet, and the on-chain lag of 2-5 s may block an immediate sale.
+    - Option 2, a share-sized order: the SDK's FAK / FOK BUY is in dollars only, and a GTC / GTD limit leaves a resting remainder.
+  - Tools: `reports/131_tools` (public trades, Gamma, Binance; wallets only as hash tags).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
