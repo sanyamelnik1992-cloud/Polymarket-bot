@@ -1,12 +1,12 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261209-131728
-mode: live  duration: 4304.5 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 8608, 'prewarm': 1148, 'strike': 1159, 'lock_state': 18021, 'strike_check': 1144, 'order_rejected': 21, 'lock_miss': 21, 'order_filled': 27, 'fill': 27, 'lock_entry': 27, 'provisional': 27, 'settle': 27, 'strike_mismatch': 11}
+mode: live  duration: 4365.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 8729, 'prewarm': 1164, 'strike': 1175, 'lock_state': 18148, 'strike_check': 1160, 'order_rejected': 21, 'lock_miss': 21, 'order_filled': 27, 'fill': 27, 'lock_entry': 27, 'provisional': 27, 'settle': 27, 'strike_mismatch': 11}
 
 lock orders: sent 48  filled 27  ask gone 21  errors 0
   signal -> exchange answer, ms: median 250  p90 561  max 2299
   exchange call alone, ms: median 250  p90 560  max 2298
   decision -> order sent, ms: median 1  p90 2  max 9
   GC pause per 30 s, ms: median 1  p90 6  max 102
-  market prewarm (2 lookups + signing), ms: median 118  max 672  n 1148
+  market prewarm (2 lookups + signing), ms: median 118  max 672  n 1164
   fill price minus the ask we saw, cents: mean -2.99  worst +2.0
   misses came 10-60 s before the end; model p 0.931-0.981
   exchange rejections by code: {'fak_not_filled': 21}
@@ -18,8 +18,8 @@ entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled 
 окна, где модель была уверена (p >= 0.9): вход 25; без входа:
      4  сигнал был, но уже открыт вход (одно окно за раз)
     12  заявка ушла, продажи уже не было
-  1031  фильтр Binance (движение против нас / скачок / пауза)
-    34  модель уверена, но продавца по нашей цене нет
+  1044  фильтр Binance (движение против нас / скачок / пауза)
+    37  модель уверена, но продавца по нашей цене нет
     max_open: btc-1796904000 D p 0.965309 ask 0.928
     max_open: eth-1796966100 D p 0.95376 ask 0.91
     max_open: eth-1796994000 U p 0.946919 ask 0.9
