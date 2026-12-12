@@ -191,6 +191,27 @@ def stop_report(ev):
                   f"{r['pnl']:+.2f}, held {r['hold_pnl']:+.2f}, saved {r['saved']:+.2f}")
 
 
+def excess_report(ev):
+    """execution.excess_sell (reports/133, live): a dollar-budget FAK bought more shares than planned (a fill far below the cap) and
+    the excess was sold; `lock_excess_result.saved` = the window as it was minus holding every bought share to the end."""
+    ex = [e for e in ev if e["type"] == "lock_excess"]
+    done = [e for e in ev if e["type"] == "lock_excess_done"]
+    res = [e for e in ev if e["type"] == "lock_excess_result"]
+    if not (ex or done or res):
+        return
+    print(f"\nexcess of dollar-budget buys (execution.excess_sell): {len(ex)} fills bought "
+          f"{sum(e['extra'] for e in ex):.0f} shares more than planned")
+    for d in done[-10:]:
+        print(f"  {d['key']} {d.get('side')}: extra {d['extra']:.0f} bought at {d.get('buy_price')}, sold {d.get('sold', 0):.0f} at "
+              f"{d.get('price')} ({d.get('why')}, last answer {d.get('last') or '-'}, {d.get('tries')} tries, {d.get('ms', 0) / 1000:.1f} s)")
+    bal = [e for e in ev if e["type"] == "sale_balance"]
+    if bal:
+        print(f"  balance read after the first 'not enough balance': {[(b.get('shares'), b.get('approved')) for b in bal[-5:]]}")
+    if res:
+        print(f"  settled: {len(res)} windows, against holding the excess ${sum(r['saved'] for r in res):+.2f} "
+              f"(won {sum(1 for r in res if r.get('won'))}, lost {sum(1 for r in res if not r.get('won'))})")
+
+
 MISS_ORDER = (("max_open", "сигнал был, но уже открыт вход (одно окно за раз)"),
               ("fak_miss", "заявка ушла, продажи уже не было"),
               ("guard", "фильтр Binance (движение против нас / скачок / пауза)"),
@@ -402,6 +423,7 @@ def main(d):
     shock_breakdown(ev)
     missed_report(ev)
     stop_report(ev)
+    excess_report(ev)
     maker_report(ev)
     maker_live_report(ev)
     if fills.empty:

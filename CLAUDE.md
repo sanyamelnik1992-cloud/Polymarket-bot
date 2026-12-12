@@ -1407,6 +1407,25 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     131, 132. Next: the share cap of report 131 in this branch, main only on the owner's word. Ступени and ETH / SOL / XRP unchanged.
   - 12 Dec: Ступени live stopped by its day stop at 14:33 UTC (second loss, SOL -$19.15, day -$43.12; 37 entries / 2 lost / +$22.74
     since the 40-share raise, report 124's back-off not hit); the owner restarts it on 13 Dec. Real money 12 Dec -$31.74.
+- **`reports/133_excess_shares_sale.md` (12 Dec evening; the share cap of report 131; PREPARED in branch `claude/keen-tesla-ns5ptk`,
+  live order code, main ONLY on the owner's word)**: `execution.excess_sell` (on in `lock15_live.toml`, `lock15_early_live.toml`,
+  `lock_99_live.toml`; off in every paper config, a test checks it).
+  - What it does: after a live FAK entry (not a hedge) the shares beyond the planned count (`floor(got - planned)`, >= 5 and >= $1.05)
+    are sold at once. The sale:
+    - one FAK SELL at >= min(fill, best bid) - 0.10 (>= 0.01), via `TakerLiveBroker.place_fak_sell`;
+    - retried every 0.5 s only on "not enough balance / allowance" (the purchase is still settling on chain) or no bid;
+    - <= 30 s, never in the last 2 s; the kill file stops it; any other answer or an unknown outcome = no second order.
+  - Signed with `create_market_order` + `post_order`, NEVER `place_market_order`: its allowance recovery would send an on-chain
+    approval from the wallet. A missing approval only stops the sale (`no_allowance`).
+  - A sale is a negative entry like `stop_price`'s. Journal: `lock_excess`, `sale_*`, `sale_balance` (one read-only balance /
+    approval check), `lock_excess_sale`, `lock_excess_done`, `lock_excess_result` (`saved` vs holding). Telegram "✂️" (live only);
+    report_journal.py `excess_report`.
+  - Insurance, not income. Expected cost ~2-4 c a sold share (spread + fee), ~$0.15-0.30 a day at today's sizes. Five past windows
+    (6 Nov - 12 Dec) at today's sizes: hold +$22.15 vs sell +$16.06 (one lucky 12 Nov flicker); at those days' sizes +$11.81.
+    12 Dec BTC -$38.36 -> -$25.97, not -$9.70: the shares are sellable only seconds later, when the price is lower still.
+  - A share-sized entry (GTC limit + cancel) was NOT built: its unfilled part would rest at the full limit while the market turns.
+  - Unknown until the first live case: how soon bought shares can be sold, and whether the wallet can sell at all (the bots never
+    sold). Review after 3 live cases: never sold -> off (`excess_sell = false`) or the owner decides on the wallet approval.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

@@ -100,6 +100,13 @@ MIN_BUY_USD = 1.05       # the exchange refuses a marketable BUY under $1 ("inva
                          # (5 shares at 0.11 = $0.55) was refused and the window lost -$4.68 instead of ~0 (reports/69)
 STOP_LAST_S = 2.0        # lock.stop_price: no sale in the last seconds of a window (the market closes at its end)
 STOP_MIN_SHARES = 0.01   # lock.stop_price: a smaller remainder of a sold position is not sold again
+# execution.excess_sell (reports/133): the live FAK BUY is a dollar budget, so a fill far below the cap buys more shares than the bot
+# asked for (12 Dec BTC 158 instead of 40 at 0.23 after a reversal, -$38.36 instead of -$9.70; reports/131). Such an excess is sold.
+EXCESS_MIN_SHARES = 5    # a smaller excess is kept: the exchange's minimum order is 5 shares
+MIN_SELL_USD = 1.05      # and a marketable order under $1 is refused (reports/69: "min size: 1")
+EXCESS_SLIP = 0.10       # the sale takes bids down to min(our fill, the best bid we see) - 0.10, never below 0.01
+EXCESS_RETRY_MS = 500    # the bought shares become sellable once the purchase settles on chain (seconds): retry while it is refused
+EXCESS_MAX_S = 30.0      # for that reason; give up after this many seconds (and always STOP_LAST_S before the window ends)
 
 
 @dataclass
@@ -274,6 +281,9 @@ class LockExec:
                                          # refusals); paper_place_ms / paper_cancel_ms are not used then
     cl_feed: str = "rtds"                # Chainlink prints: "rtds" (legacy socket), "polybolt" (new, ~0.25 s earlier, needs the
                                          # CLOB credentials) or "both" (first arrival wins, RTDS is the fallback; reports/57)
+    excess_sell: bool = False            # reports/133, LIVE taker entries: the shares a dollar-budget FAK bought beyond the planned count
+                                         # (a fill far below the cap, i.e. the market turned while the order flew) are sold at once
+                                         # (EXCESS_*); paper fills never exceed the order, so a paper twin is unaffected
 
 
 @dataclass
@@ -935,6 +945,21 @@ class LiveTaker:
         # counted on top of the spend like pmbot/arb_live.py (conservative if the exchange already included it);
         # the wallet balance (pmbot-wallet.timer) is the final check of live PnL
         return r["price"], r["size"], r["size"] * fee_per_share(r["price"])
+
+    @property
+    def last_reject(self):
+        return self.b.last_reject
+
+    async def sell(self, token, key, side, floor, shares):
+        """reports/133: FAK sale of whole `shares` at >= floor (the excess of a dollar-budget purchase). Returns (avg px, shares,
+        fee); (0, 0, 0) when nothing was sold, the reason in self.last_reject. Raises when the outcome is unknown."""
+        r = await self.b.place_fak_sell(token, key, side, floor, shares)
+        if not r:
+            return 0.0, 0.0, 0.0
+        return r["price"], r["size"], r["size"] * fee_per_share(r["price"])
+
+    async def balance_of(self, token):
+        return await self.b.balance_of(token)
 
 
 # ------------------------------------------------------------------------------------------------ bot
@@ -1960,6 +1985,96 @@ class LockBot:
         self.j.log("lock_entry", **{**rec, "price": round(px, 4), "shares": round(got, 4)})
         log.info("ENTRY %s %s %.2f sh @ %.3f (p=%.4f ask=%.3f limit=%.3f rel=%.1f)", key, sig["side"], got, px,
                  sig["p"], sig["ask"], limit, ctx.get("rel", 0))
+        self._excess_check(w, sig["side"], token, shares, got, px, limit)
+
+    # ---------------------------------------------------------------- excess of a dollar-budget purchase (execution.excess_sell, live)
+    def _excess_check(self, w, side, token, planned, got, px, limit):
+        """reports/133: a live FAK BUY spends shares x limit dollars at the resting asks, so a fill far below the cap (the market turned
+        against the side while the order flew: our model was already out of date, the market was not) brings more shares than the rule
+        asked for. Those extra shares are priced fairly by the market at that moment (reports/131: 8 of 11 such fills won vs 7.15 priced),
+        so holding them is no edge, only a bigger loss: they are sold at once. Whole shares, >= EXCESS_MIN_SHARES and >= MIN_SELL_USD."""
+        if self.broker.mode != "live" or not self.cfg.execution.excess_sell:
+            return
+        extra = math.floor(got - planned + 1e-9)
+        if extra < EXCESS_MIN_SHARES or extra * px < MIN_SELL_USD:
+            return
+        now = now_ms()
+        self.j.log("lock_excess", key=w.key, side=side, planned=round(planned, 4), got=round(got, 4), price=round(px, 4), limit=limit,
+                   extra=extra, left_s=round(w.end - now / 1000, 1))
+        log.info("EXCESS %s %s bought %.2f sh @ %.3f instead of %.2f: selling %d", w.key, side, got, px, planned, extra)
+        t = asyncio.get_running_loop().create_task(self._sell_excess(w, side, token, extra, px, now))
+        self._bg.add(t)                           # a strong reference: the loop keeps only weak ones
+        t.add_done_callback(self._bg.discard)
+
+    def _excess_floor(self, token, px_buy):
+        b = self.st.books.get(token)
+        bid = max(b.bids) if b and b.bids else None
+        ref = px_buy if bid is None else min(px_buy, bid)
+        return max(0.01, round(tick_floor(ref - EXCESS_SLIP, 0.01), 2))
+
+    async def _sell_excess(self, w, side, token, extra, px_buy, t_fill):
+        """Sell `extra` shares of `w` (EXCESS_*): while the exchange answers that the shares are not in the wallet yet (the purchase
+        settles on chain) or that no bid was >= the floor, try again EXCESS_RETRY_MS later; a partial sale leaves the rest for the
+        next try. Ends when sold, after EXCESS_MAX_S, STOP_LAST_S before the end, on the kill file, on any other refusal, or on an
+        unknown outcome (never a second order then). A sale is a negative entry like lock.stop_price's (settle / provisional / open
+        risk count it), so the window's journal and the hourly report show the real result."""
+        key, left, tries, sold, usd, fee_all, why, checked, r = w.key, float(extra), 0, 0.0, 0.0, 0.0, "sold", False, ""
+        while left >= EXCESS_MIN_SHARES - 1e-9:
+            now = now_ms()
+            if now >= (w.end - STOP_LAST_S) * 1000:
+                why = "window_end"
+                break
+            if now - t_fill > EXCESS_MAX_S * 1000:
+                why = "timeout"
+                break
+            if self.cfg.risk.kill_file and os.path.exists(self.cfg.risk.kill_file):
+                why = "kill_file"                 # the kill file STOP: no order at all
+                break
+            floor = self._excess_floor(token, px_buy)
+            tries += 1
+            self.busy.add(key)
+            try:
+                px, got, fee = await self.broker.sell(token, key, side, floor, left)
+            except Exception as e:  # noqa: BLE001
+                self.j.log("order_error", key=key, error=str(e)[:300], sale=True)
+                why = "error"
+                break
+            finally:
+                self.busy.discard(key)
+            got = min(got, left)
+            if got > 1e-9:
+                es = self.entries.get(key)
+                if es is None:                    # settled meanwhile (cannot happen before the end): keep the books straight anyway
+                    self.j.log("lock_excess_orphan", key=key, side=side, price=round(px, 4), shares=round(got, 4))
+                    why = "settled"
+                    break
+                es.append({"side": side, "shares": -round(got, 4), "price": round(px, 4), "cost": -round(px * got, 6), "fee": round(fee, 6),
+                           "t": time.time(), "limit": floor, "p": None, "sale": True, "excess": True})
+                self._save_state()
+                sold += got
+                usd += px * got
+                fee_all += fee
+                left = float(math.floor(left - got + 1e-9))
+                self.j.log("lock_excess_sale", key=key, side=side, price=round(px, 4), shares=round(got, 4), fee=round(fee, 6), floor=floor,
+                           left=left, tries=tries, ms=now_ms() - t_fill)
+                continue
+            r = getattr(self.broker, "last_reject", "") or ""
+            if r == "not_enough_balance" and not checked and hasattr(self.broker, "balance_of"):
+                checked = True                    # once, read-only: the shares not there yet (settling) or no approval of the wallet?
+                try:                              # journal only: the exchange's own text decides (no_allowance stops the sale)
+                    bal, approved = await self.broker.balance_of(token)
+                    self.j.log("sale_balance", key=key, shares=round(bal, 4), approved=approved, ms=now_ms() - t_fill)
+                except Exception as e:  # noqa: BLE001
+                    self.j.log("sale_balance", key=key, error=str(e)[:200])
+            if r not in ("not_enough_balance", "fak_not_filled"):
+                why = r or "rejected"             # anything else (a pending sale too): no second order
+                break
+            await asyncio.sleep(EXCESS_RETRY_MS / 1000)
+        # the loop ends by itself only when the rest is under the exchange minimum (why stays "sold"): that rest is kept
+        self.stats["excess_sales"] = self.stats.get("excess_sales", 0) + (1 if sold > 0 else 0)
+        self.j.log("lock_excess_done", key=key, side=side, extra=extra, sold=round(sold, 4), price=round(usd / sold, 4) if sold else None,
+                   fee=round(fee_all, 6), left=left, tries=tries, why=why, last=r, buy_price=round(px_buy, 4), ms=now_ms() - t_fill)
+        log.info("EXCESS %s sold %.2f of %d (%s, %d tries)", key, sold, extra, why, tries)
 
     # ---------------------------------------------------------------- settlement
     def _provisional(self, key):
@@ -2034,7 +2149,9 @@ class LockBot:
             buys = [e for e in es if not e.get("sale")]
             hold = sum(e["shares"] for e in buys if (e["side"] == "U") == (winner == "Up")) - sum(e["cost"] + e["fee"] for e in buys)
             sold = -sum(e["shares"] for e in sales)
-            self.j.log("lock_stop_result", key=key, winner=winner, side=buys[0]["side"] if buys else None,
+            # execution.excess_sell (reports/133): the same comparison for the sold excess of a dollar-budget purchase
+            kind = "lock_excess_result" if any(e.get("excess") for e in sales) else "lock_stop_result"
+            self.j.log(kind, key=key, winner=winner, side=buys[0]["side"] if buys else None,
                        won=bool(buys) and (buys[0]["side"] == "U") == (winner == "Up"), bought=round(sum(e["shares"] for e in buys), 4),
                        sold=round(sold, 4), price=round(-sum(e["cost"] for e in sales) / sold, 4) if sold > 0 else None,
                        pnl=round(pnl, 4), hold_pnl=round(hold, 4), saved=round(pnl - hold, 4))

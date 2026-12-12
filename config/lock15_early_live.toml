@@ -72,3 +72,5 @@ resume_next_day = false
 [execution]
 mode = "live"
 cl_feed = "both"
+excess_sell = true    # reports/133: a FAK is a dollar budget, so a fill far below the cap (the market turned while the order
+                      # flew) buys more shares than planned (12 Dec BTC 158 instead of 40, -$38.36 instead of -$9.70): sell that excess
