@@ -1376,10 +1376,14 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     47 / 0 / +0.60 c / +$1.27 (LAG 2: +$2.18 vs +$1.24). Our 48 live BTC windows (+$13.86): a seller at 0.991-0.995 in 30 (median 185
     shares) -> ~$9.6 with the band. The band is insurance: ~$0.6-0.9 a day in a calm week, one avoided BTC loss = ~$31 (30 shares +
     the day stop of ETH / SOL / XRP), break-even one avoided loss per ~34-52 days (live: 2 in the first 23 days, 0 in the next 22).
-  - Near miss 9 Dec 21:40 UTC: ETH -85 bp on Binance in 15 s and back (Up won by 1.1 bp); the paper twin lost ETH at 0.99 (5
-    shares), the alt paper lost BNB in the same slot, live had no fill. Not a BTC case: the day stop is the protection.
-  - Proposal (owner's word): merge the brother's band (no share cut; review: >= 3 BTC losses in 150 band entries); build the share
-    cap of report 131 in this branch. Ступени and ETH / SOL / XRP unchanged (no filter survives, his ~70 variants, mine).
+  - Near miss 9 Dec 21:40 UTC (also in the brother's report 128): ETH -85 bp on Binance in 15 s and back (Up won by 1.1 bp); the
+    paper twin lost ETH at 0.99 (5 shares), the alt paper lost BNB in the same slot, the live FAK found no seller at 0.99 (luck).
+    Not a BTC case: the day stop is the protection.
+  - MERGED INTO MAIN 12 Dec evening on the owner's "Вливай в мейн" (REAL MONEY): the brother's band (BTC 30 shares, one entry, only
+    0.991-0.995; review: >= 3 BTC losses in 150 band entries; the old rule's shadow = `ask_too_low` in the journal) + reports 129,
+    131, 132. Next: the share cap of report 131 in this branch, main only on the owner's word. Ступени and ETH / SOL / XRP unchanged.
+  - 12 Dec: Ступени live stopped by its day stop at 14:33 UTC (second loss, SOL -$19.15, day -$43.12; 37 entries / 2 lost / +$22.74
+    since the 40-share raise, report 124's back-off not hit); the owner restarts it on 13 Dec. Real money 12 Dec -$31.74.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
