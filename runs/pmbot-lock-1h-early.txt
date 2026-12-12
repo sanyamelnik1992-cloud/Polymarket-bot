@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261209-131743
-mode: paper  duration: 3524.4 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 420, 'status': 7046, 'lock_state': 26568, 'strike_check': 406, 'fill': 52, 'lock_entry': 52, 'provisional': 52, 'settle': 51, 'lock_miss': 30}
+mode: paper  duration: 3582.9 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 427, 'status': 7163, 'lock_state': 26624, 'strike_check': 413, 'fill': 52, 'lock_entry': 52, 'provisional': 52, 'settle': 52, 'lock_miss': 30}
 
 lock orders: sent 82  filled 52  ask gone 30  errors 0
   signal -> exchange answer, ms: median 301  p90 307  max 589
@@ -10,7 +10,7 @@ lock orders: sent 82  filled 52  ask gone 30  errors 0
 
 окна, где модель была уверена (p >= 0.99): вход 49; без входа:
      7  заявка ушла, продажи уже не было
-   258  фильтр Binance (движение против нас / скачок / пауза)
+   262  фильтр Binance (движение против нас / скачок / пауза)
 
 fills: 52  shares: 484  notional: $479.22
        fills  shares  notional  avg_price   med_rel
@@ -30,9 +30,9 @@ bnb          8   60.858  0.572          0.572     0.0       1.0  0.046  0.093  0
 btc         13  128.659  1.341          1.341     0.0       1.0  0.093  0.177  0.010
 doge         3   29.721  0.279          0.279     0.0       1.0  0.093  0.093  0.009
 eth          7   69.302  0.698          0.698     0.0       1.0  0.093  0.140  0.010
-hype         9   89.162  0.838          0.838     0.0       1.0  0.093  0.093  0.009
+hype        10   99.069  0.931          0.931     0.0       1.0  0.093  0.093  0.009
 sol          4   31.538  0.372          0.372     0.0       1.0  0.018  0.140  0.012
 xrp          7   60.427  0.634          0.634     0.0       1.0  0.051  0.130  0.010
 
-TOTAL pnl $+4.73 (ex-rebate $+4.73) on cost $469.67 -> ROI +1.01%; windows 51, t-stat +26.21
+TOTAL pnl $+4.83 (ex-rebate $+4.83) on cost $479.57 -> ROI +1.01%; windows 52, t-stat +26.74
 max drawdown $0.00; hedged windows (both sides filled): 0
