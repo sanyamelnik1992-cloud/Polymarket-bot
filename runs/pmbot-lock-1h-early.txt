@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261209-131743
-mode: paper  duration: 4184.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 497, 'status': 8366, 'lock_state': 27868, 'strike_check': 483, 'fill': 60, 'lock_entry': 60, 'provisional': 60, 'settle': 59, 'lock_miss': 32}
+mode: paper  duration: 4245.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 504, 'status': 8487, 'lock_state': 27934, 'strike_check': 490, 'fill': 60, 'lock_entry': 60, 'provisional': 60, 'settle': 60, 'lock_miss': 32}
 
 lock orders: sent 92  filled 60  ask gone 32  errors 0
   signal -> exchange answer, ms: median 301  p90 305  max 589
@@ -10,7 +10,7 @@ lock orders: sent 92  filled 60  ask gone 32  errors 0
 
 окна, где модель была уверена (p >= 0.99): вход 57; без входа:
      8  заявка ушла, продажи уже не было
-   298  фильтр Binance (движение против нас / скачок / пауза)
+   302  фильтр Binance (движение против нас / скачок / пауза)
 
 fills: 60  shares: 550  notional: $544.43
        fills  shares  notional  avg_price   med_rel
@@ -29,10 +29,10 @@ asset
 bnb          9   70.765  0.665          0.665     0.0       1.0  0.046  0.093  0.009
 btc         15  148.473  1.527          1.527     0.0       1.0  0.093  0.177  0.010
 doge         3   29.721  0.279          0.279     0.0       1.0  0.093  0.093  0.009
-eth          8   79.209  0.791          0.791     0.0       1.0  0.093  0.140  0.010
+eth          9   79.862  0.798          0.798     0.0       1.0  0.006  0.140  0.010
 hype        11  108.976  1.024          1.024     0.0       1.0  0.093  0.093  0.009
 sol          4   31.538  0.372          0.372     0.0       1.0  0.018  0.140  0.012
 xrp          9   75.495  0.775          0.775     0.0       1.0  0.048  0.130  0.010
 
-TOTAL pnl $+5.43 (ex-rebate $+5.43) on cost $544.18 -> ROI +1.00%; windows 59, t-stat +29.26
+TOTAL pnl $+5.44 (ex-rebate $+5.44) on cost $544.83 -> ROI +1.00%; windows 60, t-stat +26.59
 max drawdown $0.00; hedged windows (both sides filled): 0
