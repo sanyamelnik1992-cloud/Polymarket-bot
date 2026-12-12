@@ -1,34 +1,34 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261209-131728
-mode: live  duration: 3644.0 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 7287, 'prewarm': 972, 'strike': 983, 'lock_state': 16402, 'strike_check': 968, 'order_rejected': 20, 'lock_miss': 20, 'order_filled': 21, 'fill': 21, 'lock_entry': 21, 'provisional': 21, 'settle': 21, 'strike_mismatch': 11}
+mode: live  duration: 3703.5 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 7406, 'prewarm': 988, 'strike': 999, 'lock_state': 16670, 'strike_check': 984, 'order_rejected': 21, 'lock_miss': 21, 'order_filled': 22, 'fill': 22, 'lock_entry': 22, 'provisional': 22, 'settle': 22, 'strike_mismatch': 11}
 
-lock orders: sent 41  filled 21  ask gone 20  errors 0
-  signal -> exchange answer, ms: median 255  p90 561  max 2299
-  exchange call alone, ms: median 256  p90 560  max 2298
+lock orders: sent 43  filled 22  ask gone 21  errors 0
+  signal -> exchange answer, ms: median 250  p90 561  max 2299
+  exchange call alone, ms: median 250  p90 560  max 2298
   decision -> order sent, ms: median 1  p90 2  max 9
   GC pause per 30 s, ms: median 1  p90 6  max 102
-  market prewarm (2 lookups + signing), ms: median 121  max 672  n 972
-  fill price minus the ask we saw, cents: mean -0.45  worst +2.0
+  market prewarm (2 lookups + signing), ms: median 120  max 672  n 988
+  fill price minus the ask we saw, cents: mean -0.39  worst +2.0
   misses came 10-60 s before the end; model p 0.931-0.981
-  exchange rejections by code: {'fak_not_filled': 20}
+  exchange rejections by code: {'fak_not_filled': 21}
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
-  <= 2.5 bp (the fixed pause allows too)       :   16 /   16 /   0 /   +39.87
+  <= 2.5 bp (the fixed pause allows too)       :   17 /   17 /   0 /   +43.24
   > 2.5 bp (only the volatility pause)         :    5 /    5 /   0 /    +8.94
 
-окна, где модель была уверена (p >= 0.9): вход 20; без входа:
+окна, где модель была уверена (p >= 0.9): вход 21; без входа:
      4  сигнал был, но уже открыт вход (одно окно за раз)
     12  заявка ушла, продажи уже не было
-   892  фильтр Binance (движение против нас / скачок / пауза)
-    17  модель уверена, но продавца по нашей цене нет
+   903  фильтр Binance (движение против нас / скачок / пауза)
+    21  модель уверена, но продавца по нашей цене нет
     max_open: btc-1796904000 D p 0.965309 ask 0.928
     max_open: eth-1796966100 D p 0.95376 ask 0.91
     max_open: eth-1796994000 U p 0.946919 ask 0.9
     max_open: btc-1797030900 U p 0.952467 ask 0.93
 
-fills: 21  shares: 561  notional: $508.88
+fills: 22  shares: 601  notional: $545.28
        fills   shares  notional  avg_price  med_rel
 asset                                              
-btc       15  431.671   390.451      0.906  863.515
+btc       16  471.671   426.851      0.906  865.347
 eth        4  104.317    95.080      0.910  856.635
 sol        1   20.000    18.600      0.930  849.641
 xrp        1    5.000     4.750      0.950  878.652
@@ -36,10 +36,10 @@ xrp        1    5.000     4.750      0.950  878.652
 settled windows:
        windows     cost     pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                                
-btc         15  393.054  38.617         38.617     0.0       1.0  1.513  4.228  0.098
+btc         16  429.684  41.987         41.987     0.0       1.0  1.513  4.228  0.098
 eth          4   95.668   8.649          8.649     0.0       1.0  1.936  2.528  0.090
 sol          1   18.691   1.309          1.309     0.0       1.0  1.309  1.309  0.070
 xrp          1    4.767   0.233          0.233     0.0       1.0  0.233  0.233  0.049
 
-TOTAL pnl $+48.81 (ex-rebate $+48.81) on cost $512.18 -> ROI +9.53%; windows 21, t-stat +9.77
+TOTAL pnl $+52.18 (ex-rebate $+52.18) on cost $548.81 -> ROI +9.51%; windows 22, t-stat +10.23
 max drawdown $0.00; hedged windows (both sides filled): 0
