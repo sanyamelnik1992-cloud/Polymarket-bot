@@ -65,9 +65,11 @@ max_usd_per_entry = 50.0     # reports/124: 50 shares at <= 0.99 (fee on top in 
 max_open_usd = 150.0         # three windows of 50 at most: the worst moment is three losses at once, -$148.5 (40 % of $370); was 90
 max_open_entries = 3   # reports/109: 2 blocked 4 signals in 14.6 h (2 Dec 21:24 - 3 Dec 12:00; 18 entries); 2 from 24 Nov, 3 before.
                        # Not 4 (reports/114 section 7: +0.5-1 entry a day, the worst moment one window larger)
-daily_loss_limit = 3.0       # reports/92, 100, 109, 114, 124: the FIRST loss (-$29.7..-49.5) ends the day; a human restarts it
+daily_loss_limit = 3.0       # reports/92, 100, 109, 114, 124: the FIRST loss (-$29.7..-49.5) ends the day (reports/134: it resumes at 00:00 UTC)
 state_file = "data/state/lock15_early_live.json"
-resume_next_day = false
+resume_next_day = true        # reports/134 (13 Dec, owner: "Сделай так что бы они сами включались"): after the day stop it waits
+                              # and trades again from 00:00 UTC by itself; was false (a human restarted it)
+hold_streak = 2               # ... except after the 2nd stop day IN A ROW: then it exits and waits for /restart
 
 [execution]
 mode = "live"

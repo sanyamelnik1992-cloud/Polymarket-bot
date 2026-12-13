@@ -259,7 +259,10 @@ class LockRisk:
                                          # "one entry at a time" now that max_open_usd fits a 10-share entry). 0 = the $ limit only
     kill_file: str = "STOP"
     state_file: str = ""
-    resume_next_day: bool = True         # paper: idle after the stop and resume at 00:00 UTC; live must be False
+    resume_next_day: bool = True         # idle after the day stop and trade again from 00:00 UTC (paper; the live lock units since 13 Dec,
+                                         # reports/134); False: the process exits and a human starts it (/restart) on another day
+    hold_streak: int = 0                 # > 0: the stop of the hold_streak-th UTC day in a row does not lift by itself (the process exits,
+                                         # /restart); live with resume_next_day needs it (2: the second stop day in a row waits for a human)
 
 
 @dataclass
@@ -484,8 +487,12 @@ def load_lock_config(path=None, overrides=None):
             raise ValueError(f"risk.{name} must be > 0")
     if r.max_usd_per_entry > r.max_open_usd:
         raise ValueError("risk.max_usd_per_entry cannot exceed risk.max_open_usd")
-    if e.mode == "live" and (not r.state_file or r.resume_next_day):
-        raise ValueError("live: risk.state_file is required and risk.resume_next_day must be false")
+    if e.mode == "live" and not r.state_file:
+        raise ValueError("live: risk.state_file is required")
+    if r.hold_streak < 0:
+        raise ValueError("risk.hold_streak must be >= 0")
+    if e.mode == "live" and r.resume_next_day and r.hold_streak < 1:   # reports/134: a live unit resumes by itself only up to a limit
+        raise ValueError("live: risk.resume_next_day needs risk.hold_streak >= 1 (stop days in a row after which a human starts it)")
     ok = ("btc", "eth", "sol", "xrp") if e.mode == "live" else ("btc", "eth", "sol", "xrp") + PAPER_ASSETS
     bad = [a for a in c.assets if a not in ok]
     if bad:
@@ -1032,7 +1039,8 @@ class LockBot:
         self.dur = c.duration
         self.tag = DURATIONS[c.duration]
         self._stop = False
-        self.risk = {"realized_by_day": {}, "provisional": {}, "killed_day": None, "kill_reason": "", "settled": []}
+        self.risk = {"realized_by_day": {}, "provisional": {}, "killed_day": None, "kill_reason": "", "settled": [],
+                     "kill_streak": 0, "kill_hold": False}        # reports/134: stop days in a row, and whether the last stop waits for a human
         self._load_state()
 
     # ---------------------------------------------------------------- state
@@ -1141,20 +1149,31 @@ class LockBot:
         return True, ""
 
     def killed_for_good(self):
-        """True for a bot whose day stop does not lift by itself (risk.resume_next_day = false: every live unit) when it is STARTED again on the
-        UTC day of that stop. reports/105 section 10: on 2 Dec 12:30 an update restarted the live maker while it was stopping after its -$20
-        day stop; the new process loaded killed_day = today, idled alive and would have quoted again at 00:00 UTC (killed_day != today), against
-        the owner's order not to run it. Such a start stops instead; a human starts the unit on another day (/restart)."""
-        return self.risk.get("killed_day") == self.today() and not self.cfg.risk.resume_next_day
+        """True for a bot whose day stop does not lift by itself when it is STARTED again on the UTC day of that stop: risk.resume_next_day =
+        false, or the stop was the risk.hold_streak-th stop day in a row (kill_hold). reports/105 section 10: on 2 Dec 12:30 an update
+        restarted the live maker while it was stopping after its -$20 day stop; the new process loaded killed_day = today, idled alive and
+        would have quoted again at 00:00 UTC (killed_day != today), against the owner's order not to run it. Such a start stops instead; a
+        human starts the unit on another day (/restart). A stop that lifts by itself (reports/134: the live lock units since 13 Dec) idles to
+        00:00 UTC after a restart as well."""
+        if self.risk.get("killed_day") != self.today():
+            return False
+        return not self.cfg.risk.resume_next_day or bool(self.risk.get("kill_hold"))
 
     def _kill(self, reason):
+        """The day stop. With risk.resume_next_day the process idles and trades again from 00:00 UTC (paper; the live lock units since 13
+        Dec, owner: "Сделай так что бы они сами включались", reports/134), unless this is the risk.hold_streak-th UTC day IN A ROW that
+        ended in a stop: then, as without resume_next_day, the process exits and a human starts it (/restart) on another day."""
         if self.risk.get("killed_day") == self.today():
             return
-        self.risk["killed_day"], self.risk["kill_reason"] = self.today(), reason
+        r = self.cfg.risk
+        in_row = self.risk.get("killed_day") == self.today(time.time() - 86400)
+        streak = int(self.risk.get("kill_streak") or 1) + 1 if in_row else 1     # a state file of before 13 Dec has no streak: 1
+        hold = not r.resume_next_day or (r.hold_streak > 0 and streak >= r.hold_streak)
+        self.risk.update(killed_day=self.today(), kill_reason=reason, kill_streak=streak, kill_hold=hold)
         self._save_state()
-        self.j.log("kill", reason=reason, pnl_day=round(self.day_pnl(), 4))
-        log.error("KILL: %s", reason)
-        if not self.cfg.risk.resume_next_day:
+        self.j.log("kill", reason=reason, pnl_day=round(self.day_pnl(), 4), resume=not hold, streak=streak)
+        log.error("KILL: %s (%s)", reason, "a human starts it" if hold else "trades again from 00:00 UTC")
+        if hold:
             self._stop = True
 
     # ---------------------------------------------------------------- discovery

@@ -197,7 +197,8 @@ def _card(s, live):
     if desc:
         out.append(f"   <i>{esc(desc)}</i>")
     if s["killed"] and s.get("kill_reason"):
-        out.append(f"   ⛔ {esc(_kill_ru(s['kill_reason']))}")
+        when = " · включится сам в 00:00 UTC" if "daily loss" in str(s["kill_reason"]) else ""   # running after its day stop (reports/134)
+        out.append(f"   ⛔ {esc(_kill_ru(s['kill_reason']))}{when}")
     return out
 
 
@@ -625,8 +626,14 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
             how = "Котировки включатся сами в 00:00 UTC, /resume не нужен."
         elif "daily loss" in reason and (mode == "live" or rec.get("mode") == "live"):
             # 22 Nov: "(тогда /resume)" here led to a /resume that started four old paper bots and not this one (reports/83 s. 15)
-            how = (f"Живой бот сам не включится. Запуск — на следующий день: /restart {esc(unit)}" if unit else
-                   "Живой бот сам не включится: на следующий день — /restart.")
+            if rec.get("resume"):                # reports/134: since 13 Dec the live lock units wait for 00:00 UTC by themselves
+                how = "Живой бот включится сам в 00:00 UTC, ничего делать не нужно."
+            else:
+                streak = rec.get("streak") or 0
+                first = (f"Стоп {streak}-й день подряд: живой бот сам не включится." if streak >= 2 else
+                         "Живой бот сам не включится.")
+                how = (f"{first} Запуск — на следующий день: /restart {esc(unit)}" if unit else
+                       f"{first} На следующий день — /restart.")
         elif "daily loss" in reason:
             how = "Бумажный бот продолжит сам в 00:00 UTC, ничего делать не нужно."
         else:

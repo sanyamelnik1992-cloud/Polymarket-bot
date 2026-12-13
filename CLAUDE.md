@@ -32,7 +32,11 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   stays stopped). Its paper twin `pmbot-5m-f` = `config/v3.toml` (must stay identical except execution; a test checks
   it). `pmbot-5m-e` = `config/live_d_twin.toml` is the twin of the old live config `config/live_d.toml`. Compare: `scripts/live_vs_paper.py`. Telegram: `/restart pmbot-5m-live` starts it,
   `/off pmbot-5m-live` stops it, `/stop` stops everything. Paper bots resume by themselves after a daily stop
-  (`risk.resume_next_day`), live never does.
+  (`risk.resume_next_day`). Since 13 Dec the live lock units (`lock15_live`, `lock15_early_live`, `lock_99_live`) do too
+  (`reports/134_live_auto_resume.md`, owner: "Сделай так что бы они сами включались"; REAL MONEY): the process idles after its
+  day stop and trades again from 00:00 UTC, except after the SECOND stop day in a row (`risk.hold_streak = 2`, state
+  `kill_streak` / `kill_hold`): then it exits and waits for /restart. The loader refuses live `resume_next_day` without a
+  `hold_streak` >= 1. An update restart of a stopped-but-idling live unit idles again (`killed_for_good` only for a held stop).
 - **TWAP-lock bots** (`reports/44_twap_lock.md`, `pmbot/lockmodel.py`, `pmbot/bot/lock.py`, `scripts/run_lock.py`): in the
   last minute of each window buy the side whose closing Chainlink TWAP (prints `[T+238, T+297]`, strike `[T-62, T-3]`)
   is already decided, FAK, one entry per window, held to resolution. `pmbot-lock` = `config/lock.toml` (L, p >= 0.99,

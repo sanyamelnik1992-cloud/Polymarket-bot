@@ -220,7 +220,8 @@ def test_15m_early_live_is_its_paper_twin_with_real_money_limits():
     # 30 (no edge on 96 days, reports/122 section 6); a loss up to -$49.5 = 13 % of the $370 wallet, still three windows
     assert live.lock.shares == 50 and live.lock.asset_shares == {"btc": 30} and live.lock.big_shares == 0
     assert live.risk.max_usd_per_entry == 50.0 and live.risk.max_open_entries == 3
-    assert live.risk.max_open_usd <= 3 * 50.0 and live.risk.resume_next_day is False
+    assert live.risk.max_open_usd <= 3 * 50.0
+    assert live.risk.resume_next_day is True and live.risk.hold_streak == 2     # reports/134: resumes at 00:00 UTC, not after 2 stop days in a row
     assert 0 < live.risk.daily_loss_limit < 30 * live.lock.ask_lo                   # one loss stops it, also a 30-share BTC one
     assert live.risk.max_usd_per_entry >= fak_budget(live.lock.shares, live.lock.a_max)     # whole 50-share FAKs fit the dollars
     assert (paper.risk.max_open_usd, paper.risk.max_open_entries) == (live.risk.max_open_usd, live.risk.max_open_entries)

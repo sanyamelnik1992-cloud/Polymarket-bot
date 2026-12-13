@@ -1118,7 +1118,7 @@ def test_l99_live_is_the_paper_rule_with_small_real_money_limits():
     assert live.execution.mode == "live" and paper.execution.mode == "paper"
     assert live.lock == paper.lock, "L99 live must stay identical to its paper twin pmbot-lock-99"
     assert live.lock.shares == 15 and live.risk.max_usd_per_entry <= 15.0 and live.risk.max_open_usd <= 15.0   # reports/82, 85, 100
-    assert live.risk.resume_next_day is False
+    assert live.risk.resume_next_day is True and live.risk.hold_streak == 2     # reports/134: resumes at 00:00 UTC, not after 2 stop days in a row
     assert live.risk.daily_loss_limit < live.lock.shares * live.lock.a_min    # below the smallest possible loss: one loss = stop
     assert paper.risk.max_open_usd == live.risk.max_open_usd and paper.risk.daily_loss_limit == live.risk.daily_loss_limit
     # separate books: the two live bots must never share a state file or a journal
@@ -1397,9 +1397,10 @@ def test_l3_15_live_is_its_paper_twin_with_live_limits():
     # reports/124 (owner 8 Dec: "по максимуму"): 40 / 20, XRP 10 / 5
     assert live.lock.shares <= 20 and live.lock.big_shares <= 40 and live.risk.max_usd_per_entry <= 40.0
     assert live.risk.max_open_usd <= 40.0 and live.risk.max_open_entries == 1
-    assert live.risk.daily_loss_limit <= 36.0 and live.risk.resume_next_day is False          # reports/124: 36 (was 9, reports/93)
+    assert live.risk.daily_loss_limit <= 36.0                                    # reports/124: 36 (was 9, reports/93)
+    assert live.risk.resume_next_day is True and live.risk.hold_streak == 2     # reports/134: resumes at 00:00 UTC, not after 2 stop days in a row
     assert live.lock.big_late_rel == 0.0 and min(t[0] for t in live.lock.tiers) >= 0.93         # reports/75
-    assert dc.replace(paper.risk, state_file=live.risk.state_file, resume_next_day=False) == live.risk
+    assert dc.replace(paper.risk, state_file=live.risk.state_file, hold_streak=2) == live.risk       # reports/134: only the hold differs
     assert len({live.risk.state_file, paper.risk.state_file, l3.risk.state_file, l99.risk.state_file}) == 4
     assert len({live.journal_dir, paper.journal_dir, l3.journal_dir, l99.journal_dir}) == 4
     from pmbot import notify, ops
