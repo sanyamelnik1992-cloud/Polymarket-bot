@@ -1,31 +1,32 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261213-124752
-mode: paper  duration: 432.6 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 1316, 'strike_published': 7, 'strike': 63, 'status': 865, 'strike_check': 49, 'lock_miss': 2, 'fill': 6, 'lock_entry': 6, 'provisional': 6, 'settle': 5}
+mode: paper  duration: 493.7 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 1350, 'strike_published': 7, 'strike': 70, 'status': 987, 'strike_check': 56, 'lock_miss': 2, 'fill': 9, 'lock_entry': 9, 'provisional': 9, 'settle': 6}
 
-lock orders: sent 8  filled 6  ask gone 2  errors 0
-  signal -> exchange answer, ms: median 301  p90 303  max 303
+lock orders: sent 11  filled 9  ask gone 2  errors 0
+  signal -> exchange answer, ms: median 301  p90 302  max 303
   decision -> order sent, ms: median 1  p90 1  max 1
   GC pause per 30 s, ms: median 1  p90 6  max 73
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
   misses came 206-762 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 6; без входа:
-    30  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 9; без входа:
+    32  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 6  shares: 58  notional: $57.91
+fills: 9  shares: 87  notional: $86.38
        fills  shares  notional  avg_price   med_rel
 asset                                              
-btc        2    20.0    19.800       0.99  3159.224
-eth        1    10.0     9.900       0.99  3324.686
-hype       2    20.0    19.800       0.99  3128.926
-sol        1     8.5     8.415       0.99  3215.095
+btc        2   20.00    19.800       0.99  3159.224
+eth        2   18.75    18.562       0.99  3384.903
+hype       3   30.00    29.700       0.99  2839.404
+sol        1    8.50     8.415       0.99  3215.095
+xrp        1   10.00     9.900       0.99  3205.675
 
 settled windows:
        windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                              
 btc          2  19.814  0.186          0.186     0.0       1.0  0.093  0.093  0.009
 eth          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
-hype         1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
+hype         2  19.814  0.186          0.186     0.0       1.0  0.093  0.093  0.009
 sol          1   8.421  0.079          0.079     0.0       1.0  0.079  0.079  0.009
 
-TOTAL pnl $+0.45 (ex-rebate $+0.45) on cost $48.05 -> ROI +0.94%; windows 5, t-stat +32.25
+TOTAL pnl $+0.54 (ex-rebate $+0.54) on cost $57.96 -> ROI +0.94%; windows 6, t-stat +38.90
 max drawdown $0.00; hedged windows (both sides filled): 0
