@@ -1,23 +1,23 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261213-124736
-mode: live  duration: 74.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 149, 'prewarm': 20, 'strike': 20, 'lock_state': 113, 'strike_check': 16, 'order_filled': 4, 'fill': 4, 'lock_entry': 4, 'provisional': 4, 'settle': 4}
+mode: live  duration: 134.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 268, 'prewarm': 36, 'strike': 36, 'lock_state': 147, 'strike_check': 32, 'order_filled': 5, 'fill': 5, 'lock_entry': 5, 'provisional': 5, 'settle': 5}
 
-lock orders: sent 4  filled 4  ask gone 0  errors 0
+lock orders: sent 5  filled 5  ask gone 0  errors 0
   signal -> exchange answer, ms: median 296  p90 358  max 358
   exchange call alone, ms: median 296  p90 358  max 358
   decision -> order sent, ms: median 1  p90 2  max 2
-  GC pause per 30 s, ms: median 1  p90 3  max 93
-  market prewarm (2 lookups + signing), ms: median 110  max 140  n 20
-  fill price minus the ask we saw, cents: mean +0.07  worst +0.3
+  GC pause per 30 s, ms: median 1  p90 4  max 93
+  market prewarm (2 lookups + signing), ms: median 121  max 186  n 36
+  fill price minus the ask we saw, cents: mean +0.06  worst +0.3
 
-окна, где модель была уверена (p >= 0.99): вход 3; без входа:
-     3  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 4; без входа:
+     4  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 4  shares: 103  notional: $101.82
+fills: 5  shares: 153  notional: $151.32
        fills  shares  notional  avg_price  med_rel
 asset                                             
 btc        1  30.035    29.849      0.994  675.017
 eth        1  50.000    49.500      0.990  600.262
-sol        1  17.700    17.523      0.990  742.319
+sol        2  67.700    67.023      0.990  754.829
 xrp        1   5.000     4.950      0.990  714.446
 
 settled windows:
@@ -25,8 +25,8 @@ settled windows:
 asset                                                                              
 btc          1  29.863  0.172          0.172     0.0       1.0  0.172  0.172  0.006
 eth          1  49.535  0.465          0.465     0.0       1.0  0.465  0.465  0.009
-sol          1  17.535  0.165          0.165     0.0       1.0  0.165  0.165  0.009
+sol          2  67.070  0.630          0.630     0.0       1.0  0.165  0.465  0.009
 xrp          1   4.954  0.046          0.046     0.0       1.0  0.046  0.046  0.009
 
-TOTAL pnl $+0.85 (ex-rebate $+0.85) on cost $101.89 -> ROI +0.83%; windows 4, t-stat +2.38
+TOTAL pnl $+1.31 (ex-rebate $+1.31) on cost $151.42 -> ROI +0.87%; windows 5, t-stat +3.07
 max drawdown $0.00; hedged windows (both sides filled): 0
