@@ -63,10 +63,12 @@ strike_published = true   # owner 4 Dec ("для 15 минуток так же �
 max_usd_per_entry = 40.0   # reports/124: a 40-share entry at <= 0.98 + fee ($39.27). 10 from 15 Nov (reports/73)
 max_open_usd = 40.0
 max_open_entries = 1    # still one entry at a time ($40 = one 40-share entry)
-daily_loss_limit = 36.0 # reports/124: a 40-share loss (-$36.4..-39.3) on a day without wins stops it until a human restarts it; a
+daily_loss_limit = 36.0 # reports/124: a 40-share loss (-$36.4..-39.3) on a day without wins stops it for the day (reports/134); a
                         # 20-share one (<= -$19.7) or an XRP one does not, the next loss does. Was 9 (reports/93), 5 (reports/75).
 state_file = "data/state/lock15_live.json"
-resume_next_day = false
+resume_next_day = true        # reports/134 (13 Dec, owner: "Сделай так что бы они сами включались"): after the day stop it waits
+                              # and trades again from 00:00 UTC by itself; was false (a human restarted it)
+hold_streak = 2               # ... except after the 2nd stop day IN A ROW: then it exits and waits for /restart
 
 [execution]
 mode = "live"

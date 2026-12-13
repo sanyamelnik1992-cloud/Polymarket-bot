@@ -191,7 +191,7 @@ def test_no_topup_after_the_day_stop_or_after_the_zone(tmp_path):
     bot.st.books["tueth"].asks = {0.99: 500.0}
     bot.risk["realized_by_day"][bot.today()] = -5.0           # a loss elsewhere today: the first loss ends the day
     _pass(bot, now + 6000)
-    assert len(bot.broker.calls) == 1 and j.of("kill") and not bot.alive()
+    assert len(bot.broker.calls) == 1 and j.of("kill") and bot.can_enter() == (False, "killed")   # alive to 00:00 UTC (reports/134)
     bot2, j2, ws2, now2 = _make(tmp_path, {"eth": {0.99: 20.0}}, broker=Exchange, state="z.json", start_shift=5)
     _pass(bot2, now2)
     bot2.st.books["tueth"].asks = {0.99: 500.0}

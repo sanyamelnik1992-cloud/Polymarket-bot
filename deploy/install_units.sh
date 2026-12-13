@@ -109,7 +109,10 @@ done
 # 9 Dec and the CPI of 10 Dec, no orders; it exits after the last release), the finance daily paper logger (no orders) and the LIVE
 # latency probe (REAL 5-share bids 20+ c under the price on BTC 5m inside three sessions, <= $1 resting, stops for good after 3 fills;
 # the owner's «замер разрешаю» was one of the points) start once; the probe sleeps until its first session and exits after the last.
-START_ONCE="pmbot-feedrec pmbot-lock-99-sigma pmbot-maker-v2 pmbot-lock-15-early-live pmbot-maker-live pmbot-maker-v3 pmbot-maker-live@test2 pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-live@test3 pmbot-maker-v6 pmbot-maker-v2f pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-lock-15-early-alt pmbot-maker-v2h pmbot-maker-v3h pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-lock-15-early-stop pmbot-release-rec pmbot-findaily pmbot-latprobe pmbot-lock-touch pmbot-range pmbot-lock-1h-tier"
+# 13 Dec (owner: "Включи ступени"): the LIVE 15m Ступени (pmbot-lock-15-live, REAL MONEY, its rule and limits unchanged) stopped itself on
+# its -$36 day stop on 12 Dec 14:33 UTC and waits for a human start; the entry @restart-1213 starts it once more (a new UTC day, so
+# killed_for_good() lets it run). A later day stop or /off sticks: this entry has its marker and never fires again.
+START_ONCE="pmbot-feedrec pmbot-lock-99-sigma pmbot-maker-v2 pmbot-lock-15-early-live pmbot-maker-live pmbot-maker-v3 pmbot-maker-live@test2 pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-live@test3 pmbot-maker-v6 pmbot-maker-v2f pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-lock-15-early-alt pmbot-maker-v2h pmbot-maker-v3h pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-lock-15-early-stop pmbot-release-rec pmbot-findaily pmbot-latprobe pmbot-lock-touch pmbot-range pmbot-lock-1h-tier pmbot-lock-15-live@restart-1213"
 for e in $START_ONCE; do
   u="${e%%@*}"
   [ -e "$REPO/deploy/$u.service" ] || continue

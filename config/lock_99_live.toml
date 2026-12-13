@@ -35,9 +35,11 @@ shock_s = 10.0
 [risk]
 max_usd_per_entry = 15.0     # reports/100: 15 shares at <= 0.99
 max_open_usd = 15.0          # one entry at a time (15 x 0.99 = $14.85)
-daily_loss_limit = 14.0         # below the smallest loss (15 x 0.96 = $14.40): one loss stops it until a human restarts it
+daily_loss_limit = 14.0         # below the smallest loss (15 x 0.96 = $14.40): one loss ends its day (reports/134: it resumes at 00:00 UTC)
 state_file = "data/state/lock_99_live.json"
-resume_next_day = false
+resume_next_day = true        # reports/134 (13 Dec, owner: "Сделай так что бы они сами включались"): after the day stop it waits
+                              # and trades again from 00:00 UTC by itself; was false (a human restarted it)
+hold_streak = 2               # ... except after the 2nd stop day IN A ROW: then it exits and waits for /restart
 
 [execution]
 mode = "live"
