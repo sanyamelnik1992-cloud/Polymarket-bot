@@ -1411,8 +1411,8 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     131, 132. Next: the share cap of report 131 in this branch, main only on the owner's word. Ступени and ETH / SOL / XRP unchanged.
   - 12 Dec: Ступени live stopped by its day stop at 14:33 UTC (second loss, SOL -$19.15, day -$43.12; 37 entries / 2 lost / +$22.74
     since the 40-share raise, report 124's back-off not hit); the owner restarts it on 13 Dec. Real money 12 Dec -$31.74.
-- **`reports/133_excess_shares_sale.md` (12 Dec evening; the share cap of report 131; PREPARED in branch `claude/keen-tesla-ns5ptk`,
-  live order code, main ONLY on the owner's word)**: `execution.excess_sell` (on in `lock15_live.toml`, `lock15_early_live.toml`,
+- **`reports/133_excess_shares_sale.md` (12 Dec evening; the share cap of report 131; live order code, REAL MONEY: in main since
+  14 Dec ~10:00 UTC on the owner's "Бери уже его запускай, посмотрим как оно будет")**: `execution.excess_sell` (on in `lock15_live.toml`, `lock15_early_live.toml`,
   `lock_99_live.toml`; off in every paper config, a test checks it).
   - What it does: after a live FAK entry (not a hedge) the shares beyond the planned count (`floor(got - planned)`, >= 5 and >= $1.05)
     are sold at once. The sale:
@@ -1440,8 +1440,9 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   (`135_tools/tiers15.py`, tier from the budget = planned shares x cap): 181 windows / 7 lost / +$28.81 (+$56.76 at the planned
   shares); p 0.93-0.97 +$54.82 at planned, p >= 0.97 -$14.12 (the brother's replay: +3.97 c vs +0.19 c): never drop the bottom
   tier. 40-share era 42 / 3 / +$6.29 (+3.0 c a share at planned; P(>= 3 of 42 | 4 %) 22-27 %); the report-124 back-off (>= 4 in
-  the first 40) not hit; next check at 100 entries (< +1 c a share -> 20). Options on the owner's word: the excess sale (reports/133),
-  no XRP (reports/123).
+  the first 40) not hit; next check at 100 entries (< +1 c a share -> 20). Owner 14 Dec: "Бери уже его запускай, посмотрим как оно
+  будет, может это случайность ... если так будет и дальше то будем что то делать": the excess sale (reports/133) went to main,
+  Ступени unchanged; "if it goes on" = that check at 100 entries, then the options (no XRP, reports/123; 20 shares).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
