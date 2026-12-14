@@ -440,3 +440,60 @@ class TakerLiveBroker:
         self.log("order_filled", key=key, side=side, order_id=resp.order_id, spent=spent, shares=shares, status=status,
                  latency_ms=lat)
         return {"price": spent / shares, "size": shares}
+
+    async def place_fak_sell(self, token, key, side, floor, shares):
+        """reports/133: one FAK market SELL of `shares` whole shares at no less than `floor` (the excess of a dollar-budget BUY).
+        Returns {"price", "size"} for a fill, else None with the reason in self.last_reject: "fak_not_filled" (no bid >= floor),
+        "not_enough_balance" (the shares are not sellable yet: the purchase is still settling on chain), "no_allowance" (the wallet
+        never let the exchange move its shares) or the exchange's code. Raises when the outcome is unknown (timeout, 5xx, another 400).
+
+        Signed with create_market_order and sent with post_order: place_market_order would go through the SDK's allowance recovery,
+        which answers "allowance is not enough" with an on-chain approval transaction of the wallet. Nobody asked for that, so a
+        missing approval only stops the sale. The answer of a SELL: making_amount = shares given, taking_amount = USDC received
+        (a BUY has them the other way round); a price above 1 can only be swapped fields and is read back the right way."""
+        self.last_reject = ""
+        t0 = time.perf_counter()
+        try:
+            signed = await self.client.create_market_order(asset_id=token, side="SELL", shares=str(int(shares)),
+                                                           min_price=price_str(floor), order_type="FAK")
+            resp = await self.client.post_order(signed)
+        except Exception as e:  # noqa: BLE001
+            lat = round((time.perf_counter() - t0) * 1000, 1)
+            msg = str(e)
+            code = None
+            if getattr(e, "status", None) == 400:
+                if any(t in msg for t in NO_MATCH_TEXTS):
+                    code = "fak_not_filled"
+                elif "allowance is not enough" in msg:
+                    code = "no_allowance"
+                elif "not enough balance" in msg or "balance is not enough" in msg:
+                    code = "not_enough_balance"
+            if code:
+                self.last_reject = code
+                self.log("sale_rejected", key=key, side=side, floor=floor, shares=shares, code=code, message=msg[:200], latency_ms=lat)
+                return None
+            self.log("sale_failed", key=key, side=side, floor=floor, shares=shares, err=type(e).__name__,
+                     status=getattr(e, "status", None), error=msg[:300], latency_ms=lat)
+            raise
+        lat = round((time.perf_counter() - t0) * 1000, 1)
+        if not getattr(resp, "ok", False):
+            self.last_reject = str(getattr(resp, "code", "") or "rejected")
+            self.log("sale_rejected", key=key, side=side, floor=floor, shares=shares, code=self.last_reject,
+                     message=getattr(resp, "message", "")[:200], latency_ms=lat)
+            return None
+        sold, usd = float(resp.making_amount), float(resp.taking_amount)
+        swapped = sold > 0 and usd > sold + 1e-9
+        if swapped:
+            sold, usd = usd, sold
+        if sold <= 0:
+            self.last_reject = f"pending:{getattr(resp, 'status', None) or 'no_fill'}"
+            self.log("sale_pending", key=key, side=side, order_id=resp.order_id, status=getattr(resp, "status", None), latency_ms=lat)
+            return None
+        self.log("sale_filled", key=key, side=side, order_id=resp.order_id, shares=sold, usd=usd, swapped=swapped,
+                 status=getattr(resp, "status", None), latency_ms=lat)
+        return {"price": usd / sold, "size": sold}
+
+    async def balance_of(self, token):
+        """Read-only: the wallet's balance of `token` in shares and whether any exchange may move it (diagnostics of a refused sale)."""
+        bal = await self.client.get_balance_allowance(asset_type="CONDITIONAL", token_id=token)
+        return bal.balance / 1e6, any(v > 0 for v in (bal.allowances or {}).values())

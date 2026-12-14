@@ -584,6 +584,20 @@ ERROR_RU = {
 }
 
 
+EXCESS_WHY_RU = {      # lock_excess_done.why (reports/133)
+    "window_end": "окно закончилось",
+    "timeout": "за 30 с продать не вышло",
+    "kill_file": "есть файл STOP (/stop): заявок нет",
+    "error": "биржа не ответила, исход неизвестен (проверьте кошелёк)",
+    "no_allowance": "у кошелька нет разрешения бирже на продажу акций (одобрить вручную)",
+    "settled": "окно уже рассчитано",
+}
+EXCESS_LAST_RU = {     # the exchange's last answer before the sale gave up
+    "not_enough_balance": "акции ещё не дошли до кошелька: покупка проходила в блокчейне",
+    "fak_not_filled": "покупателей по цене не ниже порога не было",
+}
+
+
 def _who(unit, prefix):
     return label(unit, False) if unit else f"<b>{esc(prefix)}</b>"      # the short name: the description made alerts 5 lines long
 
@@ -663,6 +677,18 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
                 f"{rec.get('price', 0):.2f}\nИтог окна теперь {money(rec.get('worst'), True)}"
                 + (f" … {money(rec.get('best'), True)}" if abs((rec.get("best") or 0) - (rec.get("worst") or 0)) > 0.05 else "")
                 + (" 💰" if live else " (paper)"))
+    if kind == "lock_excess_done":            # reports/133: the dollar-budget FAK bought more shares than planned, the excess is sold
+        side = {"U": "Up", "D": "Down"}.get(rec.get("side"), rec.get("side"))
+        sold, left = rec.get("sold") or 0, rec.get("left") or 0
+        text = (f"✂️ {label(unit, False) if unit else who} · {window_name(rec.get('key'), length)}: цена упала, пока шла заявка, "
+                f"и покупка «на сумму» взяла на {rec.get('extra', 0):.0f} акций {esc(side)} больше плана (по {rec.get('buy_price') or 0:.2f})")
+        if sold:
+            text += f"\nЛишние проданы: {sold:.0f} по {rec.get('price') or 0:.2f}"
+        if left >= 1 and rec.get("why") != "sold":
+            text += f"\nНе продано {left:.0f}: {esc(EXCESS_WHY_RU.get(rec.get('why'), EXCESS_LAST_RU.get(rec.get('last'), rec.get('why'))))}"
+            if rec.get("why") in ("timeout", "window_end") and rec.get("last") in EXCESS_LAST_RU:
+                text += f" ({esc(EXCESS_LAST_RU[rec['last']])})"
+        return text + (" 💰" if live else " (paper)")
     if kind.startswith("rlive"):
         who = label(unit, False) if unit else who   # the short name: these messages are long enough
     if kind == "rlive_market":                # the live test of the rewards rule picked its market (reports/68)

@@ -1411,6 +1411,38 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     131, 132. Next: the share cap of report 131 in this branch, main only on the owner's word. Ступени and ETH / SOL / XRP unchanged.
   - 12 Dec: Ступени live stopped by its day stop at 14:33 UTC (second loss, SOL -$19.15, day -$43.12; 37 entries / 2 lost / +$22.74
     since the 40-share raise, report 124's back-off not hit); the owner restarts it on 13 Dec. Real money 12 Dec -$31.74.
+- **`reports/133_excess_shares_sale.md` (12 Dec evening; the share cap of report 131; live order code, REAL MONEY: in main since
+  14 Dec ~10:00 UTC on the owner's "Бери уже его запускай, посмотрим как оно будет")**: `execution.excess_sell` (on in `lock15_live.toml`, `lock15_early_live.toml`,
+  `lock_99_live.toml`; off in every paper config, a test checks it).
+  - What it does: after a live FAK entry (not a hedge) the shares beyond the planned count (`floor(got - planned)`, >= 5 and >= $1.05)
+    are sold at once. The sale:
+    - one FAK SELL at >= min(fill, best bid) - 0.10 (>= 0.01), via `TakerLiveBroker.place_fak_sell`;
+    - retried every 0.5 s only on "not enough balance / allowance" (the purchase is still settling on chain) or no bid;
+    - <= 30 s, never in the last 2 s; the kill file stops it; any other answer or an unknown outcome = no second order.
+  - Signed with `create_market_order` + `post_order`, NEVER `place_market_order`: its allowance recovery would send an on-chain
+    approval from the wallet. A missing approval only stops the sale (`no_allowance`).
+  - A sale is a negative entry like `stop_price`'s. Journal: `lock_excess`, `sale_*`, `sale_balance` (one read-only balance /
+    approval check), `lock_excess_sale`, `lock_excess_done`, `lock_excess_result` (`saved` vs holding). Telegram "✂️" (live only);
+    report_journal.py `excess_report`.
+  - Insurance, not income. Expected cost ~2-4 c a sold share (spread + fee), ~$0.15-0.30 a day at today's sizes. Five past windows
+    (6 Nov - 12 Dec) at today's sizes: hold +$22.15 vs sell +$16.06 (one lucky 12 Nov flicker); at those days' sizes +$11.81.
+    12 Dec BTC -$38.36 -> -$25.97, not -$9.70: the shares are sellable only seconds later, when the price is lower still.
+  - A share-sized entry (GTC limit + cancel) was NOT built: its unfilled part would rest at the full limit while the market turns.
+  - Unknown until the first live case: how soon bought shares can be sold, and whether the wallet can sell at all (the bots never
+    sold). Review after 3 live cases: never sold -> off (`excess_sell = false`) or the owner decides on the wallet approval.
+- **`reports/135_steps_loss_14dec.md` (14 Dec, owner: "опять ступени в минус ушли ... почему ... что с ними делать дальше";
+  analysis only, nothing changed)**: 15m Ступени lost ETH 00:45-01:00 UTC (Up 42.82 @ 0.85 ~40 s before the end, bottom tier
+  p 0.93-0.95 @ <= 0.91, budget $36.40; Down won by 0.23 bp; -$36.78 = day stop on the day's first window; it resumes by itself at
+  00:00 UTC 15 Dec, first stop day in a row). A coin-flip window (ETH +-5 bp around the strike, the market's Up 0.07 <-> 0.98 four
+  times in the last minute); calm minute before the entry (Binance 1 s sigma 0.6 vs 0.77 bp an hour), 1.07 bp after. The old fixed
+  2.5 bp shock pause would have blocked it; the volatility pause (reports/58) let it through, but entries after a > 2.5 bp jump in
+  the run reports since 23 Nov are 35 / 1 lost vs 86 / 3 (`135_tools/shock_runs.py`): keep it. Live by tier since 16 Nov
+  (`135_tools/tiers15.py`, tier from the budget = planned shares x cap): 181 windows / 7 lost / +$28.81 (+$56.76 at the planned
+  shares); p 0.93-0.97 +$54.82 at planned, p >= 0.97 -$14.12 (the brother's replay: +3.97 c vs +0.19 c): never drop the bottom
+  tier. 40-share era 42 / 3 / +$6.29 (+3.0 c a share at planned; P(>= 3 of 42 | 4 %) 22-27 %); the report-124 back-off (>= 4 in
+  the first 40) not hit; next check at 100 entries (< +1 c a share -> 20). Owner 14 Dec: "Бери уже его запускай, посмотрим как оно
+  будет, может это случайность ... если так будет и дальше то будем что то делать": the excess sale (reports/133) went to main,
+  Ступени unchanged; "if it goes on" = that check at 100 entries, then the options (no XRP, reports/123; 20 shares).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
