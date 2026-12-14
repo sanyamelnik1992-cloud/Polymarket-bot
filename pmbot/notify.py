@@ -155,7 +155,11 @@ def limits(unit):
             if big > sh and big_p:
                 text += f" ({big:g} при {big_p * 100:.0f}%+)"
         caps = lk.get("asset_shares") or {}                          # reports/124: a coin that keeps a smaller size
-        if caps:
+        coins = lk.get("assets") or []
+        if caps and coins and set(caps) >= set(coins) and len({caps[a] for a in coins}) == 1:   # reports/138: every coin one small size
+            n = caps[coins[0]]
+            text = f"{n:g} {_shares_word(n)}"
+        elif caps:
             text += ", " + ", ".join(f"{a.upper()} {n:g}" for a, n in sorted(caps.items()))
         parts.append(text)
     if rk.get("daily_loss_limit"):

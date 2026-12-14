@@ -1455,6 +1455,14 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   money since the 8-10 Dec size raise: -$12.93 on 197 windows, all time +$22.47 on 965 = about zero; the size of a loss is the size of an entry
   (the owner's call). `reports/136_early_loss_14dec.md`: the 14 Dec early-sniper loss; `lock.shock_sigmas` in `decide_early` exists and is OFF.
   Review after ~30 days or 5 fuse days; off = `peer_loss_limit = 0`.
+- **`reports/138_early_min_size_14dec.md` (14 Dec eve, owner: "сделай как считаешь нужным ... что бы мы проигрывали меньше"; REAL MONEY,
+  only smaller)**: the live early sniper buys 5 shares on every coin (`asset_shares = { btc = 5, eth = 5, sol = 5, xrp = 5 }` in
+  `config/lock15_early_live.toml`; `shares` stays 50 and the paper twins keep 50 / BTC 30, the twin tests compare everything but
+  `asset_shares`; `notify.limits` prints "5 акций"). Why: 965 real windows by unit - Ступени 15m +$44.47 on $1 901 (mean +5.3 % a window,
+  95 % interval +1.7..+8.8 %, the only proven plus), early sniper -$9.89 on $7 874 (+0.05 %, -0.9..+0.75 %; it needs < 1 loss in 107
+  and has 1 in 110) with 69 % of the turnover. Checked and NOT changed: Ступени "cheap fills" (fill >= 3 c under the seen ask: 29
+  windows, 6 lost, -$63; the other 208: 5 lost, +$107) are about zero at an equal stake, the excess is already sold (reports/133);
+  coin / p / second / hour splits are noise on 11 losses. Sizes back (`{ btc = 30 }`) on the owner's word only. Tools: `reports/138_tools/`.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

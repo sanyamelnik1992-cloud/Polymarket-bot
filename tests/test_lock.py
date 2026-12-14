@@ -1783,8 +1783,11 @@ def test_asset_shares_scales_every_size_and_is_validated():
     assert lockmod.asset_size(dc.replace(c, asset_shares={"xrp": 1}), "xrp", 20.0) == (1.0, 1)       # never below one share
     assert lockmod.asset_size(dc.replace(c, asset_shares={}), "xrp", 40.0) == (40.0, None)
     early = load_lock_config(os.path.join(ROOT, "config", "lock15_early_live.toml")).lock
-    assert early.asset_shares == {"btc": 30} and lockmod.asset_size(early, "btc", early.shares) == (30.0, 30)
-    assert lockmod.asset_size(early, "eth", early.shares) == (early.shares, None)
+    small = {"btc": 5, "eth": 5, "sol": 5, "xrp": 5}       # reports/138: the live early sniper trades 5 shares a coin, its paper twins the full size
+    assert early.asset_shares == small and early.shares == 50
+    assert all(lockmod.asset_size(early, coin, early.shares) == (5.0, 5) for coin in small)
+    twin = load_lock_config(os.path.join(ROOT, "config", "lock15_early.toml")).lock
+    assert lockmod.asset_size(twin, "btc", twin.shares) == (30.0, 30) and lockmod.asset_size(twin, "eth", twin.shares) == (twin.shares, None)
     for bad in ({"xrp": 40}, {"xrp": 41}, {"xrp": 0}, {"xrp": 10.5}, {"xrp": True}, {"ada": 5}, {"xrp": "10"}):
         with pytest.raises(ValueError, match="asset_shares"):
             load_lock_config(os.path.join(ROOT, "config", "lock15_live.toml"), overrides={"lock": {"asset_shares": bad}})
@@ -1796,5 +1799,5 @@ def test_asset_shares_scales_every_size_and_is_validated():
     for path in glob.glob(os.path.join(ROOT, "config", "lock*.toml")) + [os.path.join(ROOT, "config", "above.toml"),
                                                                            os.path.join(ROOT, "config", "range.toml")]:
         name = os.path.basename(path)
-        want = {"xrp": 10} if name in steps else {"btc": 30} if name in early_family else {}
+        want = {"xrp": 10} if name in steps else small if name == "lock15_early_live.toml" else {"btc": 30} if name in early_family else {}
         assert load_lock_config(path).lock.asset_shares == want, name

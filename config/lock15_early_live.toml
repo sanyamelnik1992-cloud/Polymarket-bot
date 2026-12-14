@@ -39,7 +39,12 @@ ask_lo = 0.98         # reports/126 (night check 9 Dec): 0.98 for ETH / SOL / XR
 shares = 50           # owner 8 Dec (reports/124): "по максимуму" = 50 on ETH / SOL / XRP (a loss up to -$49.5 = 13 % of $370).
                       # 30 from 4 Dec (reports/114 section 6), 15 from 3 Dec (reports/109), 10 from 1 Dec (reports/100), 5 from
                       # 24 Nov (reports/92), 15 on 19-20 Nov (reports/82, 85)
-asset_shares = { btc = 30 }   # reports/124: BTC keeps its 30 (no edge on 96 days, reports/122 section 6), the others get 50
+asset_shares = { btc = 5, eth = 5, sol = 5, xrp = 5 }   # reports/138 (14 Dec, REAL MONEY, only smaller; owner: "сделай как считаешь
+                      # нужным ... что бы мы проигрывали меньше"): every coin 5 shares (a loss -$4.95 instead of -$49.5) until the live
+                      # journal shows a plus. Live 19 Nov-14 Dec: 438 windows, 4 lost, -$9.89 on $7 874 staked (mean +0.05 % a window,
+                      # 95 % interval -0.9..+0.75 %): a win pays ~0.9 %, a loss takes the stake, so the rule needs < 1 loss in 107 and
+                      # has 1 in 110. `shares` stays 50 = the paper twins, which keep measuring the full size. Was { btc = 30 }
+                      # (reports/124). Back to the old sizes: asset_shares = { btc = 30 } - on the owner's word only
 asset_band = { btc = [0.991, 0.995], doge = [0.985, 0.99], bnb = [0.985, 0.99], hype = [0.985, 0.99] }   # reports/127 (10 Dec,
                       # owner: "самое главное, чтобы минусов было меньше"): BTC buys only at 0.991-0.995. 96 days with the bot's
                       # limits: BTC losing windows 21 -> 2, losing days of the unit 21 -> 5 (z 3.25; 25 -> 9 at per-coin live z),

@@ -100,7 +100,8 @@ def test_live_rule_and_twins_carry_the_changes():
     assert (c.ask_lo, c.a_max, c.max_entries_per_window, c.fair_gap_s, c.retry_ms) == (0.98, 0.99, 3, 5.0, 300)
     keep = [0.985, 0.99]
     assert c.asset_band == {"btc": [0.991, 0.995], "doge": keep, "bnb": keep, "hype": keep}        # reports/127: BTC 0.991-0.995
-    assert c.asset_shares == {"btc": 30} and c.shares == 50
+    assert c.asset_shares == {"btc": 5, "eth": 5, "sol": 5, "xrp": 5} and c.shares == 50      # reports/138: real money trades 5 shares a coin
+    assert load_lock_config(TWIN).lock.asset_shares == {"btc": 30}                                # the paper twin keeps the full size
     assert c.asset_entries == {"btc": 1, "doge": 1, "bnb": 1, "hype": 1}         # no top-ups for BTC (they lost) and the paper coins
     # the risk limits did not move: a top-up fills the window up to its full size, never past it
     assert (live.risk.max_usd_per_entry, live.risk.max_open_usd, live.risk.max_open_entries) == (50.0, 100.0, 2)   # reports/137: two windows

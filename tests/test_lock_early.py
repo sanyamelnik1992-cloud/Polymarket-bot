@@ -247,7 +247,10 @@ def test_15m_early_live_is_its_paper_twin_with_real_money_limits():
     paper = load_lock_config(EARLY15)
     live = load_lock_config(os.path.join(ROOT, "config", "lock15_early_live.toml"))
     assert live.execution.mode == "live" and paper.execution.mode == "paper" and load_lock_config(EARLY5).execution.mode == "paper"
-    assert live.lock == paper.lock, "the live early sniper must stay identical to its paper twin pmbot-lock-15-early"
+    from dataclasses import replace as _repl
+    assert live.lock.asset_shares == {"btc": 5, "eth": 5, "sol": 5, "xrp": 5} and paper.lock.asset_shares == {"btc": 30}   # reports/138: live 5 shares a coin
+    assert _repl(live.lock, asset_shares=paper.lock.asset_shares) == paper.lock, \
+        "the live early sniper must stay identical to its paper twin pmbot-lock-15-early (but for the size, reports/138)"
     # reports/92 (24 Nov, owner: "Давай"): back on money at 5 shares, two windows at most, the FIRST loss ends the day;
     # reports/100 (1 Dec, owner: "давай увеличим деньги в обороте для плюсовых позиций"): 10 shares (166 / 0 at 5 since 24 Nov);
     # reports/109 (3 Dec, owner: "поднимаем лимиты для стратегий", "увеличиваем количество входов"): 15 shares, three windows
@@ -256,7 +259,10 @@ def test_15m_early_live_is_its_paper_twin_with_real_money_limits():
     # 30 shares on the $353 wallet (a loss ~-$29.7 = 8.4 %), still three windows and the first loss ends the day;
     # reports/124 (8 Dec, REAL MONEY, owner: "... лимиты рабочим стратегиям по максимуму"): 50 shares on ETH / SOL / XRP, BTC keeps
     # 30 (no edge on 96 days, reports/122 section 6); a loss up to -$49.5 = 13 % of the $370 wallet, still three windows
-    assert live.lock.shares == 50 and live.lock.asset_shares == {"btc": 30} and live.lock.big_shares == 0
+    # reports/138 (14 Dec, REAL MONEY, only smaller; owner: "сделай как считаешь нужным ... что бы мы проигрывали меньше"): 5 shares on
+    # every coin (438 live windows = -$9.89 on $7 874: no plus yet), a loss -$4.95; the paper twins keep the full size
+    assert live.lock.shares == 50 and live.lock.asset_shares == {"btc": 5, "eth": 5, "sol": 5, "xrp": 5} and live.lock.big_shares == 0
+    assert live.risk.daily_loss_limit < 5 * live.lock.ask_lo                        # one 5-share loss still ends the day
     # reports/137 (14 Dec, owner: "предохранители что бы такого не было"): two windows of a slot at most (coins lose together)
     assert live.risk.max_usd_per_entry == 50.0 and live.risk.max_open_entries == 2
     assert live.risk.max_open_usd <= 2 * 50.0
