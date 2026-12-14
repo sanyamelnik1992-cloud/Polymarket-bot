@@ -1,16 +1,16 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261214-094731
-mode: paper  duration: 254.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 509, 'strike': 68, 'lock_state': 381, 'strike_check': 64, 'lock_miss': 8, 'fill': 7, 'lock_entry': 7, 'provisional': 5, 'settle': 5, 'lock_stop': 1, 'lock_stop_result': 1}
+mode: paper  duration: 314.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 628, 'strike': 84, 'lock_state': 455, 'strike_check': 80, 'lock_miss': 8, 'fill': 7, 'lock_entry': 7, 'provisional': 5, 'settle': 5, 'lock_stop': 1, 'lock_stop_result': 1}
 
 lock orders: sent 15  filled 7  ask gone 8  errors 0
   signal -> exchange answer, ms: median 301  p90 314  max 316
   decision -> order sent, ms: median 1  p90 1  max 1
-  GC pause per 30 s, ms: median 1  p90 7  max 58
+  GC pause per 30 s, ms: median 1  p90 8  max 101
   fill price minus the ask we saw, cents: mean +0.03  worst +0.2
   misses came 138-223 s before the end; model p 0.000-0.000
 
 окна, где модель была уверена (p >= 0.99): вход 5; без входа:
      3  заявка ушла, продажи уже не было
-    15  фильтр Binance (движение против нас / скачок / пауза)
+    18  фильтр Binance (движение против нас / скачок / пауза)
 
 sales on a reversal (lock.stop_price): windows 1, sales 1, tries that found no bid >= the floor 0
   sold 6 shares at 0.767 on average (asks at the signal 0.80-0.80), 123-123 s before the end; partial (shares left after the sale) 0
