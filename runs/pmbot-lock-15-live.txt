@@ -1,30 +1,31 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261213-124731
-mode: live  duration: 674.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 1348, 'prewarm': 180, 'strike': 180, 'lock_state': 1830, 'order_filled': 4, 'fill': 4, 'lock_entry': 4, 'provisional': 4, 'settle': 4, 'strike_check': 176, 'order_rejected': 2, 'lock_miss': 2}
+mode: live  duration: 733.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 1467, 'prewarm': 196, 'strike': 196, 'lock_state': 2136, 'order_filled': 5, 'fill': 5, 'lock_entry': 5, 'provisional': 5, 'settle': 4, 'strike_check': 192, 'order_rejected': 3, 'lock_miss': 3, 'kill': 1}
 
-lock orders: sent 6  filled 4  ask gone 2  errors 0
-  signal -> exchange answer, ms: median 276  p90 314  max 314
-  exchange call alone, ms: median 277  p90 314  max 314
+lock orders: sent 8  filled 5  ask gone 3  errors 0
+  signal -> exchange answer, ms: median 255  p90 314  max 314
+  exchange call alone, ms: median 254  p90 314  max 314
   decision -> order sent, ms: median 1  p90 2  max 2
   GC pause per 30 s, ms: median 0  p90 5  max 86
-  market prewarm (2 lookups + signing), ms: median 111  max 190  n 180
-  fill price minus the ask we saw, cents: mean -6.48  worst +0.0
-  misses came 56-60 s before the end; model p 0.931-0.941
-  exchange rejections by code: {'fak_not_filled': 2}
+  market prewarm (2 lookups + signing), ms: median 111  max 190  n 196
+  fill price minus the ask we saw, cents: mean -6.18  worst +0.0
+  misses came 47-60 s before the end; model p 0.931-0.960
+  exchange rejections by code: {'fak_not_filled': 3}
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
   <= 2.5 bp (the fixed pause allows too)       :    3 /    3 /   0 /   +19.81
-  > 2.5 bp (only the volatility pause)         :    1 /    1 /   0 /    +0.53
+  > 2.5 bp (only the volatility pause)         :    2 /    1 /   0 /    +0.53
 
-окна, где модель была уверена (p >= 0.9): вход 4; без входа:
+окна, где модель была уверена (p >= 0.9): вход 5; без входа:
      1  сигнал был, но уже открыт вход (одно окно за раз)
-     1  заявка ушла, продажи уже не было
-   152  фильтр Binance (движение против нас / скачок / пауза)
+     2  заявка ушла, продажи уже не было
+   166  фильтр Binance (движение против нас / скачок / пауза)
     17  модель уверена, но продавца по нашей цене нет
     max_open: eth-1797171300 D p 0.954783 ask 0.93
 
-fills: 4  shares: 104  notional: $82.70
+fills: 5  shares: 147  notional: $119.10
        fills  shares  notional  avg_price  med_rel
 asset                                             
+eth        1  42.824    36.400      0.850  861.148
 sol        2  94.045    73.604      0.795  846.310
 xrp        2  10.112     9.100      0.900  842.352
 
