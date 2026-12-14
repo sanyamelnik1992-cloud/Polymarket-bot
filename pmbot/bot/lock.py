@@ -105,6 +105,8 @@ STOP_MIN_SHARES = 0.01   # lock.stop_price: a smaller remainder of a sold positi
 EXCESS_MIN_SHARES = 5    # a smaller excess is kept: the exchange's minimum order is 5 shares
 MIN_SELL_USD = 1.05      # and a marketable order under $1 is refused (reports/69: "min size: 1")
 EXCESS_SLIP = 0.10       # the sale takes bids down to min(our fill, the best bid we see) - 0.10, never below 0.01
+PEER_FUSE = True         # reports/137: the shared day fuse reads the peers' state files; the test suite switches it off (tests/conftest.py),
+                         # or a test run on the server would read the REAL files of the day (a losing day failed the deploy gate)
 EXCESS_RETRY_MS = 500    # the bought shares become sellable once the purchase settles on chain (seconds): retry while it is refused
 EXCESS_MAX_S = 30.0      # for that reason; give up after this many seconds (and always STOP_LAST_S before the window ends)
 
@@ -1196,6 +1198,8 @@ class LockBot:
     def peers_day_pnl(self):
         """Today's PnL (realized + provisional) of the other units in risk.peer_state_files, read from their state files at most every
         2 s. A missing or unreadable file counts as the last value read (0 at first): the fuse must never break this unit's trading."""
+        if not PEER_FUSE:
+            return 0.0
         now = time.time()
         c = getattr(self, "_peer_cache", None)
         if c and now - c[0] < 2.0 and c[1] == self.today():

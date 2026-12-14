@@ -38,6 +38,12 @@ def _bot(tmp_path, peer_state=None, limit=30.0, name="lock15_early_live.toml"):
     return LockBot(cfg, j, broker=PaperTaker(State(cfg.lock.assets), exec_ms=0)), j, peer
 
 
+@pytest.fixture(autouse=True)
+def _fuse_on(monkeypatch):
+    """tests/conftest.py switches the fuse off for the whole suite (the live configs name the server's real state files)."""
+    monkeypatch.setattr("pmbot.bot.lock.PEER_FUSE", True)
+
+
 def _today():
     return LockBot.today()
 
@@ -103,3 +109,12 @@ def test_off_by_default_and_the_loader_checks_it(tmp_path):
     with pytest.raises(ValueError, match="own state file"):
         load_lock_config(os.path.join(CFG, "lock15_early.toml"),
                          overrides={"risk": {"peer_loss_limit": 30.0, "state_file": "x.json", "peer_state_files": ["x.json"]}})
+
+
+def test_the_suite_never_reads_the_real_peer_files(tmp_path, monkeypatch):
+    """14 Dec: the first deploy of the fuse was rolled back: a test that builds a bot from lock15_early_live.toml read the server's
+    real data/state/lock15_live.json (-$36.78 that day) and its entry was blocked. Without this module's fixture the fuse is off."""
+    import conftest
+    monkeypatch.setattr("pmbot.bot.lock.PEER_FUSE", conftest.PEER_FUSE_IN_TESTS)
+    bot, _, _ = _bot(tmp_path, {"realized_by_day": {_today(): -500.0}})
+    assert conftest.PEER_FUSE_IN_TESTS is False and bot.can_enter() == (True, "")
