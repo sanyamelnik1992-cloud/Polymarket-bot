@@ -1,21 +1,21 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-alt/20261214-200616
-mode: paper  duration: 55.0 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 3, 'status': 110, 'strike': 12, 'lock_state': 46, 'fill': 4, 'lock_entry': 4, 'provisional': 4, 'settle': 4, 'strike_check': 9}
+mode: paper  duration: 114.5 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 3, 'status': 229, 'strike': 24, 'lock_state': 61, 'fill': 5, 'lock_entry': 5, 'provisional': 5, 'settle': 4, 'strike_check': 21}
 
-lock orders: sent 4  filled 4  ask gone 0  errors 0
+lock orders: sent 5  filled 5  ask gone 0  errors 0
   signal -> exchange answer, ms: median 302  p90 311  max 311
   decision -> order sent, ms: median 0  p90 1  max 1
   GC pause per 30 s, ms: median 0  p90 2  max 51
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
 
-окна, где модель была уверена (p >= 0.99): вход 4; без входа:
+окна, где модель была уверена (p >= 0.99): вход 5; без входа:
      2  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 4  shares: 156  notional: $154.65
+fills: 5  shares: 192  notional: $189.75
        fills  shares  notional  avg_price  med_rel
 asset                                             
-bnb        1  50.000     49.50       0.99  764.082
-doge       2  56.212     55.65       0.99  706.189
-hype       1  50.000     49.50       0.99  734.220
+bnb        1  50.000    49.500       0.99  764.082
+doge       2  56.212    55.650       0.99  706.189
+hype       2  85.455    84.601       0.99  746.801
 
 settled windows:
        windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
