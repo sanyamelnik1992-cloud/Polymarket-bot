@@ -1,21 +1,21 @@
-run: /home/pmbot/Polymarket-bot/data/journal-range/20261214-094746
-mode: paper  duration: 314.4 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 8, 'status': 628, 'lock_state': 205, 'fill': 9, 'lock_entry': 9, 'lock_miss': 6}
+run: /home/pmbot/Polymarket-bot/data/journal-range/20261214-154440
+mode: paper  duration: 17.0 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 8, 'lock_state': 374, 'status': 34, 'fill': 8, 'lock_entry': 8}
 
-lock orders: sent 15  filled 9  ask gone 6  errors 0
-  signal -> exchange answer, ms: median 304  p90 314  max 317
-  decision -> order sent, ms: median 3  p90 5  max 10
-  GC pause per 30 s, ms: median 0  p90 1  max 67
-  fill price minus the ask we saw, cents: mean +0.10  worst +0.9
-  misses came 7072-7079 s before the end; model p 0.000-0.000
+lock orders: sent 8  filled 8  ask gone 0  errors 0
+  signal -> exchange answer, ms: median 302  p90 304  max 304
+  decision -> order sent, ms: median 3  p90 11  max 11
+  GC pause per 30 s, ms: median 0  p90 3  max 23
+  fill price minus the ask we saw, cents: mean +0.12  worst +0.7
 
-окна, где модель была уверена (p >= 0.99): вход 1; без входа:
-    38  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 3; без входа:
+     1  сигнал был, но уже открыт вход (одно окно за раз)
+    35  фильтр Binance (движение против нас / скачок / пауза)
+    max_open: btc#46000_48000-1797181200 U p None ask 0.96
 
-fills: 9  shares: 870  notional: $852.23
+fills: 8  shares: 800  notional: $787.69
                  fills  shares  notional  avg_price    med_rel
 asset                                                         
-btc#48000_50000      1   100.0    98.000      0.980  79200.476
-eth#1300_1400        2   170.0   168.031      0.989  79230.697
-eth#1400_1500        3   300.0   289.900      0.966  79260.940
-eth#1500_1600        3   300.0   296.300      0.988  79260.945
+btc#44000_46000      4   400.0    392.90      0.982  82054.256
+btc#48000_50000      3   300.0    296.60      0.989  82386.897
+eth#1400_1500        1   100.0     98.19      0.982  81965.804
 no settled windows yet

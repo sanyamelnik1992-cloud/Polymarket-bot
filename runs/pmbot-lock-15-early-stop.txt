@@ -1,37 +1,6 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261214-094731
-mode: paper  duration: 314.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 628, 'strike': 84, 'lock_state': 455, 'strike_check': 80, 'lock_miss': 8, 'fill': 7, 'lock_entry': 7, 'provisional': 5, 'settle': 5, 'lock_stop': 1, 'lock_stop_result': 1}
+run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261214-154431
+mode: paper  duration: 17.0 min  events: {'start': 1, 'gc_freeze': 2, 'status': 34, 'strike_published': 4, 'strike': 4, 'lock_state': 97}
 
-lock orders: sent 15  filled 7  ask gone 8  errors 0
-  signal -> exchange answer, ms: median 301  p90 314  max 316
-  decision -> order sent, ms: median 1  p90 1  max 1
-  GC pause per 30 s, ms: median 1  p90 8  max 101
-  fill price minus the ask we saw, cents: mean +0.03  worst +0.2
-  misses came 138-223 s before the end; model p 0.000-0.000
-
-окна, где модель была уверена (p >= 0.99): вход 5; без входа:
-     3  заявка ушла, продажи уже не было
-    18  фильтр Binance (движение против нас / скачок / пауза)
-
-sales on a reversal (lock.stop_price): windows 1, sales 1, tries that found no bid >= the floor 0
-  sold 6 shares at 0.767 on average (asks at the signal 0.80-0.80), 123-123 s before the end; partial (shares left after the sale) 0
-  settled sold windows 1: the side won after all 0 (the sales cost $0.00), it lost 1 (the sales saved $4.52); net against holding $+4.52
-    xrp-1797253200 D sold 6 at 0.7667 -> Up: window -1.42, held -5.94, saved +4.52
-
-fills: 7  shares: 186  notional: $183.73
-       fills  shares  notional  avg_price  med_rel
-asset                                             
-btc        1    30.0     29.79      0.993  743.763
-eth        2    50.0     49.50      0.990  685.704
-sol        3   100.0     98.50      0.987  628.233
-xrp        1     6.0      5.94      0.990  728.328
-
-settled windows:
-       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                              
-btc          1  29.805  0.195          0.195     0.0       1.0  0.195  0.195  0.007
-eth          1  49.535  0.465          0.465     0.0       1.0  0.465  0.465  0.009
-sol          2  98.603  1.397          1.397     0.0       1.0  0.465  0.931  0.014
-xrp          1   1.419 -1.419         -1.419     0.0       0.0 -1.419 -1.419 -1.000
-
-TOTAL pnl $+0.64 (ex-rebate $+0.64) on cost $179.36 -> ROI +0.36%; windows 5, t-stat +0.32
-max drawdown $-1.42; hedged windows (both sides filled): 0
+окна, где модель была уверена (p >= 0.99): вход 0; без входа:
+     4  фильтр Binance (движение против нас / скачок / пауза)
+no fills
