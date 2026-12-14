@@ -704,7 +704,11 @@ def decide_early(c: LockCfg, T, K, now_ms_, cl_last, sigma, bn_now, bn_at_last, 
     if c.shock_bp > 0 and shock is not None:
         sh = shock() if callable(shock) else shock
         ctx["shock_bp"] = round(sh, 3)
-        if sh > c.shock_bp:
+        lim = c.shock_bp
+        if c.shock_sigmas > 0:                         # same rule as decide_state (reports/58): a 3 s move of a random walk has std sigma * sqrt(3)
+            lim = max(lim, c.shock_sigmas * sigma * 1e4 * math.sqrt(3))
+            ctx["shock_lim"] = round(lim, 3)
+        if sh > lim:
             return None, {**ctx, "why": "shock"}
     ask = ask_up if up else ask_dn
     if not ask:

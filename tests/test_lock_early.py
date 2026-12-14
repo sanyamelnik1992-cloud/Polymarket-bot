@@ -130,6 +130,44 @@ def test_decide_early_filters(change, why):
     assert sig is None and ctx["why"] == why, ctx
 
 
+def test_decide_early_shock_pause_scales_with_sigma():
+    """reports/136 (14 Dec 13:12 UTC): SOL and XRP were bought 0.3 s after a 5.3 / 3.9 bp Binance move of the whole market (ETH, SOL, XRP and
+    BTC all fell together) and the price snapped back in the last 77 s: -$54.5. The early rule had no shock pause (the Ступени have one since
+    10 Nov, reports/55 + 58). lock.shock_bp + lock.shock_sigmas now work in decide_early as in decide_state: no entry while the largest 3 s
+    Binance move of the last shock_s seconds is above max(shock_bp, shock_sigmas * sigma * sqrt(3))."""
+    import dataclasses
+    base = load_lock_config(EARLY5).lock
+    assert base.shock_bp == 0.0 and base.shock_sigmas == 0.0                    # off by default: every unit without the keys is unchanged
+    sig, ctx = decide_early(base, **_inputs(), shock=lambda: 99.0)
+    assert sig and "shock_bp" not in ctx                                        # off: the callable is never even asked
+    c = dataclasses.replace(base, shock_bp=2.5, shock_sigmas=3.0)
+    sig, ctx = decide_early(c, **_inputs())                                     # no shock information (old callers): unchanged
+    assert sig and "shock_bp" not in ctx
+    lim = 3.0 * 1.0 * math.sqrt(3)                                              # sigma 1 bp / s: 5.196 bp
+    sig, ctx = decide_early(c, **_inputs(sigma=1e-4), shock=lambda: 5.0)
+    assert sig and ctx["shock_bp"] == 5.0 and ctx["shock_lim"] == pytest.approx(lim, abs=1e-3)
+    sig, ctx = decide_early(c, **_inputs(sigma=1e-4), shock=5.3)
+    assert sig is None and ctx["why"] == "shock" and ctx["shock_bp"] == 5.3
+    # the same 3 bp move is a shock in a calm market (sigma 0.5 bp: limit 2.6 bp) and an ordinary move in a hot one (sigma 1 bp: 5.2 bp)
+    sig, ctx = decide_early(c, **_inputs(sigma=0.5e-4, lead_bp=17.0), shock=3.0)
+    assert sig is None and ctx["why"] == "shock" and ctx["shock_lim"] == pytest.approx(2.598, abs=1e-3)
+    sig, ctx = decide_early(c, **_inputs(sigma=1e-4), shock=3.0)
+    assert sig, ctx
+    # the floor: in a very calm market the limit is shock_bp, not 3 sigma
+    sig, ctx = decide_early(c, **_inputs(sigma=0.3e-4, lead_bp=10.0), shock=2.6)
+    assert sig is None and ctx["why"] == "shock" and ctx["shock_lim"] == 2.5
+    sig, ctx = decide_early(c, **_inputs(sigma=0.3e-4, lead_bp=10.0), shock=2.4)
+    assert sig, ctx
+    # shock_sigmas 0 = the fixed threshold of before
+    fixed = dataclasses.replace(base, shock_bp=2.5)
+    sig, ctx = decide_early(fixed, **_inputs(sigma=1e-4), shock=2.6)
+    assert sig is None and ctx["why"] == "shock" and "shock_lim" not in ctx
+    # lazy: a state that fails an earlier filter never asks for the shock
+    calls = []
+    sig, ctx = decide_early(c, **_inputs(lead_bp=25.0), shock=lambda: calls.append(1) or 9.0)
+    assert sig is None and ctx["why"] == "z" and calls == []
+
+
 def test_15m_early_zone_is_measured_from_the_anchor():
     c = load_lock_config(EARLY15).lock
     Tc = T + 600                                       # 15m anchor = end - 300
