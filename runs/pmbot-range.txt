@@ -1,21 +1,3 @@
-run: /home/pmbot/Polymarket-bot/data/journal-range/20261214-154440
-mode: paper  duration: 17.0 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 8, 'lock_state': 374, 'status': 34, 'fill': 8, 'lock_entry': 8}
-
-lock orders: sent 8  filled 8  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 302  p90 304  max 304
-  decision -> order sent, ms: median 3  p90 11  max 11
-  GC pause per 30 s, ms: median 0  p90 3  max 23
-  fill price minus the ask we saw, cents: mean +0.12  worst +0.7
-
-окна, где модель была уверена (p >= 0.99): вход 3; без входа:
-     1  сигнал был, но уже открыт вход (одно окно за раз)
-    35  фильтр Binance (движение против нас / скачок / пауза)
-    max_open: btc#46000_48000-1797181200 U p None ask 0.96
-
-fills: 8  shares: 800  notional: $787.69
-                 fills  shares  notional  avg_price    med_rel
-asset                                                         
-btc#44000_46000      4   400.0    392.90      0.982  82054.256
-btc#48000_50000      3   300.0    296.60      0.989  82386.897
-eth#1400_1500        1   100.0     98.19      0.982  81965.804
-no settled windows yet
+run: /home/pmbot/Polymarket-bot/data/journal-range/20261214-170108
+mode: paper  duration: 1.0 min  events: {'start': 1, 'gc_freeze': 1, 'range_event': 4, 'status': 2}
+no fills
