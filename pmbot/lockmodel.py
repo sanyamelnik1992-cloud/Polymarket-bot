@@ -253,6 +253,17 @@ def early_z(S, K, sigma, tau0):
     return math.log(S / K) / (sigma * math.sqrt(max(tau0, 0.0) + EARLY_AVG_VAR))
 
 
+def minute_sigma(closes, min_returns=100):
+    """Per-second sigma from 1-minute closes (oldest first): rms of the 60 s log returns / sqrt(60). None below min_returns.
+    The daily "above" rule (reports/109) and the Binance confirmation of the early rule (reports/136): a minute-scale sigma
+    carries no tick noise (SOL at ~$57 moves in 1.75 bp steps, which inflate a 1 s sigma) and no smoothing (Chainlink's 1 s
+    prints move less per second than the price does per minute)."""
+    r = [math.log(b / a) for a, b in zip(closes[:-1], closes[1:]) if a > 0 and b > 0]
+    if len(r) < min_returns:
+        return None
+    return math.sqrt(sum(x * x for x in r) / len(r)) / math.sqrt(60.0)
+
+
 def mean_prints(cl_by_sec, first_sec, max_missing=3):
     """Mean of the 60 prints of [first_sec, first_sec + 59] and the number of missing seconds. RTDS drops ~1% of the
     seconds (a third of the windows miss one): a missing second takes the previous print (checked against priceToBeat

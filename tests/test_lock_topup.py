@@ -47,6 +47,8 @@ def _bot(tmp_path, asset, asks, cfg_path=TWIN, start_shift=0, lock=None):
     st.add_window(w)
     K = 100.0
     bot.strikes[w.key] = K
+    bot.bn_strikes[w.key] = 75000.0 * math.exp(-60e-4)  # reports/136: Binance leads by the same 60 bp (z_bn ~4.8 >= 2.7)
+    bot.bn_msig[asset] = (1e-4, float(now_s))           # reports/136: the minute sigma, fresh (1 bp per sqrt(s))
     v = K * math.exp(60e-4)
     px = st.prices[asset]
     px.cl_by_sec[now_s - 1] = v
@@ -90,6 +92,7 @@ def _fresh(bot, asset, t_ms):
     h = bot.hsig[asset]
     h.last_sec, h.last_v = t_s - 1, v
     h.buckets = {(t_s - 1) // 60: [3600 * 1e-8, 3600]}
+    bot.bn_msig[asset] = (1e-4, t_ms / 1000.0)
 
 
 def test_live_rule_and_twins_carry_the_changes():

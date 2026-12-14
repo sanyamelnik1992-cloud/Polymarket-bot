@@ -1443,6 +1443,29 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   the first 40) not hit; next check at 100 entries (< +1 c a share -> 20). Owner 14 Dec: "Бери уже его запускай, посмотрим как оно
   будет, может это случайность ... если так будет и дальше то будем что то делать": the excess sale (reports/133) went to main,
   Ступени unchanged; "if it goes on" = that check at 100 entries, then the options (no XRP, reports/123; 20 shares).
+- **`reports/136_early_loss_14dec_binance_confirm.md` (14 Dec, owner: "Там еще один минус произошел"; PREPARED in the branch, live
+  entry rule = REAL MONEY: main only on the owner's word)**: the live early sniper lost the 13:00-13:15 UTC slot (Down at 0.99: ETH 50
+  won, SOL 50 lost by 1 bp, XRP 5 lost by 4.6 bp; -$54.02, day stop, resumes 00:00 UTC; real money 14 Dec -$87.58 at 14:00).
+  - Cause: the rule's z is Chainlink's lead over a 1 s Chainlink sigma, which lets in entries whose Binance lead is weak on the
+    minute scale. z_h = Binance lead (strike = mean of Binance [T-62, T-3]) / (sigma of 60 s Binance returns over the last hour,
+    per sqrt(s) x sqrt(tau0 + 19.5)); the 1 s Binance sigma is NOT used (SOL's $0.01 step = 1.75 bp inflates it). Today SOL z_h 1.99
+    (the weakest of 282 live entries since 30 Nov), XRP 2.66, ETH 2.75 (won). Reports 107 / 122 replayed the live rule as Binance 1 s
+    z >= 3.25 (the same NUMBER of entries, not the same entries): by z_h, 18 of 41 live ETH, 69 of 78 SOL, 29 of 42 XRP entries
+    were weaker than that; all 3 live early losses since 30 Nov among them.
+  - Replay of two months (16 Oct - 15 Nov, 16 Nov - 13 Dec; first public purchase, live bands and limits, LAG 4, an upper bound),
+    ETH + SOL + XRP: z_h >= 2.0 (~ the live rule) 0.97 % / 1.16 % lost, +$243 / +$17; z_h >= 2.7 0.24 % / 0.55 %, +$327 / +$129,
+    2.4-3x fewer entries; knee 2.6-2.7 in both months, money peak 2.7-2.8; the weak coin changes by month (no coin to drop); BTC in
+    its band neutral (no gate). Live since 30 Nov: 63 of 161 ETH/SOL/XRP entries under 2.7 (incl. both losses, -$37.58 together =
+    -$54.49 + $16.91 of wins: ~$1.1 a day of skipped wins), the other 98: 0 lost, +$23.05.
+  - Built: `lock.asset_bn_z = { eth = 2.7, sol = 2.7, xrp = 2.7 }` (zone early only) in `lock15_early_live.toml` + twins
+    (`lock15_early`, `_alt`, `_stop`); `decide_early` checks it LAST (`why = bn_z`, no inputs = `bn_z_na`, fail closed);
+    `LockBot.bn_confirm_loop` (side loop, only when the key is set): minute sigma per coin from data-api.binance.vision 1 m
+    klines every 60 s (20 s after a failure, unused when > 5 min old), the window's Binance strike from the bot's own seconds
+    (`bn_strike`) else 1 s klines of [T-70, T-3] (journal `bn_strike` `src = "klines"`); strikes kept in the state file; journal
+    `z_bn`, `lead_bn_bp`, `sigma_m_bp`, `bn_zmin`. `lockmodel.minute_sigma` (moved from above.py). Tests: test_lock_bn_confirm.py;
+    the restart test of test_lock_night_review.py had a wall-clock-second flake (~1 in 25, also in main): fixed.
+  - Stop 0.80 re-checked: with the gate ~0 in money, halves the worst day, needs a day stop a sale does not trip: stays on paper
+    (exam ~25 Dec). Review of the gate: 3 losses in the first 150 gated ETH/SOL/XRP entries -> review (2.8-3.0 or the coin).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

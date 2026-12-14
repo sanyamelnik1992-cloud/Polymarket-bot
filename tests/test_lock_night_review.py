@@ -68,8 +68,9 @@ class Exchange:
         return spent / got, got, got * fee_per_share(spent / got)
 
 
-def _make(tmp_path, assets_asks, cfg_path=TWIN, broker="paper", overrides=None, state="s.json", start_shift=0):
-    """A 15m early bot at anchor second 100 (200 s before the end), 60 bp lead on every coin: the rule wants Up."""
+def _make(tmp_path, assets_asks, cfg_path=TWIN, broker="paper", overrides=None, state="s.json", start_shift=0, now_s=None):
+    """A 15m early bot at anchor second 100 (200 s before the end), 60 bp lead on every coin: the rule wants Up.
+    now_s: a restarted bot passes its predecessor's second (a wall-clock second ticking between the two made other windows)."""
     ov = {"risk": {"state_file": str(tmp_path / state), "kill_file": ""}, "execution": {"mode": "paper"}}
     for k, v in (overrides or {}).items():
         ov.setdefault(k, {}).update(v)
@@ -79,7 +80,7 @@ def _make(tmp_path, assets_asks, cfg_path=TWIN, broker="paper", overrides=None, 
     br = PaperTaker(st, exec_ms=0) if broker == "paper" else broker(st)
     bot = LockBot(cfg, j, broker=br)
     bot.st = st
-    now_s = int(time.time())
+    now_s = int(time.time()) if now_s is None else now_s
     start = now_s - 700 - start_shift
     ws = {}
     for asset, asks in assets_asks.items():
@@ -87,6 +88,7 @@ def _make(tmp_path, assets_asks, cfg_path=TWIN, broker="paper", overrides=None, 
                    token_down="td" + asset, end=start + 900)
         st.add_window(w)
         bot.strikes[w.key] = 100.0
+        bot.bn_strikes[w.key] = 75000.0 * math.exp(-60e-4)   # reports/136: Binance leads by the same 60 bp (z_bn ~4.8 >= 2.7)
         st.books["tu" + asset].asks = dict(asks)
         st.books["tu" + asset].bids = {0.97: 300.0}
         st.books["td" + asset].asks = {0.02: 300.0}
@@ -111,6 +113,7 @@ def _fresh(bot, asset, t_ms):
     h = bot.hsig[asset]
     h.last_sec, h.last_v = t_s - 1, v
     h.buckets = {(t_s - 1) // 60: [3600 * 1e-8, 3600]}
+    bot.bn_msig[asset] = (1e-4, t_ms / 1000.0)          # reports/136: the minute sigma, fresh (1 bp per sqrt(s))
 
 
 def _pass(bot, now):
@@ -179,7 +182,7 @@ def test_unclear_topup_blocks_the_window_but_a_restart_unblocks_it(tmp_path):
 def test_restart_mid_window_tops_up_only_what_is_missing(tmp_path):
     bot, j, ws, now = _make(tmp_path, {"sol": {0.99: 20.0}}, broker=Exchange)
     _pass(bot, now)
-    bot2, j2, ws2, _ = _make(tmp_path, {"sol": {0.99: 500.0}}, broker=Exchange)
+    bot2, j2, ws2, _ = _make(tmp_path, {"sol": {0.99: 500.0}}, broker=Exchange, now_s=now // 1000)
     _pass(bot2, now + 1000)                                   # next_try is not persisted: no 5 s gap after a restart
     assert [c["shares"] for c in bot2.broker.calls] == [30.0] and bot2.filled(ws["sol"].key) == pytest.approx(50.0)
 

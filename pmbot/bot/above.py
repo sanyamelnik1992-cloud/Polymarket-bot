@@ -32,9 +32,9 @@ from ..config import BINANCE_REST, BINANCE_SYMBOL
 from ..fees import fee_per_share
 from ..gamma import fetch_event
 from ..http import get_json
-from ..lockmodel import HourSigma
+from ..lockmodel import HourSigma, minute_sigma
 from .feeds import binance_feed
-from .lock import GC_PAUSE, ABOVE_ASSETS, LockBot, PaperTaker, freeze_gc
+from .lock import GC_PAUSE, ABOVE_ASSETS, LockBot, PaperTaker, fetch_minute_closes, freeze_gc
 from .state import Window, now_ms
 
 log = logging.getLogger("pmbot.above")
@@ -123,14 +123,6 @@ class AboveWindow(Window):
 
 
 # ------------------------------------------------------------------------------------------------ model
-def minute_sigma(closes, min_returns=100):
-    """Per-second sigma from 1-minute closes (oldest first): rms of the 60 s log returns / sqrt(60). None below min_returns."""
-    r = [math.log(b / a) for a, b in zip(closes[:-1], closes[1:]) if a > 0 and b > 0]
-    if len(r) < min_returns:
-        return None
-    return math.sqrt(sum(x * x for x in r) / len(r)) / math.sqrt(60.0)
-
-
 def decide_above(c, end, K, now_ms_, S, sigma, bn_1s, bn_3s, ask_yes, ask_no):
     """The rule for one strike. end = the market's end (unix s), K = strike, S = Binance mid now, sigma = per second (log),
     bn_1s / bn_3s = Binance mids 1 s / 3 s ago, ask_* = (price, size) or None. rel is measured from end - 300 as in every lock
@@ -207,13 +199,6 @@ class AbovePaperTaker(PaperTaker):
 
 
 # ------------------------------------------------------------------------------------------------ Binance REST
-def fetch_minute_closes(asset, n):
-    """The last n CLOSED 1-minute Binance closes of the coin, oldest first."""
-    rows = get_json(f"{BINANCE_REST}/klines", {"symbol": BINANCE_SYMBOL[asset], "interval": "1m", "limit": n + 1}, 2, 10)
-    t = now_ms()
-    return [float(r[4]) for r in rows or [] if int(r[6]) < t]
-
-
 def fetch_resolution_close(asset, end):
     """The resolving price: the close of the Binance 1-minute candle that closes at `end` (opens at end - 60). None while that
     candle is not closed or not published."""
