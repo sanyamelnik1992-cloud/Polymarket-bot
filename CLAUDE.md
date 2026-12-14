@@ -1430,6 +1430,18 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - A share-sized entry (GTC limit + cancel) was NOT built: its unfilled part would rest at the full limit while the market turns.
   - Unknown until the first live case: how soon bought shares can be sold, and whether the wallet can sell at all (the bots never
     sold). Review after 3 live cases: never sold -> off (`excess_sell = false`) or the owner decides on the wallet approval.
+- **`reports/135_steps_loss_14dec.md` (14 Dec, owner: "опять ступени в минус ушли ... почему ... что с ними делать дальше";
+  analysis only, nothing changed)**: 15m Ступени lost ETH 00:45-01:00 UTC (Up 42.82 @ 0.85 ~40 s before the end, bottom tier
+  p 0.93-0.95 @ <= 0.91, budget $36.40; Down won by 0.23 bp; -$36.78 = day stop on the day's first window; it resumes by itself at
+  00:00 UTC 15 Dec, first stop day in a row). A coin-flip window (ETH +-5 bp around the strike, the market's Up 0.07 <-> 0.98 four
+  times in the last minute); calm minute before the entry (Binance 1 s sigma 0.6 vs 0.77 bp an hour), 1.07 bp after. The old fixed
+  2.5 bp shock pause would have blocked it; the volatility pause (reports/58) let it through, but entries after a > 2.5 bp jump in
+  the run reports since 23 Nov are 35 / 1 lost vs 86 / 3 (`135_tools/shock_runs.py`): keep it. Live by tier since 16 Nov
+  (`135_tools/tiers15.py`, tier from the budget = planned shares x cap): 181 windows / 7 lost / +$28.81 (+$56.76 at the planned
+  shares); p 0.93-0.97 +$54.82 at planned, p >= 0.97 -$14.12 (the brother's replay: +3.97 c vs +0.19 c): never drop the bottom
+  tier. 40-share era 42 / 3 / +$6.29 (+3.0 c a share at planned; P(>= 3 of 42 | 4 %) 22-27 %); the report-124 back-off (>= 4 in
+  the first 40) not hit; next check at 100 entries (< +1 c a share -> 20). Options on the owner's word: the excess sale (reports/133),
+  no XRP (reports/123).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
