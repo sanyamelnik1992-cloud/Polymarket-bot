@@ -69,6 +69,10 @@ state_file = "data/state/lock15_live.json"
 resume_next_day = true        # reports/134 (13 Dec, owner: "Сделай так что бы они сами включались"): after the day stop it waits
                               # and trades again from 00:00 UTC by itself; was false (a human restarted it)
 hold_streak = 2               # ... except after the 2nd stop day IN A ROW: then it exits and waits for /restart
+peer_state_files = ["data/state/lock15_early_live.json", "data/state/lock_99_live.json"]
+peer_loss_limit = 30.0        # reports/137 (14 Dec, owner: "предохранители что бы такого не было"; REAL MONEY, only stricter): the shared
+                              # day fuse. When the real-money units TOGETHER are at -$30 or worse for the UTC day, this one makes no
+                              # new entries until 00:00 UTC (14 Dec: Ступени -$36.78 at 00:59, then the early sniper -$54.48 at 13:12)
 
 [execution]
 mode = "live"

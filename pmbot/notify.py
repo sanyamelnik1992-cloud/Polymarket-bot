@@ -213,6 +213,7 @@ MAKER_STATE_RU = {
     "ok": "🟢 работает",
     "kill_file": "⛔ остановлен файлом STOP",
     "killed": "⛔ дневной стоп: убыток за сегодня дошёл до лимита",
+    "peer_stop": "🧯 общий предохранитель: живые боты вместе дошли до дневного лимита, пауза до 00:00 UTC",
     "broker_fatal": "⛔ биржа отказала в доступе (401/403)",
     "order_outcome_unknown": "⏸ пауза: исход заявки неизвестен, проверяю биржу",
     "api_backoff": "⏸ пауза: биржа просит подождать (ошибка API)",
@@ -677,6 +678,11 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
                 f"{rec.get('price', 0):.2f}\nИтог окна теперь {money(rec.get('worst'), True)}"
                 + (f" … {money(rec.get('best'), True)}" if abs((rec.get("best") or 0) - (rec.get("worst") or 0)) > 0.05 else "")
                 + (" 💰" if live else " (paper)"))
+    if kind == "peer_stop":                   # reports/137: the shared day fuse of the real-money lock units
+        return (f"🧯 {who}: общий дневной предохранитель\n"
+                f"Живые боты вместе за сегодня: {money(rec.get('wallet_day'), True)} (лимит −{rec.get('limit', 0):.0f}$). "
+                f"Этот бот новых входов не делает до 00:00 UTC, открытые позиции доживают как обычно. "
+                f"Включится сам, ничего делать не нужно.")
     if kind == "lock_excess_done":            # reports/133: the dollar-budget FAK bought more shares than planned, the excess is sold
         side = {"U": "Up", "D": "Down"}.get(rec.get("side"), rec.get("side"))
         sold, left = rec.get("sold") or 0, rec.get("left") or 0

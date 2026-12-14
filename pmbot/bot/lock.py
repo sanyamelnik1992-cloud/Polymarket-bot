@@ -270,6 +270,10 @@ class LockRisk:
                                          # reports/134); False: the process exits and a human starts it (/restart) on another day
     hold_streak: int = 0                 # > 0: the stop of the hold_streak-th UTC day in a row does not lift by itself (the process exits,
                                          # /restart); live with resume_next_day needs it (2: the second stop day in a row waits for a human)
+    peer_state_files: list = field(default_factory=list)   # reports/137: the state files of the OTHER real-money lock units (same wallet)
+    peer_loss_limit: float = 0.0         # > 0: no new entry while this unit's day PnL + the peers' day PnL <= -peer_loss_limit (the shared
+                                         # day fuse: one big loss anywhere pauses every unit until 00:00 UTC). It only blocks entries: no
+                                         # kill, no stop streak, open positions settle as usual. 0 = off
 
 
 @dataclass
@@ -501,6 +505,10 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("live: risk.state_file is required")
     if r.hold_streak < 0:
         raise ValueError("risk.hold_streak must be >= 0")
+    if r.peer_loss_limit < 0 or (r.peer_loss_limit > 0 and not r.peer_state_files):
+        raise ValueError("risk.peer_loss_limit must be >= 0 and needs risk.peer_state_files")
+    if r.state_file and r.state_file in r.peer_state_files:
+        raise ValueError("risk.peer_state_files must not list the unit's own state file")
     if e.mode == "live" and r.resume_next_day and r.hold_streak < 1:   # reports/134: a live unit resumes by itself only up to a limit
         raise ValueError("live: risk.resume_next_day needs risk.hold_streak >= 1 (stop days in a row after which a human starts it)")
     ok = ("btc", "eth", "sol", "xrp") if e.mode == "live" else ("btc", "eth", "sol", "xrp") + PAPER_ASSETS
@@ -1175,7 +1183,43 @@ class LockBot:
         if self.day_pnl() <= -r.daily_loss_limit:
             self._kill(f"daily loss limit {r.daily_loss_limit} reached")
             return False, "killed"
+        if r.peer_loss_limit > 0 and self.wallet_day_pnl() <= -r.peer_loss_limit:
+            if getattr(self, "_peer_stop_day", None) != self.today():      # journal + Telegram once a day
+                self._peer_stop_day = self.today()
+                self.j.log("peer_stop", pnl_day=round(self.day_pnl(), 4), wallet_day=round(self.wallet_day_pnl(), 4),
+                           limit=r.peer_loss_limit)
+                log.error("shared day fuse: the live units together are at %.2f today (limit -%.2f): no entries until 00:00 UTC",
+                          self.wallet_day_pnl(), r.peer_loss_limit)
+            return False, "peer_stop"
         return True, ""
+
+    def peers_day_pnl(self):
+        """Today's PnL (realized + provisional) of the other units in risk.peer_state_files, read from their state files at most every
+        2 s. A missing or unreadable file counts as the last value read (0 at first): the fuse must never break this unit's trading."""
+        now = time.time()
+        c = getattr(self, "_peer_cache", None)
+        if c and now - c[0] < 2.0 and c[1] == self.today():
+            return c[2]
+        d, tot = self.today(), 0.0
+        last = getattr(self, "_peer_last", {})
+        for p in self.cfg.risk.peer_state_files:
+            try:
+                with open(p) as f:
+                    st = json.load(f)
+                settled = set(st.get("settled") or [])
+                v = float((st.get("realized_by_day") or {}).get(d, 0.0)) + sum(
+                    float(x) for k, x in (st.get("provisional") or {}).items() if k not in settled)
+                last[p] = (d, v)
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
+            if p in last and last[p][0] == d:
+                tot += last[p][1]
+        self._peer_last = last
+        self._peer_cache = (now, d, tot)
+        return tot
+
+    def wallet_day_pnl(self):
+        return self.day_pnl() + self.peers_day_pnl()
 
     def killed_for_good(self):
         """True for a bot whose day stop does not lift by itself when it is STARTED again on the UTC day of that stop: risk.resume_next_day =

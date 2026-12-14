@@ -32,7 +32,8 @@ class _J:
 
 def _bot(tmp_path, asset, asks, cfg_path=TWIN, start_shift=0, lock=None):
     """An early 15m paper bot at anchor second 100 (200 s before the end) with a 60 bp lead on `asset`: the rule wants Up."""
-    over = {"risk": {"state_file": str(tmp_path / f"s{asset}{start_shift}.json"), "kill_file": ""}, "execution": {"mode": "paper"}}
+    over = {"risk": {"state_file": str(tmp_path / f"s{asset}{start_shift}.json"), "kill_file": "",
+                     "max_open_entries": 3, "max_open_usd": 150.0}, "execution": {"mode": "paper"}}     # the mechanics are tested at three windows / $150 (the configs hold two / $100 since reports/137)
     if lock:
         over["lock"] = lock
     cfg = load_lock_config(cfg_path, overrides=over)
@@ -102,7 +103,7 @@ def test_live_rule_and_twins_carry_the_changes():
     assert c.asset_shares == {"btc": 30} and c.shares == 50
     assert c.asset_entries == {"btc": 1, "doge": 1, "bnb": 1, "hype": 1}         # no top-ups for BTC (they lost) and the paper coins
     # the risk limits did not move: a top-up fills the window up to its full size, never past it
-    assert (live.risk.max_usd_per_entry, live.risk.max_open_usd, live.risk.max_open_entries) == (50.0, 150.0, 3)
+    assert (live.risk.max_usd_per_entry, live.risk.max_open_usd, live.risk.max_open_entries) == (50.0, 100.0, 2)   # reports/137: two windows
     steps = load_lock_config(os.path.join(ROOT, "config", "lock15_live.toml"))
     assert steps.lock.retry_ms == 1000 and steps.lock.max_entries_per_window == 1   # reports/126: Ступени keep 1 s (later-try fills earned less)
 

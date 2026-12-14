@@ -1443,6 +1443,18 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   the first 40) not hit; next check at 100 entries (< +1 c a share -> 20). Owner 14 Dec: "Бери уже его запускай, посмотрим как оно
   будет, может это случайность ... если так будет и дальше то будем что то делать": the excess sale (reports/133) went to main,
   Ступени unchanged; "if it goes on" = that check at 100 entries, then the options (no XRP, reports/123; 20 shares).
+- **`reports/137_day_fuse_14dec.md` (14 Dec, owner: "за 2 дня -100$ ... предохранители что бы такого не было ... если работает выкладывай";
+  REAL MONEY, only stricter; sizes and entry rules untouched)**: the SHARED DAY FUSE of the real-money lock units: `risk.peer_state_files` +
+  `risk.peer_loss_limit = 30` in `lock15_live.toml`, `lock15_early_live.toml`, `lock_99_live.toml` (`LockBot.peers_day_pnl` / `wallet_day_pnl`,
+  `can_enter` -> `peer_stop`): no new entry while the unit's day PnL + the peers' day PnL (their state files, read every 2 s) <= -$30, until
+  00:00 UTC; no kill, no stop streak, a broken peer file never blocks; journal `peer_stop` once a day -> Telegram "🧯". The early sniper holds
+  TWO windows of a slot at most (`max_open_entries` 3 -> 2, `max_open_usd` 150 -> 100; twins `lock15_early`, `lock15_early_stop` mirror it):
+  coins lose together in one slot (11 Dec research: 3 slots vs 0.2 expected; 14 Dec SOL + XRP -$54.48), worst slot -$148.5 -> -$99. On all 965
+  real settles (`reports/137_tools/fuse.py`): +$22.47 -> +$69.87, worst day -$87.58 -> -$36.55, but that is two events (12, 14 Dec): an
+  insurance against a second loss on the same day, expected cost = the wins of the rest of a loss day; it does not stop the first loss. Real
+  money since the 8-10 Dec size raise: -$12.93 on 197 windows, all time +$22.47 on 965 = about zero; the size of a loss is the size of an entry
+  (the owner's call). `reports/136_early_loss_14dec.md`: the 14 Dec early-sniper loss; `lock.shock_sigmas` in `decide_early` exists and is OFF.
+  Review after ~30 days or 5 fuse days; off = `peer_loss_limit = 0`.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
