@@ -136,3 +136,18 @@ for u in $RESUME_ONCE; do
   systemctl is-active -q "$u" || systemctl --no-block start "$u" 2>/dev/null || true
   touch "$mark"
 done
+
+# 14 Dec (reports/139 section "Автозапуск", owner: "поставь что бы все работали уже и всегда работали"): the units of the running fleet come
+# back by themselves after a server reboot. A unit of this list that is RUNNING now is enabled at boot; one that is stopped (/off, or a
+# live unit that exited after two stop days in a row and waits for /restart) is disabled, so a reboot never starts what a human or a stop
+# rule switched off. A crash is already covered by Restart=on-failure. Retired and paused units never get here.
+AUTOSTART="pmbot-lock-15-live pmbot-lock-15-early-live pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live pmbot-lock-15-early pmbot-lock-15-early-alt pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-lock-1h-tier pmbot-lock-99-sigma pmbot-above pmbot-lock-touch pmbot-range"
+sleep 3                                                           # the START_ONCE / RESUME_ONCE starts above do not block
+for u in $AUTOSTART; do
+  [ -e "$REPO/deploy/$u.service" ] || continue
+  grep -qw -- "$u" <<< "$RETIRED $PAUSED" && continue
+  case "$(systemctl is-active "$u" 2>/dev/null || true)" in
+    active|activating) systemctl enable -q "$u" 2>/dev/null || true ;;
+    *) systemctl disable -q "$u" 2>/dev/null || true ;;
+  esac
+done
