@@ -1,28 +1,30 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-99-sigma/20261213-124813
-mode: paper  duration: 1093.6 min  events: {'start': 1, 'gc_freeze': 2, 'status': 2187, 'lock_state': 9821, 'strike': 872, 'strike_check': 391, 'fill': 5, 'lock_entry': 5, 'provisional': 5, 'settle': 5, 'lock_miss': 3}
+mode: paper  duration: 1153.6 min  events: {'start': 1, 'gc_freeze': 2, 'status': 2307, 'lock_state': 10537, 'strike': 920, 'strike_check': 415, 'fill': 6, 'lock_entry': 6, 'provisional': 6, 'settle': 5, 'lock_miss': 3}
 
-lock orders: sent 8  filled 5  ask gone 3  errors 0
-  signal -> exchange answer, ms: median 302  p90 394  max 394
+lock orders: sent 9  filled 6  ask gone 3  errors 0
+  signal -> exchange answer, ms: median 301  p90 394  max 394
   decision -> order sent, ms: median 1  p90 2  max 2
   GC pause per 30 s, ms: median 1  p90 7  max 117
-  fill price minus the ask we saw, cents: mean -6.80  worst +0.0
+  fill price minus the ask we saw, cents: mean -5.67  worst +0.0
   misses came 55-57 s before the end; model p 0.990-0.997
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
-  <= 2.5 bp (the fixed pause allows too)       :    5 /    5 /   1 /    -9.14
+  <= 2.5 bp (the fixed pause allows too)       :    6 /    5 /   1 /    -9.14
   > 2.5 bp (only the volatility pause)         :    0 /    0 /   0 /    +0.00
 
-окна, где модель была уверена (p >= 0.99): вход 5; без входа:
+окна, где модель была уверена (p >= 0.99): вход 6; без входа:
+     1  сигнал был, но уже открыт вход (одно окно за раз)
      3  заявка ушла, продажи уже не было
-   718  фильтр Binance (движение против нас / скачок / пауза)
+   758  фильтр Binance (движение против нас / скачок / пауза)
      4  модель уверена, но продавца по нашей цене нет
+    max_open: xrp-1797234900 D p 0.994788 ask 0.99
 
-fills: 5  shares: 63  notional: $56.89
+fills: 6  shares: 78  notional: $71.74
        fills  shares  notional  avg_price  med_rel
 asset                                             
 btc        1   15.00    14.850      0.990  240.902
 eth        1   15.00    14.700      0.980  242.079
-sol        2   18.07    17.139      0.965  271.691
+sol        3   33.07    31.989      0.973  256.346
 xrp        1   15.00    10.200      0.680  269.987
 
 settled windows:

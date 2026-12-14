@@ -1,18 +1,20 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261213-124736
-mode: live  duration: 1094.2 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 2188, 'prewarm': 292, 'strike': 292, 'lock_state': 2526, 'strike_check': 288, 'order_filled': 28, 'fill': 28, 'lock_entry': 28, 'provisional': 26, 'settle': 26, 'order_rejected': 1, 'lock_miss': 1}
+mode: live  duration: 1154.3 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 2308, 'prewarm': 308, 'strike': 308, 'lock_state': 2826, 'strike_check': 304, 'order_filled': 28, 'fill': 28, 'lock_entry': 28, 'provisional': 26, 'settle': 26, 'order_rejected': 1, 'lock_miss': 2, 'order_failed': 1, 'order_error': 1, 'window_blocked': 1}
 
-lock orders: sent 29  filled 28  ask gone 1  errors 0
+lock orders: sent 30  filled 28  ask gone 1  errors 1
   signal -> exchange answer, ms: median 261  p90 539  max 673
   exchange call alone, ms: median 261  p90 538  max 672
   decision -> order sent, ms: median 1  p90 2  max 3
   GC pause per 30 s, ms: median 1  p90 4  max 93
-  market prewarm (2 lookups + signing), ms: median 103  max 266  n 292
+  market prewarm (2 lookups + signing), ms: median 102  max 266  n 308
   fill price minus the ask we saw, cents: mean +0.02  worst +0.3
   misses came 149-149 s before the end; model p 0.000-0.000
   exchange rejections by code: {'fak_not_filled': 1}
+  order_failed eth-1797233400: RequestRejectedError Request to https://clob.polymarket.com/order was blocked by Cloudflare with status 403
+  order_error eth-1797233400:  Request to https://clob.polymarket.com/order was blocked by Cloudflare with status 403
 
 окна, где модель была уверена (p >= 0.99): вход 22; без входа:
-    75  фильтр Binance (движение против нас / скачок / пауза)
+    82  фильтр Binance (движение против нас / скачок / пауза)
 
 fills: 28  shares: 934  notional: $925.08
        fills   shares  notional  avg_price  med_rel

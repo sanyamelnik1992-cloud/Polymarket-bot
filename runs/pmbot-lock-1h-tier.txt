@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-tier/20261213-124749
-mode: paper  duration: 1094.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 140, 'status': 2188, 'lock_state': 1660, 'strike_check': 126, 'fill': 1, 'lock_entry': 1, 'provisional': 1}
+mode: paper  duration: 1154.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 147, 'status': 2308, 'lock_state': 1734, 'strike_check': 133, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'settle': 1}
 
 lock orders: sent 1  filled 1  ask gone 0  errors 0
   signal -> exchange answer, ms: median 305  p90 305  max 305
@@ -8,15 +8,22 @@ lock orders: sent 1  filled 1  ask gone 0  errors 0
   fill price minus the ask we saw, cents: mean +2.50  worst +2.5
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
-  <= 2.5 bp (the fixed pause allows too)       :    1 /    0 /   0 /    +0.00
+  <= 2.5 bp (the fixed pause allows too)       :    1 /    1 /   0 /    +0.70
   > 2.5 bp (only the volatility pause)         :    0 /    0 /   0 /    +0.00
 
 окна, где модель была уверена (p >= 0.9): вход 0; без входа:
-   122  фильтр Binance (движение против нас / скачок / пауза)
+   129  фильтр Binance (движение против нас / скачок / пауза)
      5  модель уверена, но продавца по нашей цене нет
 
 fills: 1  shares: 10  notional: $9.25
        fills  shares  notional  avg_price   med_rel
 asset                                              
 hype       1    10.0      9.25      0.925  3540.322
-no settled windows yet
+
+settled windows:
+       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                             
+hype         1  9.298  0.702          0.702     0.0       1.0  0.702  0.702  0.075
+
+TOTAL pnl $+0.70 (ex-rebate $+0.70) on cost $9.30 -> ROI +7.55%; windows 1, t-stat +nan
+max drawdown $0.00; hedged windows (both sides filled): 0
