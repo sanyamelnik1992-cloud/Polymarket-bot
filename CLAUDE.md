@@ -1463,6 +1463,15 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   and has 1 in 110) with 69 % of the turnover. Checked and NOT changed: Ступени "cheap fills" (fill >= 3 c under the seen ask: 29
   windows, 6 lost, -$63; the other 208: 5 lost, +$107) are about zero at an equal stake, the excess is already sold (reports/133);
   coin / p / second / hour splits are noise on 11 losses. Sizes back (`{ btc = 30 }`) on the owner's word only. Tools: `reports/138_tools/`.
+- **`reports/139_long_early_live_14dec.md` (14 Dec eve, owner: "запускай все их тогда на реальные деньги и будем смотреть и пробовать";
+  REAL MONEY, paper -> live on the owner's word)**: three LIVE measurement units `pmbot-lock-1h-early-live` / `-4h-` / `-1d-`
+  (`config/lock_{1h,4h,1d}_early_live.toml`) = the frozen rule of their paper twins on BTC / ETH / SOL / XRP, 5 shares, one entry a
+  window, two open windows, the first loss ends the day (resume 00:00 UTC, hold_streak 2), and the shared -$30 day fuse now lists all
+  SIX live state files. The loader (`LIVE_LONG_SHARES = 5`) refuses anything bigger on 1h / 4h / 1d windows: zone early, <= 5 shares,
+  <= 2 open windows, max_usd_per_entry and daily_loss_limit <= 5 - growing it is the owner's decision after the measurement. Basis:
+  paper 3-14 Dec on the four coins 99 + 63 + 16 windows, 0 lost (7 coins: 258 / 0, +$21.72) - NOT a proven plus (0 of 178 cannot tell
+  0 % from ~1.7 %, break-even ~1 %; a paper fill is easier). Review at ~100 real windows (fill share vs paper), size talk not before
+  ~300. Started once by `START_ONCE`.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

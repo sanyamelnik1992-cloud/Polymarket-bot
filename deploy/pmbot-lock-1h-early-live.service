@@ -1,0 +1,22 @@
+[Unit]
+Description=pmbot early sniper on the 1h markets LIVE (config/lock_1h_early_live.toml: the paper rule on BTC / ETH / SOL / XRP, REAL MONEY, 5 shares, up to 2 windows, the first loss stops the day)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# REAL MONEY (reports/139, owner 14 Dec: "запускай все их тогда на реальные деньги"). A measurement at 5 shares; the paper twin keeps running.
+ExecStart=__REPO__/.venv/bin/python scripts/run_lock.py --config config/lock_1h_early_live.toml --live
+# CPU priority: this unit trades REAL MONEY. Under CPU contention it gets 5x the default share, paper bots 0.2x.
+CPUWeight=500
+Restart=on-failure
+RestartSec=30
+KillSignal=SIGINT
+TimeoutStopSec=960
+
+[Install]
+WantedBy=multi-user.target

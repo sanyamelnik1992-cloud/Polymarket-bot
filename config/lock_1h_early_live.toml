@@ -1,0 +1,50 @@
+# Early sniper on the HOURLY markets — REAL MONEY, a measurement at the smallest size (reports/139, owner 14 Dec: "запускай все их тогда на
+# реальные деньги и будем смотреть и пробовать"). The frozen rule of the paper unit config/lock_1h_early.toml (which keeps running: its twin) on the
+# four coins real money may trade (BTC / ETH / SOL / XRP), 5 shares a window (a loss -$4.95, a win ~+$0.05), two windows open at most, the
+# first loss ends the unit's day (it resumes at 00:00 UTC; after two stop days in a row it waits for /restart), and the shared day fuse of
+# the real-money units (reports/137). Paper 3-14 Dec on these four coins: 1h 99 windows, 4h 63, 1d 16 - none lost; that is NOT a proven
+# plus (0 of 178 cannot tell 0 % from ~1.7 %, break-even ~1 %), and a paper fill is easier than a real one. What the live run answers: how
+# many of the paper's entries real orders get, and the loss rate. The loader keeps a live 1h / 4h / 1d unit at <= 5 shares, one entry a
+# window: a bigger size is the owner's decision after the measurement. An open position survives a restart in the state file.
+journal_dir = "data/journal-lock-1h-early-live"
+
+[lock]
+duration = 3600
+assets = ["btc", "eth", "sol", "xrp"]     # the coins real money may trade (the paper twin also measures BNB / DOGE / HYPE)
+zone = "early"
+rel_lo = -600.0       # 900 s before the end
+rel_hi = 238.0        # 62 s before the end (the closing TWAP starts there)
+z_min = 4.0           # Chainlink z; the Chainlink 1 s sigma is ~14 % below Binance's, so 4 here ~ Binance z 3.5 (reports/81, 107)
+z_agree = 3.5
+sigma_window_s = 3600.0
+min_sigma_s = 1800.0
+adv1_bp = 1.0
+adv3_bp = 2.0
+jump_bp = 5.0
+a_min = 0.95
+a_max = 0.99
+ask_lo = 0.985
+shares = 5            # reports/139: the exchange minimum; the loader refuses more on a live 1h / 4h / 1d unit
+max_entries_per_window = 1
+strike_tol_bp = 5.0   # an hourly window's priceToBeat is published during the window: our strike must agree within 5 bp (a gross error
+                      # only; the early rule's lead is >= ~50 bp, a 1 bp difference is 2 % of it). The difference of every window is journalled
+                      # (`strike_check`): that is the measurement. The live 5m / 15m units run the same check since 1 Dec (Gamma shows
+                      # priceToBeat in part of their windows too) but only journal it: `strike_block` is off there (reports/108 section 1).
+strike_block = true   # a window past the tolerance is really never traded (the old code recomputed the strike from the same prints and traded it)
+strike_published = true   # a window whose strike prints this process missed (a restart) takes the published priceToBeat (reports/113)
+
+[risk]
+max_usd_per_entry = 5.0      # 5 shares at <= 0.99 (fee on top in fak_budget: $4.96)
+max_open_usd = 10.0          # two windows: the coins of one slot move together (reports/137), the worst slot of this unit -$9.9
+max_open_entries = 2
+daily_loss_limit = 3.0       # the FIRST loss (-$4.95) ends the unit's day
+state_file = "data/state/lock_1h_early_live.json"
+resume_next_day = true       # after the day stop it trades again from 00:00 UTC by itself (reports/134)
+hold_streak = 2              # ... except after the 2nd stop day in a row: then it exits and waits for /restart
+peer_state_files = ["data/state/lock15_live.json", "data/state/lock15_early_live.json", "data/state/lock_99_live.json", "data/state/lock_4h_early_live.json", "data/state/lock_1d_early_live.json"]
+peer_loss_limit = 30.0       # reports/137: the real-money units TOGETHER at -$30 or worse for the UTC day -> no new entries until 00:00 UTC
+
+[execution]
+mode = "live"
+cl_feed = "both"
+excess_sell = true           # reports/133 (a 5-share order has no sellable excess below 10 shares bought; kept equal to the live fleet)

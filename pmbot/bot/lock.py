@@ -54,7 +54,8 @@ DURATIONS = {300: "5m", 900: "15m", 3600: "1h",     # window length -> slug tag 
                                                     # and the daily "<coin> above K" markets of AboveBot (zone "above", reports/109; their
                                                     # own slugs "bitcoin-above-on-december-3-2026")
 ET_ANCHORED = (14400, 86400)            # window lengths whose windows start at New York hours, not at multiples of the length (updown_start)
-LIVE_DURATIONS = (300, 900)             # the window lengths real money may trade: the hourly markets are a paper test (reports/107-108)
+LIVE_DURATIONS = (300, 900)             # the window lengths real money trades freely: the hourly markets were a paper test (reports/107-108)
+LIVE_LONG_SHARES = 5                    # reports/139: a live 1h / 4h / 1d unit (early zone) is a measurement at the exchange minimum
 ABOVE_ASSETS = ("btc", "eth", "sol", "xrp")   # coins with daily "above K" events (pmbot/bot/above.py; SOL / XRP trade little)
 PAPER_ASSETS = ("doge", "bnb", "hype")  # 15m / 5m Up/Down markets exist for them too; no model tables of their own yet
                                         # (Tables.surv falls back to the first asset's tails): paper until measured (reports/73)
@@ -447,9 +448,15 @@ def load_lock_config(path=None, overrides=None):
     if c.duration not in DURATIONS:
         raise ValueError(f"lock.duration must be one of {sorted(DURATIONS)}")
     if e.mode == "live" and c.duration not in LIVE_DURATIONS:
-        # reports/107-108: the hourly markets (same Chainlink 60 s TWAP rule, 0-1 losses per sample) are measured on paper first
-        raise ValueError(f"live: lock.duration must be one of {list(LIVE_DURATIONS)} (the 1h / 4h / 1d markets are paper only, "
-                         "reports/108, reports/113)")
+        # reports/107-108, 113: the 1h / 4h / 1d markets were measured on paper first. reports/139 (owner 14 Dec: "запускай все их тогда
+        # на реальные деньги"): real money trades them as a MEASUREMENT - the early rule only, one entry a window, at most
+        # LIVE_LONG_SHARES shares and two open windows. Anything bigger is the owner's decision after the measurement
+        if not (c.zone == "early" and max(c.shares, c.big_shares) <= LIVE_LONG_SHARES and c.max_entries_per_window == 1
+                and not c.asset_shares and 0 < r.max_open_entries <= 2
+                and 0 < r.max_usd_per_entry <= LIVE_LONG_SHARES and 0 < r.daily_loss_limit <= LIVE_LONG_SHARES):
+            raise ValueError(f"live: lock.duration outside {list(LIVE_DURATIONS)} (the 1h / 4h / 1d markets) is a measurement: zone "
+                             f"'early', <= {LIVE_LONG_SHARES} shares, one entry a window, <= 2 open windows, max_usd_per_entry and "
+                             f"daily_loss_limit <= {LIVE_LONG_SHARES} (reports/139; reports/108, reports/113)")
     if not 0 <= c.sigma_floor_bp <= 5:
         raise ValueError("lock.sigma_floor_bp must be in [0, 5] (bp of a 1 s return)")
     if c.floor_free_p and not 0.9 <= c.floor_free_p < 1:

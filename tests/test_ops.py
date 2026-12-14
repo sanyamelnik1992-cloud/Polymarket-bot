@@ -163,6 +163,7 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
               "pmbot-lock-15-early", # 3 Dec: back from PAUSED (4 vCPU), the paper twin of the live early 15m sniper
               "pmbot-lock-99-sigma", # 3 Dec: back from PAUSED (4 vCPU), the Sniper with the volatility pause, paper (reports/88)
               "pmbot-lock-1h-early", # 2 Dec (reports/108): the early sniper on the hourly markets, 7 coins, paper
+              "pmbot-lock-1h-early-live", "pmbot-lock-4h-early-live", "pmbot-lock-1d-early-live",   # 14 Dec (reports/139): REAL MONEY, 5 shares
               "pmbot-lock-4h-early", "pmbot-lock-1d-early",   # 3 Dec (reports/113): the same rule on the 4h / daily Up/Down markets, paper
               "pmbot-above",         # 3 Dec (reports/109): the daily "above K" markets, BTC + ETH, paper
               "pmbot-lock-touch",    # 5 Dec (reports/120): "Касание", the touch ladders, YES right after a Binance touch, paper

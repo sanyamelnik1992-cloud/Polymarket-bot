@@ -13,7 +13,9 @@ from pmbot.bot.state import State
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 CFG = os.path.join(ROOT, "config")
-LIVE = {"lock15_live.toml": "lock15_live", "lock15_early_live.toml": "lock15_early_live", "lock_99_live.toml": "lock_99_live"}
+LIVE = {"lock15_live.toml": "lock15_live", "lock15_early_live.toml": "lock15_early_live", "lock_99_live.toml": "lock_99_live",
+        "lock_1h_early_live.toml": "lock_1h_early_live", "lock_4h_early_live.toml": "lock_4h_early_live",       # reports/139
+        "lock_1d_early_live.toml": "lock_1d_early_live"}
 
 
 class _J:
