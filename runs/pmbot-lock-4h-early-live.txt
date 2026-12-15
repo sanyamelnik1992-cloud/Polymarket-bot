@@ -1,6 +1,20 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early-live/20261214-200631
-mode: live  duration: 235.3 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'peer_stop': 1, 'prewarm': 8, 'lock_state': 1208, 'strike_published': 4, 'strike': 8, 'status': 470, 'strike_check': 4}
+mode: live  duration: 295.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'peer_stop': 1, 'prewarm': 8, 'lock_state': 2703, 'strike_published': 4, 'strike': 12, 'status': 590, 'strike_check': 4, 'order_filled': 2, 'fill': 2, 'lock_entry': 2, 'provisional': 2}
 
-окна, где модель была уверена (p >= 0.99): вход 0; без входа:
+lock orders: sent 2  filled 2  ask gone 0  errors 0
+  signal -> exchange answer, ms: median 141  p90 141  max 141
+  exchange call alone, ms: median 132  p90 132  max 132
+  decision -> order sent, ms: median 1  p90 1  max 1
+  GC pause per 30 s, ms: median 1  p90 4  max 72
+  market prewarm (2 lookups + signing), ms: median 103  max 116  n 8
+  fill price minus the ask we saw, cents: mean -0.05  worst +0.0
+
+окна, где модель была уверена (p >= 0.99): вход 2; без входа:
      6  фильтр Binance (движение против нас / скачок / пауза)
-no fills
+
+fills: 2  shares: 10  notional: $9.90
+       fills  shares  notional  avg_price    med_rel
+asset                                               
+btc        1   5.010      4.95      0.988  11790.774
+xrp        1   5.005      4.95      0.989  12519.219
+no settled windows yet

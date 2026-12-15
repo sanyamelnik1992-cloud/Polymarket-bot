@@ -1,30 +1,30 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-99-sigma/20261214-200649
-mode: paper  duration: 235.1 min  events: {'start': 1, 'gc_freeze': 2, 'status': 470, 'lock_state': 3107, 'strike': 185, 'strike_check': 27, 'fill': 2, 'lock_entry': 2, 'provisional': 2, 'settle': 2, 'strike_mismatch': 1}
+mode: paper  duration: 295.1 min  events: {'start': 1, 'gc_freeze': 2, 'status': 590, 'lock_state': 3731, 'strike': 233, 'strike_check': 33, 'fill': 3, 'lock_entry': 3, 'provisional': 3, 'settle': 3, 'strike_mismatch': 1}
 
-lock orders: sent 2  filled 2  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 303  p90 303  max 303
-  decision -> order sent, ms: median 2  p90 2  max 2
-  GC pause per 30 s, ms: median 1  p90 8  max 217
-  fill price minus the ask we saw, cents: mean +0.50  worst +1.0
+lock orders: sent 3  filled 3  ask gone 0  errors 0
+  signal -> exchange answer, ms: median 301  p90 303  max 303
+  decision -> order sent, ms: median 1  p90 2  max 2
+  GC pause per 30 s, ms: median 1  p90 7  max 217
+  fill price minus the ask we saw, cents: mean +0.33  worst +1.0
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
-  <= 2.5 bp (the fixed pause allows too)       :    0 /    0 /   0 /    +0.00
+  <= 2.5 bp (the fixed pause allows too)       :    1 /    1 /   0 /    +0.14
   > 2.5 bp (only the volatility pause)         :    2 /    2 /   0 /    +0.42
 
-окна, где модель была уверена (p >= 0.99): вход 2; без входа:
-   160  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 3; без входа:
+   204  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 2  shares: 30  notional: $29.55
+fills: 3  shares: 45  notional: $44.40
        fills  shares  notional  avg_price  med_rel
 asset                                             
-btc        1    15.0     14.70       0.98  279.349
-eth        1    15.0     14.85       0.99  254.174
+btc        1    15.0      14.7       0.98  279.349
+eth        2    30.0      29.7       0.99  248.804
 
 settled windows:
        windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                              
 btc          1  14.721  0.279          0.279     0.0       1.0  0.279  0.279  0.019
-eth          1  14.860  0.140          0.140     0.0       1.0  0.140  0.140  0.009
+eth          2  29.721  0.279          0.279     0.0       1.0  0.140  0.140  0.009
 
-TOTAL pnl $+0.42 (ex-rebate $+0.42) on cost $29.58 -> ROI +1.42%; windows 2, t-stat +nan
+TOTAL pnl $+0.56 (ex-rebate $+0.56) on cost $44.44 -> ROI +1.26%; windows 3, t-stat +4.00
 max drawdown $0.00; hedged windows (both sides filled): 0
