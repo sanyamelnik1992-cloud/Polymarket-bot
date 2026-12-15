@@ -1,23 +1,23 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261214-200608
-mode: live  duration: 894.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 1789, 'prewarm': 240, 'strike': 244, 'lock_state': 4260, 'strike_check': 236, 'order_rejected': 9, 'lock_miss': 9, 'order_filled': 6, 'fill': 6, 'lock_entry': 6, 'provisional': 6, 'settle': 6, 'strike_mismatch': 4}
+mode: live  duration: 955.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 1910, 'prewarm': 256, 'strike': 260, 'lock_state': 4459, 'strike_check': 252, 'order_rejected': 11, 'lock_miss': 11, 'order_filled': 6, 'fill': 6, 'lock_entry': 6, 'provisional': 6, 'settle': 6, 'strike_mismatch': 4}
 
-lock orders: sent 15  filled 6  ask gone 9  errors 0
-  signal -> exchange answer, ms: median 207  p90 242  max 263
-  exchange call alone, ms: median 207  p90 241  max 263
+lock orders: sent 17  filled 6  ask gone 11  errors 0
+  signal -> exchange answer, ms: median 209  p90 263  max 380
+  exchange call alone, ms: median 209  p90 263  max 380
   decision -> order sent, ms: median 1  p90 1  max 6
   GC pause per 30 s, ms: median 1  p90 5  max 68
-  market prewarm (2 lookups + signing), ms: median 119  max 559  n 240
+  market prewarm (2 lookups + signing), ms: median 121  max 559  n 256
   fill price minus the ask we saw, cents: mean -0.50  worst +1.0
-  misses came 14-41 s before the end; model p 0.933-0.999
-  exchange rejections by code: {'fak_not_filled': 9}
+  misses came 14-43 s before the end; model p 0.933-0.999
+  exchange rejections by code: {'fak_not_filled': 11}
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
   <= 2.5 bp (the fixed pause allows too)       :    2 /    2 /   1 /    -3.39
   > 2.5 bp (only the volatility pause)         :    4 /    4 /   0 /    +4.29
 
 окна, где модель была уверена (p >= 0.9): вход 6; без входа:
-     3  заявка ушла, продажи уже не было
-   228  фильтр Binance (движение против нас / скачок / пауза)
+     4  заявка ушла, продажи уже не было
+   242  фильтр Binance (движение против нас / скачок / пауза)
      1  модель уверена, но продавца по нашей цене нет
 
 fills: 6  shares: 81  notional: $74.70
