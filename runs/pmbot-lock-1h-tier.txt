@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-tier/20261214-200631
-mode: paper  duration: 954.7 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 119, 'status': 1909, 'lock_state': 1633, 'strike_check': 105, 'fill': 3, 'lock_entry': 3, 'provisional': 3, 'settle': 2}
+mode: paper  duration: 1016.2 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 126, 'status': 2032, 'lock_state': 1734, 'strike_check': 112, 'fill': 3, 'lock_entry': 3, 'provisional': 3, 'settle': 3}
 
 lock orders: sent 3  filled 3  ask gone 0  errors 0
   signal -> exchange answer, ms: median 301  p90 306  max 306
@@ -8,11 +8,11 @@ lock orders: sent 3  filled 3  ask gone 0  errors 0
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
-  <= 2.5 bp (the fixed pause allows too)       :    1 /    0 /   0 /    +0.00
+  <= 2.5 bp (the fixed pause allows too)       :    1 /    1 /   0 /    +0.09
   > 2.5 bp (only the volatility pause)         :    2 /    2 /   0 /    +0.70
 
 окна, где модель была уверена (p >= 0.9): вход 3; без входа:
-   104  фильтр Binance (движение против нас / скачок / пауза)
+   111  фильтр Binance (движение против нас / скачок / пауза)
      4  модель уверена, но продавца по нашей цене нет
 
 fills: 3  shares: 15  notional: $14.15
@@ -26,7 +26,8 @@ settled windows:
        windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                             
 btc          1  4.579  0.421          0.421     0.0       1.0  0.421  0.421  0.092
+doge         1  4.907  0.093          0.093     0.0       1.0  0.093  0.093  0.019
 xrp          1  4.720  0.280          0.280     0.0       1.0  0.280  0.280  0.059
 
-TOTAL pnl $+0.70 (ex-rebate $+0.70) on cost $9.30 -> ROI +7.55%; windows 2, t-stat +nan
+TOTAL pnl $+0.79 (ex-rebate $+0.79) on cost $14.21 -> ROI +5.59%; windows 3, t-stat +2.79
 max drawdown $0.00; hedged windows (both sides filled): 0

@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early/20261214-200636
-mode: paper  duration: 955.1 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 9115, 'strike_published': 7, 'strike': 35, 'status': 1909, 'fill': 8, 'lock_entry': 8, 'provisional': 6, 'settle': 6, 'strike_check': 28, 'lock_miss': 1}
+mode: paper  duration: 1016.5 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 13701, 'strike_published': 7, 'strike': 42, 'status': 2032, 'fill': 8, 'lock_entry': 8, 'provisional': 8, 'settle': 7, 'strike_check': 28, 'lock_miss': 1}
 
 lock orders: sent 9  filled 8  ask gone 1  errors 0
   signal -> exchange answer, ms: median 302  p90 342  max 342
@@ -9,7 +9,7 @@ lock orders: sent 9  filled 8  ask gone 1  errors 0
   misses came 3136-3136 s before the end; model p 0.000-0.000
 
 окна, где модель была уверена (p >= 0.99): вход 8; без входа:
-    23  фильтр Binance (движение против нас / скачок / пауза)
+    26  фильтр Binance (движение против нас / скачок / пауза)
 
 fills: 8  shares: 80  notional: $79.03
        fills  shares  notional  avg_price    med_rel
@@ -23,11 +23,11 @@ xrp        1    10.0      9.90      0.990  12519.363
 settled windows:
        windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                              
-btc          2  19.777  0.223          0.223     0.0       1.0  0.112  0.112  0.011
+btc          3  29.637  0.363          0.363     0.0       1.0  0.112  0.140  0.012
 eth          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 hype         1   9.879  0.121          0.121     0.0       1.0  0.121  0.121  0.012
 sol          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 xrp          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 
-TOTAL pnl $+0.62 (ex-rebate $+0.62) on cost $59.38 -> ROI +1.05%; windows 6, t-stat +20.60
+TOTAL pnl $+0.76 (ex-rebate $+0.76) on cost $69.24 -> ROI +1.10%; windows 7, t-stat +16.39
 max drawdown $0.00; hedged windows (both sides filled): 0
