@@ -130,6 +130,44 @@ def test_decide_early_filters(change, why):
     assert sig is None and ctx["why"] == why, ctx
 
 
+def test_decide_early_shock_pause_scales_with_sigma():
+    """reports/136 (14 Dec 13:12 UTC): SOL and XRP were bought 0.3 s after a 5.3 / 3.9 bp Binance move of the whole market (ETH, SOL, XRP and
+    BTC all fell together) and the price snapped back in the last 77 s: -$54.5. The early rule had no shock pause (the Ступени have one since
+    10 Nov, reports/55 + 58). lock.shock_bp + lock.shock_sigmas now work in decide_early as in decide_state: no entry while the largest 3 s
+    Binance move of the last shock_s seconds is above max(shock_bp, shock_sigmas * sigma * sqrt(3))."""
+    import dataclasses
+    base = load_lock_config(EARLY5).lock
+    assert base.shock_bp == 0.0 and base.shock_sigmas == 0.0                    # off by default: every unit without the keys is unchanged
+    sig, ctx = decide_early(base, **_inputs(), shock=lambda: 99.0)
+    assert sig and "shock_bp" not in ctx                                        # off: the callable is never even asked
+    c = dataclasses.replace(base, shock_bp=2.5, shock_sigmas=3.0)
+    sig, ctx = decide_early(c, **_inputs())                                     # no shock information (old callers): unchanged
+    assert sig and "shock_bp" not in ctx
+    lim = 3.0 * 1.0 * math.sqrt(3)                                              # sigma 1 bp / s: 5.196 bp
+    sig, ctx = decide_early(c, **_inputs(sigma=1e-4), shock=lambda: 5.0)
+    assert sig and ctx["shock_bp"] == 5.0 and ctx["shock_lim"] == pytest.approx(lim, abs=1e-3)
+    sig, ctx = decide_early(c, **_inputs(sigma=1e-4), shock=5.3)
+    assert sig is None and ctx["why"] == "shock" and ctx["shock_bp"] == 5.3
+    # the same 3 bp move is a shock in a calm market (sigma 0.5 bp: limit 2.6 bp) and an ordinary move in a hot one (sigma 1 bp: 5.2 bp)
+    sig, ctx = decide_early(c, **_inputs(sigma=0.5e-4, lead_bp=17.0), shock=3.0)
+    assert sig is None and ctx["why"] == "shock" and ctx["shock_lim"] == pytest.approx(2.598, abs=1e-3)
+    sig, ctx = decide_early(c, **_inputs(sigma=1e-4), shock=3.0)
+    assert sig, ctx
+    # the floor: in a very calm market the limit is shock_bp, not 3 sigma
+    sig, ctx = decide_early(c, **_inputs(sigma=0.3e-4, lead_bp=10.0), shock=2.6)
+    assert sig is None and ctx["why"] == "shock" and ctx["shock_lim"] == 2.5
+    sig, ctx = decide_early(c, **_inputs(sigma=0.3e-4, lead_bp=10.0), shock=2.4)
+    assert sig, ctx
+    # shock_sigmas 0 = the fixed threshold of before
+    fixed = dataclasses.replace(base, shock_bp=2.5)
+    sig, ctx = decide_early(fixed, **_inputs(sigma=1e-4), shock=2.6)
+    assert sig is None and ctx["why"] == "shock" and "shock_lim" not in ctx
+    # lazy: a state that fails an earlier filter never asks for the shock
+    calls = []
+    sig, ctx = decide_early(c, **_inputs(lead_bp=25.0), shock=lambda: calls.append(1) or 9.0)
+    assert sig is None and ctx["why"] == "z" and calls == []
+
+
 def test_15m_early_zone_is_measured_from_the_anchor():
     c = load_lock_config(EARLY15).lock
     Tc = T + 600                                       # 15m anchor = end - 300
@@ -209,7 +247,10 @@ def test_15m_early_live_is_its_paper_twin_with_real_money_limits():
     paper = load_lock_config(EARLY15)
     live = load_lock_config(os.path.join(ROOT, "config", "lock15_early_live.toml"))
     assert live.execution.mode == "live" and paper.execution.mode == "paper" and load_lock_config(EARLY5).execution.mode == "paper"
-    assert live.lock == paper.lock, "the live early sniper must stay identical to its paper twin pmbot-lock-15-early"
+    from dataclasses import replace as _repl
+    assert live.lock.asset_shares == {"btc": 5, "eth": 5, "sol": 5, "xrp": 5} and paper.lock.asset_shares == {"btc": 30}   # reports/138: live 5 shares a coin
+    assert _repl(live.lock, asset_shares=paper.lock.asset_shares) == paper.lock, \
+        "the live early sniper must stay identical to its paper twin pmbot-lock-15-early (but for the size, reports/138)"
     # reports/92 (24 Nov, owner: "Давай"): back on money at 5 shares, two windows at most, the FIRST loss ends the day;
     # reports/100 (1 Dec, owner: "давай увеличим деньги в обороте для плюсовых позиций"): 10 shares (166 / 0 at 5 since 24 Nov);
     # reports/109 (3 Dec, owner: "поднимаем лимиты для стратегий", "увеличиваем количество входов"): 15 shares, three windows
@@ -218,9 +259,13 @@ def test_15m_early_live_is_its_paper_twin_with_real_money_limits():
     # 30 shares on the $353 wallet (a loss ~-$29.7 = 8.4 %), still three windows and the first loss ends the day;
     # reports/124 (8 Dec, REAL MONEY, owner: "... лимиты рабочим стратегиям по максимуму"): 50 shares on ETH / SOL / XRP, BTC keeps
     # 30 (no edge on 96 days, reports/122 section 6); a loss up to -$49.5 = 13 % of the $370 wallet, still three windows
-    assert live.lock.shares == 50 and live.lock.asset_shares == {"btc": 30} and live.lock.big_shares == 0
-    assert live.risk.max_usd_per_entry == 50.0 and live.risk.max_open_entries == 3
-    assert live.risk.max_open_usd <= 3 * 50.0
+    # reports/138 (14 Dec, REAL MONEY, only smaller; owner: "сделай как считаешь нужным ... что бы мы проигрывали меньше"): 5 shares on
+    # every coin (438 live windows = -$9.89 on $7 874: no plus yet), a loss -$4.95; the paper twins keep the full size
+    assert live.lock.shares == 50 and live.lock.asset_shares == {"btc": 5, "eth": 5, "sol": 5, "xrp": 5} and live.lock.big_shares == 0
+    assert live.risk.daily_loss_limit < 5 * live.lock.ask_lo                        # one 5-share loss still ends the day
+    # reports/137 (14 Dec, owner: "предохранители что бы такого не было"): two windows of a slot at most (coins lose together)
+    assert live.risk.max_usd_per_entry == 50.0 and live.risk.max_open_entries == 2
+    assert live.risk.max_open_usd <= 2 * 50.0
     assert live.risk.resume_next_day is True and live.risk.hold_streak == 2     # reports/134: resumes at 00:00 UTC, not after 2 stop days in a row
     assert 0 < live.risk.daily_loss_limit < 30 * live.lock.ask_lo                   # one loss stops it, also a 30-share BTC one
     assert live.risk.max_usd_per_entry >= fak_budget(live.lock.shares, live.lock.a_max)     # whole 50-share FAKs fit the dollars
@@ -300,9 +345,9 @@ def test_hourly_windows_are_paper_only():
     """reports/108: real money trades 5m / 15m windows only; the hourly markets stay a paper test until the owner says otherwise."""
     live = load_lock_config(EARLY15_LIVE)
     assert live.execution.mode == "live" and live.lock.duration == 900
-    with pytest.raises(ValueError, match="paper only"):
+    with pytest.raises(ValueError, match="measurement"):
         load_lock_config(EARLY15_LIVE, overrides={"lock": {"duration": 3600}})
-    with pytest.raises(ValueError, match="paper only"):                         # the paper config with live switched on, nothing else wrong
+    with pytest.raises(ValueError, match="measurement"):                        # the paper config (10 shares, 7 windows) with live switched on
         load_lock_config(EARLY1H, overrides={"execution": {"mode": "live"}, "risk": {"resume_next_day": False},
                                              "lock": {"assets": ["btc", "eth"]}})
     assert load_lock_config(EARLY15, overrides={"lock": {"duration": 3600}}).lock.duration == 3600      # paper takes it
@@ -487,8 +532,9 @@ def test_strike_block_is_on_only_in_the_paper_1h_4h_1d_units():
     """strike_block changes what a unit trades: only the paper hourly / 4h / daily units carry it (a live unit gets it only on the
     owner's word: reports/108 section 1)."""
     on = _configs_with("strike_block")
-    assert list(on) == ["lock_1d_early.toml", "lock_1h_early.toml", "lock_4h_early.toml"]
-    assert all((d.get("execution") or {}).get("mode") == "paper" for d in on.values())
+    assert list(on) == ["lock_1d_early.toml", "lock_1d_early_live.toml", "lock_1h_early.toml", "lock_1h_early_live.toml", "lock_4h_early.toml",
+                        "lock_4h_early_live.toml"]             # reports/139: the live measurement units carry their paper twin's rule
+    assert all(d["lock"]["duration"] >= 3600 for d in on.values())
 
 
 def test_strike_published_is_on_in_the_15m_units_with_their_twins_and_the_paper_1h_4h_1d_units():
@@ -496,10 +542,10 @@ def test_strike_published_is_on_in_the_15m_units_with_their_twins_and_the_paper_
     Ступени) together with every paper twin of their rule. Never a 5m unit (Gamma publishes the 5m priceToBeat after the end only)."""
     on = _configs_with("strike_published")
     assert list(on) == ["lock15_alt.toml", "lock15_early.toml", "lock15_early_alt.toml", "lock15_early_live.toml", "lock15_early_stop.toml",
-                        "lock15_live.toml", "lock15_tier.toml", "lock_1d_early.toml", "lock_1h_early.toml", "lock_1h_tier.toml",
-                        "lock_4h_early.toml"]
+                        "lock15_live.toml", "lock15_tier.toml", "lock_1d_early.toml", "lock_1d_early_live.toml", "lock_1h_early.toml",
+                        "lock_1h_early_live.toml", "lock_1h_tier.toml", "lock_4h_early.toml", "lock_4h_early_live.toml"]
     live = sorted(n for n, d in on.items() if (d.get("execution") or {}).get("mode") == "live")
-    assert live == ["lock15_early_live.toml", "lock15_live.toml"]
+    assert live == ["lock15_early_live.toml", "lock15_live.toml", "lock_1d_early_live.toml", "lock_1h_early_live.toml", "lock_4h_early_live.toml"]
     assert all(d["lock"].get("duration", 300) >= 900 for d in on.values())
     for name in ("lock15_live.toml", "lock15_early_live.toml"):          # the loader really gives the live units the flag
         assert load_lock_config(os.path.join(ROOT, "config", name)).lock.strike_published
@@ -631,9 +677,9 @@ def test_4h_and_1d_configs_are_the_hourly_rule_in_the_last_two_hours():
 def test_4h_and_1d_windows_are_paper_only_and_the_zone_bound_follows_the_window():
     live = load_lock_config(EARLY15_LIVE)
     for dur in (14400, 86400):
-        with pytest.raises(ValueError, match="paper only"):
+        with pytest.raises(ValueError, match="measurement"):
             load_lock_config(EARLY15_LIVE, overrides={"lock": {"duration": dur}})
-    with pytest.raises(ValueError, match="paper only"):                         # the paper config with live switched on, nothing else wrong
+    with pytest.raises(ValueError, match="measurement"):                        # the paper config (10 shares, 7 windows) with live switched on
         load_lock_config(EARLY4H, overrides={"execution": {"mode": "live"}, "risk": {"resume_next_day": False},
                                              "lock": {"assets": ["btc", "eth"]}})
     assert live.lock.duration == 900
@@ -801,3 +847,103 @@ def test_a_long_window_stop_does_not_wait_for_a_settlement_hours_away(tmp_path):
     _, b15 = _bot(EARLY15, tmp_path, assets=["btc"])
     b15.entries = {f"btc-{now + 1200}": entry}
     assert b15._settle_wait(now) == 900
+
+
+@pytest.mark.parametrize("tag,dur", [("1h", 3600), ("4h", 14400), ("1d", 86400)])
+def test_live_1h_4h_1d_units_are_the_paper_rule_as_a_five_share_measurement(tag, dur):
+    """reports/139 (owner 14 Dec: "запускай все их тогда на реальные деньги и будем смотреть и пробовать"): the paper unit's frozen rule on
+    the four coins real money may trade, 5 shares, two windows, the first loss ends the day, the shared day fuse. The loader refuses
+    anything bigger on these window lengths."""
+    import re
+    from dataclasses import replace
+    from pmbot import notify, ops
+    path = os.path.join(ROOT, "config", f"lock_{tag}_early_live.toml")
+    live, paper = load_lock_config(path), load_lock_config(os.path.join(ROOT, "config", f"lock_{tag}_early.toml"))
+    assert live.execution.mode == "live" and paper.execution.mode == "paper" and live.lock.duration == dur
+    assert live.lock.assets == ["btc", "eth", "sol", "xrp"] and live.lock.shares == 5 and live.lock.max_entries_per_window == 1
+    assert replace(live.lock, assets=paper.lock.assets, shares=paper.lock.shares) == paper.lock       # nothing else of the rule moved
+    r = live.risk
+    assert (r.max_usd_per_entry, r.max_open_usd, r.max_open_entries, r.daily_loss_limit) == (5.0, 10.0, 2, 3.0)
+    assert r.max_usd_per_entry >= fak_budget(live.lock.shares, live.lock.a_max)                      # a whole 5-share FAK fits
+    assert r.daily_loss_limit < 5 * live.lock.ask_lo and r.resume_next_day is True and r.hold_streak == 2
+    assert r.peer_loss_limit == 30.0 and len(r.peer_state_files) == 5 and r.state_file not in r.peer_state_files
+    assert r.state_file not in ("", paper.risk.state_file) and live.journal_dir not in ("", paper.journal_dir)
+    for over in ({"lock": {"shares": 6}, "risk": {"max_usd_per_entry": 6.0}}, {"risk": {"max_open_entries": 3, "max_open_usd": 15.0}},
+                 {"lock": {"max_entries_per_window": 2, "fair_gap_s": 5.0}}, {"risk": {"daily_loss_limit": 6.0}}, {"risk": {"max_usd_per_entry": 10.0}}):
+        with pytest.raises(ValueError, match="measurement"):
+            load_lock_config(path, overrides=over)
+    unit = f"pmbot-lock-{tag}-early-live"
+    text = open(os.path.join(ROOT, "deploy", unit + ".service")).read()
+    assert f"--config config/lock_{tag}_early_live.toml --live" in text and "CPUWeight=500" in text
+    assert unit in ops.BOT_UNITS and unit in notify.BOTS and notify.TWINS[f"pmbot-lock-{tag}-early"] == unit
+    assert ops.unit_is_live(unit) and notify.limits(unit) == "5 акций · стоп −$3 в день"
+    for f in ("install_units.sh", "autoupdate.sh"):
+        assert f" {unit} " in open(os.path.join(ROOT, "deploy", f)).read(), f
+    inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
+    assert unit in re.search(r'(?m)^START_ONCE="([^"]*)"', inst).group(1).split()
+
+
+class _FakeLive:
+    """A live broker that fills every FAK whole at its limit and remembers what it was asked."""
+    mode = "live"
+    last_reject = None
+
+    def __init__(self):
+        self.orders = []
+
+    async def buy(self, token, key, side, limit, shares):
+        self.orders.append((token, key, side, limit, shares))
+        return limit, shares, 0.0
+
+
+def test_live_hourly_bot_buys_five_shares_holds_two_windows_and_keeps_the_position_over_a_restart(tmp_path):
+    """reports/139: the decision path of the LIVE hourly unit with its real config: 5 shares at 0.99 once a window, the third coin of a
+    slot is refused (two open windows), a stop does not wait for a window that ends later, and the next start still holds the position."""
+    import time as _t
+    from pmbot.bot.state import Book
+    path = os.path.join(ROOT, "config", "lock_1h_early_live.toml")
+    over = {"risk": {"state_file": str(tmp_path / "live1h.json"), "kill_file": ""}}
+    cfg = load_lock_config(path, overrides=over)
+    coins = ["btc", "eth", "sol"]
+    st = State(cfg.lock.assets)
+    broker, j = _FakeLive(), _J()
+    bot = LockBot(cfg, j, broker=broker)
+    bot.st = st
+    now_s = int(_t.time())
+    start = now_s - 3000                                # anchor (end - 300) is 300 s ahead: rel -300, inside -600 .. 238
+    K = 100.0
+    v = K * math.exp(110e-4)
+    for a in coins:
+        w = Window(asset=a, start=start, slug="s" + a, condition_id="c" + a, token_up="tu" + a, token_down="td" + a, end=start + 3600)
+        st.add_window(w)
+        for s in range(start - 70, start):
+            st.prices[a].cl_by_sec[s] = K
+        bot.strikes[w.key] = K
+        px = st.prices[a]
+        px.cl_by_sec[now_s - 1] = v
+        px.cl_last = (v, (now_s - 1) * 1000, now_s * 1000 - 300)
+        for k in range(40):
+            px.bn_hist.append((now_s * 1000 - 4000 + k * 100, 75000.0))
+        h = bot.hsig[a]
+        h.last_sec, h.last_v = now_s - 1, v
+        h.buckets = {(now_s - 1) // 60: [3600 * 1e-8, 3600]}
+        st.books["tu" + a] = Book()
+        st.books["tu" + a].asks = {0.99: 300.0}
+        st.books["td" + a] = Book()
+        st.books["td" + a].asks = {0.02: 300.0}
+        st.feed_alive["clob"][a] = now_s * 1000
+    st.feed_alive["binance"] = now_s * 1000
+
+    async def go():
+        for k in range(4):
+            await bot.decide_once(now_s * 1000 + 50 * k)
+            await asyncio.sleep(0.02)
+    asyncio.run(go())
+    assert len(broker.orders) == 2 and all(o[3] == 0.99 and o[4] == 5 and o[2] == "U" for o in broker.orders), (broker.orders, j.ev[-4:])
+    assert bot.open_windows() == 2 and abs(bot.open_cost() - 2 * 4.95) < 1e-6
+    assert all(len(es) == 1 and es[0]["shares"] == 5 for es in bot.entries.values())
+    assert bot._settle_wait(now_s) == 900                # the windows end in 10 min: a stop waits for them to settle
+    assert bot._settle_wait(now_s - 600) == 0            # ... and does not wait for windows that end later than 14 min: the state file keeps them
+    again = LockBot(cfg, _J(), broker=_FakeLive())       # the next start (an autoupdate restart) knows the two positions
+    assert sorted(again.entries) == sorted(bot.entries) and again.open_windows() == 2 and abs(again.open_cost() - 9.9) < 1e-6
+    assert again.open_windows() == cfg.risk.max_open_entries == 2

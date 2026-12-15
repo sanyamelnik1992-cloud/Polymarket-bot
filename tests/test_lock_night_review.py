@@ -71,7 +71,8 @@ class Exchange:
 def _make(tmp_path, assets_asks, cfg_path=TWIN, broker="paper", overrides=None, state="s.json", start_shift=0, now_s=None):
     """A 15m early bot at anchor second 100 (200 s before the end), 60 bp lead on every coin: the rule wants Up.
     now_s: a restarted bot passes its predecessor's second (a wall-clock second ticking between the two made other windows)."""
-    ov = {"risk": {"state_file": str(tmp_path / state), "kill_file": ""}, "execution": {"mode": "paper"}}
+    ov = {"risk": {"state_file": str(tmp_path / state), "kill_file": "",
+                     "max_open_entries": 3, "max_open_usd": 150.0}, "execution": {"mode": "paper"}}     # the mechanics are tested at three windows / $150 (the configs hold two / $100 since reports/137)
     for k, v in (overrides or {}).items():
         ov.setdefault(k, {}).update(v)
     cfg = load_lock_config(cfg_path, overrides=ov)

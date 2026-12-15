@@ -1443,6 +1443,35 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   the first 40) not hit; next check at 100 entries (< +1 c a share -> 20). Owner 14 Dec: "Бери уже его запускай, посмотрим как оно
   будет, может это случайность ... если так будет и дальше то будем что то делать": the excess sale (reports/133) went to main,
   Ступени unchanged; "if it goes on" = that check at 100 entries, then the options (no XRP, reports/123; 20 shares).
+- **`reports/137_day_fuse_14dec.md` (14 Dec, owner: "за 2 дня -100$ ... предохранители что бы такого не было ... если работает выкладывай";
+  REAL MONEY, only stricter; sizes and entry rules untouched)**: the SHARED DAY FUSE of the real-money lock units: `risk.peer_state_files` +
+  `risk.peer_loss_limit = 30` in `lock15_live.toml`, `lock15_early_live.toml`, `lock_99_live.toml` (`LockBot.peers_day_pnl` / `wallet_day_pnl`,
+  `can_enter` -> `peer_stop`): no new entry while the unit's day PnL + the peers' day PnL (their state files, read every 2 s) <= -$30, until
+  00:00 UTC; no kill, no stop streak, a broken peer file never blocks; journal `peer_stop` once a day -> Telegram "🧯". The early sniper holds
+  TWO windows of a slot at most (`max_open_entries` 3 -> 2, `max_open_usd` 150 -> 100; twins `lock15_early`, `lock15_early_stop` mirror it):
+  coins lose together in one slot (11 Dec research: 3 slots vs 0.2 expected; 14 Dec SOL + XRP -$54.48), worst slot -$148.5 -> -$99. On all 965
+  real settles (`reports/137_tools/fuse.py`): +$22.47 -> +$69.87, worst day -$87.58 -> -$36.55, but that is two events (12, 14 Dec): an
+  insurance against a second loss on the same day, expected cost = the wins of the rest of a loss day; it does not stop the first loss. Real
+  money since the 8-10 Dec size raise: -$12.93 on 197 windows, all time +$22.47 on 965 = about zero; the size of a loss is the size of an entry
+  (the owner's call). `reports/136_early_loss_14dec.md`: the 14 Dec early-sniper loss; `lock.shock_sigmas` in `decide_early` exists and is OFF.
+  Review after ~30 days or 5 fuse days; off = `peer_loss_limit = 0`.
+- **`reports/138_early_min_size_14dec.md` (14 Dec eve, owner: "сделай как считаешь нужным ... что бы мы проигрывали меньше"; REAL MONEY,
+  only smaller)**: the live early sniper buys 5 shares on every coin (`asset_shares = { btc = 5, eth = 5, sol = 5, xrp = 5 }` in
+  `config/lock15_early_live.toml`; `shares` stays 50 and the paper twins keep 50 / BTC 30, the twin tests compare everything but
+  `asset_shares`; `notify.limits` prints "5 акций"). Why: 965 real windows by unit - Ступени 15m +$44.47 on $1 901 (mean +5.3 % a window,
+  95 % interval +1.7..+8.8 %, the only proven plus), early sniper -$9.89 on $7 874 (+0.05 %, -0.9..+0.75 %; it needs < 1 loss in 107
+  and has 1 in 110) with 69 % of the turnover. Checked and NOT changed: Ступени "cheap fills" (fill >= 3 c under the seen ask: 29
+  windows, 6 lost, -$63; the other 208: 5 lost, +$107) are about zero at an equal stake, the excess is already sold (reports/133);
+  coin / p / second / hour splits are noise on 11 losses. Sizes back (`{ btc = 30 }`) on the owner's word only. Tools: `reports/138_tools/`.
+- **`reports/139_long_early_live_14dec.md` (14 Dec eve, owner: "запускай все их тогда на реальные деньги и будем смотреть и пробовать";
+  REAL MONEY, paper -> live on the owner's word)**: three LIVE measurement units `pmbot-lock-1h-early-live` / `-4h-` / `-1d-`
+  (`config/lock_{1h,4h,1d}_early_live.toml`) = the frozen rule of their paper twins on BTC / ETH / SOL / XRP, 5 shares, one entry a
+  window, two open windows, the first loss ends the day (resume 00:00 UTC, hold_streak 2), and the shared -$30 day fuse now lists all
+  SIX live state files. The loader (`LIVE_LONG_SHARES = 5`) refuses anything bigger on 1h / 4h / 1d windows: zone early, <= 5 shares,
+  <= 2 open windows, max_usd_per_entry and daily_loss_limit <= 5 - growing it is the owner's decision after the measurement. Basis:
+  paper 3-14 Dec on the four coins 99 + 63 + 16 windows, 0 lost (7 coins: 258 / 0, +$21.72) - NOT a proven plus (0 of 178 cannot tell
+  0 % from ~1.7 %, break-even ~1 %; a paper fill is easier). Review at ~100 real windows (fill share vs paper), size talk not before
+  ~300. Started once by `START_ONCE`.
 - **`reports/136_early_loss_14dec_binance_confirm.md` (14 Dec, owner: "Там еще один минус произошел"; PREPARED in the branch, live
   entry rule = REAL MONEY: main only on the owner's word)**: the live early sniper lost the 13:00-13:15 UTC slot (Down at 0.99: ETH 50
   won, SOL 50 lost by 1 bp, XRP 5 lost by 4.6 bp; -$54.02, day stop, resumes 00:00 UTC; real money 14 Dec -$87.58 at 14:00).

@@ -13,7 +13,7 @@ done
 
 # the Telegram bot may start/stop/restart exactly these units and trigger an update -- nothing else
 CMDS=""
-for u in pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-99-live pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-15-live pmbot-lock-early pmbot-lock-15-early pmbot-lock-15-early-live pmbot-lock-15-early-alt pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-1h-tier pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-range pmbot-lock-touch pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-fair-fut pmbot-lock-15-fair pmbot-lock-99-sigma pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-maker-live pmbot-rewards pmbot-rewards-live pmbot-weather-rec pmbot-feedrec pmbot-release-rec pmbot-findaily pmbot-latprobe pmbot-arb pmbot-hourly pmbot-hourly-last pmbot-recorder pmbot-tg pmbot-autoupdate.service; do
+for u in pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-99-live pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-15-live pmbot-lock-early pmbot-lock-15-early pmbot-lock-15-early-live pmbot-lock-15-early-alt pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-1h-early-live pmbot-lock-1h-tier pmbot-lock-4h-early pmbot-lock-4h-early-live pmbot-lock-1d-early pmbot-lock-1d-early-live pmbot-above pmbot-range pmbot-lock-touch pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-fair-fut pmbot-lock-15-fair pmbot-lock-99-sigma pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-maker-live pmbot-rewards pmbot-rewards-live pmbot-weather-rec pmbot-feedrec pmbot-release-rec pmbot-findaily pmbot-latprobe pmbot-arb pmbot-hourly pmbot-hourly-last pmbot-recorder pmbot-tg pmbot-autoupdate.service; do
   for a in start restart stop; do CMDS="$CMDS, /usr/bin/systemctl $a --no-block $u"; done
 done
 echo "$USER_NAME ALL=(root) NOPASSWD: ${CMDS#, }" > /etc/sudoers.d/pmbot
@@ -112,7 +112,9 @@ done
 # 13 Dec (owner: "Включи ступени"): the LIVE 15m Ступени (pmbot-lock-15-live, REAL MONEY, its rule and limits unchanged) stopped itself on
 # its -$36 day stop on 12 Dec 14:33 UTC and waits for a human start; the entry @restart-1213 starts it once more (a new UTC day, so
 # killed_for_good() lets it run). A later day stop or /off sticks: this entry has its marker and never fires again.
-START_ONCE="pmbot-feedrec pmbot-lock-99-sigma pmbot-maker-v2 pmbot-lock-15-early-live pmbot-maker-live pmbot-maker-v3 pmbot-maker-live@test2 pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-live@test3 pmbot-maker-v6 pmbot-maker-v2f pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-lock-15-early-alt pmbot-maker-v2h pmbot-maker-v3h pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-lock-15-early-stop pmbot-release-rec pmbot-findaily pmbot-latprobe pmbot-lock-touch pmbot-range pmbot-lock-1h-tier pmbot-lock-15-live@restart-1213"
+# 14 Dec (reports/139, owner: "запускай все их тогда на реальные деньги и будем смотреть и пробовать"): the LIVE early snipers on the 1h / 4h /
+# 1d markets (REAL MONEY, a measurement: 5 shares, two windows, the first loss ends the day, the shared day fuse) start once.
+START_ONCE="pmbot-feedrec pmbot-lock-99-sigma pmbot-maker-v2 pmbot-lock-15-early-live pmbot-maker-live pmbot-maker-v3 pmbot-maker-live@test2 pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-live@test3 pmbot-maker-v6 pmbot-maker-v2f pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-lock-15-early-alt pmbot-maker-v2h pmbot-maker-v3h pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-lock-15-early-stop pmbot-release-rec pmbot-findaily pmbot-latprobe pmbot-lock-touch pmbot-range pmbot-lock-1h-tier pmbot-lock-15-live@restart-1213 pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live"
 for e in $START_ONCE; do
   u="${e%%@*}"
   [ -e "$REPO/deploy/$u.service" ] || continue
@@ -133,4 +135,19 @@ for u in $RESUME_ONCE; do
   mkdir -p "$REPO/data/state"
   systemctl is-active -q "$u" || systemctl --no-block start "$u" 2>/dev/null || true
   touch "$mark"
+done
+
+# 14 Dec (reports/139 section "Автозапуск", owner: "поставь что бы все работали уже и всегда работали"): the units of the running fleet come
+# back by themselves after a server reboot. A unit of this list that is RUNNING now is enabled at boot; one that is stopped (/off, or a
+# live unit that exited after two stop days in a row and waits for /restart) is disabled, so a reboot never starts what a human or a stop
+# rule switched off. A crash is already covered by Restart=on-failure. Retired and paused units never get here.
+AUTOSTART="pmbot-lock-15-live pmbot-lock-15-early-live pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live pmbot-lock-15-early pmbot-lock-15-early-alt pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-lock-1h-tier pmbot-lock-99-sigma pmbot-above pmbot-lock-touch pmbot-range"
+sleep 3                                                           # the START_ONCE / RESUME_ONCE starts above do not block
+for u in $AUTOSTART; do
+  [ -e "$REPO/deploy/$u.service" ] || continue
+  grep -qw -- "$u" <<< "$RETIRED $PAUSED" && continue
+  case "$(systemctl is-active "$u" 2>/dev/null || true)" in
+    active|activating) systemctl enable -q "$u" 2>/dev/null || true ;;
+    *) systemctl disable -q "$u" 2>/dev/null || true ;;
+  esac
 done

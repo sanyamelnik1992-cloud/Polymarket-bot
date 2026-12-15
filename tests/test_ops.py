@@ -163,6 +163,7 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
               "pmbot-lock-15-early", # 3 Dec: back from PAUSED (4 vCPU), the paper twin of the live early 15m sniper
               "pmbot-lock-99-sigma", # 3 Dec: back from PAUSED (4 vCPU), the Sniper with the volatility pause, paper (reports/88)
               "pmbot-lock-1h-early", # 2 Dec (reports/108): the early sniper on the hourly markets, 7 coins, paper
+              "pmbot-lock-1h-early-live", "pmbot-lock-4h-early-live", "pmbot-lock-1d-early-live",   # 14 Dec (reports/139): REAL MONEY, 5 shares
               "pmbot-lock-4h-early", "pmbot-lock-1d-early",   # 3 Dec (reports/113): the same rule on the 4h / daily Up/Down markets, paper
               "pmbot-above",         # 3 Dec (reports/109): the daily "above K" markets, BTC + ETH, paper
               "pmbot-lock-touch",    # 5 Dec (reports/120): "Касание", the touch ladders, YES right after a Binance touch, paper
@@ -328,3 +329,20 @@ def test_is_ec2_reads_dmi(monkeypatch, tmp_path):
     assert ops._is_ec2() is True
     (tmp_path / "sys_vendor").write_text("QEMU\n")
     assert ops._is_ec2() is False
+
+
+def test_running_fleet_is_enabled_at_boot_and_a_stopped_unit_is_not():
+    """Owner 14 Dec ("поставь что бы все работали уже и всегда работали"): install_units.sh enables at boot the units of AUTOSTART that run
+    now and disables the stopped ones; the list is the live lock units and their paper fleet, never a retired or paused unit."""
+    import re
+    inst = open(os.path.join(os.path.dirname(__file__), "..", "deploy", "install_units.sh")).read()
+    lists = {n: re.search(rf'(?m)^{n}="([^"]*)"', inst).group(1).split() for n in ("AUTOSTART", "RETIRED", "PAUSED", "STOP_LIVE")}
+    auto = lists["AUTOSTART"]
+    for u in ("pmbot-lock-15-live", "pmbot-lock-15-early-live", "pmbot-lock-1h-early-live", "pmbot-lock-4h-early-live",
+              "pmbot-lock-1d-early-live", "pmbot-lock-15-early", "pmbot-lock-1h-early"):
+        assert u in auto
+    assert len(auto) == len(set(auto)) and not set(auto) & set(lists["RETIRED"] + lists["PAUSED"] + lists["STOP_LIVE"])
+    assert all(os.path.exists(os.path.join(os.path.dirname(__file__), "..", "deploy", u + ".service")) for u in auto)
+    assert "pmbot-lock-99-live" not in auto                       # off since 11 Dec: it comes back on the owner's word
+    tail = inst[inst.index('AUTOSTART="'):]
+    assert "active|activating) systemctl enable -q" in tail and "*) systemctl disable -q" in tail and "start" not in tail.split("for u in $AUTOSTART")[1]

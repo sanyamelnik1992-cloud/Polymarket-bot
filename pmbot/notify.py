@@ -85,6 +85,9 @@ BOTS = {
     "pmbot-lock-1h-early": ("🕰", "Ранний снайпер · 1 час", "часовые рынки, 7 монет: лидер за 15–1 минуту до конца часа, только по 0.985–0.99, отрыв ≥ 4 сигм (paper, отчёты 107–108)"),
     "pmbot-lock-4h-early": ("🕰", "Ранний снайпер · 4 часа", "4-часовые рынки, 7 монет: лидер за последние 2 часа окна, только по 0.985–0.99, отрыв ≥ 4 сигм (paper, отчёт 113)"),
     "pmbot-lock-1d-early": ("🕰", "Ранний снайпер · сутки", "суточные рынки Up/Down (12:00–12:00 по Нью-Йорку), 7 монет: лидер за последние 2 часа, только по 0.985–0.99, отрыв ≥ 4 сигм (paper, отчёт 113)"),
+    "pmbot-lock-1h-early-live": ("🕰", "Ранний снайпер · 1 час", "часовые рынки, BTC/ETH/SOL/XRP: лидер за 15–1 минуту до конца часа, только по 0.985–0.99; замер на 5 акциях, до 2 окон сразу, стоп после первого проигрыша (отчёт 139)"),
+    "pmbot-lock-4h-early-live": ("🕰", "Ранний снайпер · 4 часа", "4-часовые рынки, BTC/ETH/SOL/XRP: лидер за последние 2 часа окна, только по 0.985–0.99; замер на 5 акциях, до 2 окон сразу, стоп после первого проигрыша (отчёт 139)"),
+    "pmbot-lock-1d-early-live": ("🕰", "Ранний снайпер · сутки", "суточные рынки Up/Down, BTC/ETH/SOL/XRP: лидер за последние 2 часа, только по 0.985–0.99; замер на 5 акциях, до 2 окон сразу, стоп после первого проигрыша (отчёт 139)"),
     "pmbot-lock-15-early-alt": ("🌄", "Ранний снайпер 15 мин · BNB DOGE HYPE", "правило живого раннего снайпера на трёх новых монетах (paper, отчёт 109)"),
     "pmbot-lock-15-early-stop": ("🌄", "Ранний снайпер 15 мин · с продажей", "правило живого раннего снайпера, но позиция продаётся, когда рынок развернулся (продают нашу сторону по 0.80 и ниже); сравнение с близнецом, который держит до конца (paper, отчёт 114)"),
     "pmbot-range": ("🎚", "Диапазоны", "дневные диапазоны «цена BTC / ETH в 12:00»: уже решённая корзина за последние 2 часа по 0.95–0.99, отрыв ≥ 2.5 сигмы (paper, отчёт 121)"),
@@ -103,6 +106,8 @@ PAIRS = [("pmbot-5m-c", "pmbot-5m"), ("pmbot-5m-d", "pmbot-5m-b")]   # (variant,
 # Paper bots that run exactly the rule of a live bot (shown right under "real money" so the two can be compared at a glance)
 TWINS = {"pmbot-lock-tier": "pmbot-lock-live", "pmbot-lock-99": "pmbot-lock-99-live", "pmbot-lock-15-tier": "pmbot-lock-15-live",
          "pmbot-lock-15-early": "pmbot-lock-15-early-live",
+         "pmbot-lock-1h-early": "pmbot-lock-1h-early-live", "pmbot-lock-4h-early": "pmbot-lock-4h-early-live",
+         "pmbot-lock-1d-early": "pmbot-lock-1d-early-live",
          "pmbot-lock-fair": "pmbot-lock-fair-live",
          "pmbot-maker-v2": "pmbot-maker-live",
          "pmbot-5m-e": "pmbot-5m-live"}
@@ -155,7 +160,11 @@ def limits(unit):
             if big > sh and big_p:
                 text += f" ({big:g} при {big_p * 100:.0f}%+)"
         caps = lk.get("asset_shares") or {}                          # reports/124: a coin that keeps a smaller size
-        if caps:
+        coins = lk.get("assets") or []
+        if caps and coins and set(caps) >= set(coins) and len({caps[a] for a in coins}) == 1:   # reports/138: every coin one small size
+            n = caps[coins[0]]
+            text = f"{n:g} {_shares_word(n)}"
+        elif caps:
             text += ", " + ", ".join(f"{a.upper()} {n:g}" for a, n in sorted(caps.items()))
         parts.append(text)
     if rk.get("daily_loss_limit"):
@@ -213,6 +222,7 @@ MAKER_STATE_RU = {
     "ok": "🟢 работает",
     "kill_file": "⛔ остановлен файлом STOP",
     "killed": "⛔ дневной стоп: убыток за сегодня дошёл до лимита",
+    "peer_stop": "🧯 общий предохранитель: живые боты вместе дошли до дневного лимита, пауза до 00:00 UTC",
     "broker_fatal": "⛔ биржа отказала в доступе (401/403)",
     "order_outcome_unknown": "⏸ пауза: исход заявки неизвестен, проверяю биржу",
     "api_backoff": "⏸ пауза: биржа просит подождать (ошибка API)",
@@ -677,6 +687,11 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
                 f"{rec.get('price', 0):.2f}\nИтог окна теперь {money(rec.get('worst'), True)}"
                 + (f" … {money(rec.get('best'), True)}" if abs((rec.get("best") or 0) - (rec.get("worst") or 0)) > 0.05 else "")
                 + (" 💰" if live else " (paper)"))
+    if kind == "peer_stop":                   # reports/137: the shared day fuse of the real-money lock units
+        return (f"🧯 {who}: общий дневной предохранитель\n"
+                f"Живые боты вместе за сегодня: {money(rec.get('wallet_day'), True)} (лимит −{rec.get('limit', 0):.0f}$). "
+                f"Этот бот новых входов не делает до 00:00 UTC, открытые позиции доживают как обычно. "
+                f"Включится сам, ничего делать не нужно.")
     if kind == "lock_excess_done":            # reports/133: the dollar-budget FAK bought more shares than planned, the excess is sold
         side = {"U": "Up", "D": "Down"}.get(rec.get("side"), rec.get("side"))
         sold, left = rec.get("sold") or 0, rec.get("left") or 0

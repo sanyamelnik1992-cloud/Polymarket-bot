@@ -67,7 +67,7 @@ def test_daily_duration_is_only_for_the_above_and_the_early_zone():
         load_lock_config(os.path.join(ROOT, "config", "lock15_tier.toml"), overrides={"lock": {"duration": 86400}})
     with pytest.raises(ValueError, match="86400"):
         load_lock_config(os.path.join(ROOT, "config", "lock_fair.toml"), overrides={"lock": {"duration": 86400}})
-    with pytest.raises(ValueError, match="paper only"):
+    with pytest.raises(ValueError, match="measurement"):          # reports/139: real money only as the 5-share measurement unit
         load_lock_config(os.path.join(ROOT, "config", "lock15_early_live.toml"), overrides={"lock": {"duration": 86400}})
     assert load_lock_config(os.path.join(ROOT, "config", "lock15_early.toml"),
                             overrides={"lock": {"duration": 86400}}).lock.duration == 86400

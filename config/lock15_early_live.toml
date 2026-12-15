@@ -39,7 +39,12 @@ ask_lo = 0.98         # reports/126 (night check 9 Dec): 0.98 for ETH / SOL / XR
 shares = 50           # owner 8 Dec (reports/124): "по максимуму" = 50 on ETH / SOL / XRP (a loss up to -$49.5 = 13 % of $370).
                       # 30 from 4 Dec (reports/114 section 6), 15 from 3 Dec (reports/109), 10 from 1 Dec (reports/100), 5 from
                       # 24 Nov (reports/92), 15 on 19-20 Nov (reports/82, 85)
-asset_shares = { btc = 30 }   # reports/124: BTC keeps its 30 (no edge on 96 days, reports/122 section 6), the others get 50
+asset_shares = { btc = 5, eth = 5, sol = 5, xrp = 5 }   # reports/138 (14 Dec, REAL MONEY, only smaller; owner: "сделай как считаешь
+                      # нужным ... что бы мы проигрывали меньше"): every coin 5 shares (a loss -$4.95 instead of -$49.5) until the live
+                      # journal shows a plus. Live 19 Nov-14 Dec: 438 windows, 4 lost, -$9.89 on $7 874 staked (mean +0.05 % a window,
+                      # 95 % interval -0.9..+0.75 %): a win pays ~0.9 %, a loss takes the stake, so the rule needs < 1 loss in 107 and
+                      # has 1 in 110. `shares` stays 50 = the paper twins, which keep measuring the full size. Was { btc = 30 }
+                      # (reports/124). Back to the old sizes: asset_shares = { btc = 30 } - on the owner's word only
 asset_band = { btc = [0.991, 0.995], doge = [0.985, 0.99], bnb = [0.985, 0.99], hype = [0.985, 0.99] }   # reports/127 (10 Dec,
                       # owner: "самое главное, чтобы минусов было меньше"): BTC buys only at 0.991-0.995. 96 days with the bot's
                       # limits: BTC losing windows 21 -> 2, losing days of the unit 21 -> 5 (z 3.25; 25 -> 9 at per-coin live z),
@@ -69,14 +74,20 @@ strike_published = true   # owner 4 Dec ("для 15 минуток так же �
 
 [risk]
 max_usd_per_entry = 50.0     # reports/124: 50 shares at <= 0.99 (fee on top in fak_budget: $49.55); was 30
-max_open_usd = 150.0         # three windows of 50 at most: the worst moment is three losses at once, -$148.5 (40 % of $370); was 90
-max_open_entries = 3   # reports/109: 2 blocked 4 signals in 14.6 h (2 Dec 21:24 - 3 Dec 12:00; 18 entries); 2 from 24 Nov, 3 before.
+max_open_usd = 100.0         # reports/137 (14 Dec, REAL MONEY, only stricter): two windows of 50 at most, a slot's worst case -$99
+                             # (was 150 = three windows, -$148.5 = 41 % of the $360 wallet). Coins lose TOGETHER in one slot far more
+                             # often than by chance (research 11 Dec: 3 slots vs 0.2 expected in 91 days; 14 Dec SOL + XRP)
+max_open_entries = 2   # reports/137: 2 (live 19 Nov-14 Dec: the third coin of a slot = 18 of 438 entries, +$4.20 / -$4.95). Was 3: reports/109: 2 blocked 4 signals in 14.6 h (2 Dec 21:24 - 3 Dec 12:00; 18 entries); 2 from 24 Nov, 3 before.
                        # Not 4 (reports/114 section 7: +0.5-1 entry a day, the worst moment one window larger)
 daily_loss_limit = 3.0       # reports/92, 100, 109, 114, 124: the FIRST loss (-$29.7..-49.5) ends the day (reports/134: it resumes at 00:00 UTC)
 state_file = "data/state/lock15_early_live.json"
 resume_next_day = true        # reports/134 (13 Dec, owner: "Сделай так что бы они сами включались"): after the day stop it waits
                               # and trades again from 00:00 UTC by itself; was false (a human restarted it)
 hold_streak = 2               # ... except after the 2nd stop day IN A ROW: then it exits and waits for /restart
+peer_state_files = ["data/state/lock15_live.json", "data/state/lock_99_live.json", "data/state/lock_1h_early_live.json", "data/state/lock_4h_early_live.json", "data/state/lock_1d_early_live.json"]
+peer_loss_limit = 30.0        # reports/137 (14 Dec, owner: "предохранители что бы такого не было"; REAL MONEY, only stricter): the shared
+                              # day fuse. When the real-money units TOGETHER are at -$30 or worse for the UTC day, this one makes no
+                              # new entries until 00:00 UTC (14 Dec: Ступени -$36.78 at 00:59, then the early sniper -$54.48 at 13:12)
 
 [execution]
 mode = "live"

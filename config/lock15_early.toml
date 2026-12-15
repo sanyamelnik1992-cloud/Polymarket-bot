@@ -41,8 +41,8 @@ strike_published = true   # owner 4 Dec ("для 15 минуток так же �
 
 [risk]
 max_usd_per_entry = 50.0     # 50 shares at <= 0.99 (fee on top in fak_budget) (= live twin, reports/124)
-max_open_usd = 150.0         # three windows at most (= live twin)
-max_open_entries = 3   # = live twin (reports/109; 2 from 24 Nov, reports/92)
+max_open_usd = 100.0         # two windows at most, reports/137 (= live twin)
+max_open_entries = 2   # = live twin (reports/109; 2 from 24 Nov, reports/92)
 daily_loss_limit = 50.0      # paper: see the whole day
 state_file = "data/state/lock15_early_paper.json"
 resume_next_day = true

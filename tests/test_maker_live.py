@@ -192,7 +192,9 @@ def test_unit_is_live_and_started_once_on_the_owners_word():
     assert "pmbot-maker-live" in inst.split("RETIRED=")[1].splitlines()[0].replace('"', " ").split()
     assert "pmbot-maker-live" in inst.split("\nSTOP_LIVE=")[1].splitlines()[0].replace('"', " ").split()
     assert "pmbot-maker-live@test3" in start_once
-    assert "systemctl enable " not in inst
+    # the live maker is never enabled at boot: the only `enable` of the installer is the AUTOSTART loop (owner 14 Dec), without this unit
+    assert "systemctl enable " not in inst.split('AUTOSTART="')[0] and inst.count("systemctl enable ") == 1
+    assert "pmbot-maker-live" not in inst.split('AUTOSTART="')[1].split('"')[0].split()
     assert " pmbot-maker-live " in open(os.path.join(ROOT, "deploy", "autoupdate.sh")).read()
 
 

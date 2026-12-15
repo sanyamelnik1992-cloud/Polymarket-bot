@@ -56,7 +56,8 @@ DURATIONS = {300: "5m", 900: "15m", 3600: "1h",     # window length -> slug tag 
                                                     # and the daily "<coin> above K" markets of AboveBot (zone "above", reports/109; their
                                                     # own slugs "bitcoin-above-on-december-3-2026")
 ET_ANCHORED = (14400, 86400)            # window lengths whose windows start at New York hours, not at multiples of the length (updown_start)
-LIVE_DURATIONS = (300, 900)             # the window lengths real money may trade: the hourly markets are a paper test (reports/107-108)
+LIVE_DURATIONS = (300, 900)             # the window lengths real money trades freely: the hourly markets were a paper test (reports/107-108)
+LIVE_LONG_SHARES = 5                    # reports/139: a live 1h / 4h / 1d unit (early zone) is a measurement at the exchange minimum
 ABOVE_ASSETS = ("btc", "eth", "sol", "xrp")   # coins with daily "above K" events (pmbot/bot/above.py; SOL / XRP trade little)
 PAPER_ASSETS = ("doge", "bnb", "hype")  # 15m / 5m Up/Down markets exist for them too; no model tables of their own yet
                                         # (Tables.surv falls back to the first asset's tails): paper until measured (reports/73)
@@ -107,6 +108,8 @@ STOP_MIN_SHARES = 0.01   # lock.stop_price: a smaller remainder of a sold positi
 EXCESS_MIN_SHARES = 5    # a smaller excess is kept: the exchange's minimum order is 5 shares
 MIN_SELL_USD = 1.05      # and a marketable order under $1 is refused (reports/69: "min size: 1")
 EXCESS_SLIP = 0.10       # the sale takes bids down to min(our fill, the best bid we see) - 0.10, never below 0.01
+PEER_FUSE = True         # reports/137: the shared day fuse reads the peers' state files; the test suite switches it off (tests/conftest.py),
+                         # or a test run on the server would read the REAL files of the day (a losing day failed the deploy gate)
 EXCESS_RETRY_MS = 500    # the bought shares become sellable once the purchase settles on chain (seconds): retry while it is refused
 EXCESS_MAX_S = 30.0      # for that reason; give up after this many seconds (and always STOP_LAST_S before the window ends)
 
@@ -285,6 +288,10 @@ class LockRisk:
                                          # reports/134); False: the process exits and a human starts it (/restart) on another day
     hold_streak: int = 0                 # > 0: the stop of the hold_streak-th UTC day in a row does not lift by itself (the process exits,
                                          # /restart); live with resume_next_day needs it (2: the second stop day in a row waits for a human)
+    peer_state_files: list = field(default_factory=list)   # reports/137: the state files of the OTHER real-money lock units (same wallet)
+    peer_loss_limit: float = 0.0         # > 0: no new entry while this unit's day PnL + the peers' day PnL <= -peer_loss_limit (the shared
+                                         # day fuse: one big loss anywhere pauses every unit until 00:00 UTC). It only blocks entries: no
+                                         # kill, no stop streak, open positions settle as usual. 0 = off
 
 
 @dataclass
@@ -462,9 +469,15 @@ def load_lock_config(path=None, overrides=None):
     if c.duration not in DURATIONS:
         raise ValueError(f"lock.duration must be one of {sorted(DURATIONS)}")
     if e.mode == "live" and c.duration not in LIVE_DURATIONS:
-        # reports/107-108: the hourly markets (same Chainlink 60 s TWAP rule, 0-1 losses per sample) are measured on paper first
-        raise ValueError(f"live: lock.duration must be one of {list(LIVE_DURATIONS)} (the 1h / 4h / 1d markets are paper only, "
-                         "reports/108, reports/113)")
+        # reports/107-108, 113: the 1h / 4h / 1d markets were measured on paper first. reports/139 (owner 14 Dec: "запускай все их тогда
+        # на реальные деньги"): real money trades them as a MEASUREMENT - the early rule only, one entry a window, at most
+        # LIVE_LONG_SHARES shares and two open windows. Anything bigger is the owner's decision after the measurement
+        if not (c.zone == "early" and max(c.shares, c.big_shares) <= LIVE_LONG_SHARES and c.max_entries_per_window == 1
+                and not c.asset_shares and 0 < r.max_open_entries <= 2
+                and 0 < r.max_usd_per_entry <= LIVE_LONG_SHARES and 0 < r.daily_loss_limit <= LIVE_LONG_SHARES):
+            raise ValueError(f"live: lock.duration outside {list(LIVE_DURATIONS)} (the 1h / 4h / 1d markets) is a measurement: zone "
+                             f"'early', <= {LIVE_LONG_SHARES} shares, one entry a window, <= 2 open windows, max_usd_per_entry and "
+                             f"daily_loss_limit <= {LIVE_LONG_SHARES} (reports/139; reports/108, reports/113)")
     if not 0 <= c.sigma_floor_bp <= 5:
         raise ValueError("lock.sigma_floor_bp must be in [0, 5] (bp of a 1 s return)")
     if c.floor_free_p and not 0.9 <= c.floor_free_p < 1:
@@ -522,6 +535,10 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("live: risk.state_file is required")
     if r.hold_streak < 0:
         raise ValueError("risk.hold_streak must be >= 0")
+    if r.peer_loss_limit < 0 or (r.peer_loss_limit > 0 and not r.peer_state_files):
+        raise ValueError("risk.peer_loss_limit must be >= 0 and needs risk.peer_state_files")
+    if r.state_file and r.state_file in r.peer_state_files:
+        raise ValueError("risk.peer_state_files must not list the unit's own state file")
     if e.mode == "live" and r.resume_next_day and r.hold_streak < 1:   # reports/134: a live unit resumes by itself only up to a limit
         raise ValueError("live: risk.resume_next_day needs risk.hold_streak >= 1 (stop days in a row after which a human starts it)")
     ok = ("btc", "eth", "sol", "xrp") if e.mode == "live" else ("btc", "eth", "sol", "xrp") + PAPER_ASSETS
@@ -766,7 +783,11 @@ def decide_early(c: LockCfg, T, K, now_ms_, cl_last, sigma, bn_now, bn_at_last, 
     if c.shock_bp > 0 and shock is not None:
         sh = shock() if callable(shock) else shock
         ctx["shock_bp"] = round(sh, 3)
-        if sh > c.shock_bp:
+        lim = c.shock_bp
+        if c.shock_sigmas > 0:                         # same rule as decide_state (reports/58): a 3 s move of a random walk has std sigma * sqrt(3)
+            lim = max(lim, c.shock_sigmas * sigma * 1e4 * math.sqrt(3))
+            ctx["shock_lim"] = round(lim, 3)
+        if sh > lim:
             return None, {**ctx, "why": "shock"}
     ask = ask_up if up else ask_dn
     if not ask:
@@ -1257,7 +1278,45 @@ class LockBot:
         if self.day_pnl() <= -r.daily_loss_limit:
             self._kill(f"daily loss limit {r.daily_loss_limit} reached")
             return False, "killed"
+        if r.peer_loss_limit > 0 and self.wallet_day_pnl() <= -r.peer_loss_limit:
+            if getattr(self, "_peer_stop_day", None) != self.today():      # journal + Telegram once a day
+                self._peer_stop_day = self.today()
+                self.j.log("peer_stop", pnl_day=round(self.day_pnl(), 4), wallet_day=round(self.wallet_day_pnl(), 4),
+                           limit=r.peer_loss_limit)
+                log.error("shared day fuse: the live units together are at %.2f today (limit -%.2f): no entries until 00:00 UTC",
+                          self.wallet_day_pnl(), r.peer_loss_limit)
+            return False, "peer_stop"
         return True, ""
+
+    def peers_day_pnl(self):
+        """Today's PnL (realized + provisional) of the other units in risk.peer_state_files, read from their state files at most every
+        2 s. A missing or unreadable file counts as the last value read (0 at first): the fuse must never break this unit's trading."""
+        if not PEER_FUSE:
+            return 0.0
+        now = time.time()
+        c = getattr(self, "_peer_cache", None)
+        if c and now - c[0] < 2.0 and c[1] == self.today():
+            return c[2]
+        d, tot = self.today(), 0.0
+        last = getattr(self, "_peer_last", {})
+        for p in self.cfg.risk.peer_state_files:
+            try:
+                with open(p) as f:
+                    st = json.load(f)
+                settled = set(st.get("settled") or [])
+                v = float((st.get("realized_by_day") or {}).get(d, 0.0)) + sum(
+                    float(x) for k, x in (st.get("provisional") or {}).items() if k not in settled)
+                last[p] = (d, v)
+            except (OSError, ValueError, TypeError, AttributeError):
+                pass
+            if p in last and last[p][0] == d:
+                tot += last[p][1]
+        self._peer_last = last
+        self._peer_cache = (now, d, tot)
+        return tot
+
+    def wallet_day_pnl(self):
+        return self.day_pnl() + self.peers_day_pnl()
 
     def killed_for_good(self):
         """True for a bot whose day stop does not lift by itself when it is STARTED again on the UTC day of that stop: risk.resume_next_day =
