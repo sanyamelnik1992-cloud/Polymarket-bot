@@ -1,30 +1,35 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261214-200610
-mode: live  duration: 475.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 8, 'status': 951, 'prewarm': 128, 'strike': 128, 'lock_state': 1182, 'strike_check': 120, 'order_filled': 2, 'fill': 2, 'lock_entry': 2, 'provisional': 2, 'settle': 2, 'order_rejected': 3, 'lock_miss': 3}
+mode: live  duration: 535.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 8, 'status': 1071, 'prewarm': 144, 'strike': 148, 'lock_state': 1463, 'strike_check': 136, 'order_filled': 4, 'fill': 4, 'lock_entry': 4, 'provisional': 4, 'settle': 4, 'order_rejected': 3, 'lock_miss': 3, 'strike_mismatch': 4}
 
-lock orders: sent 5  filled 2  ask gone 3  errors 0
-  signal -> exchange answer, ms: median 198  p90 234  max 234
-  exchange call alone, ms: median 198  p90 234  max 234
+lock orders: sent 7  filled 4  ask gone 3  errors 0
+  signal -> exchange answer, ms: median 220  p90 253  max 253
+  exchange call alone, ms: median 220  p90 238  max 238
   decision -> order sent, ms: median 1  p90 1  max 1
   GC pause per 30 s, ms: median 1  p90 5  max 77
-  market prewarm (2 lookups + signing), ms: median 95  max 211  n 128
-  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+  market prewarm (2 lookups + signing), ms: median 95  max 211  n 144
+  fill price minus the ask we saw, cents: mean -0.23  worst +0.1
   misses came 198-201 s before the end; model p 0.000-0.000
   exchange rejections by code: {'fak_not_filled': 3}
 
-окна, где модель была уверена (p >= 0.99): вход 2; без входа:
-    25  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 3; без входа:
+     2  сигнал был, но уже открыт вход (одно окно за раз)
+    26  фильтр Binance (движение против нас / скачок / пауза)
+    max_open: eth-1797307200 D p None ask 0.99
+    max_open: sol-1797307200 D p None ask 0.98
 
-fills: 2  shares: 10  notional: $9.92
+fills: 4  shares: 20  notional: $19.84
        fills  shares  notional  avg_price  med_rel
 asset                                             
-btc        1   4.995      4.97      0.995  713.048
+btc        2   9.995      9.94      0.994  656.657
 sol        1   5.000      4.95      0.990  714.559
+xrp        1   5.051      4.95      0.980  600.355
 
 settled windows:
        windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                             
-btc          1  4.972  0.023          0.023     0.0       1.0  0.023  0.023  0.005
+btc          2  9.944  0.051          0.051     0.0       1.0  0.023  0.028  0.005
 sol          1  4.954  0.046          0.046     0.0       1.0  0.046  0.046  0.009
+xrp          1  4.957  0.094          0.094     0.0       1.0  0.094  0.094  0.019
 
-TOTAL pnl $+0.07 (ex-rebate $+0.07) on cost $9.93 -> ROI +0.70%; windows 2, t-stat +nan
+TOTAL pnl $+0.19 (ex-rebate $+0.19) on cost $19.85 -> ROI +0.97%; windows 4, t-stat +2.96
 max drawdown $0.00; hedged windows (both sides filled): 0
