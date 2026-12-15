@@ -1,3 +1,21 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1d-early-live/20261214-200641
-mode: live  duration: 1135.8 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'peer_stop': 1, 'strike_published': 4, 'strike': 4, 'status': 2271, 'prewarm': 4, 'lock_state': 8}
-no fills
+mode: live  duration: 1195.5 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'peer_stop': 1, 'strike_published': 4, 'strike': 4, 'status': 2390, 'prewarm': 4, 'lock_state': 2339, 'order_filled': 1, 'fill': 1, 'lock_entry': 1, 'order_failed': 1, 'order_error': 1, 'window_blocked': 1, 'lock_miss': 1}
+
+lock orders: sent 2  filled 1  ask gone 0  errors 1
+  signal -> exchange answer, ms: median 81  p90 81  max 81
+  exchange call alone, ms: median 81  p90 81  max 81
+  decision -> order sent, ms: median 1  p90 1  max 1
+  GC pause per 30 s, ms: median 1  p90 4  max 75
+  market prewarm (2 lookups + signing), ms: median 191  max 194  n 4
+  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+  order_failed xrp-1797267600: RequestRejectedError trading is disabled
+  order_error xrp-1797267600:  trading is disabled
+
+окна, где модель была уверена (p >= 0.99): вход 1; без входа:
+     2  фильтр Binance (движение против нас / скачок / пауза)
+
+fills: 1  shares: 5  notional: $4.95
+       fills  shares  notional  avg_price    med_rel
+asset                                               
+sol        1     5.0      4.95       0.99  80097.677
+no settled windows yet
