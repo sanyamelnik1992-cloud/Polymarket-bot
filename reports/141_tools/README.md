@@ -1,4 +1,4 @@
-# reports/136 tools
+# reports/141 tools
 
 Public data only: the exchange's public trades (data-api), Gamma outcomes, Binance klines (`data-api.binance.vision`,
 `data.binance.vision`). No wallet address is written anywhere: `early_z.py` finds our wallet as the only taker whose BUY shares
@@ -18,12 +18,13 @@ Commands (each tape month in its own new directory; Python with `-I`):
 ```
 python -I reports/107_tools/fetch_tape.py ...   # 15m windows + trades of btc, eth, sol, xrp for the month -> DIR/tape
 python -I reports/107_tools/bn_fetch.py ...     # Binance 1 s closes -> DIR/bn1s.npz
-python -I reports/136_tools/early_rows_lo.py DIR/rows.parquet DIR/bn1s.npz DIR/tape
-python -I reports/136_tools/add_zh.py DIR/rows.parquet DIR/bn1s.npz DIR/rows_h.parquet
-ZCOL=z_h python -I reports/136_tools/hist_z2.py DIR/rows_h.parquet
-python -I reports/136_tools/gate_scan.py DIR1/rows_h.parquet DIR2/rows_h.parquet
-ZB=2.75 python -I reports/136_tools/stop_robust.py DIR1/rows_h.parquet DIR1/tape DIR2/rows_h.parquet DIR2/tape
-python -I reports/136_tools/early_z.py KNOWN_SLUG OUTCOME SHARES SINCE_UNIX CACHE_DIR OUT.csv
+python -I reports/141_tools/early_rows_lo.py DIR/rows.parquet DIR/bn1s.npz DIR/tape
+python -I reports/141_tools/add_zh.py DIR/rows.parquet DIR/bn1s.npz DIR/rows_h.parquet
+ZCOL=z_h python -I reports/141_tools/hist_z2.py DIR/rows_h.parquet
+python -I reports/141_tools/gate_scan.py DIR1/rows_h.parquet DIR2/rows_h.parquet
+GATE_M=2 GATE_SHARES=5 python -I reports/141_tools/gate_scan.py DIR1/rows_h.parquet DIR2/rows_h.parquet   # the limits of 15 Dec
+ZB=2.75 python -I reports/141_tools/stop_robust.py DIR1/rows_h.parquet DIR1/tape DIR2/rows_h.parquet DIR2/tape
+python -I reports/141_tools/early_z.py KNOWN_SLUG OUTCOME SHARES SINCE_UNIX CACHE_DIR OUT.csv
 ```
 
 Months used: 16 Oct - 15 Nov 2026 (11 868 windows, 3.62 M trades) and 16 Nov - 13 Dec 2026 (10 752 windows, 2.89 M trades).

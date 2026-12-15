@@ -48,8 +48,8 @@ def _bot(tmp_path, asset, asks, cfg_path=TWIN, start_shift=0, lock=None):
     st.add_window(w)
     K = 100.0
     bot.strikes[w.key] = K
-    bot.bn_strikes[w.key] = 75000.0 * math.exp(-60e-4)  # reports/136: Binance leads by the same 60 bp (z_bn ~4.8 >= 2.7)
-    bot.bn_msig[asset] = (1e-4, float(now_s))           # reports/136: the minute sigma, fresh (1 bp per sqrt(s))
+    bot.bn_strikes[w.key] = 75000.0 * math.exp(-60e-4)  # reports/141: Binance leads by the same 60 bp (z_bn ~4.8 >= 2.7)
+    bot.bn_msig[asset] = (1e-4, float(now_s))           # reports/141: the minute sigma, fresh (1 bp per sqrt(s))
     v = K * math.exp(60e-4)
     px = st.prices[asset]
     px.cl_by_sec[now_s - 1] = v

@@ -1,4 +1,4 @@
-"""reports/136: add z_h to the early_rows rows = |lead| / (sigma_h * sqrt(tau)), sigma_h from 60 s Binance returns over the
+"""reports/141: add z_h to the early_rows rows = |lead| / (sigma_h * sqrt(tau)), sigma_h from 60 s Binance returns over the
 last hour (overlapping, per sqrt(s)): no tick noise (SOL at ~$57 has a 1.75 bp price step that inflates the 1 s sigma).
     python -I add_zh.py ROWS.parquet BN.npz OUT.parquet"""
 import sys

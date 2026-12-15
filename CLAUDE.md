@@ -1472,8 +1472,9 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   paper 3-14 Dec on the four coins 99 + 63 + 16 windows, 0 lost (7 coins: 258 / 0, +$21.72) - NOT a proven plus (0 of 178 cannot tell
   0 % from ~1.7 %, break-even ~1 %; a paper fill is easier). Review at ~100 real windows (fill share vs paper), size talk not before
   ~300. Started once by `START_ONCE`.
-- **`reports/136_early_loss_14dec_binance_confirm.md` (14 Dec, owner: "Там еще один минус произошел"; PREPARED in the branch, live
-  entry rule = REAL MONEY: main only on the owner's word)**: the live early sniper lost the 13:00-13:15 UTC slot (Down at 0.99: ETH 50
+- **`reports/141_early_binance_confirm.md` (14-15 Dec, owner: "Там еще один минус произошел"; written as 136, renumbered after the
+  brother's 136-140; PREPARED in the branch, live entry rule = REAL MONEY: main only on the owner's word)**: the live early sniper lost
+  the 13:00-13:15 UTC slot (Down at 0.99: ETH 50
   won, SOL 50 lost by 1 bp, XRP 5 lost by 4.6 bp; -$54.02, day stop, resumes 00:00 UTC; real money 14 Dec -$87.58 at 14:00).
   - Cause: the rule's z is Chainlink's lead over a 1 s Chainlink sigma, which lets in entries whose Binance lead is weak on the
     minute scale. z_h = Binance lead (strike = mean of Binance [T-62, T-3]) / (sigma of 60 s Binance returns over the last hour,
@@ -1495,6 +1496,12 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     the restart test of test_lock_night_review.py had a wall-clock-second flake (~1 in 25, also in main): fixed.
   - Stop 0.80 re-checked: with the gate ~0 in money, halves the worst day, needs a day stop a sale does not trip: stays on paper
     (exam ~25 Dec). Review of the gate: 3 losses in the first 150 gated ETH/SOL/XRP entries -> review (2.8-3.0 or the coin).
+  - 15 Dec (section 7): merged with main (the brother's 5 shares a coin, two windows a slot, -$30 shared fuse). The brother's report
+    136 replay (Binance 1 s z >= 3.5: 0.26 % vs live 0.91 %, "maybe bad luck") measured the STRONG entries; 116 of 161 live ETH/SOL/XRP
+    entries since 30 Nov were below the 1 s z 3.25 level and held both losses. At 5 shares / 2 windows (`GATE_M=2 GATE_SHARES=5`
+    gate_scan.py): from 2.0 0.96 / 1.29 % lost, +$23 / -$8 a month, 16 / 17 losing days; from 2.7 0.25 / 0.58 %, +$31 / +$11, 2 / 3.
+    At 5 shares it is about which rule the live journal measures for report 138's size decision (t ~ 2 after ~200 windows at 0.25 %
+    lost, ~600 at 0.4 %, ~1 900 at 0.6 %, never at 0.9 %), not money. 1h / 4h / 1d live units untouched (studied on 15m only).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

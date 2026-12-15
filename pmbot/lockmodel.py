@@ -255,7 +255,7 @@ def early_z(S, K, sigma, tau0):
 
 def minute_sigma(closes, min_returns=100):
     """Per-second sigma from 1-minute closes (oldest first): rms of the 60 s log returns / sqrt(60). None below min_returns.
-    The daily "above" rule (reports/109) and the Binance confirmation of the early rule (reports/136): a minute-scale sigma
+    The daily "above" rule (reports/109) and the Binance confirmation of the early rule (reports/141): a minute-scale sigma
     carries no tick noise (SOL at ~$57 moves in 1.75 bp steps, which inflate a 1 s sigma) and no smoothing (Chainlink's 1 s
     prints move less per second than the price does per minute)."""
     r = [math.log(b / a) for a, b in zip(closes[:-1], closes[1:]) if a > 0 and b > 0]

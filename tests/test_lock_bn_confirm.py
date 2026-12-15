@@ -1,4 +1,4 @@
-"""reports/136: the Binance confirmation of the early rule (lock.asset_bn_z). ETH / SOL / XRP of the live early sniper and its paper
+"""reports/141: the Binance confirmation of the early rule (lock.asset_bn_z). ETH / SOL / XRP of the live early sniper and its paper
 twins also need the lead measured on Binance alone, z_bn = ln(S_bn / K_bn) / (sigma_m * sqrt(tau0 + 19.5)) >= 2.7, with K_bn the
 mean of the Binance mids of the strike seconds and sigma_m from the 60 s returns of the last hour; the inputs come from a side loop
 (REST klines), never from the decision path; a missing input blocks a listed coin; BTC (its band) and every other unit unchanged."""

@@ -1,4 +1,4 @@
-"""reports/136: is "sell when our side trades at <= X" robust for live-like early entries?
+"""reports/141: is "sell when our side trades at <= X" robust for live-like early entries?
 Entries: first public purchase of a window 115-300 s before the end at 0.98-0.99 with Binance z_h >= ZB (60 s sigma),
 at most M = 3 open windows a slot, SH shares. Public tape only (no wallet is read or printed).
 Sale models after the trigger (first value <= X after the entry; value = our side's trade price or 1 - the other side's):

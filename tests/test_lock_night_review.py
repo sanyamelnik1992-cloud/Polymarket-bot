@@ -89,7 +89,7 @@ def _make(tmp_path, assets_asks, cfg_path=TWIN, broker="paper", overrides=None, 
                    token_down="td" + asset, end=start + 900)
         st.add_window(w)
         bot.strikes[w.key] = 100.0
-        bot.bn_strikes[w.key] = 75000.0 * math.exp(-60e-4)   # reports/136: Binance leads by the same 60 bp (z_bn ~4.8 >= 2.7)
+        bot.bn_strikes[w.key] = 75000.0 * math.exp(-60e-4)   # reports/141: Binance leads by the same 60 bp (z_bn ~4.8 >= 2.7)
         st.books["tu" + asset].asks = dict(asks)
         st.books["tu" + asset].bids = {0.97: 300.0}
         st.books["td" + asset].asks = {0.02: 300.0}
@@ -114,7 +114,7 @@ def _fresh(bot, asset, t_ms):
     h = bot.hsig[asset]
     h.last_sec, h.last_v = t_s - 1, v
     h.buckets = {(t_s - 1) // 60: [3600 * 1e-8, 3600]}
-    bot.bn_msig[asset] = (1e-4, t_ms / 1000.0)          # reports/136: the minute sigma, fresh (1 bp per sqrt(s))
+    bot.bn_msig[asset] = (1e-4, t_ms / 1000.0)          # reports/141: the minute sigma, fresh (1 bp per sqrt(s))
 
 
 def _pass(bot, now):

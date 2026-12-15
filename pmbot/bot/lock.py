@@ -210,7 +210,7 @@ class LockCfg:
                                          # max_entries_per_window. BTC 1: its top-ups at 0.985-0.99 (77 % at exactly 0.990) lost money
                                          # in both halves of 96 days (364 fills, 4 lost, -0.30 c a share); ETH / SOL / XRP top-ups
                                          # earned (+0.6-0.7 c). {} = every coin takes max_entries_per_window
-    asset_bn_z: dict = field(default_factory=dict)     # zone "early" (reports/136): coin -> the Binance confirmation it needs: the
+    asset_bn_z: dict = field(default_factory=dict)     # zone "early" (reports/141): coin -> the Binance confirmation it needs: the
                                          # same lead measured on Binance alone, z_bn = ln(S_bn / K_bn) / (sigma_m * sqrt(tau0 + 19.5))
                                          # with K_bn = mean of the Binance mids of the strike seconds and sigma_m from the 60 s returns
                                          # of the last hour (1-minute closes), must be >= this on the side bought, on top of the
@@ -554,7 +554,7 @@ def tick_floor(x, tick):
 
 
 TOPUP_MIN_SHARES = 2.0     # reports/126: an early top-up smaller than this is not sent (2 shares at >= 0.98 = the $1 minimum and more)
-BN_Z_MINUTES = 61          # reports/136 (lock.asset_bn_z): the minute sigma from the last 61 closed 1-minute closes (60 returns)
+BN_Z_MINUTES = 61          # reports/141 (lock.asset_bn_z): the minute sigma from the last 61 closed 1-minute closes (60 returns)
 BN_Z_MIN_RETURNS = 50      # fewer returns than this (a gap in the klines) = no sigma
 BN_Z_REFRESH_S = 60        # the side loop fetches the minute closes again this often
 BN_Z_MAX_AGE_S = 300       # an older sigma is not used: a listed coin does not enter while the REST side is down
@@ -744,7 +744,7 @@ def decide_early(c: LockCfg, T, K, now_ms_, cl_last, sigma, bn_now, bn_at_last, 
     """lock.zone = "early" (reports/80-81): the leader 1-5 minutes before the end, bought only at 0.985-0.99.
     T = the anchor (end - 300, as in decide), K = strike, cl_last = (value, ts_ms, rx_ms), sigma = HourSigma (1 s returns),
     ask_* = (price, size) or None, band = the coin's own [ask_lo, a_max] (lock.asset_band, reports/126) or None.
-    bn_k / bn_sigma / bn_zmin (reports/136, lock.asset_bn_z): the Binance strike, the minute sigma (per second, log) and the
+    bn_k / bn_sigma / bn_zmin (reports/141, lock.asset_bn_z): the Binance strike, the minute sigma (per second, log) and the
     Binance z the coin needs; z_bn goes into ctx whenever bn_k and bn_sigma are known, and with bn_zmin > 0 a signal is
     dropped when z_bn < bn_zmin ('bn_z') or unknown ('bn_z_na'). Checked last: ctx then holds the ask in the band.
     Returns (signal or None, ctx); signal = dict(side, limit, ask, p, z[, fine]): fine = the cap is off the 0.01 grid."""
@@ -1102,7 +1102,7 @@ class LockBot:
         self.fair = c.zone == "fair"
         self.bsig = {a: BlockSigma(c.fair_sigma_s) for a in c.assets} if self.fair else {}   # fair: Binance sigma (reports/83)
         self.bn_strikes = {}       # fair: window key -> Binance strike (mean of the mids of [T-62, T-3]); early: lock.asset_bn_z too
-        self.bn_z_on = self.early and bool(c.asset_bn_z)    # reports/136: the Binance confirmation of the early rule
+        self.bn_z_on = self.early and bool(c.asset_bn_z)    # reports/141: the Binance confirmation of the early rule
         self.bn_msig = {}          # bn_z_on: asset -> (minute sigma per second, unix s of the fetch)
         self._bn_try = {}          # bn_z_on: window key -> unix s of the last 1 s klines request for its strike
         self._bn_sig_try = {}      # bn_z_on: asset -> unix s of the last minute klines request
@@ -1188,7 +1188,7 @@ class LockBot:
         for a, s in (d.get("hsigma") or {}).items():       # early: the hour of returns survives a restart (autoupdate)
             if a in self.hsig and time.time() - s.get("saved", 0) < 300:
                 self.hsig[a].load(s)
-        if self.bn_z_on:                                   # reports/136: a restart inside a window keeps its Binance strike
+        if self.bn_z_on:                                   # reports/141: a restart inside a window keeps its Binance strike
             for k, v in (d.get("bn_strikes") or {}).items():
                 try:
                     if self.end_of(k) > time.time() and v:
@@ -1548,7 +1548,7 @@ class LockBot:
         return K
 
     def bn_msigma(self, asset, now_s=None):
-        """reports/136: the minute sigma of the coin (per second, log) if fetched within BN_Z_MAX_AGE_S, else None."""
+        """reports/141: the minute sigma of the coin (per second, log) if fetched within BN_Z_MAX_AGE_S, else None."""
         s = self.bn_msig.get(asset)
         now_s = time.time() if now_s is None else now_s
         if not s or now_s - s[1] > BN_Z_MAX_AGE_S:
@@ -1556,7 +1556,7 @@ class LockBot:
         return s[0]
 
     async def bn_confirm_loop(self):
-        """reports/136 (lock.asset_bn_z): the inputs of the Binance confirmation, away from the decision path. Every few seconds:
+        """reports/141 (lock.asset_bn_z): the inputs of the Binance confirmation, away from the decision path. Every few seconds:
         the minute sigma of every coin of the unit (REST 1-minute closes, refreshed every BN_Z_REFRESH_S; every coin, so the journal
         has z_bn for the unlisted ones too) and the Binance strike of each running window of a listed coin that the bot's own
         Binance seconds cannot give (an update restart inside the window): the 1 s klines of its strike seconds. A failure only
@@ -1854,7 +1854,7 @@ class LockBot:
                         due = w_due
             elif self.early:               # reports/81: before the closing TWAP, one-hour sigma, asks 0.985-0.99 only
                 bz = {}
-                if self.bn_z_on:           # reports/136: the Binance confirmation (inputs from bn_confirm_loop / the bot's seconds)
+                if self.bn_z_on:           # reports/141: the Binance confirmation (inputs from bn_confirm_loop / the bot's seconds)
                     bz = {"bn_k": self.bn_strike(key, w.asset, w.start), "bn_sigma": self.bn_msigma(w.asset, now / 1000.0),
                           "bn_zmin": float(c.asset_bn_z.get(w.asset, 0.0))}
                 sig, ctx = decide_early(c, Tc, K, now, cl, self.hsig[w.asset].sigma(c.min_sigma_s), bn_now, bn_at_last,

@@ -1,4 +1,4 @@
-"""reports/136: reports/107_tools/early_rows.py with ZKEEP 1.0 and t = chain time - 4 (the brother's LAG 4): candidate entries of the "decided outcome" rule (reports 80 / 81) on any coin and any window length, public data only.
+"""reports/141: reports/107_tools/early_rows.py with ZKEEP 1.0 and t = chain time - 4 (the brother's LAG 4): candidate entries of the "decided outcome" rule (reports 80 / 81) on any coin and any window length, public data only.
 
   python early_rows.py OUT.parquet BN.npz TAPE_DIR [TAPE_DIR ...]
 

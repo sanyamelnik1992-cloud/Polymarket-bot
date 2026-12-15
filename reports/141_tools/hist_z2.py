@@ -1,4 +1,4 @@
-"""reports/136: the early rule on Binance by coin and z (first purchase of a window on the leading side 115-300 s before the end,
+"""reports/141: the early rule on Binance by coin and z (first purchase of a window on the leading side 115-300 s before the end,
 chain time, z at chain time - 4 like reports/107 with LAG 4), price 0.98-0.99, held to the end.
     python -I hist_z2.py ROWS.parquet [ROWS.parquet ...]"""
 import sys
