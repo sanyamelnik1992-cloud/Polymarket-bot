@@ -1,35 +1,38 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261214-200610
-mode: live  duration: 596.7 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 8, 'status': 1193, 'prewarm': 160, 'strike': 164, 'lock_state': 1595, 'strike_check': 152, 'order_filled': 4, 'fill': 4, 'lock_entry': 4, 'provisional': 4, 'settle': 4, 'order_rejected': 3, 'lock_miss': 3, 'strike_mismatch': 4}
+mode: live  duration: 656.7 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 8, 'status': 1313, 'prewarm': 176, 'strike': 180, 'lock_state': 1920, 'strike_check': 168, 'order_filled': 7, 'fill': 7, 'lock_entry': 7, 'provisional': 7, 'settle': 7, 'order_rejected': 4, 'lock_miss': 4, 'strike_mismatch': 4}
 
-lock orders: sent 7  filled 4  ask gone 3  errors 0
-  signal -> exchange answer, ms: median 220  p90 253  max 253
-  exchange call alone, ms: median 220  p90 238  max 238
+lock orders: sent 11  filled 7  ask gone 4  errors 0
+  signal -> exchange answer, ms: median 220  p90 253  max 278
+  exchange call alone, ms: median 220  p90 248  max 278
   decision -> order sent, ms: median 1  p90 1  max 1
   GC pause per 30 s, ms: median 1  p90 6  max 77
-  market prewarm (2 lookups + signing), ms: median 95  max 211  n 160
-  fill price minus the ask we saw, cents: mean -0.23  worst +0.1
-  misses came 198-201 s before the end; model p 0.000-0.000
-  exchange rejections by code: {'fak_not_filled': 3}
+  market prewarm (2 lookups + signing), ms: median 95  max 211  n 176
+  fill price minus the ask we saw, cents: mean -0.13  worst +0.1
+  misses came 185-201 s before the end; model p 0.000-0.000
+  exchange rejections by code: {'fak_not_filled': 4}
 
-окна, где модель была уверена (p >= 0.99): вход 3; без входа:
-     2  сигнал был, но уже открыт вход (одно окно за раз)
-    30  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 6; без входа:
+     3  сигнал был, но уже открыт вход (одно окно за раз)
+    35  фильтр Binance (движение против нас / скачок / пауза)
     max_open: eth-1797307200 D p None ask 0.99
     max_open: sol-1797307200 D p None ask 0.98
+    max_open: btc-1797316200 D p None ask 0.994
 
-fills: 4  shares: 20  notional: $19.84
+fills: 7  shares: 35  notional: $34.69
        fills  shares  notional  avg_price  med_rel
 asset                                             
 btc        2   9.995      9.94      0.994  656.657
-sol        1   5.000      4.95      0.990  714.559
+eth        1   5.051      4.95      0.980  666.320
+sol        3  15.051     14.85      0.987  714.559
 xrp        1   5.051      4.95      0.980  600.355
 
 settled windows:
-       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                             
-btc          2  9.944  0.051          0.051     0.0       1.0  0.023  0.028  0.005
-sol          1  4.954  0.046          0.046     0.0       1.0  0.046  0.046  0.009
-xrp          1  4.957  0.094          0.094     0.0       1.0  0.094  0.094  0.019
+       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                              
+btc          2   9.944  0.051          0.051     0.0       1.0  0.023  0.028  0.005
+eth          1   4.957  0.094          0.094     0.0       1.0  0.094  0.094  0.019
+sol          3  14.864  0.187          0.187     0.0       1.0  0.046  0.094  0.013
+xrp          1   4.957  0.094          0.094     0.0       1.0  0.094  0.094  0.019
 
-TOTAL pnl $+0.19 (ex-rebate $+0.19) on cost $19.85 -> ROI +0.97%; windows 4, t-stat +2.96
+TOTAL pnl $+0.43 (ex-rebate $+0.43) on cost $34.72 -> ROI +1.23%; windows 7, t-stat +5.00
 max drawdown $0.00; hedged windows (both sides filled): 0
