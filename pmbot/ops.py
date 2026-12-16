@@ -528,7 +528,11 @@ def wallet_line():
     when = datetime.fromtimestamp(w.get("t", 0), timezone.utc).strftime("%H:%M UTC")
     if "usd" not in w:
         return f"кошелёк: нет данных ({w.get('error', '?')}, {when})"
-    pos = f" + позиции {w['positions_value']:.2f}$" if w.get("positions_value") else ""
+    pos = f" + позиции ≈ {w['positions_value']:.2f}$" if w.get("positions_value") else ""
+    if w.get("redeemable_value"):
+        pos += f", из них к погашению {w['redeemable_value']:.2f}$"
+    if w.get("positions_error"):
+        pos = ", оценка позиций недоступна"
     return f"кошелёк: {w['usd']:.2f}${pos} ({when})"
 
 

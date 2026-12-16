@@ -177,11 +177,20 @@ def test_unclear_topup_stays_blocked_across_restart(tmp_path, monkeypatch):
     assert bot2.pending[key] >= 30 * .99
 
 
-def test_restart_mid_window_tops_up_only_what_is_missing(tmp_path):
+def test_restart_mid_window_tops_up_only_what_is_missing(tmp_path, monkeypatch):
+    # The market key is the window's original start, even across a second boundary.
+    now_s = int(time.time())
+    monkeypatch.setattr(time, "time", lambda: now_s)
     bot, j, ws, now = _make(tmp_path, {"sol": {0.99: 20.0}}, broker=Exchange)
     _pass(bot, now)
-    bot2, j2, ws2, _ = _make(tmp_path, {"sol": {0.99: 500.0}}, broker=Exchange)
-    _pass(bot2, now + 1000)                                   # next_try is not persisted: no 5 s gap after a restart
+    monkeypatch.setattr(time, "time", lambda: now_s + 1)
+    bot2, j2, ws2, _ = _make(tmp_path, {"sol": {0.99: 500.0}}, broker=Exchange, start_shift=1)
+    assert ws2["sol"].key == ws["sol"].key
+    _pass(bot2, now + 1000)
+    _pass(bot2, now + 4999)
+    assert bot2.broker.calls == []
+    monkeypatch.setattr(time, "time", lambda: now_s + 5)
+    _pass(bot2, now + 5000)
     assert [c["shares"] for c in bot2.broker.calls] == [30.0] and bot2.filled(ws["sol"].key) == pytest.approx(50.0)
 
 

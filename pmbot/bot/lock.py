@@ -1104,6 +1104,14 @@ class LockBot:
                     self.pending[k] = float(amount)
         self.risk.update({k: d.get(k, v) for k, v in self.risk.items()})
         self.entries = {k: v for k, v in (d.get("open") or {}).items()}
+        if (self.early or self.fair) and self.cfg.lock.fair_gap_s > 0:
+            # Preserve the minimum delay between fills through a restart. An
+            # unresolved order still overrides the delay and blocks all retries.
+            for k, fills in self.entries.items():
+                if k not in self.pending and fills:
+                    last = max(float(fill.get("t") or 0) for fill in fills)
+                    if last and last + self.cfg.lock.fair_gap_s > time.time():
+                        self.next_try[k] = math.ceil((last + self.cfg.lock.fair_gap_s) * 1000)
         sg = d.get("sigma") or {}
         for a, s in sg.items():
             if a in self.sig and time.time() - s.get("saved", 0) < 300:

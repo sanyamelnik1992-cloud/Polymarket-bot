@@ -8,6 +8,7 @@ own liquidity-reward numbers per public market id)} or {"t", "error": <type>}.
 """
 import asyncio
 import json
+import math
 import os
 import sys
 import time
@@ -15,9 +16,36 @@ import time
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 
+def position_values(wallet, get_json):
+    """Data API v2 OPEN includes redeemable holdings. Count each token once.
+    Never report an incomplete page or an unrecognized schema as zero."""
+    from pmbot.config import DATA
+
+    params = {"user": str(wallet), "status": "OPEN", "limit": 500}
+    seen, tokens = set(), {}
+    while True:
+        page = get_json(f"{DATA}/positions", params)
+        for row in page["data"]:
+            token = row["token_id"]
+            value = float(row["current_value"])
+            claim = row["redeemable"]
+            if not token or not math.isfinite(value) or value < 0 or not isinstance(claim, bool):
+                raise ValueError("bad position")
+            tokens[token] = value, claim
+        pg = page["pagination"]
+        cursor = pg.get("next_cursor")
+        if not cursor and pg.get("has_more") is False:
+            break
+        if not cursor or cursor in seen or len(seen) >= 50:
+            raise ValueError("incomplete positions")
+        seen.add(cursor)
+        params = {**params, "cursor": cursor}
+    return {"positions_value": round(sum(v for v, _ in tokens.values()), 4),
+            "redeemable_value": round(sum(v for v, claim in tokens.values() if claim), 4)}
+
+
 async def fetch():
     from polymarket import AsyncSecureClient
-    from pmbot.config import DATA
     from pmbot.http import get_json
     c = await AsyncSecureClient.create(private_key=os.environ["PMBOT_PRIVATE_KEY"],
                                        wallet=os.environ.get("PMBOT_WALLET") or None)
@@ -25,11 +53,9 @@ async def fetch():
     out = {"usd": round(bal.balance / 1e6, 4)}
     wallet = getattr(c, "wallet", None) or os.environ.get("PMBOT_WALLET")
     try:
-        d = get_json(f"{DATA}/positions", {"user": str(wallet), "limit": 500})
-        rows = d.get("data", []) if isinstance(d, dict) else d
-        out["positions_value"] = round(sum(float(r.get("currentValue") or 0) for r in rows), 4)
-    except Exception:  # noqa: BLE001 - the cash balance alone is still useful
-        pass
+        out.update(position_values(wallet, get_json))
+    except Exception as e:  # noqa: BLE001 - preserve cash even if the positions request failed
+        out["positions_error"] = type(e).__name__
     try:
         out["rewards"] = await rewards(c)
     except Exception as e:  # noqa: BLE001 - never at the cost of the balance
