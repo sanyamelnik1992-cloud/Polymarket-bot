@@ -176,6 +176,8 @@ def _state_mark(s):
     """'🟢 ' for a running bot; otherwise what is wrong with it, followed by ' · '."""
     if s.get("killed"):
         return "⛔ стоп на сегодня · "
+    if s.get("peer_stopped"):
+        return "🧯 общая пауза до 00:00 UTC · "
     if s["state"] == "active":
         return "🟢 "
     return ops.STATE_RU.get(s["state"], esc(s["state"])) + " · "
@@ -1066,10 +1068,12 @@ def format_status():
     added together (the owner read a paper +$20 as his own on 10 Nov); the day's real-money total includes a live unit stopped
     during the day."""
     live, paper, day_stopped, stopped_live, live_today = [], [], [], 0.0, 0.0
+    settled_live = []
     for unit in ops.BOT_UNITS:
         s = ops.bot_summary(unit)
         is_live = s["mode"] == "live"
         if is_live:
+            settled_live.extend(s["settles"])
             live_today += s["pnl_today"] or 0.0
         if s["state"] not in RUNNING:
             if is_live and s["killed"]:
@@ -1082,7 +1086,12 @@ def format_status():
     w = ops.wallet_line()
     if w:
         lines.append(f"💼 {esc(w)}")
-    lines += [f"💰 сегодня на реальных деньгах: {money(live_today, True)}", "", "💰 <b>НА РЕАЛЬНЫХ ДЕНЬГАХ</b>"]
+    lines += [f"💰 сегодня на реальных деньгах: {money(live_today, True)}"]
+    estimates = [e["market_pnl"] for e in settled_live if e.get("market_pnl") is not None]
+    if estimates:
+        lines.append(f"   По ставкам рынков ≈ {money(sum(estimates), True)} за {len(estimates)} из {len(settled_live)} "
+                     "расчётов сегодня. Выше — учёт для стопов.")
+    lines += ["", "💰 <b>НА РЕАЛЬНЫХ ДЕНЬГАХ</b>"]
     for s in live:
         lines += _card(s, True)
     for s in day_stopped:

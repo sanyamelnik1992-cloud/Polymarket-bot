@@ -133,17 +133,11 @@ class LockCfg:
     bn_max_age_ms: int = 1500
     book_max_age_ms: int = 4000
     min_sigma_prints: int = 900          # 15 min of Chainlink prints before sigma is trusted (restored after restarts)
-    strike_tol_bp: float = 0.3           # published priceToBeat vs our [T-62, T-3] mean: skip the window if further
-    strike_block: bool = False           # True: such a window is really never traded (strike() stays None; only the paper hourly unit, reports/108).
-                                         # False (every other unit, live included): the mismatch is journalled (`strike_mismatch`) and strike()
-                                         # recomputes K from the same prints, so the window is traded as it always was. 1-2 Dec: 1076 live checks,
-                                         # 0 mismatches at 0.3 bp. Switching it on for real money is the owner's decision (reports/108 section 1)
-    strike_published: bool = False       # True: a window whose [T-62, T-3] prints this process did not see (it started later: an update
-                                         # restart, or a feed gap there) takes the exchange's published priceToBeat as its strike instead of
-                                         # being skipped (journal `strike_published`, `strike` with src "published"). Gamma shows it during
-                                         # 15m / 1h / 4h / 1d windows (5m: after the end only); 1-2 Dec: 1076 live checks against our own strike,
-                                         # 0 differences above 0.3 bp. On in the 1h / 4h / 1d paper units (reports/113) and, since 4 Dec on the
-                                         # owner's word, in the 15m units, live included, with their twins. Asked only until end - 62 (fetch_published)
+    strike_tol_bp: float = 0.3           # maximum deviation for strike_block and 15m with strike_published
+    strike_block: bool = False           # block excessive strike deviation on longer markets too
+    strike_published: bool = False       # accept a plausible priceToBeat when local opening prints are missing.
+                                         # On 15m compare before entry, reject mismatches above tolerance, and require
+                                         # agreement on direction and price when both estimates are available.
     tables: str = "config/lock_tables.npz"
     tick_ms: int = 50
     duration: int = 300                  # window length in s: 300 (5m markets), 900 (15m), 3600 (1h; paper only, reports/108), 14400 (4h) or
@@ -1085,7 +1079,7 @@ class LockBot:
         self.dur = c.duration
         self.tag = DURATIONS[c.duration]
         self._stop = False
-        self.risk = {"realized_by_day": {}, "provisional": {}, "killed_day": None, "kill_reason": "", "settled": [],
+        self.risk = {"peer_stop_day": None, "realized_by_day": {}, "provisional": {}, "killed_day": None, "kill_reason": "", "settled": [],
                      "kill_streak": 0, "kill_hold": False}        # reports/134: stop days in a row, and whether the last stop waits for a human
         self._load_state()
 
@@ -1100,7 +1094,14 @@ class LockBot:
         try:
             d = json.load(open(p))
         except (OSError, ValueError):
+            if self.cfg.execution.mode == "live":
+                raise RuntimeError("unreadable live risk state; refusing to start")
             return
+        if self.broker.mode == "live":
+            for k, amount in (d.get("unconfirmed") or {}).items():
+                if self.end_of(k) > time.time():
+                    self.next_try[k] = float("inf")
+                    self.pending[k] = float(amount)
         self.risk.update({k: d.get(k, v) for k, v in self.risk.items()})
         self.entries = {k: v for k, v in (d.get("open") or {}).items()}
         sg = d.get("sigma") or {}
@@ -1123,6 +1124,9 @@ class LockBot:
         if not p:
             return
         d = dict(self.risk)
+        d["duration"] = self.dur
+        if self.broker.mode == "live" and self.pending:
+            d["unconfirmed"] = self.pending
         d["open"] = self.entries
         d["settled"] = d["settled"][-500:]
         d["sigma"] = {a: {"num": o.num, "den": o.den, "n": o.n, "last_sec": o.last_sec, "last_v": o.last_v,
@@ -1187,19 +1191,24 @@ class LockBot:
         r = self.cfg.risk
         if os.path.exists(r.kill_file):
             return False, "kill_file"
-        if self.risk.get("killed_day") == self.today():
+        if self.risk.get("killed_day") == self.today() or self._manual_hold():
             return False, "killed"
         if self.day_pnl() <= -r.daily_loss_limit:
             self._kill(f"daily loss limit {r.daily_loss_limit} reached")
             return False, "killed"
-        if r.peer_loss_limit > 0 and self.wallet_day_pnl() <= -r.peer_loss_limit:
-            if getattr(self, "_peer_stop_day", None) != self.today():      # journal + Telegram once a day
-                self._peer_stop_day = self.today()
-                self.j.log("peer_stop", pnl_day=round(self.day_pnl(), 4), wallet_day=round(self.wallet_day_pnl(), 4),
-                           limit=r.peer_loss_limit)
-                log.error("shared day fuse: the live units together are at %.2f today (limit -%.2f): no entries until 00:00 UTC",
-                          self.wallet_day_pnl(), r.peer_loss_limit)
-            return False, "peer_stop"
+        if r.peer_loss_limit > 0:
+            day = self.today()
+            if self.risk.get("peer_stop_day") == day:
+                return False, "peer_stop"
+            total = self.wallet_day_pnl()
+            if total <= -r.peer_loss_limit or getattr(self, "_peer_latched", None) == day:
+                # One-way until midnight, including across a process restart and a later
+                # change to a provisional result. This is not a reservation of open risk.
+                self.risk["peer_stop_day"] = day
+                self._save_state()
+                self.j.log("peer_stop", pnl_day=round(self.day_pnl(), 4), wallet_day=round(total, 4), limit=r.peer_loss_limit)
+                log.error("shared day fuse: %.2f today (limit -%.2f): no entries until 00:00 UTC", total, r.peer_loss_limit)
+                return False, "peer_stop"
         return True, ""
 
     def peers_day_pnl(self):
@@ -1217,11 +1226,23 @@ class LockBot:
             try:
                 with open(p) as f:
                     st = json.load(f)
+                if st.get("peer_stop_day") == d:
+                    self._peer_latched = d
                 settled = set(st.get("settled") or [])
+                duration = st.get("duration")
+                # Old state files have no duration. Preserve their previous behavior
+                # until that unit saves its first new snapshot.
+                def counts(k):
+                    if k in settled:
+                        return False
+                    if duration not in DURATIONS:
+                        return True
+                    return self.today(int(k.rsplit("-", 1)[1]) + duration) == d
                 v = float((st.get("realized_by_day") or {}).get(d, 0.0)) + sum(
-                    float(x) for k, x in (st.get("provisional") or {}).items() if k not in settled)
-                last[p] = (d, v)
-            except (OSError, ValueError, TypeError, AttributeError):
+                    float(x) for k, x in (st.get("provisional") or {}).items() if counts(k))
+                if math.isfinite(v):
+                    last[p] = (d, v)
+            except (OSError, ValueError, TypeError, AttributeError, OverflowError, IndexError):
                 pass
             if p in last and last[p][0] == d:
                 tot += last[p][1]
@@ -1232,6 +1253,26 @@ class LockBot:
     def wallet_day_pnl(self):
         return self.day_pnl() + self.peers_day_pnl()
 
+    def _manual_hold(self):
+        # A systemd boot is not the owner's /restart. Only a matching acknowledgement
+        # for this stop day can release a two-day hold; never release a same-day stop.
+        return (self.cfg.execution.mode == "live" and self.cfg.risk.hold_streak > 0
+                and bool(self.risk.get("kill_hold")))
+
+    def _accept_restart(self):
+        if not self._manual_hold() or self.risk.get("killed_day") == self.today():
+            return
+        path = self._state_path() + ".restart"
+        try:
+            with open(path) as f:
+                day = f.read().strip()
+            os.remove(path)
+        except OSError:
+            return
+        if day and day == self.risk.get("killed_day"):
+            self.risk["kill_hold"] = False
+            self._save_state()
+
     def killed_for_good(self):
         """True for a bot whose day stop does not lift by itself when it is STARTED again on the UTC day of that stop: risk.resume_next_day =
         false, or the stop was the risk.hold_streak-th stop day in a row (kill_hold). reports/105 section 10: on 2 Dec 12:30 an update
@@ -1240,7 +1281,7 @@ class LockBot:
         human starts the unit on another day (/restart). A stop that lifts by itself (reports/134: the live lock units since 13 Dec) idles to
         00:00 UTC after a restart as well."""
         if self.risk.get("killed_day") != self.today():
-            return False
+            return self._manual_hold()
         return not self.cfg.risk.resume_next_day or bool(self.risk.get("kill_hold"))
 
     def _kill(self, reason):
@@ -1507,12 +1548,34 @@ class LockBot:
                 v = float(v) if v else None
             except (TypeError, ValueError):
                 v = None
-            if v and v > 0:
+            if v and math.isfinite(v) and v > 0:
                 if abs(math.log(v / px.cl_last[0])) > PUBLISHED_MAX_DEV:
                     self.j.log("strike_published_bad", key=key, K=v, last=px.cl_last[0])
                     continue
                 self.published[key] = v
                 self.j.log("strike_published", key=key, K=v)
+
+    def _check_strike(self, key, K, value):
+        """Validate a Gamma reading. A 15m entry must also work at the published strike.
+        Keep the local estimate for comparison and never expand the allowed order."""
+        try:
+            v = float(value)
+        except (ValueError, TypeError, OverflowError):
+            return
+        m = self.meta.get(key)
+        if not m or not math.isfinite(v) or v <= 0 or not K or K <= 0:
+            return
+        diff = abs(v / K - 1) * 1e4
+        self.j.log("strike_check", key=key, ours=K, published=v, diff_bp=round(diff, 4))
+        m["_checked"] = True
+        dual = self.dur == 900 and self.cfg.lock.strike_published
+        if diff > self.cfg.lock.strike_tol_bp:
+            self.strikes[key] = None
+            if self.cfg.lock.strike_block or dual:
+                self.strike_bad.add(key)
+            self.j.log("strike_mismatch", key=key, diff_bp=round(diff, 4))
+        elif dual:
+            self.published[key] = v
 
     async def strike_check_loop(self):
         """Published priceToBeat (when Gamma has it) must agree with our estimate; otherwise skip the window. With
@@ -1523,6 +1586,13 @@ class LockBot:
                     await self.fetch_published()
                 except Exception as ex:  # noqa: BLE001
                     log.warning("fetch_published: %s", ex)
+            if self.dur == 900 and self.cfg.lock.strike_published:
+                # Start comparison before the order zone opens, not on the first trading tick.
+                now = time.time()
+                for key in list(self.meta):
+                    a, t = key.rsplit("-", 1)
+                    if 30 <= int(t) + self.dur - now <= 360 and a in self.st.prices:
+                        self.strike(key, a, int(t))
             for key, K in list(self.strikes.items()):
                 m = self.meta.get(key)
                 if not m or m.get("_checked") or K is None:
@@ -1535,15 +1605,7 @@ class LockBot:
                     v = ((e or {}).get("eventMetadata") or {}).get("priceToBeat")
                 except Exception:  # noqa: BLE001
                     v = None
-                if v:
-                    m["_checked"] = True
-                    diff = abs(float(v) / K - 1) * 1e4
-                    self.j.log("strike_check", key=key, ours=K, published=float(v), diff_bp=round(diff, 4))
-                    if diff > self.cfg.lock.strike_tol_bp:
-                        self.strikes[key] = None          # unknown strike ...
-                        if self.cfg.lock.strike_block:    # ... and strike() must not recompute it: never trade this window (paper hourly unit)
-                            self.strike_bad.add(key)      # without the flag strike() recomputes K from the same prints and the window is traded
-                        self.j.log("strike_mismatch", key=key, diff_bp=round(diff, 4))
+                self._check_strike(key, K, v)
             await asyncio.sleep(10)
 
     # ---------------------------------------------------------------- decisions
@@ -1649,10 +1711,48 @@ class LockBot:
             if lag > 100:
                 self.stats["lag_over_100ms"] += 1
 
+    def _directional_signal(self, w, Tc, K, now, px, cl, bn_now, bn_at_last):
+        c = self.cfg.lock
+        if px.bn_last_rx and now - px.bn_last_rx > c.bn_max_age_ms:
+            return None, {"why": "bn_stale", "bn_age_ms": now - px.bn_last_rx}
+        bn1, bn3 = px.bn_mid_at(now - 1000), px.bn_mid_at(now - 3000)
+        up, dn = self._book_ask(w.token_up), self._book_ask(w.token_down)
+        a = w.asset
+
+        def evaluate(strike):
+            if self.early:
+                return decide_early(c, Tc, strike, now, cl, self.hsig[a].sigma(c.min_sigma_s), bn_now, bn_at_last,
+                                    bn1, bn3, up, dn, shock=lambda: self._shock(a, now), band=c.asset_band.get(a))
+            return decide(c, self.tables, a, Tc, strike, now, px.cl_by_sec, cl,
+                          self.sig[a].sigma() if self.sig[a].n >= c.min_sigma_prints else None,
+                          bn_now, bn_at_last, bn1, bn3, up, dn, shock=lambda: self._shock(a, now))
+
+        sig, ctx = evaluate(K)
+        if not sig:
+            return sig, ctx
+        official = self.published.get(w.key) if self.dur == 900 and c.strike_published else None
+        if official and official != K:
+            other, check = evaluate(official)
+            extra = {"local_K": K, "published_K": official, "local_p": sig["p"], "local_limit": sig["limit"]}
+            if not other or other["side"] != sig["side"]:
+                return None, {**check, **extra, "why": "published_guard", "reason": check.get("why", "side")}
+            if other["p"] < sig["p"] or other["limit"] < sig["limit"]:
+                sig = {**other, "p": min(sig["p"], other["p"]), "limit": min(sig["limit"], other["limit"])}
+                ctx = check
+            ctx.update(extra, published_p=other["p"])
+        book = self.st.books.get(w.token_up if sig["side"] == "U" else w.token_down)
+        ctx.update(bn_age_ms=now - px.bn_last_rx if px.bn_last_rx else None,
+                   cl_age_ms=now - cl[2] if cl else None, book_age_ms=now - book.last_rx if book and book.last_rx else None)
+        return sig, ctx
+
     async def decide_once(self, now):
         if self.maker:
             return await self.maker_once(now)
         c = self.cfg.lock
+        if self.pending:
+            for k in list(self.pending):
+                if k not in self.busy and self.end_of(k) * 1000 <= now:
+                    self.pending.pop(k, None)
         ok, why_risk = self.can_enter()
         cands = []                 # signals of this tick: (margin p - ask, window, signal, shares, ctx)
         caps, trig, due = {}, {}, None      # fair: the wake levels of this pass (fair_wake_levels)
@@ -1709,17 +1809,8 @@ class LockBot:
                         trig.setdefault(w.asset, []).append(w_mids)
                     if w_due is not None and (due is None or w_due < due):
                         due = w_due
-            elif self.early:               # reports/81: before the closing TWAP, one-hour sigma, asks 0.985-0.99 only
-                sig, ctx = decide_early(c, Tc, K, now, cl, self.hsig[w.asset].sigma(c.min_sigma_s), bn_now, bn_at_last,
-                                        px.bn_mid_at(now - 1000), px.bn_mid_at(now - 3000),
-                                        self._book_ask(w.token_up), self._book_ask(w.token_down),
-                                        shock=lambda a=w.asset: self._shock(a, now), band=c.asset_band.get(w.asset))
             else:
-                sig, ctx = decide(c, self.tables, w.asset, Tc, K, now, px.cl_by_sec, cl, self.sig[w.asset].sigma()
-                                  if self.sig[w.asset].n >= c.min_sigma_prints else None, bn_now, bn_at_last,
-                                  px.bn_mid_at(now - 1000), px.bn_mid_at(now - 3000),
-                                  self._book_ask(w.token_up), self._book_ask(w.token_down),
-                                  shock=lambda a=w.asset: self._shock(a, now))
+                sig, ctx = self._directional_signal(w, Tc, K, now, px, cl, bn_now, bn_at_last)
             if not sig:
                 if ctx.get("why") in GUARD_WHYS:
                     self.guard_t[key] = now
@@ -2005,17 +2096,45 @@ class LockBot:
         limit = round(tick_floor(sig["limit"], 0.01), 2)
         if sig.get("fine") and fine_tick_ok(sig["ask"], getattr(w, "tick", 0.01)):
             limit = round(tick_floor(sig["limit"], 0.001), 3)     # reports/126: a band cap such as BTC 0.995
+        reserve = self.broker.mode == "live" and not ctx.get("hedge")
+        if reserve:
+            # A decision is queued as a task. STOP or a state update can intervene.
+            ok, reason = self.can_enter()
+            if self.next_try.get(key) == float("inf"):
+                self.busy.discard(key)
+                return
+            if not ok or self._stop or key in self.strike_bad:
+                self.busy.discard(key)
+                self.pending.pop(key, None)
+                self.j.log("order_suppressed", key=key, reason=reason or ("stopping" if self._stop else "strike"))
+                return
+            # The exchange can match a buy even if we never receive the reply. Persist
+            # its reservation before the call. A crash, cancellation or timeout must
+            # never turn this window back into a retryable miss on restart.
+            self.pending[key] = fak_budget(shares, limit)
+            try:
+                self._save_state()
+            except OSError:
+                self.pending.pop(key, None)
+                self.busy.discard(key)
+                self.next_try[key] = float("inf")
+                self.j.log("window_blocked", key=key, reason="risk_state_write_failed")
+                return
         t_sent = now_ms()
         self.stats["orders"] += 1
-        err = False
+        err = True
         try:
             px, got, fee = await self.broker.buy(token, key, sig["side"], limit, shares)
+            err = False
         except Exception as e:  # noqa: BLE001
             self.j.log("order_error", key=key, error=str(e)[:300])
             px, got, fee, err = 0.0, 0.0, 0.0, True
         finally:
             self.busy.discard(key)
-            self.pending.pop(key, None)
+            if reserve and err:
+                self.next_try[key] = float("inf")
+            else:
+                self.pending.pop(key, None)
         # the decision context plus what was sent. One dict: ctx already has "side" and "limit" (the cap before the
         # 0.01 grid), and passing them again as keywords raised TypeError inside this task, so until 9 Nov no
         # lock_entry / lock_miss line was ever written (paper and live) and the miss rate was invisible
@@ -2037,6 +2156,8 @@ class LockBot:
                 self.j.log("window_blocked", key=key, reason="order_error")
             else:
                 self.next_try[key] = now_ms() + self.cfg.lock.retry_ms
+                if reserve:
+                    self._save_state()
             self.j.log("lock_hedge_miss" if hedge else "lock_miss", **{**rec, "error": err})
             return
         self.stats["filled"] += 1
@@ -2048,7 +2169,13 @@ class LockBot:
         if hedge:
             e["hedge"] = True
         self.entries.setdefault(key, []).append(e)
-        self._save_state()
+        try:
+            self._save_state()
+        except OSError:
+            # The pre-send state still blocks a duplicate. Preserve fill evidence.
+            log.exception("risk state write failed after fill %s", key)
+            self.next_try[key] = float("inf")
+            self._stop = True
         self.j.log("fill", key=key, side=sig["side"], price=round(px, 4), size=round(got, 4), ts=now_ms(),
                    fee=round(fee, 6), order_id="fak", mode=self.broker.mode)
         if hedge:
@@ -2161,7 +2288,7 @@ class LockBot:
         third of the windows miss one: without the fill those windows had no provisional result and, with
         max_open_usd = 5, kept the next window blocked until Gamma settled). A filled TWAP closer than
         PROV_MIN_BP to the strike is too close to call: wait for Gamma."""
-        if key in self.risk["provisional"] or key in self.risk["settled"]:
+        if key in self.risk["provisional"] or key in self.risk["settled"] or key in self.strike_bad:
             return
         a, T = key.rsplit("-", 1)
         Tc = self.anchor(T)
@@ -2169,7 +2296,12 @@ class LockBot:
         if K is None:
             return
         C, miss = close_from_prints(self.st.prices[a].cl_by_sec, Tc)
-        if C is None or (miss and abs(C / K - 1) * 1e4 < PROV_MIN_BP):
+        dual = self.dur == 900 and self.cfg.lock.strike_published
+        if dual:
+            K = self.published.get(key, K)
+        # In a photo finish even 60 received prints can disagree with the exchange.
+        # Keep the full cost at risk until settlement when the margin is ambiguous.
+        if C is None or ((miss or dual) and abs(C / K - 1) * 1e4 < PROV_MIN_BP):
             return
         up = C >= K
         pnl = 0.0
@@ -2203,10 +2335,37 @@ class LockBot:
                     if now > Tc + 3600:
                         self.j.log("settle_timeout", key=key)
                     continue
+                if self.broker.mode == "live" and not self.maker:
+                    # Re-read fee metadata at resolution, including after a restart.
+                    schedule = e["markets"][0].get("feeSchedule")
+                    if isinstance(schedule, dict):
+                        self.meta.setdefault(key, {"slug": slug})["_fee_schedule"] = schedule
                 self._settle(key, mm["winner"])
             if not self.alive() and not self.entries:
                 break
             await asyncio.sleep(10)
+
+    def _market_estimate(self, key, entries, payoff):
+        """Estimate separately at the published taker rate. Never change spending or stop calculations.
+        A FAK VWAP can mix price levels, so the estimate is not a wallet statement."""
+        schedule = self.meta.get(key, {}).get("_fee_schedule")
+        if not schedule or self.broker.mode != "live" or self.maker:
+            return {}
+        try:
+            rate = float(schedule["rate"])
+            if isinstance(schedule["rate"], bool) or not 0 <= rate <= 1 or float(schedule["exponent"]) != 1:
+                return {}
+            principal = sum(e["cost"] for e in entries)
+            fee = 0.0
+            for entry in entries:
+                n = abs(entry["shares"])
+                price = abs(entry["cost"]) / n
+                if not 0 <= price <= 1:
+                    return {}
+                fee += n * fee_per_share(price, rate)
+            return {"market_rate": rate, "market_fee": round(fee, 6), "market_pnl": round(payoff - principal - fee, 6)}
+        except (KeyError, ZeroDivisionError, TypeError, ValueError, OverflowError):
+            return {}
 
     def _settle(self, key, winner):
         es = self.entries.pop(key, [])
@@ -2221,7 +2380,7 @@ class LockBot:
         self.risk["provisional"].pop(key, None)
         self._save_state()
         self.j.log("settle", key=key, winner=winner, up=round(up, 4), down=round(dn, 4), cost=round(cost, 4),
-                   payoff=round(payoff, 4), rebate=0.0, pnl=round(pnl, 4))
+                   payoff=round(payoff, 4), rebate=0.0, pnl=round(pnl, 4), **self._market_estimate(key, es, payoff))
         sales = [e for e in es if e.get("sale")]
         if sales:                  # lock.stop_price (reports/114 section 8): the window as it was vs held to resolution
             buys = [e for e in es if not e.get("sale")]
@@ -2292,9 +2451,10 @@ class LockBot:
     async def run(self):
         await self.broker.start()
         self.j.log("start", mode=self.broker.mode, config=asdict(self.cfg))
+        self._accept_restart()
         if self.killed_for_good():
             self.j.log("kill_restart", reason=self.risk.get("kill_reason"), pnl_day=round(self.day_pnl(), 4))
-            log.error("started on the day of its day stop (%s): stopping, a human starts it on another day", self.risk.get("kill_reason"))
+            log.error("day stop or manual hold (%s): stopping, requires /restart on a later day", self.risk.get("kill_reason"))
             self._save_state()
             await self.broker.stop()
             return

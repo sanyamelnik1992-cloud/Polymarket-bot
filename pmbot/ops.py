@@ -206,6 +206,7 @@ def bot_summary(unit, since_ts=None):
         "unit": unit, "state": state, "since": since, "mode": mode, "live_flag": unit_is_live(unit),
         "config": unit_config(unit), "journal": journal,
         "pnl_today": pnl_today, "pnl_by_day": by_day, "pnl_all": sum(by_day.values()) if by_day else None,
+        "peer_stopped": rs.get("peer_stop_day") == today_utc(),
         "killed": rs.get("killed_day") == today_utc(), "kill_reason": rs.get("kill_reason", ""),
         "settles": settles, "fills": fills,
         "wins": sum(1 for e in settles if e.get("pnl", 0) > 0), "losses": sum(1 for e in settles if e.get("pnl", 0) < 0),

@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import time
+from pathlib import Path
 from datetime import datetime, timezone
 
 import requests
@@ -121,6 +122,8 @@ def cmd_resume(_):
         units = []
     started = []
     for u in units:
+        if _off_marker(u).exists():
+            continue
         ok, _ = systemctl("start", "--no-block", u)
         if ok:
             started.append(u)
@@ -132,15 +135,27 @@ def cmd_resume(_):
     msg = ("▶️ STOP удалён. " if removed else "STOP не было. ") + \
         (f"kill снят: {', '.join(label(u, False) for u in cleared)}. " if cleared else "")
     msg += f"Запускаю: {', '.join(label(u, False) for u in started) or 'нечего'}.\n"
-    msg += ("/resume отменяет только /stop. Бот, остановленный дневным стопом убытка: бумажный продолжит сам в 00:00 UTC, "
-            "живой — только /restart юнит.")
+    msg += ("/resume отменяет только /stop. После первого дневного стопа активные live-боты ждут 00:00 UTC. "
+            "После двух стоп-дней подряд нужен /restart юнит на следующий день.")
     return msg
+
+
+def _off_marker(unit):
+    return Path(ops.REPO, "data", "state", "off-" + unit)
 
 
 def cmd_off(arg):
     """Stop one unit (it stays stopped until /restart <unit>); /stop is the all-bots emergency stop."""
     if not arg or arg not in ops.ALL_UNITS or arg == "pmbot-tg":
         return f"укажи юнит: /off pmbot-5m-live. Юниты: {', '.join(u for u in ops.ALL_UNITS if u != 'pmbot-tg')}"
+    # systemd checks this marker on boot and on automatic restarts.
+    marker = _off_marker(arg)
+    try:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.touch()
+    except OSError:
+        ok, out = systemctl("stop", "--no-block", arg)
+        return ("⏹ Остановка запрошена." if ok else "⚠️ Остановить не удалось.") + " Не удалось заблокировать автозапуск."
     ok, out = systemctl("stop", "--no-block", arg)
     return (f"⏹ останавливаю {label(arg)}: снимет заявки и выключится. Вернуть: /restart {arg}" if ok
             else f"не получилось: {esc(out[:500])}")
@@ -155,7 +170,24 @@ def cmd_restart(arg):
     unit = arg or "pmbot-5m"
     if unit not in ops.ALL_UNITS:
         return f"неизвестный юнит {esc(unit)}. Юниты: {', '.join(ops.ALL_UNITS)}"
+    _, state, mode = ops.bot_paths(unit)
+    ack = None
+    if mode == "live" and state and unit.startswith("pmbot-lock-"):
+        rs = ops.risk_state(state)
+        if rs.get("kill_hold") and rs.get("killed_day"):
+            if rs["killed_day"] >= ops.today_utc():
+                return "⛔ Дневной стоп. Повтори /restart после 00:00 UTC."
+            ack = Path(ops.REPO, state + ".restart")
+            ack.write_text(rs["killed_day"])
+    marker = _off_marker(unit)
+    was_off = marker.exists()
+    marker.unlink(missing_ok=True)
     ok, out = systemctl("restart", "--no-block", unit)
+    if not ok:
+        if was_off:
+            marker.touch()
+        if ack:
+            ack.unlink(missing_ok=True)
     return f"♻️ перезапускаю {label(unit)}" if ok else f"не получилось: {esc(out[:500])}"
 
 

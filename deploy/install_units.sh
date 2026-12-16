@@ -8,7 +8,13 @@ USER_NAME="${1:-$(stat -c %U "$REPO")}"
 
 for f in "$REPO"/deploy/*.service "$REPO"/deploy/*.timer; do
   [ -e "$f" ] || continue
-  sed -e "s#__REPO__#$REPO#g" -e "s#__USER__#$USER_NAME#g" "$f" > "/etc/systemd/system/$(basename "$f")"
+  dest="/etc/systemd/system/$(basename "$f")"
+  sed -e "s#__REPO__#$REPO#g" -e "s#__USER__#$USER_NAME#g" "$f" > "$dest"
+  # A Telegram /off survives a reboot even between two installs of the units.
+  if [[ "$f" == *.service ]] && grep -q 'scripts/run_lock.py' "$f"; then
+    name="$(basename "$f" .service)"
+    printf '\n[Unit]\nConditionPathExists=!%s/data/state/off-%s\n' "$REPO" "$name" >> "$dest"
+  fi
 done
 
 # the Telegram bot may start/stop/restart exactly these units and trigger an update -- nothing else

@@ -187,7 +187,12 @@ def test_the_sale_gives_up_after_the_time_limit_and_before_the_end(tmp_path, mon
 def test_the_kill_file_blocks_the_sale(tmp_path):
     br = LiveEx(0.23, sells=[("fill", 0.15, 118)])
     bot, j, w = _bot(tmp_path, br)
-    (tmp_path / "STOP").write_text("")
+    # STOP arrives while the buy is in flight. A pre-existing STOP suppresses the buy itself.
+    buy = br.buy
+    async def stop_during_buy(*args):
+        (tmp_path / "STOP").write_text("")
+        return await buy(*args)
+    br.buy = stop_during_buy
     _run(bot, w)
     assert j.of("lock_excess_done")[0]["why"] == "kill_file" and not br.sale_calls
 
@@ -305,3 +310,14 @@ def test_run_report_shows_the_sold_excess(tmp_path):
     with contextlib.redirect_stdout(io.StringIO()) as quiet:
         rj.excess_report([{"type": "lock_entry", "key": "btc-1"}])
     assert quiet.getvalue() == ""
+
+def test_stop_after_queueing_suppresses_buy_and_frees_reservation(tmp_path):
+    br = LiveEx(0.23)
+    bot, j, w = _bot(tmp_path, br)
+    bot.busy.add(w.key)
+    bot.pending[w.key] = 36.40
+    (tmp_path / "STOP").touch()
+    _run(bot, w)
+    assert j.of("order_suppressed")[0]["reason"] == "kill_file"
+    assert not bot.busy and not bot.pending and not bot.entries and not bot.stats["orders"]
+    assert not j.of("fill") and not br.sale_calls
