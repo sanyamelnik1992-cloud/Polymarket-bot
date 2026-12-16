@@ -1,38 +1,39 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early/20261214-200607
-mode: paper  duration: 2035.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 4070, 'strike': 548, 'lock_state': 5748, 'fill': 24, 'lock_entry': 24, 'provisional': 23, 'settle': 23, 'strike_check': 540, 'lock_miss': 3, 'strike_mismatch': 4}
+mode: paper  duration: 2095.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 4189, 'strike': 564, 'lock_state': 5959, 'fill': 26, 'lock_entry': 26, 'provisional': 25, 'settle': 25, 'strike_check': 556, 'lock_miss': 3, 'strike_mismatch': 4}
 
-lock orders: sent 27  filled 24  ask gone 3  errors 0
+lock orders: sent 29  filled 26  ask gone 3  errors 0
   signal -> exchange answer, ms: median 301  p90 321  max 352
   decision -> order sent, ms: median 1  p90 2  max 2
   GC pause per 30 s, ms: median 1  p90 8  max 188
-  fill price minus the ask we saw, cents: mean -0.03  worst +0.1
+  fill price minus the ask we saw, cents: mean -0.02  worst +0.3
   misses came 198-287 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 18; без входа:
-     5  сигнал был, но уже открыт вход (одно окно за раз)
+окна, где модель была уверена (p >= 0.99): вход 20; без входа:
+     6  сигнал был, но уже открыт вход (одно окно за раз)
      1  заявка ушла, продажи уже не было
-   123  фильтр Binance (движение против нас / скачок / пауза)
+   127  фильтр Binance (движение против нас / скачок / пауза)
     max_open: xrp-1797278400 D p None ask 0.99
     max_open: eth-1797279300 D p None ask 0.99
     max_open: eth-1797307200 D p None ask 0.99
     max_open: sol-1797307200 D p None ask 0.98
     max_open: btc-1797316200 D p None ask 0.994
+    max_open: xrp-1797401700 D p None ask 0.99
 
-fills: 24  shares: 891  notional: $881.22
+fills: 26  shares: 986  notional: $974.92
        fills   shares  notional  avg_price  med_rel
 asset                                              
 btc        8  225.005   223.706      0.994  657.643
-eth        2  100.000    98.500      0.985  654.510
-sol        8  400.000   395.150      0.988  661.713
+eth        3  145.000   143.050      0.987  642.964
+sol        9  450.000   444.300      0.987  632.717
 xrp        6  166.000   163.860      0.988  663.279
 
 settled windows:
        windows     cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                               
 btc          8  223.795  1.210          1.210     0.0       1.0  0.070  0.219  0.005
-eth          2   98.603  1.397          1.397     0.0       1.0  0.465  0.931  0.014
-sol          8  395.485  4.515          4.515     0.0       1.0  0.465  0.931  0.011
+eth          3  143.184  1.816          1.816     0.0       1.0  0.419  0.931  0.013
+sol          9  444.694  5.306          5.306     0.0       1.0  0.465  0.931  0.012
 xrp          5  164.008  1.992          1.992     0.0       1.0  0.056  0.884  0.012
 
-TOTAL pnl $+9.11 (ex-rebate $+9.11) on cost $881.89 -> ROI +1.03%; windows 23, t-stat +6.85
+TOTAL pnl $+10.32 (ex-rebate $+10.32) on cost $975.68 -> ROI +1.06%; windows 25, t-stat +7.46
 max drawdown $0.00; hedged windows (both sides filled): 0
