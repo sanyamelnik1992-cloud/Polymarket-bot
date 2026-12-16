@@ -1,23 +1,24 @@
 run: /home/pmbot/Polymarket-bot/data/journal-range/20261214-200642
-mode: paper  duration: 2635.7 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 12, 'status': 5270, 'lock_state': 11696, 'fill': 31, 'lock_entry': 31, 'lock_miss': 32, 'provisional': 5, 'settle': 5}
+mode: paper  duration: 2695.7 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 12, 'status': 5390, 'lock_state': 14768, 'fill': 42, 'lock_entry': 42, 'lock_miss': 47, 'provisional': 12, 'settle': 5}
 
-lock orders: sent 63  filled 31  ask gone 32  errors 0
-  signal -> exchange answer, ms: median 301  p90 309  max 342
+lock orders: sent 89  filled 42  ask gone 47  errors 0
+  signal -> exchange answer, ms: median 302  p90 309  max 342
   decision -> order sent, ms: median 3  p90 9  max 53
   GC pause per 30 s, ms: median 0  p90 4  max 169
-  fill price minus the ask we saw, cents: mean +0.03  worst +0.6
-  misses came 2941-6064 s before the end; model p 0.000-0.000
+  fill price minus the ask we saw, cents: mean +0.05  worst +0.7
+  misses came 2111-6064 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 9; без входа:
-    75  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 12; без входа:
+    76  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 31  shares: 2796  notional: $2762.59
+fills: 42  shares: 3747  notional: $3700.01
                  fills   shares  notional  avg_price    med_rel
 asset                                                          
-btc#42000_44000      4  400.000   395.300      0.988  83274.053
+btc#0_42000          5  430.360   423.836      0.986  84141.629
+btc#42000_44000      9  900.000   889.080      0.988  84020.932
 btc#44000_46000     10  985.960   973.570      0.987  83062.743
 btc#46000_48000      3  200.322   198.319      0.990  83328.544
-eth#1300_1400        1   20.000    19.800      0.990  85292.868
+eth#1300_1400        2   40.000    39.600      0.990  85535.956
 eth#1400_1500        3  190.000   188.000      0.990  80247.511
 xrp#0.6_0.7          5  500.000   493.800      0.988  79321.195
 xrp#0.7_0.8          5  500.000   493.800      0.988  79321.437
