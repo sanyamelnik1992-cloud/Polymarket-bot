@@ -1,12 +1,12 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261214-200608
-mode: live  duration: 1614.7 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 3229, 'prewarm': 432, 'strike': 436, 'lock_state': 7495, 'strike_check': 428, 'order_rejected': 11, 'lock_miss': 15, 'order_filled': 8, 'fill': 8, 'lock_entry': 8, 'provisional': 8, 'settle': 8, 'strike_mismatch': 4, 'order_failed': 4, 'order_error': 4, 'window_blocked': 4, 'prewarm_error': 1}
+mode: live  duration: 1675.7 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 3351, 'prewarm': 448, 'strike': 452, 'lock_state': 7820, 'strike_check': 444, 'order_rejected': 11, 'lock_miss': 15, 'order_filled': 8, 'fill': 8, 'lock_entry': 8, 'provisional': 8, 'settle': 8, 'strike_mismatch': 4, 'order_failed': 4, 'order_error': 4, 'window_blocked': 4, 'prewarm_error': 1}
 
 lock orders: sent 23  filled 8  ask gone 11  errors 4
   signal -> exchange answer, ms: median 221  p90 263  max 380
   exchange call alone, ms: median 220  p90 263  max 380
   decision -> order sent, ms: median 1  p90 1  max 6
   GC pause per 30 s, ms: median 1  p90 5  max 113
-  market prewarm (2 lookups + signing), ms: median 123  max 5537  n 432
+  market prewarm (2 lookups + signing), ms: median 123  max 5537  n 448
   fill price minus the ask we saw, cents: mean -0.25  worst +1.0
   misses came 14-43 s before the end; model p 0.933-0.999
   exchange rejections by code: {'fak_not_filled': 11}
@@ -23,7 +23,7 @@ entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled 
 окна, где модель была уверена (p >= 0.9): вход 8; без входа:
      3  сигнал был, но уже открыт вход (одно окно за раз)
      4  заявка ушла, продажи уже не было
-   407  фильтр Binance (движение против нас / скачок / пауза)
+   423  фильтр Binance (движение против нас / скачок / пауза)
      5  модель уверена, но продавца по нашей цене нет
     max_open: btc-1797347700 U p 0.995727 ask 0.94
     max_open: eth-1797347700 U p 0.998513 ask 0.96
