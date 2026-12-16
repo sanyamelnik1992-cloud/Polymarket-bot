@@ -1,30 +1,26 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-alt/20261214-200616
-mode: paper  duration: 2935.8 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 3, 'status': 5870, 'strike': 593, 'lock_state': 6767, 'fill': 31, 'lock_entry': 31, 'provisional': 31, 'settle': 31, 'strike_check': 585, 'lock_miss': 5, 'strike_mismatch': 5}
+run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-alt/20261216-211725
+mode: paper  duration: 44.5 min  events: {'start': 1, 'gc_freeze': 2, 'status': 89, 'strike_published': 3, 'strike': 9, 'lock_state': 226, 'fill': 1, 'lock_entry': 1, 'settle': 1, 'strike_check': 6, 'lock_miss': 1}
 
-lock orders: sent 36  filled 31  ask gone 5  errors 0
-  signal -> exchange answer, ms: median 301  p90 311  max 336
+lock orders: sent 2  filled 1  ask gone 1  errors 0
+  signal -> exchange answer, ms: median 304  p90 304  max 304
   decision -> order sent, ms: median 1  p90 1  max 1
-  GC pause per 30 s, ms: median 0  p90 4  max 153
-  fill price minus the ask we saw, cents: mean -0.02  worst +0.0
-  misses came 162-300 s before the end; model p 0.000-0.000
+  GC pause per 30 s, ms: median 0  p90 2  max 62
+  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+  misses came 148-148 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 30; без входа:
-     2  заявка ушла, продажи уже не было
-   168  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 1; без входа:
+     1  заявка ушла, продажи уже не было
+     2  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 31  shares: 778  notional: $770.31
-       fills   shares  notional  avg_price  med_rel
-asset                                              
-bnb        2   65.000    64.350      0.990  729.197
-doge       5  140.602   139.196      0.990  681.402
-hype      24  572.670   566.765      0.989  665.829
+fills: 1  shares: 15  notional: $14.85
+       fills  shares  notional  avg_price  med_rel
+asset                                             
+hype       1    15.0     14.85       0.99  720.621
 
 settled windows:
-       windows     cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                               
-bnb          2   64.395  0.605          0.605     0.0       1.0  0.140  0.465  0.009
-doge         5  139.294  1.309          1.309     0.0       1.0  0.058  0.465  0.009
-hype        24  567.173  5.498          5.498     0.0       1.0  0.002  0.465  0.010
+       windows   cost   pnl  pnl_ex_rebate  rebate  win_rate  worst  best    roi
+asset                                                                           
+hype         1  14.86  0.14           0.14     0.0       1.0   0.14  0.14  0.009
 
-TOTAL pnl $+7.41 (ex-rebate $+7.41) on cost $770.86 -> ROI +0.96%; windows 31, t-stat +8.29
+TOTAL pnl $+0.14 (ex-rebate $+0.14) on cost $14.86 -> ROI +0.94%; windows 1, t-stat +nan
 max drawdown $0.00; hedged windows (both sides filled): 0
