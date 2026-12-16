@@ -1,12 +1,12 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261214-200608
-mode: live  duration: 2695.9 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 5391, 'prewarm': 720, 'strike': 725, 'lock_state': 13040, 'strike_check': 716, 'order_rejected': 13, 'lock_miss': 17, 'order_filled': 16, 'fill': 16, 'lock_entry': 16, 'provisional': 16, 'settle': 16, 'strike_mismatch': 5, 'order_failed': 4, 'order_error': 4, 'window_blocked': 4, 'prewarm_error': 1, 'lock_excess': 1, 'sale_rejected': 2, 'sale_balance': 1, 'sale_filled': 1, 'lock_excess_sale': 1, 'lock_excess_done': 1, 'lock_excess_result': 1}
+mode: live  duration: 2755.9 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 5511, 'prewarm': 736, 'strike': 741, 'lock_state': 13408, 'strike_check': 732, 'order_rejected': 13, 'lock_miss': 17, 'order_filled': 16, 'fill': 16, 'lock_entry': 16, 'provisional': 16, 'settle': 16, 'strike_mismatch': 5, 'order_failed': 4, 'order_error': 4, 'window_blocked': 4, 'prewarm_error': 1, 'lock_excess': 1, 'sale_rejected': 2, 'sale_balance': 1, 'sale_filled': 1, 'lock_excess_sale': 1, 'lock_excess_done': 1, 'lock_excess_result': 1}
 
 lock orders: sent 33  filled 16  ask gone 13  errors 4
   signal -> exchange answer, ms: median 234  p90 420  max 524
   exchange call alone, ms: median 234  p90 420  max 524
   decision -> order sent, ms: median 1  p90 3  max 21
-  GC pause per 30 s, ms: median 1  p90 7  max 113
-  market prewarm (2 lookups + signing), ms: median 131  max 5537  n 720
+  GC pause per 30 s, ms: median 1  p90 7  max 148
+  market prewarm (2 lookups + signing), ms: median 132  max 5537  n 736
   fill price minus the ask we saw, cents: mean -2.28  worst +1.0
   misses came 14-51 s before the end; model p 0.930-0.999
   exchange rejections by code: {'fak_not_filled': 13}
@@ -23,7 +23,7 @@ entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled 
 окна, где модель была уверена (p >= 0.9): вход 16; без входа:
      3  сигнал был, но уже открыт вход (одно окно за раз)
      5  заявка ушла, продажи уже не было
-   681  фильтр Binance (движение против нас / скачок / пауза)
+   697  фильтр Binance (движение против нас / скачок / пауза)
      9  модель уверена, но продавца по нашей цене нет
     max_open: btc-1797347700 U p 0.995727 ask 0.94
     max_open: eth-1797347700 U p 0.998513 ask 0.96

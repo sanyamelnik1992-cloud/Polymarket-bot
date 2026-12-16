@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-range/20261214-200642
-mode: paper  duration: 2695.7 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 12, 'status': 5390, 'lock_state': 14768, 'fill': 42, 'lock_entry': 42, 'lock_miss': 47, 'provisional': 12, 'settle': 5}
+mode: paper  duration: 2755.8 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 12, 'status': 5510, 'lock_state': 14768, 'fill': 42, 'lock_entry': 42, 'lock_miss': 47, 'provisional': 12, 'settle': 12}
 
 lock orders: sent 89  filled 42  ask gone 47  errors 0
   signal -> exchange answer, ms: median 302  p90 309  max 342
@@ -24,13 +24,16 @@ xrp#0.6_0.7          5  500.000   493.800      0.988  79321.195
 xrp#0.7_0.8          5  500.000   493.800      0.988  79321.437
 
 settled windows:
-                 windows     cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                                         
-btc#42000_44000        1  395.350  4.650          4.650     0.0       1.0  4.650  4.650  0.012
-btc#44000_46000        1  480.229  5.731          5.731     0.0       1.0  5.731  5.731  0.012
-btc#46000_48000        1  198.339  1.983          1.983     0.0       1.0  1.983  1.983  0.010
-eth#1300_1400          1   19.802  0.198          0.198     0.0       1.0  0.198  0.198  0.010
-eth#1400_1500          1   69.307  0.693          0.693     0.0       1.0  0.693  0.693  0.010
+                 windows     cost     pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                                          
+btc#0_42000            1  423.897   6.463          6.463     0.0       1.0  6.463  6.463  0.015
+btc#42000_44000        2  889.183  10.817         10.817     0.0       1.0  4.650  6.167  0.012
+btc#44000_46000        2  973.694  12.266         12.266     0.0       1.0  5.731  6.535  0.013
+btc#46000_48000        1  198.339   1.983          1.983     0.0       1.0  1.983  1.983  0.010
+eth#1300_1400          2   39.604   0.396          0.396     0.0       1.0  0.198  0.198  0.010
+eth#1400_1500          2  188.020   1.980          1.980     0.0       1.0  0.693  1.287  0.011
+xrp#0.6_0.7            1  493.861   6.139          6.139     0.0       1.0  6.139  6.139  0.012
+xrp#0.7_0.8            1  493.861   6.139          6.139     0.0       1.0  6.139  6.139  0.012
 
-TOTAL pnl $+13.26 (ex-rebate $+13.26) on cost $1163.03 -> ROI +1.14%; windows 5, t-stat +2.43
+TOTAL pnl $+46.18 (ex-rebate $+46.18) on cost $3700.46 -> ROI +1.25%; windows 12, t-stat +4.92
 max drawdown $0.00; hedged windows (both sides filled): 0
