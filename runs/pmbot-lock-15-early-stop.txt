@@ -1,7 +1,7 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261214-200622
-mode: paper  duration: 2275.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 4549, 'strike': 612, 'lock_state': 6770, 'fill': 28, 'lock_entry': 28, 'lock_miss': 10, 'provisional': 27, 'settle': 27, 'strike_check': 604, 'strike_mismatch': 4, 'lock_stop': 1, 'lock_stop_result': 1}
+mode: paper  duration: 2336.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 4671, 'strike': 628, 'lock_state': 6919, 'fill': 28, 'lock_entry': 28, 'lock_miss': 11, 'provisional': 27, 'settle': 27, 'strike_check': 620, 'strike_mismatch': 4, 'lock_stop': 1, 'lock_stop_result': 1}
 
-lock orders: sent 38  filled 28  ask gone 10  errors 0
+lock orders: sent 39  filled 28  ask gone 11  errors 0
   signal -> exchange answer, ms: median 301  p90 315  max 435
   decision -> order sent, ms: median 1  p90 2  max 5
   GC pause per 30 s, ms: median 1  p90 9  max 156
@@ -10,8 +10,8 @@ lock orders: sent 38  filled 28  ask gone 10  errors 0
 
 окна, где модель была уверена (p >= 0.99): вход 23; без входа:
      5  сигнал был, но уже открыт вход (одно окно за раз)
-     3  заявка ушла, продажи уже не было
-   145  фильтр Binance (движение против нас / скачок / пауза)
+     4  заявка ушла, продажи уже не было
+   151  фильтр Binance (движение против нас / скачок / пауза)
     max_open: eth-1797279300 D p None ask 0.99
     max_open: eth-1797307200 D p None ask 0.99
     max_open: sol-1797307200 D p None ask 0.98
