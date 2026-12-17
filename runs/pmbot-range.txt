@@ -1,22 +1,25 @@
 run: /home/pmbot/Polymarket-bot/data/journal-range/20261217-125935
-mode: paper  duration: 182.6 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 8, 'status': 365, 'lock_state': 7096, 'fill': 21, 'lock_entry': 21, 'lock_miss': 679}
+mode: paper  duration: 242.1 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 8, 'status': 484, 'lock_state': 8357, 'fill': 25, 'lock_entry': 25, 'lock_miss': 2619, 'provisional': 8}
 
-lock orders: sent 700  filled 21  ask gone 679  errors 0
-  signal -> exchange answer, ms: median 302  p90 314  max 707
-  decision -> order sent, ms: median 3  p90 13  max 173
-  GC pause per 30 s, ms: median 0  p90 7  max 156
-  fill price minus the ask we saw, cents: mean +0.00  worst +0.1
-  misses came 3470-7138 s before the end; model p 0.000-0.000
+lock orders: sent 2644  filled 25  ask gone 2619  errors 0
+  signal -> exchange answer, ms: median 302  p90 309  max 707
+  decision -> order sent, ms: median 3  p90 9  max 173
+  GC pause per 30 s, ms: median 1  p90 7  max 156
+  fill price minus the ask we saw, cents: mean +0.02  worst +0.5
+  misses came 1153-7138 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 5; без входа:
-    35  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 8; без входа:
+    36  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 21  shares: 1895  notional: $1868.59
-                 fills  shares  notional  avg_price    med_rel
-asset                                                         
-btc#42000_44000      5  470.00   464.500      0.988  79650.874
-btc#48000_50000      5  453.60   447.814      0.988  79331.292
-eth#1300_1400        2   70.99    70.280      0.990  80825.415
-sol#50_60            5  500.00   490.000      0.980  79441.686
-sol#60_70            4  400.00   396.000      0.990  79351.604
+fills: 25  shares: 1956  notional: $1929.65
+                 fills   shares  notional  avg_price    med_rel
+asset                                                          
+btc#42000_44000      5  470.000   464.500      0.988  79650.874
+btc#44000_46000      1   18.970    18.780      0.990  86139.517
+btc#46000_48000      1   20.790    20.578      0.990  86139.522
+btc#48000_50000      5  453.600   447.814      0.988  79331.292
+eth#1300_1400        2   70.990    70.280      0.990  80825.415
+eth#1400_1500        2   21.919    21.700      0.990  83944.438
+sol#50_60            5  500.000   490.000      0.980  79441.686
+sol#60_70            4  400.000   396.000      0.990  79351.604
 no settled windows yet
