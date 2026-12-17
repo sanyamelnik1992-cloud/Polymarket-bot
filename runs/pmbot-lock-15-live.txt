@@ -1,6 +1,7 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261217-183035
-mode: live  duration: 30.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 61, 'strike_published': 4, 'strike': 8, 'prewarm': 8, 'lock_state': 150, 'strike_check': 4}
+mode: live  duration: 90.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 180, 'strike_published': 4, 'strike': 24, 'prewarm': 24, 'lock_state': 343, 'strike_check': 20}
 
 окна, где модель была уверена (p >= 0.9): вход 0; без входа:
-     8  фильтр Binance (движение против нас / скачок / пауза)
+    21  фильтр Binance (движение против нас / скачок / пауза)
+     2  модель уверена, но продавца по нашей цене нет
 no fills
