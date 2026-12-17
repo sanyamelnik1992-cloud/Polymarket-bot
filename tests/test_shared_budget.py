@@ -1,0 +1,305 @@
+"""Offline shared-risk tests. All files, peers and orders are local test doubles."""
+import asyncio
+import json
+import multiprocessing
+import os
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from pmbot import notify
+from pmbot.bot import day_budget, lock
+from pmbot.bot.state import Window
+
+START = 1797465600  # 17 Dec 00:00 UTC
+DAY = "2026-12-17"
+KEY = f"btc-{START}"
+EMPTY = {"realized_by_day": {}, "open": {}, "duration": 900}
+
+
+class Broker:
+    mode = "live"
+
+    def __init__(self):
+        self.calls = []
+
+    async def buy(self, token, key, side, limit, shares):
+        self.calls.append((key, shares))
+        price = 0.90
+        size = round(shares * limit, 2) / price
+        return price, size, size * lock.fee_per_share(price)
+
+
+@pytest.fixture
+def account(tmp_path, monkeypatch):
+    now = [START+869.05]
+    monkeypatch.setattr(lock, "PEER_FUSE", True)
+    monkeypatch.setattr(time, "time", lambda: now[0])
+    peer = tmp_path / "peer.json"
+    peer.write_text(json.dumps(EMPTY))
+    cfg = lock.load_lock_config("config/lock15_live.toml", overrides={"risk": {
+        "kill_file": str(tmp_path / "STOP"), "state_file": str(tmp_path / "own.json"),
+        "peer_state_files": [str(peer)], "peer_budget": "enforce"}})
+    j = SimpleNamespace(events=[])
+    j.log = lambda kind, **kw: j.events.append((kind, kw))
+    bot = lock.LockBot(cfg, j, broker=Broker())
+    return bot, peer, now
+
+
+def buy(bot, count=40, start=START, coin="btc"):
+    w = Window(coin, start, "slug", "cond", "u", "d", start+900)
+    bot.busy.add(w.key)
+    bot.pending[w.key] = count * 0.91
+    asyncio.run(bot._execute(w, {"side": "U", "p": .935626, "ask": .90, "limit": .91}, count, {}))
+
+
+def test_btc_17dec_reduced_order_stops_without_charging_hypothetical_loss(account):
+    bot, peer, now = account
+    buy(bot)
+    assert bot.broker.calls == [(KEY, 30)]
+    entry = bot.entries[KEY][0]
+    assert entry["budget_cut"] == {"requested": 40, "sent": 30}
+    assert dict(bot.j.events)["lock_entry"]["budget_fit"] == 30
+    assert not bot.pending and not bot._unconfirmed
+    bot._settle(KEY, "Down")
+    assert bot.day_pnl() == pytest.approx(-27.4911, abs=.001)
+    assert bot.risk["peer_stop_day"] == bot.risk["killed_day"] == DAY
+    assert bot.risk["kill_streak"] == 1 and not bot.risk["kill_hold"]
+    rec = dict(bot.j.events)["peer_stop"]
+    assert rec["budget_cut"] and "уменьшения" in notify.event_message("peer_stop", rec, mode="live")
+    again = lock.LockBot(bot.cfg, bot.j, broker=Broker())
+    assert not again.can_enter()[0]
+    now[0] += 86400
+    assert again.can_enter()[0]
+    buy(again, start=START+86400)
+    again._settle(f"btc-{START+86400}", "Down")
+    assert again.risk["kill_streak"] == 2 and again.risk["kill_hold"]
+
+
+def test_resized_win_or_small_partial_loss_does_not_trigger_day_stop(account):
+    bot, peer, now = account
+    buy(bot)
+    bot._settle(KEY, "Up")
+    assert bot.can_enter()[0] and not bot.risk.get("killed_day")
+
+    async def tiny_fill(*args):
+        return .9, .5, .003
+
+    bot.broker.buy = tiny_fill
+    buy(bot, coin="eth")
+    bot._settle(f"eth-{START}", "Down")
+    assert bot.can_enter()[0] and not bot.risk.get("peer_stop_day")
+
+
+def test_stale_peer_cache_cannot_release_unsettled_stake(account):
+    bot, peer, now = account
+    assert bot.can_enter()[0]
+    peer.write_text(json.dumps({**EMPTY, "open": {KEY: [{"cost": 24.9, "fee": .15}]},
+                                "provisional": {KEY: 100}, "unconfirmed": {KEY: .25}}))
+    buy(bot)
+    assert not bot.broker.calls and not bot.busy and not bot.pending
+    assert dict(bot.j.events)["lock_state"]["why"] == "risk:day_budget"
+    peer.write_text(json.dumps({**EMPTY, "realized_by_day": {DAY: 10}}))
+    buy(bot)
+    assert bot.broker.calls == [(KEY, 40)]
+
+
+def test_day_of_end_is_used_for_positions_over_midnight(account):
+    bot, peer, now = account
+    now[0] = START-18
+    peer.write_text(json.dumps({**EMPTY, "duration": 3600, "realized_by_day": {"2026-12-16": 100.0},
+                                "open": {f"btc-{START-3600}": [{"cost": 10, "fee": .01}],
+                                         f"eth-{START-7200}": [{"cost": 60, "fee": 0}]}}))
+    buy(bot, start=START-900)
+    assert bot.broker.calls == [(f"btc-{START-900}", 20)]
+
+
+def test_confirmed_sale_is_not_negative_risk(account):
+    snapshot = {**EMPTY, "open": {KEY: [{"cost": 10, "fee": .1}, {"cost": -15, "fee": .1, "sale": True}]}}
+    assert day_budget.available(snapshot, [], DAY, DAY, 30).room == 30
+
+
+def test_unknown_order_keeps_daily_reserve_after_expiry_and_reboot(account):
+    bot, peer, now = account
+
+    async def timeout(*args):
+        raise TimeoutError
+
+    bot.broker.buy = timeout
+    buy(bot)
+    assert bot._unconfirmed[KEY] == pytest.approx(29.23)
+    now[0] = START+1000
+    again = lock.LockBot(bot.cfg, bot.j, broker=Broker())
+    assert not again.pending and KEY in again._unconfirmed
+    buy(again, 5, START+900)
+    assert not again.broker.calls
+    now[0] = START+86400+820
+    asyncio.run(again.decide_once(int(now[0]*1000)))
+    assert not again._unconfirmed
+    buy(again, 5, START+86400)
+    assert len(again.broker.calls)==1
+
+
+def test_uncertain_reservation_includes_low_price_fee():
+    # A cheaper execution buys more shares. Fee at 23c is much higher than at the cap.
+    assert day_budget.buy_reserve(40, .91) > 36.4 * (1 + .07 * (1 - .23))
+    for limit in (.9, .91, .93, .95, .98, .99, .995):
+        for cents in range(0, 5010, 5):
+            room=cents/100
+            fit=day_budget.fit_buy(40, limit, room)
+            assert fit == 0 or (5 <= fit <= 40 and day_budget.buy_reserve(fit, limit) <= room+1e-8)
+            if fit<40:
+                assert day_budget.buy_reserve(max(5, fit+1), limit) > room-1e-9
+
+
+@pytest.mark.parametrize("content", [None, "{", "[]", "{}", '{"open":{},"realized_by_day":{"2026-12-17": "nan"}}',
+                                      '{"realized_by_day":{},"open":{"unknown":[{"cost":1,"fee":1}]}}'])
+def test_no_buy_when_peer_missing_or_corrupt(account, content):
+    bot, peer, now = account
+    if content is None:
+        peer.unlink()
+    else:
+        peer.write_text(content)
+    buy(bot)
+    assert not bot.broker.calls and not bot.busy and not bot.pending
+    assert "budget_error" in dict(bot.j.events)
+
+
+def test_peer_latch_after_cached_check_blocks_dispatch(account):
+    bot, peer, now = account
+    assert bot.can_enter()[0]
+    peer.write_text(json.dumps({**EMPTY, "peer_stop_day": DAY}))
+    buy(bot)
+    assert not bot.broker.calls
+
+
+def test_emergency_stop_during_reservation_clears_before_exchange(account, monkeypatch):
+    bot, peer, now = account
+    save = bot._save_state
+
+    def emergency():
+        save()
+        Path(bot.cfg.risk.kill_file).touch()
+
+    monkeypatch.setattr(bot, "_save_state", emergency)
+    buy(bot)
+    assert not bot.broker.calls and not bot._unconfirmed
+    assert not json.loads(Path(bot.cfg.risk.state_file).read_text()).get("unconfirmed")
+
+
+def test_observation_only_preserves_original_order(account):
+    bot, peer, now = account
+    bot.cfg.risk.peer_budget = "observe"
+    buy(bot)
+    assert bot.broker.calls == [(KEY, 40)]
+    assert dict(bot.j.events)["lock_entry"]["budget_fit"] == 30
+
+
+def test_simultaneous_entry_skips_instead_of_blocking_event_loop(account):
+    bot, peer, now = account
+    with day_budget.reservation_lock(peer):
+        buy(bot)
+    assert not bot.broker.calls and not bot.busy and not bot.pending
+    assert bot.stats["budget_contention"] == 1
+
+
+def _independent_order(own, peer, sync):
+    sync.wait(timeout=20)
+    for _ in range(200):
+        try:
+            with day_budget.reservation_lock(own):
+                b = day_budget.available(EMPTY, [peer], DAY, DAY, 30)
+                n = day_budget.fit_buy(40, .91, b.room)
+                if n:
+                    # Make the race visible if the files are mistakenly locked separately.
+                    time.sleep(.02)
+                    state={**EMPTY, "unconfirmed": {KEY: day_budget.buy_reserve(n, .91)}}
+                    tmp=own.with_suffix(".tmp")
+                    tmp.write_text(json.dumps(state))
+                    os.replace(tmp, own)
+                return
+        except BlockingIOError:
+            time.sleep(.005)
+    raise RuntimeError("could not reserve budget")
+
+
+def test_two_processes_cannot_spend_same_allowance(tmp_path):
+    ctx = multiprocessing.get_context("spawn")
+    sync = ctx.Barrier(2)
+    a,b = tmp_path/"a.json", tmp_path/"b.json"
+    for f in (a,b):
+        f.write_text(json.dumps(EMPTY))
+    processes = [ctx.Process(target=_independent_order, args=(own, peer, sync)) for own,peer in ((a,b),(b,a))]
+    for p in processes:
+        p.start()
+    try:
+        for p in processes:
+            p.join(timeout=24)
+            assert p.exitcode == 0
+    finally:
+        for p in processes:
+            if p.is_alive():
+                p.terminate()
+                p.join()
+    assert day_budget.available(json.loads(a.read_text()), [b], DAY, DAY, 30).reserved == pytest.approx(29.23)
+
+
+@pytest.mark.parametrize("record", [
+    {}, [], {"open": {}, "realized_by_day": {DAY: float("nan")}},
+    {"open": {}, "realized_by_day": {}, "duration": 300},
+    {"open": {}, "realized_by_day": {}, "unconfirmed": {KEY: -1}},
+])
+def test_semantically_invalid_own_data_prevents_start(account, record):
+    bot, peer, _ = account
+    Path(bot.cfg.risk.state_file).write_text(json.dumps(record))
+    with pytest.raises(RuntimeError, match="invalid live risk state"):
+        lock.LockBot(bot.cfg, bot.j, broker=Broker())
+
+
+@pytest.mark.parametrize("bad", [("NaN", "0"), ("-1","2"), ("0","Infinity"), ("300", "0")])
+def test_impossible_broker_amounts_are_never_counted_as_fills(bad):
+    from pmbot.bot.live import TakerLiveBroker
+
+    async def invalid(*args, **kwargs):
+        return SimpleNamespace(ok=True, making_amount=bad[0], taking_amount=bad[1],
+                               status="matched", order_id="test")
+
+    b = TakerLiveBroker(40, client=SimpleNamespace(place_market_order=invalid, create_market_order=invalid, post_order=invalid))
+    with pytest.raises(ValueError):
+        asyncio.run(b.place_fak_sell("u", KEY, "U", .9, 10))
+    if bad[1] != "0" or bad[0] == "NaN":
+        with pytest.raises(ValueError):
+            asyncio.run(b.place_fak("u", KEY, "U", .91, 10))
+
+
+def test_day_budget_line_and_telegram_settlement(account, monkeypatch):
+    from pmbot import ops
+    bot, peer, now = account
+    buy(bot)
+    monkeypatch.setattr(ops, "load_toml", lambda cfg: {"risk": vars(bot.cfg.risk)})
+    line = ops.shared_budget_line([{"config":"demo"}])
+    assert "−30$" in line and "в резерве 27.49$" in line and "остаток 2.51$" in line
+    bot.meta[KEY]={"_fee_schedule": {"rate": .05,"exponent": 1}}
+    bot._settle(KEY, "Down")
+    assert "общая пауза" in ops.shared_budget_line([{"config": "demo"}])
+    settlement = dict(bot.j.events)["settle"]
+    assert settlement["settlement_day"] == DAY
+    msg=notify.event_message("settle", settlement, unit="pmbot-lock-15-live", mode="live")
+    assert "с 40 до 30 акций" in msg and "−27.44$" in msg and "−27.49$" in msg
+
+
+def test_all_live_peers_use_the_same_scope():
+    files = [f for f in Path("config").glob("lock*live.toml") if "peer_loss_limit =" in f.read_text()]
+    risks = [lock.load_lock_config(str(f)).risk for f in files]
+    paths = {r.state_file for r in risks}
+    assert len(paths)==6
+    for r in risks:
+        assert set(r.peer_state_files) == paths - {r.state_file}
+        assert r.peer_budget == "enforce" and r.peer_loss_limit == 30
+
+
+def test_invalid_mode_never_disables_risk_silently():
+    with pytest.raises(ValueError,match="peer_budget"):
+        lock.load_lock_config("config/lock15_live.toml", overrides={"risk": {"peer_budget": "typo"}})

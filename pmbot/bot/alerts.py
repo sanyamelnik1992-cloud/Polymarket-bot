@@ -16,7 +16,7 @@ import requests
 
 ALERT_TYPES = {"start", "kill", "pause", "order_rejected", "cancel_failed", "heartbeat_error", "heartbeat_ok", "user_stream_error",
                "broker_fatal", "api_error", "reset_failed", "settle_timeout", "existing_position", "final", "settle", "geoblock_ok", "balance",
-               "order_failed", "order_pending", "lock_hedge",
+               "order_failed", "order_pending", "lock_hedge", "budget_error",
                "peer_stop",                                                          # the shared day fuse paused this unit (reports/137)
                "lock_excess_done",                                                   # the sold excess of a live purchase (reports/133)
                "rlive_market", "rlive_fill", "rlive_done", "rlive_no_market",       # the live rewards test
@@ -26,7 +26,7 @@ ALERT_TYPES = {"start", "kill", "pause", "order_rejected", "cancel_failed", "hea
 LIVE_ONLY = {"start", "pause", "final", "settle", "existing_position", "geoblock_ok", "balance", "lock_hedge", "lock_excess_done",
              "mm_report", "probe", "peer_stop"}
 RATE_LIMITED = {"order_rejected", "cancel_failed", "heartbeat_error", "user_stream_error", "settle_timeout",
-                "api_error", "reset_failed", "order_failed", "order_pending", "mm_live_error", "fill_failed"}
+                "api_error", "reset_failed", "order_failed", "order_pending", "mm_live_error", "fill_failed", "budget_error"}
 # the book moved during our latency: routine, not an alert (a maker's post-only bid would cross; a taker's FAK found
 # its ask already gone). The hourly report counts them ("продажи уже не было")
 NORMAL_REJECTS = {"post_only_would_cross", "fak_not_filled", "fok_not_filled"}

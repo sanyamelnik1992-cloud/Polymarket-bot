@@ -40,6 +40,7 @@ from ..fees import fee_per_share
 from ..gamma import fetch_event, parse_event, slug_for, window_start
 from ..lockmodel import (EARLY_AVG_VAR, TW_LO, BlockSigma, ClSigma, HourSigma, Tables, close_from_prints, early_z, expected_dist_bp,
                          lock_state, prob_up, strike_from_prints)
+from . import day_budget
 from .feeds import ClobFeed, binance_feed, binance_futures_feed, polybolt_feed, rtds_feed
 from .paper import PaperBroker
 from .state import State, Window, now_ms
@@ -271,6 +272,7 @@ class LockRisk:
     peer_loss_limit: float = 0.0         # > 0: no new entry while this unit's day PnL + the peers' day PnL <= -peer_loss_limit (the shared
                                          # day fuse: one big loss anywhere pauses every unit until 00:00 UTC). It only blocks entries: no
                                          # kill, no stop streak, open positions settle as usual. 0 = off
+    peer_budget: str = "off"            # observe or enforce the same limit before sending a live buy
 
 
 @dataclass
@@ -508,8 +510,12 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("live: risk.state_file is required")
     if r.hold_streak < 0:
         raise ValueError("risk.hold_streak must be >= 0")
-    if r.peer_loss_limit < 0 or (r.peer_loss_limit > 0 and not r.peer_state_files):
+    if not math.isfinite(r.peer_loss_limit) or r.peer_loss_limit < 0 or (r.peer_loss_limit > 0 and not r.peer_state_files):
         raise ValueError("risk.peer_loss_limit must be >= 0 and needs risk.peer_state_files")
+    if r.peer_budget not in ("off", "observe", "enforce"):
+        raise ValueError("risk.peer_budget must be off, observe or enforce")
+    if r.peer_budget != "off" and e.mode == "live" and r.peer_loss_limit <= 0:
+        raise ValueError("live peer_budget requires a positive peer_loss_limit")
     if r.state_file and r.state_file in r.peer_state_files:
         raise ValueError("risk.peer_state_files must not list the unit's own state file")
     if e.mode == "live" and r.resume_next_day and r.hold_streak < 1:   # reports/134: a live unit resumes by itself only up to a limit
@@ -1063,6 +1069,7 @@ class LockBot:
         self.entries = {}          # window key -> list of entry dicts (open until settled)
         self.busy = set()          # window keys with an order in flight
         self.pending = {}          # window key -> $ of an order in flight (counted in the open-risk limit)
+        self._unconfirmed = {}     # only submitted / about-to-send buys, including unknown replies until UTC day end
         self.warmed = set()        # window keys whose market metadata the live client already has (prewarm)
         self._bg = set()           # background tasks (prewarm): keep a reference until they finish
         self.next_try = {}         # window key -> ms
@@ -1098,7 +1105,17 @@ class LockBot:
                 raise RuntimeError("unreadable live risk state; refusing to start")
             return
         if self.broker.mode == "live":
+            if self.cfg.execution.mode == "live" and self.cfg.risk.peer_budget == "enforce":
+                try:
+                    state = {"duration": self.dur, **d}
+                    if state["duration"] != self.dur:
+                        raise ValueError("unexpected window length")
+                    day_budget.available(state, [], self.today(), self.today(), self.cfg.risk.peer_loss_limit)
+                except (ValueError, TypeError, AttributeError, IndexError, KeyError, OverflowError, OSError) as ex:
+                    raise RuntimeError("invalid live risk state; refusing to start") from ex
             for k, amount in (d.get("unconfirmed") or {}).items():
+                if self.today(self.end_of(k)) >= self.today():
+                    self._unconfirmed[k] = float(amount)
                 if self.end_of(k) > time.time():
                     self.next_try[k] = float("inf")
                     self.pending[k] = float(amount)
@@ -1127,16 +1144,20 @@ class LockBot:
                 for k, v in (s.get("mids") or {}).items():   # the seconds of the current window's Binance strike
                     mids.setdefault(int(k), float(v))
 
+    def _risk_snapshot(self):
+        d = dict(self.risk)
+        d["duration"] = self.dur
+        if self.broker.mode == "live" and self._unconfirmed:
+            d["unconfirmed"] = self._unconfirmed
+        d["open"] = self.entries
+        d["settled"] = d["settled"][-500:]
+        return d
+
     def _save_state(self):
         p = self._state_path()
         if not p:
             return
-        d = dict(self.risk)
-        d["duration"] = self.dur
-        if self.broker.mode == "live" and self.pending:
-            d["unconfirmed"] = self.pending
-        d["open"] = self.entries
-        d["settled"] = d["settled"][-500:]
+        d = self._risk_snapshot()
         d["sigma"] = {a: {"num": o.num, "den": o.den, "n": o.n, "last_sec": o.last_sec, "last_v": o.last_v,
                           "saved": time.time()} for a, o in self.sig.items() if o.last_sec is not None}
         if self.early:
@@ -1761,6 +1782,9 @@ class LockBot:
             for k in list(self.pending):
                 if k not in self.busy and self.end_of(k) * 1000 <= now:
                     self.pending.pop(k, None)
+        for k in tuple(self._unconfirmed):
+            if k not in self.busy and self.today(self.end_of(k)) < self.today(now / 1000):
+                self._unconfirmed.pop(k, None)
         ok, why_risk = self.can_enter()
         cands = []                 # signals of this tick: (margin p - ask, window, signal, shares, ctx)
         caps, trig, due = {}, {}, None      # fair: the wake levels of this pass (fair_wake_levels)
@@ -2096,6 +2120,61 @@ class LockBot:
             if ctx and why not in ("time",):
                 self.j.log("lock_state", key=key, why=why, **{k: v for k, v in ctx.items() if k != "why"})
 
+    def _reserve_buy(self, key, shares, limit, ctx):
+        """Serialize the final read / resize / reservation across live processes.
+        Never hold a filesystem lock while waiting for the exchange.
+        """
+        def commit(n):
+            self.pending[key] = fak_budget(n, limit)
+            self._unconfirmed[key] = day_budget.buy_reserve(n, limit)
+            self._save_state()
+            return n
+
+        r = self.cfg.risk
+        if not PEER_FUSE or r.peer_budget == "off" or self.cfg.execution.mode != "live":
+            return commit(shares)
+        day = self.today(self.end_of(key))
+        with day_budget.reservation_lock(r.state_file):
+            try:
+                paths = [os.path.realpath(f) for f in [r.state_file, *r.peer_state_files]]
+                if len(set(paths)) != len(paths) or len({os.path.dirname(p) for p in paths}) != 1:
+                    raise ValueError("budget members must have distinct files in one directory")
+                budget = day_budget.available(self._risk_snapshot(), r.peer_state_files, day, self.today(), r.peer_loss_limit)
+            except (OSError, ValueError, TypeError, IndexError, KeyError, AttributeError, OverflowError) as ex:
+                self.j.log("budget_error", key=key, error=type(ex).__name__, action=r.peer_budget)
+                return 0 if r.peer_budget == "enforce" else commit(shares)
+            fit = day_budget.fit_buy(shares, limit, budget.room)
+            ctx.update(budget_day=day, budget_room=round(budget.room, 6), budget_held=round(budget.reserved, 6),
+                       budget_mode=r.peer_budget, budget_fit=fit, requested_shares=shares)
+            if r.peer_budget == "observe":
+                return commit(shares)
+            if not fit:
+                self._why(key, "risk:day_budget", ctx)
+                return 0
+            return commit(fit)
+
+    def _stop_after_cut(self, key, entries, pnl):
+        """Keep the old stops effective after reducing an order. At the same
+        fill fraction and price would this loss have tripped a stop? Only use
+        that estimate to pause, never in the cash or PnL ledgers.
+        """
+        if pnl >= 0 or self.today(self.end_of(key)) != self.today():
+            return
+        extra = sum((e["cost"] + e["fee"]) * (e["budget_cut"]["requested"] / e["budget_cut"]["sent"] - 1)
+                    for e in entries if e.get("budget_cut"))
+        if extra <= 0:
+            return
+        r = self.cfg.risk
+        self._peer_cache = None
+        total = self.wallet_day_pnl()
+        if r.peer_loss_limit > 0 and total - extra <= -r.peer_loss_limit and self.risk.get("peer_stop_day") != self.today():
+            self.risk["peer_stop_day"] = self.today()
+            self._save_state()
+            self.j.log("peer_stop", pnl_day=round(self.day_pnl(), 4), wallet_day=round(total, 4),
+                       limit=r.peer_loss_limit, budget_cut=True)
+        if self.day_pnl() - extra <= -r.daily_loss_limit:
+            self._kill("daily loss guard after size reduction")
+
     async def _execute(self, w, sig, shares, ctx):
         key = w.key
         token = w.token_up if sig["side"] == "U" else w.token_down
@@ -2119,14 +2198,36 @@ class LockBot:
             # The exchange can match a buy even if we never receive the reply. Persist
             # its reservation before the call. A crash, cancellation or timeout must
             # never turn this window back into a retryable miss on restart.
-            self.pending[key] = fak_budget(shares, limit)
             try:
-                self._save_state()
+                shares = self._reserve_buy(key, shares, limit, ctx)
+            except BlockingIOError:
+                # A sibling is writing a reservation. Let the next tick recheck
+                # the signal and the remaining room with fresh market data.
+                self._unconfirmed.pop(key, None)
+                self.busy.discard(key)
+                self.pending.pop(key, None)
+                self.next_try[key] = now_ms() + self.cfg.lock.tick_ms
+                self.stats["budget_contention"] = self.stats.get("budget_contention", 0) + 1
+                return
             except OSError:
+                self._unconfirmed.pop(key, None)
                 self.pending.pop(key, None)
                 self.busy.discard(key)
                 self.next_try[key] = float("inf")
                 self.j.log("window_blocked", key=key, reason="risk_state_write_failed")
+                return
+            if not shares:
+                self.pending.pop(key, None)
+                self.busy.discard(key)
+                self.next_try[key] = now_ms() + 1000
+                self.stats["skipped_risk"] += 1
+                return
+            if os.path.exists(self.cfg.risk.kill_file) or self._stop:
+                self.pending.pop(key, None)
+                self._unconfirmed.pop(key, None)
+                self.busy.discard(key)
+                self._save_state()
+                self.j.log("order_suppressed", key=key, reason="stopping")
                 return
         t_sent = now_ms()
         self.stats["orders"] += 1
@@ -2143,6 +2244,8 @@ class LockBot:
                 self.next_try[key] = float("inf")
             else:
                 self.pending.pop(key, None)
+                if reserve:
+                    self._unconfirmed.pop(key, None)
         # the decision context plus what was sent. One dict: ctx already has "side" and "limit" (the cap before the
         # 0.01 grid), and passing them again as keywords raised TypeError inside this task, so until 9 Nov no
         # lock_entry / lock_miss line was ever written (paper and live) and the miss rate was invisible
@@ -2174,6 +2277,8 @@ class LockBot:
             self.next_try[key] = now_ms() + int(self.cfg.lock.fair_gap_s * 1000)
         e = {"side": sig["side"], "shares": round(got, 4), "price": round(px, 4), "cost": round(px * got, 6),
              "fee": round(fee, 6), "t": time.time(), "limit": limit, "p": sig["p"]}
+        if reserve and ctx.get("budget_mode") == "enforce" and ctx["requested_shares"] > shares:
+            e["budget_cut"] = {"requested": ctx["requested_shares"], "sent": shares}
         if hedge:
             e["hedge"] = True
         self.entries.setdefault(key, []).append(e)
@@ -2386,8 +2491,11 @@ class LockBot:
         self.risk["realized_by_day"][day] = round(self.risk["realized_by_day"].get(day, 0.0) + pnl, 6)
         self.risk["settled"].append(key)
         self.risk["provisional"].pop(key, None)
+        self._stop_after_cut(key, es, pnl)
         self._save_state()
+        cuts = [e["budget_cut"] for e in es if e.get("budget_cut")]
         self.j.log("settle", key=key, winner=winner, up=round(up, 4), down=round(dn, 4), cost=round(cost, 4),
+                   **({"budget_cuts": cuts} if cuts else {}), settlement_day=day,
                    payoff=round(payoff, 4), rebate=0.0, pnl=round(pnl, 4), **self._market_estimate(key, es, payoff))
         sales = [e for e in es if e.get("sale")]
         if sales:                  # lock.stop_price (reports/114 section 8): the window as it was vs held to resolution

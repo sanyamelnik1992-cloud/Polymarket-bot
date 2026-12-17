@@ -24,6 +24,7 @@ def bot(tmp_path, monkeypatch):
     cfg = lock.load_lock_config("config/lock15_live.toml", overrides={"risk": {
         "state_file": str(tmp_path / "state.json"), "peer_state_files": [str(tmp_path / "peer.json")],
         "kill_file": str(tmp_path / "STOP")}})
+    (tmp_path / "peer.json").write_text(json.dumps({"realized_by_day": {}, "open": {}}))
     j = SimpleNamespace(events=[])
     j.log = lambda kind, **kw: j.events.append((kind, kw))
     monkeypatch.setattr(lock, "PEER_FUSE", True)
@@ -181,7 +182,8 @@ def test_crash_before_reply_preserves_only_active_window(bot, monkeypatch):
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(bot._execute(w, {"side": "U", "ask": .91, "limit": .93, "p": .956}, 40, {}))
     other = lock.LockBot(bot.cfg, bot.j, broker=bot.broker)
-    assert other.pending[w.key] > 37 and other.next_try[w.key] == float("inf")
+    assert 0 < other.pending[w.key] <= 30 and other.next_try[w.key] == float("inf")
+    assert other._unconfirmed[w.key] == lock.day_budget.buy_reserve(30, .93)
     asyncio.run(other.decide_once((START+901)*1000))
     assert not other.pending
     monkeypatch.setattr(time, "time", lambda: START+901)

@@ -69,7 +69,7 @@ BOTS = {
     "pmbot-maker-live": ("🏦", "Мейкер · живой тест", "заявки на обе стороны BTC 5 мин на минимуме биржи: сколько реально "
                          "исполняется и сколько платит биржа мейкеру; тест 2 со стопом −$20 (отчёты 94, 100)"),
     "pmbot-lock-live": ("🪜", "Ступени · L3", "решённая сторона в последнюю минуту, только уверенность от 99% по цене до 0.98 (10 акций; страховка при развороте; стоп −$5/день)"),
-    "pmbot-lock-15-live": ("⏳", "Ступени · 15 мин", "уверенная сторона (от 90%) в последние минуты 15-минутных окон"),
+    "pmbot-lock-15-live": ("⏳", "Ступени · 15 мин", "оценка модели от 93% в последнюю минуту"),
     "pmbot-rewards": ("🎁", "Награды · R", "заявки рядом с ценой на рынках с пулами наград, после исполнения сразу хедж (paper)"),
     "pmbot-weather-rec": ("🌡", "Погода · запись", "данные рынков температуры: сводки METAR, стаканы, прогнозы; без заявок"),
     "pmbot-feedrec": ("📡", "Гонка источников цены", "какой источник показывает движение раньше Binance (отчёт 87); без заявок"),
@@ -577,10 +577,12 @@ def unit_for_config(config_path):
 
 
 # ---------------------------------------------------------------- alerts from the trading bots
-KILL_RU = [("daily loss limit", "достигнут дневной лимит убытка"), ("kill file", "создан файл STOP (/stop)"),
+KILL_RU = [("daily loss guard", "дневной стоп после убытка на уменьшенной заявке"),
+           ("daily loss limit", "достигнут дневной лимит убытка"), ("kill file", "создан файл STOP (/stop)"),
            ("broker: max_orders_hour", "слишком много заявок за час (защита от зацикливания)"),
            ("broker:", "биржа отказала в доступе (401/403)")]
 ERROR_RU = {
+    "budget_error": "не удалось сверить дневной остаток по всем торговым стратегиям",
     "order_rejected": "биржа отклонила заявку",
     "cancel_failed": "не получилось снять заявку",
     "api_error": "ошибка API биржи (пауза в котировании на несколько секунд)",
@@ -633,10 +635,15 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
             pos = f"Up {rec.get('up', 0):.0f} · Down {rec.get('down', 0):.0f}"
         else:
             pos = f"{esc({'U': 'Up', 'D': 'Down'}.get(rec.get('side'), rec.get('side')))} {rec.get('shares', 0):.0f}"
+        detail = ""
+        if live and rec.get("market_pnl") is not None:
+            detail += f"\nПо ставке рынка ≈ {money(rec['market_pnl'], True)}. Выше учёт для стопов."
+        for cut in rec.get("budget_cuts", []):
+            detail += f"\nДневной лимит уменьшил заявку с {cut['requested']:g} до {cut['sent']:g} акций."
         return (f"{'✅' if pnl > 0 else '❌' if pnl < 0 else '➖'} {label(unit, False) if unit else who} · "
                 f"{window_name(rec.get('key'), length)} → <b>{esc(win)}</b>\n"
                 f"{pos} · вложено {rec.get('cost', 0):.2f}$\n"
-                f"Итог: {money(pnl, True)}" + (" 💰" if live else " (paper)"))
+                f"Итог: {money(pnl, True)}" + (" 💰" if live else " (paper)") + detail)
     if kind == "start":
         cfg = ops.unit_config(unit) if unit else None
         m = rec.get("mode", mode)
@@ -690,7 +697,10 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
                 + (f" … {money(rec.get('best'), True)}" if abs((rec.get("best") or 0) - (rec.get("worst") or 0)) > 0.05 else "")
                 + (" 💰" if live else " (paper)"))
     if kind == "peer_stop":                   # reports/137: the shared day fuse of the real-money lock units
+        cut = ("После уменьшения заявки сохранили остановку, которая сработала бы при исходном объёме. "
+               if rec.get("budget_cut") else "")
         return (f"🧯 {who}: общий дневной предохранитель\n"
+                f"{cut}"
                 f"Живые боты вместе за сегодня: {money(rec.get('wallet_day'), True)} (лимит −{rec.get('limit', 0):.0f}$). "
                 f"Этот бот новых входов не делает до 00:00 UTC, открытые позиции доживают как обычно. "
                 f"Включится сам, ничего делать не нужно.")
@@ -1076,7 +1086,7 @@ def format_status():
             settled_live.extend(s["settles"])
             live_today += s["pnl_today"] or 0.0
         if s["state"] not in RUNNING:
-            if is_live and s["killed"]:
+            if is_live and (s["killed"] or s.get("manual_hold")):
                 day_stopped.append(s)              # its own day stop: the owner must know, and restart it by hand
             elif is_live and s["pnl_today"]:
                 stopped_live += s["pnl_today"]
@@ -1091,11 +1101,18 @@ def format_status():
     if estimates:
         lines.append(f"   По ставкам рынков ≈ {money(sum(estimates), True)} за {len(estimates)} из {len(settled_live)} "
                      "расчётов сегодня. Выше — учёт для стопов.")
+    budget = ops.shared_budget_line(live + day_stopped)
+    if budget:
+        lines.append(f"🛡 {esc(budget)}")
     lines += ["", "💰 <b>НА РЕАЛЬНЫХ ДЕНЬГАХ</b>"]
     for s in live:
         lines += _card(s, True)
     for s in day_stopped:
         icon, name, _ = BOTS.get(s["unit"], ("•", s["unit"], ""))
+        if s.get("manual_hold") and not s["killed"]:
+            lines += [f"{icon} <b>{esc(name)}</b>",
+                      f"   ⛔ Два стоп-дня подряд. Для запуска нужен <code>/restart {esc(s['unit'])}</code>"]
+            continue
         lines += [f"{icon} <b>{esc(name)}</b>",
                   f"   ⛔ дневной стоп: сегодня {money(s['pnl_today'], True)} · сам не включится, завтра: "
                   f"<code>/restart {esc(s['unit'])}</code>"]

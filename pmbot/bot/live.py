@@ -18,6 +18,7 @@ Safety mechanisms while running:
 The private key is read from the environment only and never logged.
 """
 import asyncio
+import math
 import os
 import time
 
@@ -431,6 +432,10 @@ class TakerLiveBroker:
             return None
         spent, shares = float(resp.making_amount), float(resp.taking_amount)
         status = getattr(resp, "status", None)
+        if (not math.isfinite(spent) or not math.isfinite(shares) or min(spent, shares) < 0
+                or (shares > 0 and not 0 < spent <= shares + 1e-6)):
+            self.log("order_failed", key=key, side=side, err="invalid_fill", latency_ms=lat)
+            raise ValueError("invalid buy amounts, outcome unknown")
         if shares <= 0:
             # accepted but not matched yet ("delayed": the market holds takers back). The order is still alive on the
             # exchange and may fill after this answer: it is NOT a miss
@@ -482,6 +487,10 @@ class TakerLiveBroker:
                      message=getattr(resp, "message", "")[:200], latency_ms=lat)
             return None
         sold, usd = float(resp.making_amount), float(resp.taking_amount)
+        if (not math.isfinite(sold) or not math.isfinite(usd) or min(sold, usd) < 0
+                or (sold > 0 and usd == 0)):
+            self.log("sale_failed", key=key, side=side, err="invalid_fill", latency_ms=lat)
+            raise ValueError("invalid sale amounts, outcome unknown")
         swapped = sold > 0 and usd > sold + 1e-9
         if swapped:
             sold, usd = usd, sold

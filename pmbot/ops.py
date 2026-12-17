@@ -192,9 +192,12 @@ def bot_summary(unit, since_ts=None):
     """Everything /status needs for one bot. PnL of the day comes from the risk state file (survives restarts)."""
     journal, state_file, mode = bot_paths(unit)
     state, since = unit_state(unit)
+    day_only = since_ts is None
     since_ts = since_ts if since_ts is not None else day_start_ts()
     ev = events_since(journal, since_ts) if journal else []
-    settles = [e for e in ev if e["type"] == "settle"]
+    today = today_utc()
+    settles = [e for e in ev if e["type"] == "settle" and
+               (not day_only or e.get("settlement_day", today) == today)]
     fills = [e for e in ev if e["type"] == "fill"]
     rs = risk_state(state_file)
     by_day = rs.get("realized_by_day", {})
@@ -207,12 +210,35 @@ def bot_summary(unit, since_ts=None):
         "config": unit_config(unit), "journal": journal,
         "pnl_today": pnl_today, "pnl_by_day": by_day, "pnl_all": sum(by_day.values()) if by_day else None,
         "peer_stopped": rs.get("peer_stop_day") == today_utc(),
+        "manual_hold": bool(rs.get("kill_hold") and rs.get("kill_streak", 0) >= 2),
         "killed": rs.get("killed_day") == today_utc(), "kill_reason": rs.get("kill_reason", ""),
         "settles": settles, "fills": fills,
         "wins": sum(1 for e in settles if e.get("pnl", 0) > 0), "losses": sum(1 for e in settles if e.get("pnl", 0) < 0),
         "open_worst": (last_status or {}).get("open_worst"),
         "rejected": sum(1 for e in ev if e["type"] == "order_rejected"),
     }
+
+
+def shared_budget_line(units):
+    """Read the configured live group and report one snapshot of today's buying room."""
+    from .bot import day_budget
+    for s in units:
+        cfg = s.get("config")
+        risk = (load_toml(cfg).get("risk") or {}) if cfg else {}
+        mode = risk.get("peer_budget", "off")
+        if mode not in ("observe", "enforce"):
+            continue
+        try:
+            day = today_utc()
+            limit = float(risk["peer_loss_limit"])
+            peers = [os.path.join(REPO, p) for p in risk["peer_state_files"]]
+            b = day_budget.available(risk_state(risk["state_file"]), peers, day, day, limit)
+        except (ValueError, KeyError, IndexError, AttributeError, TypeError, OSError, OverflowError):
+            return "Не удалось проверить общий остаток на сегодня."
+        label = "До покупки" if mode == "enforce" else "Только оценка"
+        action = "общая пауза" if b.stopped else f"остаток {b.room:.2f}$"
+        return f"{label} · дневной порог −{limit:g}$ · в резерве {b.reserved:.2f}$ · {action}"
+    return ""
 
 
 def resume_after_stop():
