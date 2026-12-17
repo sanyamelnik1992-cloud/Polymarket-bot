@@ -1,22 +1,22 @@
 run: /home/pmbot/Polymarket-bot/data/journal-range/20261217-125935
-mode: paper  duration: 122.4 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 8, 'status': 244, 'lock_state': 1274, 'fill': 8, 'lock_entry': 8, 'lock_miss': 41}
+mode: paper  duration: 182.6 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 8, 'status': 365, 'lock_state': 7096, 'fill': 21, 'lock_entry': 21, 'lock_miss': 679}
 
-lock orders: sent 49  filled 8  ask gone 41  errors 0
-  signal -> exchange answer, ms: median 304  p90 505  max 707
-  decision -> order sent, ms: median 4  p90 31  max 173
-  GC pause per 30 s, ms: median 0  p90 7  max 59
-  fill price minus the ask we saw, cents: mean -0.01  worst +0.0
-  misses came 7080-7138 s before the end; model p 0.000-0.000
+lock orders: sent 700  filled 21  ask gone 679  errors 0
+  signal -> exchange answer, ms: median 302  p90 314  max 707
+  decision -> order sent, ms: median 3  p90 13  max 173
+  GC pause per 30 s, ms: median 0  p90 7  max 156
+  fill price minus the ask we saw, cents: mean +0.00  worst +0.1
+  misses came 3470-7138 s before the end; model p 0.000-0.000
 
 окна, где модель была уверена (p >= 0.99): вход 5; без входа:
-    33  фильтр Binance (движение против нас / скачок / пауза)
+    35  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 8  shares: 694  notional: $683.89
+fills: 21  shares: 1895  notional: $1868.59
                  fills  shares  notional  avg_price    med_rel
 asset                                                         
-btc#42000_44000      1    70.0    69.300      0.990  79201.057
-btc#48000_50000      2   153.6   151.994      0.990  79238.077
-eth#1300_1400        1    70.0    69.300      0.990  79268.488
-sol#50_60            2   200.0   195.300      0.976  79231.297
-sol#60_70            2   200.0   198.000      0.990  79231.306
+btc#42000_44000      5  470.00   464.500      0.988  79650.874
+btc#48000_50000      5  453.60   447.814      0.988  79331.292
+eth#1300_1400        2   70.99    70.280      0.990  80825.415
+sol#50_60            5  500.00   490.000      0.980  79441.686
+sol#60_70            4  400.00   396.000      0.990  79351.604
 no settled windows yet
