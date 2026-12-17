@@ -1,26 +1,6 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261217-125912
-mode: paper  duration: 302.1 min  events: {'start': 1, 'gc_freeze': 2, 'status': 604, 'strike_published': 4, 'strike': 80, 'lock_state': 1979, 'strike_check': 76, 'fill': 4, 'lock_entry': 4, 'provisional': 4, 'settle': 4}
+run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261217-183105
+mode: paper  duration: 30.0 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 60, 'strike': 8, 'lock_state': 91, 'strike_check': 4}
 
-lock orders: sent 4  filled 4  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 302  p90 312  max 312
-  decision -> order sent, ms: median 1  p90 3  max 3
-  GC pause per 30 s, ms: median 2  p90 16  max 151
-  fill price minus the ask we saw, cents: mean -0.08  worst +0.0
-
-окна, где модель была уверена (p >= 0.99): вход 4; без входа:
-    26  фильтр Binance (движение против нас / скачок / пауза)
-
-fills: 4  shares: 104  notional: $103.01
-       fills  shares  notional  avg_price  med_rel
-asset                                             
-btc        3  83.910     83.31      0.993  628.099
-xrp        1  19.899     19.70      0.990  600.315
-
-settled windows:
-       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                              
-btc          3  83.352  0.558          0.558     0.0       1.0  0.111  0.223  0.007
-xrp          1  19.714  0.185          0.185     0.0       1.0  0.185  0.185  0.009
-
-TOTAL pnl $+0.74 (ex-rebate $+0.74) on cost $103.07 -> ROI +0.72%; windows 4, t-stat +7.03
-max drawdown $0.00; hedged windows (both sides filled): 0
+окна, где модель была уверена (p >= 0.99): вход 0; без входа:
+     2  фильтр Binance (движение против нас / скачок / пауза)
+no fills
