@@ -165,11 +165,16 @@ def limits(unit):
             text = f"{n:g} {_shares_word(n)}"
         elif caps:
             text += ", " + ", ".join(f"{a.upper()} {n:g}" for a, n in sorted(caps.items()))
-        parts.append(("план " if rk.get("peer_budget") == "enforce" else "") + text)
+        cap = rk.get("max_request_shares")
+        if cap:
+            parts.append(f"запрос до {cap:g} акций")
+        else:
+            parts.append(("план " if rk.get("peer_budget") == "enforce" else "") + text)
     n_windows = rk.get("max_open_entries")
     if n_windows:
         parts.append("одно окно" if n_windows == 1 else f"до {n_windows:g} окон одновременно")
-    if rk.get("daily_loss_limit"):
+    if rk.get("daily_loss_limit") and (not rk.get("max_request_shares") or
+                                       rk["daily_loss_limit"] < rk.get("peer_loss_limit", 0)):
         prefix = "личный " if rk.get("peer_loss_limit") else ""
         parts.append(f"{prefix}стоп −${rk['daily_loss_limit']:g} в день")
     return " · ".join(parts)
@@ -670,7 +675,7 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
         if live and rec.get("market_pnl") is not None:
             detail += f"\nПо ставке рынка ≈ {money(rec['market_pnl'], True)}. Выше учёт для стопов."
         for cut in rec.get("budget_cuts", []):
-            detail += f"\nДневной лимит уменьшил заявку с {cut['requested']:g} до {cut['sent']:g} акций."
+            detail += f"\nЛимит уменьшил заявку с {cut['requested']:g} до {cut['sent']:g} акций."
         return (f"{'✅' if pnl > 0 else '❌' if pnl < 0 else '➖'} {label(unit, False) if unit else who} · "
                 f"{window_name(rec.get('key'), length)} → <b>{esc(win)}</b>\n"
                 f"{pos} · вложено {rec.get('cost', 0):.2f}$\n"

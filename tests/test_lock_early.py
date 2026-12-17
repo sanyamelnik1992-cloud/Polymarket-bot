@@ -866,7 +866,7 @@ def test_live_1h_4h_1d_units_are_the_paper_rule_as_a_five_share_measurement(tag,
     assert (r.max_usd_per_entry, r.max_open_usd, r.max_open_entries, r.daily_loss_limit) == (5.0, 10.0, 2, 3.0)
     assert r.max_usd_per_entry >= fak_budget(live.lock.shares, live.lock.a_max)                      # a whole 5-share FAK fits
     assert r.daily_loss_limit < 5 * live.lock.ask_lo and r.resume_next_day is True and r.hold_streak == 2
-    assert r.peer_loss_limit == 30.0 and len(r.peer_state_files) == 5 and r.state_file not in r.peer_state_files
+    assert r.peer_loss_limit == 5.0 and len(r.peer_state_files) == 5 and r.state_file not in r.peer_state_files
     assert r.state_file not in ("", paper.risk.state_file) and live.journal_dir not in ("", paper.journal_dir)
     for over in ({"lock": {"shares": 6}, "risk": {"max_usd_per_entry": 6.0}}, {"risk": {"max_open_entries": 3, "max_open_usd": 15.0}},
                  {"lock": {"max_entries_per_window": 2, "fair_gap_s": 5.0}}, {"risk": {"daily_loss_limit": 6.0}}, {"risk": {"max_usd_per_entry": 10.0}}):
@@ -876,7 +876,7 @@ def test_live_1h_4h_1d_units_are_the_paper_rule_as_a_five_share_measurement(tag,
     text = open(os.path.join(ROOT, "deploy", unit + ".service")).read()
     assert f"--config config/lock_{tag}_early_live.toml --live" in text and "CPUWeight=500" in text
     assert unit in ops.BOT_UNITS and unit in notify.BOTS and notify.TWINS[f"pmbot-lock-{tag}-early"] == unit
-    assert ops.unit_is_live(unit) and notify.limits(unit) == "план 5 акций · до 2 окон одновременно · личный стоп −$3 в день"
+    assert ops.unit_is_live(unit) and notify.limits(unit) == "запрос до 5 акций · до 2 окон одновременно · личный стоп −$3 в день"
     for f in ("install_units.sh", "autoupdate.sh"):
         assert f" {unit} " in open(os.path.join(ROOT, "deploy", f)).read(), f
     inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()

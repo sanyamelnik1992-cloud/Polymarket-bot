@@ -274,6 +274,7 @@ class LockRisk:
                                          # day fuse: one big loss anywhere pauses every unit until 00:00 UTC). It only blocks entries: no
                                          # kill, no stop streak, open positions settle as usual. 0 = off
     peer_budget: str = "off"            # observe or enforce the same limit before sending a live buy
+    max_request_shares: int = 0         # live FAK size ceiling even after a profit. The actual fill can have more shares.
 
 
 @dataclass
@@ -316,6 +317,8 @@ def _apply(obj, data, path=""):
         elif isinstance(cur, (int, float)):
             if not isinstance(v, (int, float)) or isinstance(v, bool):
                 raise ValueError(f"{path}{k} must be a number")
+            if isinstance(cur, int) and isinstance(v, float) and not v.is_integer():
+                raise ValueError(f"{path}{k} must be an integer")
             setattr(obj, k, type(cur)(v))
         else:
             setattr(obj, k, v)
@@ -517,6 +520,10 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("risk.peer_budget must be off, observe or enforce")
     if r.peer_budget != "off" and e.mode == "live" and r.peer_loss_limit <= 0:
         raise ValueError("live peer_budget requires a positive peer_loss_limit")
+    if type(r.max_request_shares) is not int or (r.max_request_shares and r.max_request_shares < 5):
+        raise ValueError("risk.max_request_shares must be 0 or an integer >= 5")
+    if e.mode == "live" and r.max_request_shares and (r.peer_budget != "enforce" or c.hedge_p):
+        raise ValueError("max_request_shares requires an enforced budget and no unbudgeted hedges")
     if r.state_file and r.state_file in r.peer_state_files:
         raise ValueError("risk.peer_state_files must not list the unit's own state file")
     if e.mode == "live" and r.resume_next_day and r.hold_streak < 1:   # reports/134: a live unit resumes by itself only up to a limit
@@ -2134,8 +2141,9 @@ class LockBot:
             return n
 
         r = self.cfg.risk
+        capped = min(shares, r.max_request_shares) if r.max_request_shares and self.cfg.execution.mode == "live" else shares
         if not PEER_FUSE or r.peer_budget == "off" or self.cfg.execution.mode != "live":
-            return commit(shares)
+            return commit(capped)
         day = self.today(self.end_of(key))
         with day_budget.reservation_lock(r.state_file):
             try:
@@ -2145,12 +2153,12 @@ class LockBot:
                 budget = day_budget.available(self._risk_snapshot(), r.peer_state_files, day, self.today(), r.peer_loss_limit)
             except (OSError, ValueError, TypeError, IndexError, KeyError, AttributeError, OverflowError) as ex:
                 self.j.log("budget_error", key=key, error=type(ex).__name__, action=r.peer_budget)
-                return 0 if r.peer_budget == "enforce" else commit(shares)
-            fit = day_budget.fit_buy(shares, limit, budget.room)
+                return 0 if r.peer_budget == "enforce" else commit(capped)
+            fit = day_budget.fit_buy(capped, limit, budget.room)
             ctx.update(budget_day=day, budget_room=round(budget.room, 6), budget_held=round(budget.reserved, 6),
                        budget_mode=r.peer_budget, budget_fit=fit, requested_shares=shares)
             if r.peer_budget == "observe":
-                return commit(shares)
+                return commit(capped)
             if not fit:
                 self._why(key, "risk:day_budget", ctx)
                 return 0

@@ -41,7 +41,8 @@ def account(tmp_path, monkeypatch):
     peer.write_text(json.dumps(EMPTY))
     cfg = lock.load_lock_config("config/lock15_live.toml", overrides={"risk": {
         "kill_file": str(tmp_path / "STOP"), "state_file": str(tmp_path / "own.json"),
-        "peer_state_files": [str(peer)], "peer_budget": "enforce"}})
+        "peer_state_files": [str(peer)], "peer_budget": "enforce",
+        "max_request_shares": 0, "peer_loss_limit": 30.0}})
     j = SimpleNamespace(events=[])
     j.log = lambda kind, **kw: j.events.append((kind, kw))
     bot = lock.LockBot(cfg, j, broker=Broker())
@@ -297,7 +298,7 @@ def test_all_live_peers_use_the_same_scope():
     assert len(paths)==6
     for r in risks:
         assert set(r.peer_state_files) == paths - {r.state_file}
-        assert r.peer_budget == "enforce" and r.peer_loss_limit == 30
+        assert r.peer_budget == "enforce" and r.peer_loss_limit == 5 and r.max_request_shares == 5
 
 
 def test_invalid_mode_never_disables_risk_silently():
@@ -455,3 +456,54 @@ def test_stop_between_sale_preparation_and_post(account):
     assert len(client.prepared) == 1 and client.prepared[0]["side"] == "SELL"
     assert not client.posted and not bot.busy
     assert dict(bot.j.events)["lock_excess_done"]["why"] == "kill_file"
+
+
+@pytest.fixture
+def small_account(account):
+    """Use the shipped risk values with local state and fake broker."""
+    old, peer, now = account
+    cfg = lock.load_lock_config("config/lock15_live.toml", overrides={"risk": {
+        "state_file": old.cfg.risk.state_file, "peer_state_files": [str(peer)], "kill_file": old.cfg.risk.kill_file}})
+    return lock.LockBot(cfg, old.j, broker=Broker()), peer, now
+
+
+def test_small_account_btc_17dec_buys_five_and_stops_after_loss(small_account):
+    bot, peer, now = small_account
+    buy(bot)
+    assert bot.broker.calls == [(KEY, 5)]
+    b = day_budget.available(bot._risk_snapshot(), [peer], DAY, DAY, 5)
+    assert 4.5 < b.reserved < 5 and b.room < .5
+    bot.meta[KEY] = {"_fee_schedule": {"rate": .05, "exponent": 1}}
+    bot._settle(KEY, "Down")
+    result = dict(bot.j.events)["settle"]
+    assert result["market_pnl"] == pytest.approx(-4.57275, abs=.0001)
+    assert bot.risk["peer_stop_day"] == bot.risk["killed_day"] == DAY
+    assert not bot.can_enter()[0]
+    now[0] += 86400
+    assert bot.can_enter()[0]
+    buy(bot, start=START+86400)
+    bot._settle(f"btc-{START+86400}", "Down")
+    assert bot.risk["kill_hold"] and bot.risk["kill_streak"] == 2
+    now[0] += 86400
+    assert not bot.can_enter()[0]
+
+
+@pytest.mark.parametrize("price,profit,expected", [
+    (.90, 0, 5), (.91, 0, 5), (.93, 0, 5), (.95, 0, 0), (.995, 0, 0), (.995, .5, 5),
+    (.91, -1, 0), (.91, 100, 5), (.99, 100, 5)])
+def test_day_and_request_limits_apply_together(small_account, price, profit, expected):
+    bot, peer, now = small_account
+    peer.write_text(json.dumps({**EMPTY, "realized_by_day": {DAY: profit}}))
+    ctx = {}
+    n = bot._reserve_buy(KEY, 40, price, ctx)
+    assert n == expected and ctx["requested_shares"] == 40
+    if n:
+        assert day_budget.buy_reserve(n, price) <= 5 + profit + 1e-8
+    else:
+        assert not bot.pending and not bot._unconfirmed
+
+
+@pytest.mark.parametrize("invalid", [-1, 4, 5.5, True, "5"])
+def test_bad_request_ceiling_refused(invalid):
+    with pytest.raises(ValueError, match="max_request_shares"):
+        lock.load_lock_config("config/lock15_live.toml", overrides={"risk":{"max_request_shares":invalid}})

@@ -182,8 +182,8 @@ def test_crash_before_reply_preserves_only_active_window(bot, monkeypatch):
     with pytest.raises(asyncio.CancelledError):
         asyncio.run(bot._execute(w, {"side": "U", "ask": .91, "limit": .93, "p": .956}, 40, {}))
     other = lock.LockBot(bot.cfg, bot.j, broker=bot.broker)
-    assert 0 < other.pending[w.key] <= 30 and other.next_try[w.key] == float("inf")
-    assert other._unconfirmed[w.key] == lock.day_budget.buy_reserve(30, .93)
+    assert 0 < other.pending[w.key] <= 5 and other.next_try[w.key] == float("inf")
+    assert other._unconfirmed[w.key] == lock.day_budget.buy_reserve(5, .93)
     asyncio.run(other.decide_once((START+901)*1000))
     assert not other.pending
     monkeypatch.setattr(time, "time", lambda: START+901)

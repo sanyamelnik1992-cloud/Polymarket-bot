@@ -78,8 +78,11 @@ def _ctx():
 
 
 def _bot(tmp_path, broker, cfg="lock15_live.toml", excess=True, left_s=30, bids=None):
+    # Reproduce the 40-share order of 12 Dec. The current 5-share ceiling
+    # is exercised separately on this same reversal below.
     c = load_lock_config(os.path.join(CFG, cfg), overrides={
-        "risk": {"state_file": str(tmp_path / "s.json"), "kill_file": str(tmp_path / "STOP")}, "execution": {"excess_sell": excess}})
+        "risk": {"state_file": str(tmp_path / "s.json"), "kill_file": str(tmp_path / "STOP"),
+                 "max_request_shares": 0}, "execution": {"excess_sell": excess}})
     j = _J()
     bot = LockBot(c, j, broker=broker, tables=_Tab())
     start = int(time.time()) + left_s - 900
@@ -321,3 +324,16 @@ def test_stop_after_queueing_suppresses_buy_and_frees_reservation(tmp_path):
     assert j.of("order_suppressed")[0]["reason"] == "kill_file"
     assert not bot.busy and not bot.pending and not bot.entries and not bot.stats["orders"]
     assert not j.of("fill") and not br.sale_calls
+
+
+def test_dec12_reversal_with_current_request_ceiling(tmp_path):
+    br = LiveEx(0.23, sells=[("fill", 0.15, 14)])
+    bot, j, w = _bot(tmp_path, br)
+    bot.cfg.risk.max_request_shares = load_lock_config(os.path.join(CFG, "lock15_live.toml")).risk.max_request_shares
+    _run(bot, w)
+    ex = j.of("lock_excess")[0]
+    assert ex["planned"] == 5 and ex["extra"] == 14
+    assert ex["got"] == pytest.approx(4.55 / .23, abs=.0001)
+    assert [call["shares"] for call in br.sale_calls] == [14]
+    assert bot.entries[w.key][0]["cost"] == pytest.approx(4.55)
+    assert bot.open_cost() < 5
