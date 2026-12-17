@@ -1,24 +1,24 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-alt/20261217-125910
-mode: paper  duration: 242.6 min  events: {'start': 1, 'gc_freeze': 2, 'status': 485, 'strike_published': 3, 'strike': 48, 'lock_state': 1612, 'strike_check': 45, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'settle': 1}
+mode: paper  duration: 302.1 min  events: {'start': 1, 'gc_freeze': 2, 'status': 604, 'strike_published': 3, 'strike': 60, 'lock_state': 1861, 'strike_check': 57, 'fill': 2, 'lock_entry': 2, 'provisional': 2, 'settle': 2}
 
-lock orders: sent 1  filled 1  ask gone 0  errors 0
+lock orders: sent 2  filled 2  ask gone 0  errors 0
   signal -> exchange answer, ms: median 301  p90 301  max 301
   decision -> order sent, ms: median 1  p90 1  max 1
   GC pause per 30 s, ms: median 0  p90 4  max 246
-  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+  fill price minus the ask we saw, cents: mean +0.05  worst +0.1
 
-окна, где модель была уверена (p >= 0.99): вход 1; без входа:
-    16  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 2; без входа:
+    18  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 1  shares: 5  notional: $4.95
+fills: 2  shares: 45  notional: $44.27
        fills  shares  notional  avg_price  med_rel
 asset                                             
-hype       1     5.0      4.95       0.99  694.226
+hype       2  44.761    44.274       0.99  652.919
 
 settled windows:
-       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best   roi
 asset                                                                             
-hype         1  4.954  0.046          0.046     0.0       1.0  0.046  0.046  0.009
+hype         2  44.309  0.452          0.452     0.0       1.0  0.046  0.406  0.01
 
-TOTAL pnl $+0.05 (ex-rebate $+0.05) on cost $4.95 -> ROI +0.94%; windows 1, t-stat +nan
+TOTAL pnl $+0.45 (ex-rebate $+0.45) on cost $44.31 -> ROI +1.02%; windows 2, t-stat +nan
 max drawdown $0.00; hedged windows (both sides filled): 0
