@@ -42,6 +42,7 @@ from ..lockmodel import (EARLY_AVG_VAR, TW_LO, BlockSigma, ClSigma, HourSigma, T
                          lock_state, prob_up, strike_from_prints)
 from . import day_budget
 from .feeds import ClobFeed, binance_feed, binance_futures_feed, polybolt_feed, rtds_feed
+from .live import OrderNotSent
 from .paper import PaperBroker
 from .state import State, Window, now_ms
 
@@ -959,10 +960,11 @@ class LiveTaker:
     async def ping(self, token):
         return await self.b.ping(token)
 
-    async def buy(self, token, key, side, limit, shares):
+    async def buy(self, token, key, side, limit, shares, *, before_post=None):
         from .live import NO_MATCH_CODES
         usd = round(shares * limit, 2)
-        r = await self.b.place_fak(token, key, "BUY", limit, usd, max_spend=fak_budget(shares, limit))
+        r = await self.b.place_fak(token, key, "BUY", limit, usd, max_spend=fak_budget(shares, limit),
+                                   before_post=before_post)
         if not r:
             why = self.b.last_reject
             if why not in NO_MATCH_CODES:
@@ -978,10 +980,10 @@ class LiveTaker:
     def last_reject(self):
         return self.b.last_reject
 
-    async def sell(self, token, key, side, floor, shares):
+    async def sell(self, token, key, side, floor, shares, *, before_post=None):
         """reports/133: FAK sale of whole `shares` at >= floor (the excess of a dollar-budget purchase). Returns (avg px, shares,
         fee); (0, 0, 0) when nothing was sold, the reason in self.last_reject. Raises when the outcome is unknown."""
-        r = await self.b.place_fak_sell(token, key, side, floor, shares)
+        r = await self.b.place_fak_sell(token, key, side, floor, shares, before_post=before_post)
         if not r:
             return 0.0, 0.0, 0.0
         return r["price"], r["size"], r["size"] * fee_per_share(r["price"])
@@ -2176,6 +2178,48 @@ class LockBot:
         if self.day_pnl() - extra <= -r.daily_loss_limit:
             self._kill("daily loss guard after size reduction")
 
+    def _buy_block(self, w, ctx, *, after_prepare=False):
+        """Call after reserving, and after SDK preparation when it may have awaited I/O."""
+        if self._stop or os.path.exists(self.cfg.risk.kill_file):
+            return "stopping"
+        if ctx.get("hedge"):
+            return None
+        if w.key in self.strike_bad:
+            return "strike"
+        if after_prepare and ctx.get("budget_mode") == "enforce":
+            # Our reservation is already included. A peer may have latched a
+            # stop or its state may have become unreadable during SDK I/O.
+            r = self.cfg.risk
+            try:
+                b = day_budget.available(self._risk_snapshot(), r.peer_state_files, ctx["budget_day"],
+                                         self.today(), r.peer_loss_limit)
+            except (OSError, ValueError, TypeError, IndexError, KeyError, AttributeError, OverflowError) as ex:
+                self.j.log("budget_error", key=w.key, error=type(ex).__name__, action="enforce")
+                return "budget_error"
+            if b.stopped or b.realized + r.peer_loss_limit + 1e-8 < b.reserved:
+                return "peer_stop" if b.stopped else "day_budget"
+        ok, reason = self.can_enter()
+        if not ok:
+            return reason
+        if self.cfg.execution.mode == "live" and ctx.get("t_dec") is not None:
+            now = now_ms()
+            delay = now - ctx["t_dec"]
+            c = self.cfg.lock
+            if now > (self.anchor(w.start) + c.rel_hi) * 1000:
+                return "entry_expired"
+            if ((ctx.get("bn_age_ms") or 0) + delay > c.bn_max_age_ms or
+                    (ctx.get("cl_age_ms") or 0) + delay > c.cl_max_age_ms):
+                return "stale_before_send"
+        return None
+
+    def _cancel_unsent(self, key, reason):
+        """Only for an order known never to have been posted."""
+        self.pending.pop(key, None)
+        self._unconfirmed.pop(key, None)
+        self.busy.discard(key)
+        self._save_state()
+        self.j.log("order_suppressed", key=key, reason=reason)
+
     async def _execute(self, w, sig, shares, ctx):
         key = w.key
         token = w.token_up if sig["side"] == "U" else w.token_down
@@ -2223,29 +2267,28 @@ class LockBot:
                 self.next_try[key] = now_ms() + 1000
                 self.stats["skipped_risk"] += 1
                 return
-            abort = "stopping" if os.path.exists(self.cfg.risk.kill_file) or self._stop else None
-            if not abort and self.cfg.execution.mode == "live" and ctx.get("t_dec") is not None:
-                now = now_ms()
-                delay = now - ctx["t_dec"]
-                c = self.cfg.lock
-                if now > (self.anchor(w.start) + c.rel_hi) * 1000:
-                    abort = "entry_expired"
-                elif ((ctx.get("bn_age_ms") or 0) + delay > c.bn_max_age_ms or
-                      (ctx.get("cl_age_ms") or 0) + delay > c.cl_max_age_ms):
-                    abort = "stale_before_send"
+            abort = self._buy_block(w, ctx)
             if abort:
-                self.pending.pop(key, None)
-                self._unconfirmed.pop(key, None)
-                self.busy.discard(key)
-                self._save_state()
-                self.j.log("order_suppressed", key=key, reason=abort)
+                self._cancel_unsent(key, abort)
                 return
         t_sent = now_ms()
         self.stats["orders"] += 1
         err = True
+
+        def before_post():
+            reason = self._buy_block(w, ctx, after_prepare=True)
+            ctx["prepare_ms"] = now_ms() - t_sent
+            return reason
+
         try:
-            px, got, fee = await self.broker.buy(token, key, sig["side"], limit, shares)
+            checks = {"before_post": before_post} if isinstance(self.broker, LiveTaker) else {}
+            px, got, fee = await self.broker.buy(token, key, sig["side"], limit, shares, **checks)
             err = False
+        except OrderNotSent as e:
+            err = False
+            self.stats["orders"] -= 1
+            self._cancel_unsent(key, str(e))
+            return
         except Exception as e:  # noqa: BLE001
             self.j.log("order_error", key=key, error=str(e)[:300])
             px, got, fee, err = 0.0, 0.0, 0.0, True
@@ -2341,6 +2384,16 @@ class LockBot:
         ref = px_buy if bid is None else min(px_buy, bid)
         return max(0.01, round(tick_floor(ref - EXCESS_SLIP, 0.01), 2))
 
+    def _excess_block(self, w, t_fill):
+        now = now_ms()
+        if self._stop or (self.cfg.risk.kill_file and os.path.exists(self.cfg.risk.kill_file)):
+            return "kill_file"
+        if now >= (w.end - STOP_LAST_S) * 1000:
+            return "window_end"
+        if now - t_fill > EXCESS_MAX_S * 1000:
+            return "timeout"
+        return None
+
     async def _sell_excess(self, w, side, token, extra, px_buy, t_fill):
         """Sell `extra` shares of `w` (EXCESS_*): while the exchange answers that the shares are not in the wallet yet (the purchase
         settles on chain) or that no bid was >= the floor, try again EXCESS_RETRY_MS later; a partial sale leaves the rest for the
@@ -2349,21 +2402,19 @@ class LockBot:
         risk count it), so the window's journal and the hourly report show the real result."""
         key, left, tries, sold, usd, fee_all, why, checked, r = w.key, float(extra), 0, 0.0, 0.0, 0.0, "sold", False, ""
         while left >= EXCESS_MIN_SHARES - 1e-9:
-            now = now_ms()
-            if now >= (w.end - STOP_LAST_S) * 1000:
-                why = "window_end"
-                break
-            if now - t_fill > EXCESS_MAX_S * 1000:
-                why = "timeout"
-                break
-            if self.cfg.risk.kill_file and os.path.exists(self.cfg.risk.kill_file):
-                why = "kill_file"                 # the kill file STOP: no order at all
+            block = self._excess_block(w, t_fill)
+            if block:
+                why = block
                 break
             floor = self._excess_floor(token, px_buy)
             tries += 1
             self.busy.add(key)
             try:
-                px, got, fee = await self.broker.sell(token, key, side, floor, left)
+                checks = {"before_post": lambda: self._excess_block(w, t_fill)} if isinstance(self.broker, LiveTaker) else {}
+                px, got, fee = await self.broker.sell(token, key, side, floor, left, **checks)
+            except OrderNotSent as e:
+                why = str(e)
+                break
             except Exception as e:  # noqa: BLE001
                 self.j.log("order_error", key=key, error=str(e)[:300], sale=True)
                 why = "error"

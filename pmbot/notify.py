@@ -1191,7 +1191,7 @@ def format_trades(n=10):
         journal, _, mode = ops.bot_paths(unit)
         if not journal:
             continue
-        for e in ops.events_since(journal, time.time() - 3 * 86400):
+        for e in ops.events_since(journal, time.time() - 3 * 86400, "settle"):
             if e["type"] == "settle":
                 rows.append((e["t"], unit, mode, e))
     rows.sort(key=lambda r: r[0])

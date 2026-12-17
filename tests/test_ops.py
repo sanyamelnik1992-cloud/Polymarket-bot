@@ -42,6 +42,7 @@ def test_bot_summary_reads_journal_and_state(tmp_path, monkeypatch):
     assert s["journal"] == "data/j" and s["mode"] == "paper"
     assert s["pnl_today"] == 5.5 and s["pnl_all"] == 4.5
     assert len(s["settles"]) == 1 and len(s["fills"]) == 1 and s["wins"] == 1
+    assert ops.events_since(s["journal"], 0, "settle") == s["settles"]
     assert s["killed"]
     text = ops.format_status()
     assert "pmbot-5m" in text and "+5.50$" in text and "kill switch" in text

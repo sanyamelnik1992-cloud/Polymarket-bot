@@ -622,12 +622,15 @@ class _Rej(Exception):
 
 
 class _FakClient:
-    """polymarket AsyncSecureClient stand-in: `script` is a list of responses / exceptions for place_market_order."""
+    """Offline stand-in for the SDK's creation and single POST."""
     def __init__(self, script):
         self.script, self.placed, self.created = list(script), [], []
 
     async def place_market_order(self, **kw):
-        self.placed.append(kw)
+        raise AssertionError("do not use automatic allowance recovery")
+
+    async def post_order(self, signed):
+        self.placed.append(signed)
         r = self.script.pop(0)
         if isinstance(r, Exception):
             raise r
@@ -635,7 +638,7 @@ class _FakClient:
 
     async def create_market_order(self, **kw):
         self.created.append(kw)
-        return object()
+        return kw
 
 
 NO_MATCH = "no orders found to match with FAK order. FAK orders are partially filled or killed if no match is found."

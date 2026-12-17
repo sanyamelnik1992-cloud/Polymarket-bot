@@ -354,3 +354,104 @@ def test_live_stops_if_settlement_task_dies(account, monkeypatch, raises):
         asyncio.run(asyncio.wait_for(bot.run(),timeout=8))
     assert calls == ["start","stop"] and bot._stop
     assert not bot.broker.calls and "final" in dict(bot.j.events)
+
+
+class FakeSinglePost:
+    """Only build a dictionary. Never sign or contact a service."""
+    def __init__(self, change=lambda: None, error=None):
+        self.change, self.error = change, error
+        self.prepared, self.posted = [], []
+
+    async def create_market_order(self, **params):
+        self.prepared.append(params)
+        self.change()
+        return params
+
+    async def place_market_order(self, **params):
+        raise AssertionError("unexpected allowance recovery")
+
+    async def post_order(self, order):
+        self.posted.append(order)
+        if self.error:
+            raise self.error
+        return SimpleNamespace(ok=True, making_amount="27.30", taking_amount="30.3333",
+                               status="matched", order_id="fake")
+
+
+def use_single_post(bot, client):
+    bot.broker = lock.LiveTaker(40, bot.j)
+    bot.broker.b.client = client
+
+
+def test_exact_buy_payload_no_allowance_recovery(account):
+    bot, _, now = account
+    client = FakeSinglePost(lambda: now.__setitem__(0, now[0] + .1))
+    use_single_post(bot, client)
+    buy(bot)
+    assert client.posted == client.prepared == [dict(asset_id="u", side="BUY", amount="27.30",
+                            max_spend=f"{lock.fak_budget(30,.91):.2f}", max_price="0.91", order_type="FAK")]
+    assert bot.entries[KEY][0]["shares"] == 30.3333
+    assert dict(bot.j.events)["lock_entry"]["prepare_ms"] in (99, 100, 101)
+    assert not bot.pending and not bot._unconfirmed
+
+
+def test_balance_refusal_cannot_change_approval_or_retry(account):
+    bot, _, _ = account
+    refusal = RuntimeError("not enough balance / allowance")
+    refusal.status = 400
+    client = FakeSinglePost(error=refusal)
+    use_single_post(bot, client)
+    buy(bot)
+    buy(bot)
+    assert len(client.prepared) == len(client.posted) == 1
+    assert KEY not in bot.entries and bot._unconfirmed[KEY] > 27.30
+    assert bot.next_try[KEY] == float("inf")
+
+
+@pytest.mark.parametrize("block", ["stopping", "kill", "strike", "stale_before_send", "entry_expired",
+                                   "peer_stop", "day_budget", "budget_error"])
+def test_refuse_buy_if_conditions_change_while_awaiting_sdk(account, block):
+    bot, peer, now = account
+
+    def change():
+        saved = json.loads(Path(bot.cfg.risk.state_file).read_text())
+        assert saved["unconfirmed"][KEY] > 27.3
+        if block == "stopping":
+            bot._stop = True
+        elif block == "kill":
+            Path(bot.cfg.risk.kill_file).touch()
+        elif block == "strike":
+            bot.strike_bad.add(KEY)
+        elif block == "stale_before_send":
+            now[0] += 2
+        elif block == "entry_expired":
+            now[0] = START + 900.
+        elif block == "peer_stop":
+            peer.write_text(json.dumps({**EMPTY, "peer_stop_day": DAY}))
+        elif block == "day_budget":
+            peer.write_text(json.dumps({**EMPTY, "realized_by_day": {DAY:-5}}))
+        elif block == "budget_error":
+            peer.write_text("{")
+
+    client = FakeSinglePost(change)
+    use_single_post(bot, client)
+    w = Window("btc", START, "slug", "cond", "u", "d", START+900)
+    bot.busy.add(KEY)
+    sig = {"side": "U", "p": .935626, "limit": .91, "ask": .90}
+    asyncio.run(bot._execute(w, sig, 40, dict(t_dec=lock.now_ms(), bn_age_ms=5, cl_age_ms=10)))
+    assert len(client.prepared) == 1 and not client.posted
+    assert not bot.entries and not bot.pending and not bot._unconfirmed and not bot.busy
+    assert not json.loads(Path(bot.cfg.risk.state_file).read_text()).get("unconfirmed")
+    assert bot.stats["orders"] == 0
+    assert dict(bot.j.events)["order_suppressed"]["reason"] == ("stopping" if block == "kill" else block)
+
+
+def test_stop_between_sale_preparation_and_post(account):
+    bot, _, _ = account
+    client = FakeSinglePost(lambda: Path(bot.cfg.risk.kill_file).touch())
+    use_single_post(bot, client)
+    w = Window("btc", START, "slug", "cond", "u", "d", START+900)
+    asyncio.run(bot._sell_excess(w, "U", "u", 10, .62, lock.now_ms()))
+    assert len(client.prepared) == 1 and client.prepared[0]["side"] == "SELL"
+    assert not client.posted and not bot.busy
+    assert dict(bot.j.events)["lock_excess_done"]["why"] == "kill_file"

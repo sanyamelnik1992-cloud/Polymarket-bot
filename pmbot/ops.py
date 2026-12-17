@@ -176,19 +176,23 @@ _WANTED = ('"type":"settle"', '"type":"fill"', '"type":"kill"', '"type":"start"'
            '"type":"rlive')            # rlive, rlive_market, rlive_fill, rlive_done, ...: the live rewards test
 
 
-def read_events(run_dir, since_ts=0.0):
+def read_events(run_dir, since_ts=0.0, kind=None):
     """Only the event types we report on (fv/filters/quote lines are skipped without parsing)."""
     out = []
+    needle = f'"type":"{kind}"' if kind else None
     try:
         with open(os.path.join(run_dir, "events.jsonl")) as f:
             for line in f:
-                if not any(w in line for w in _WANTED):
+                if needle:
+                    if needle not in line:
+                        continue
+                elif not any(w in line for w in _WANTED):
                     continue
                 try:
                     e = json.loads(line)
                 except ValueError:
                     continue
-                if e.get("t", 0) >= since_ts:
+                if e.get("t", 0) >= since_ts and (kind is None or e.get("type") == kind):
                     out.append(e)
     except OSError:
         pass
@@ -217,10 +221,10 @@ def last_event(journal_dir, type_, max_bytes=6_000_000):
     return None
 
 
-def events_since(journal_dir, since_ts):
+def events_since(journal_dir, since_ts, kind=None):
     ev = []
     for d in run_dirs(journal_dir, max_age_s=time.time() - since_ts + 3600):
-        ev.extend(read_events(d, since_ts))
+        ev.extend(read_events(d, since_ts, kind))
     ev.sort(key=lambda e: e.get("t", 0))
     return ev
 
