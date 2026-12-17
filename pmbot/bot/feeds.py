@@ -2,6 +2,7 @@
 import asyncio
 import json
 import logging
+import math
 
 import websockets
 
@@ -134,7 +135,12 @@ async def rtds_feed(st: State, alive=lambda: True):
                     rx = now_ms()
                     if not msg:
                         continue
-                    pl = json.loads(msg).get("payload") or {}
+                    event = json.loads(msg)
+                    if (str(event.get("statusCode")) == "400" and
+                            "price topics moved to polybolt" in str(event.get("body", "")).lower()):
+                        log.warning("RTDS retired price topics, stopping this legacy subscription")
+                        return
+                    pl = event.get("payload") or {}
                     a = syms.get(pl.get("symbol"))
                     if a:
                         st.feed_alive["rtds"] = rx
@@ -153,23 +159,27 @@ def _pb_asset(symbol):
 def pb_event_print(ev, assets):
     """(asset, value, ts_ms) of a PolyBolt Chainlink price update, None for anything else (history snapshots of the
     subscription, TWAP updates, other symbols)."""
-    if getattr(ev, "type", None) != "update" or getattr(ev, "topic", "prices.crypto") != "prices.crypto":
+    if getattr(ev, "type", None) != "update" or getattr(ev, "topic", None) != "prices.crypto":
         return None
     pl = getattr(ev, "payload", None)
     try:
         a = _pb_asset(pl.symbol)
-        if a not in assets:
+        if a not in assets or str(pl.source).lower() != "chainlink" or isinstance(pl.value, bool):
             return None
-        return a, float(pl.value), int(round(pl.timestamp.timestamp() * 1000))
-    except (AttributeError, TypeError, ValueError):
+        price = float(pl.value)
+        ts = int(round(pl.timestamp.timestamp() * 1000))
+        if not math.isfinite(price) or price <= 0 or ts <= 0:
+            return None
+        return a, price, ts
+    except (AttributeError, TypeError, ValueError, OverflowError, OSError):
         return None
 
 
 async def polybolt_feed(st: State, alive=lambda: True, client=None, env=None):
     """Chainlink prints from Polymarket's new price socket (PolyBolt) through the exchange SDK; reports/54: the same prints as
     the legacy RTDS socket 0.23-0.29 s earlier and without dropped seconds. Needs the CLOB credentials (only to log in to
-    the socket: nothing is signed or sent). Feeds the same AssetPrices.on_chainlink as rtds_feed, so both may run together:
-    the first arrival of a print wins and RTDS stays as the fallback when this socket is down."""
+    the socket). Request Chainlink explicitly and check the provider of each update. Legacy dual-feed
+    configurations still deduplicate prints in AssetPrices.on_chainlink."""
     import os
     env = os.environ if env is None else env
     while alive():
@@ -179,18 +189,30 @@ async def polybolt_feed(st: State, alive=lambda: True, client=None, env=None):
                 client = await AsyncSecureClient.create(private_key=env["PMBOT_PRIVATE_KEY"],
                                                         wallet=env.get("PMBOT_WALLET") or None)
             from polymarket.streams import CryptoPriceSpec
-            async with await client.subscribe([CryptoPriceSpec(symbols=[a + "usd" for a in st.assets])]) as stream:
+            spec = CryptoPriceSpec(symbols=[a + "usd" for a in st.assets], provider="chainlink")
+            # The SDK can leave an iterator open without delivering usable prices.
+            loop = asyncio.get_running_loop()
+            async with asyncio.timeout(20):
+                subscription = await client.subscribe([spec])
+            async with subscription as stream, asyncio.timeout(15) as deadline:
                 async for ev in stream:
                     rx = now_ms()
                     if not alive():
                         return
                     pr = pb_event_print(ev, st.assets)
-                    if pr:
+                    if not pr or pr[2] > rx:
+                        continue
+                    px = st.prices[pr[0]]
+                    if rx - pr[2] <= 3600 and (px.cl_last is None or pr[2] > px.cl_last[1]):
                         st.feed_alive["polybolt"] = rx
-                        st.feed_alive["rtds"] = rx          # "a Chainlink feed is alive" for code that only knows RTDS
-                        st.prices[pr[0]].on_chainlink(pr[1], pr[2], rx)
+                        st.feed_alive["rtds"] = rx          # compatibility for code that only knows RTDS
+                        deadline.reschedule(loop.time() + 15)
+                    # An out-of-order print can still fill a gap in the settlement average.
+                    px.on_chainlink(pr[1], pr[2], rx)
+            if alive():
+                raise ConnectionError("PolyBolt stream ended")
         except Exception as e:  # noqa: BLE001
-            log.warning("polybolt error %s %s", type(e).__name__, str(e)[:120])
+            log.warning("polybolt error %s, retrying", type(e).__name__)
             await asyncio.sleep(2)
 
 

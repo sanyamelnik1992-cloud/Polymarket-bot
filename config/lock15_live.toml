@@ -15,6 +15,7 @@
 journal_dir = "data/journal-lock-15-live"
 
 [lock]
+bn_reference_ms = 0   # reports/144: Binance mid at the Chainlink timestamp
 assets = ["btc", "eth", "sol", "xrp"]
 duration = 900        # 15m windows; times below are seconds of the closing 5 minutes (end - 300 + rel)
 theta = 0.90          # lowest tier probability; the tiers below set the price limit per probability
@@ -80,7 +81,6 @@ min_signal_p = 0.95  # keep measuring the 0.93 tier, never buy it with real fund
 
 [execution]
 mode = "live"
-cl_feed = "both"      # reports/69: Chainlink from PolyBolt and the legacy RTDS socket, first arrival wins. RTDS alone timed out ~10 times
-                      # on the night of 11-12 Nov (a few blind seconds each); live 5m runs "both" since 11 Nov 20:50 (reports/66)
+cl_feed = "polybolt"   # reports/144: RTDS price topics retired, require Chainlink
 excess_sell = true    # reports/133: a FAK is a dollar budget, so a fill far below the cap (the market turned while the order
                       # flew) buys more shares than planned (12 Dec BTC 158 instead of 40, -$38.36 instead of -$9.70): sell that excess

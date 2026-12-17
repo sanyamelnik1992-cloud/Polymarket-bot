@@ -158,14 +158,17 @@ class AssetPrices:
     def bn_mid(self):
         return self.bn_hist[-1][1] if self.bn_hist else None
 
-    def bn_mid_at(self, t_ms):
-        """Binance mid as of local receive time t_ms (last tick at or before t)."""
+    def bn_mid_at(self, t_ms, *, max_age_ms=None):
+        """Last mid received by t_ms. Bounded lookups require a genuine, recent
+        observation at or before t. Unbounded legacy lookups clamp to the first tick."""
         best = None
         for rx, mid in reversed(self.bn_hist):
             if rx <= t_ms:
+                if max_age_ms is not None and t_ms - rx > max_age_ms:
+                    return None
                 return mid
             best = mid
-        return best
+        return best if max_age_ms is None else None
 
     def bn_move_since(self, ms):
         """log-return of Binance mid over the last `ms` milliseconds."""

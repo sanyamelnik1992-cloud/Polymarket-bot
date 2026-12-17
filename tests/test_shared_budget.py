@@ -790,3 +790,17 @@ def test_invalid_risk_amount_is_never_an_off_switch(name, bad):
         lock.load_lock_config("config/lock15_live.toml", overrides={"risk": {name: bad}})
     with pytest.raises(ValueError):
         day_budget.available(EMPTY, [], EPOCH, EPOCH, 10.70, **{name.replace("peer_", ""): bad}, since=EPOCH)
+
+
+def test_stale_oracle_backlog_is_rechecked_between_preparation_and_post(account):
+    bot, _, now = account
+    client = FakeSinglePost(lambda: now.__setitem__(0, now[0] + .25))
+    use_single_post(bot, client)
+    w = Window("btc", START, "slug", "cond", "u", "d", START+900)
+    bot.busy.add(KEY)
+    sig = {"side": "U", "p": .98, "limit": .91, "ask": .90}
+    ctx = dict(t_dec=lock.now_ms(), bn_age_ms=5, cl_age_ms=10, oracle_age_ms=3500)
+    asyncio.run(bot._execute(w, sig, 5, ctx))
+    assert len(client.prepared) == 1 and not client.posted
+    assert not bot.entries and not bot.pending and not bot._unconfirmed and not bot.busy
+    assert dict(bot.j.events)["order_suppressed"]["reason"] == "stale_before_send"

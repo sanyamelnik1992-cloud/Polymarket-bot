@@ -49,5 +49,5 @@ capital_limit = 40.0      # total downside from the highest combined UTC close s
 
 [execution]
 mode = "live"
-cl_feed = "both"
+cl_feed = "polybolt"   # reports/144: RTDS price topics retired, require Chainlink
 excess_sell = true           # reports/133 (a 5-share order has no sellable excess below 10 shares bought; kept equal to the live fleet)

@@ -830,7 +830,7 @@ def test_l3_on_15m_is_the_live_rule_with_another_duration():
     l15 = load_lock_config(os.path.join(ROOT, "config", "lock15_tier.toml"))
     assert l15.execution.mode == "paper" and l15.lock.duration == 900 and l15.lock.entry == "taker"
     a, b = dict(vars(l3.lock)), dict(vars(l15.lock))
-    for k in ("duration", "hedge_p", "hedge_margin", "hedge_slip", "hedge_min_shares",   # the insurance (reports/64, 74) is 5m-only
+    for k in ("duration", "bn_reference_ms", "hedge_p", "hedge_margin", "hedge_slip", "hedge_min_shares",   # the insurance (reports/64, 74) is 5m-only
               "big_shares", "big_shares_p", "shares",               # 10 shares (reports/67), 2 below p 0.97 (reports/70): 15m keeps 5
               "asset_shares",                                       # reports/124: 15m XRP keeps the old size
               "late_tier_rel", "late_tier_p", "big_calm_s",         # reports/71 (weak tier from second 260): 5m-only
@@ -858,7 +858,7 @@ def test_steps_on_the_hourly_markets_is_the_15m_rule_with_another_duration(tmp_p
     l15 = load_lock_config(os.path.join(ROOT, "config", "lock15_tier.toml"))
     h = load_lock_config(os.path.join(ROOT, "config", "lock_1h_tier.toml"))
     a, b = dict(vars(l15.lock)), dict(vars(h.lock))
-    for k in ("duration", "assets", "shares", "big_shares", "asset_shares"):   # reports/124: the 15m sizes went up on real money,
+    for k in ("duration", "assets", "shares", "big_shares", "asset_shares", "bn_reference_ms"):   # reports/124: the 15m sizes went up on real money,
         a.pop(k), b.pop(k)                                                     # the hourly paper keeps its 10 / 5 on every coin
     assert a == b, "the hourly Ступени must keep the 15m rule"
     assert (h.lock.shares, h.lock.big_shares, h.lock.asset_shares) == (5.0, 10.0, {})
@@ -1151,7 +1151,7 @@ def test_polybolt_events_and_first_arrival_wins():
     from pmbot.bot.feeds import pb_event_print
     from pmbot.bot.state import AssetPrices
     ts = dt.datetime(2026, 11, 10, 12, 0, 5, tzinfo=dt.timezone.utc)
-    ev = types.SimpleNamespace(type="update", topic="prices.crypto", payload=types.SimpleNamespace(symbol="btcusd", value="74000.5", timestamp=ts))
+    ev = types.SimpleNamespace(type="update", topic="prices.crypto", payload=types.SimpleNamespace(symbol="btcusd", source="chainlink", value="74000.5", timestamp=ts))
     assert pb_event_print(ev, ["btc", "eth"]) == ("btc", 74000.5, int(ts.timestamp() * 1000))
     assert pb_event_print(types.SimpleNamespace(type="subscribe", topic="prices.crypto", payload=ev.payload), ["btc"]) is None
     assert pb_event_print(types.SimpleNamespace(type="update", topic="prices.crypto.twap", payload=ev.payload), ["btc"]) is None

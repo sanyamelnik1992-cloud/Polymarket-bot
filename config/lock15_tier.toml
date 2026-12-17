@@ -1,11 +1,12 @@
 # L3 on the 15-minute markets, PAPER (unit pmbot-lock-15-tier): the live rule L3 (config/lock_tier.toml, identical [lock]
-# except duration; a test checks it) on the 15m Up/Down markets, which resolve by the same 60 s Chainlink TWAP.
+# except duration, reference offset and the market-specific settings; a test checks it) on the 15m Up/Down markets, which resolve by the same 60 s Chainlink TWAP.
 # Why (reports/52): L15 with the plain rule p >= 0.99 made 0 entries in two days, like L on 5m; the 15m markets trade
 # 3-6x more per window than 5m on ETH / SOL / XRP (9 Nov, 24 h: ETH 15m $385k vs 5m $405k with a third of the windows).
 # Risk as the live twin: one entry at a time. Verdict: entries, share of losses and cents per share against pmbot-lock-tier.
 journal_dir = "data/journal-lock-15-tier"
 
 [lock]
+bn_reference_ms = 0   # reports/144: Binance mid at the Chainlink timestamp
 assets = ["btc", "eth", "sol", "xrp"]
 duration = 900        # 15m windows; times below are seconds of the closing 5 minutes (end - 300 + rel)
 theta = 0.90          # lowest tier probability; the tiers below set the price limit per probability
@@ -61,6 +62,5 @@ resume_next_day = true
 
 [execution]
 mode = "paper"
-cl_feed = "both"      # reports/69: Chainlink from PolyBolt and the legacy RTDS socket, first arrival wins. RTDS alone timed out ~10 times
-                      # on the night of 11-12 Nov (a few blind seconds each); live 5m runs "both" since 11 Nov 20:50 (reports/66)
+cl_feed = "polybolt"   # reports/144: RTDS price topics retired, require Chainlink
 paper_exec_ms = 300

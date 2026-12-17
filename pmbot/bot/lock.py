@@ -133,6 +133,7 @@ class LockCfg:
     retry_ms: int = 1000
     cl_max_age_ms: int = 2600
     bn_max_age_ms: int = 1500
+    bn_reference_ms: int = 999         # offset from Chainlink timestamp. 0 = timestamp, 999 = legacy end of second
     book_max_age_ms: int = 4000
     min_sigma_prints: int = 900          # 15 min of Chainlink prints before sigma is trusted (restored after restarts)
     strike_tol_bp: float = 0.3           # maximum deviation for strike_block and 15m with strike_published
@@ -341,6 +342,8 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("execution.mode must be 'paper' or 'live'")
     if e.cl_feed not in ("rtds", "polybolt", "both"):
         raise ValueError("execution.cl_feed must be 'rtds', 'polybolt' or 'both'")
+    if c.bn_reference_ms not in (0, 999):
+        raise ValueError("lock.bn_reference_ms must be 0 or 999")
     if not 0.5 < c.agree <= c.theta < 1:
         raise ValueError("lock: 0.5 < agree <= theta < 1")
     if not 0 < c.a_min < c.a_max < 1:
@@ -603,6 +606,21 @@ def hist_samples(hist, now_ms_, n, step_ms=500):
 GUARD_WHYS = ("binance_against", "binance_jump", "shock")     # Binance moving: an otherwise valid state is not bought
 
 
+def bn_reference(c, bn_at, cl, now):
+    """Anchor the Binance return to the latest received oracle print, using information available now."""
+    if not cl or cl[1] > now:
+        return None
+    if c.bn_reference_ms == 0:
+        return bn_at(cl[1], max_age_ms=c.bn_max_age_ms)
+    return bn_at(min(now, cl[1] + c.bn_reference_ms))
+
+
+def _cl_stale(c, now, cl):
+    # A print labels one second. An old backlog can have a very recent socket receive time.
+    return (cl is None or not 0 <= now - cl[2] <= c.cl_max_age_ms or
+            not 0 <= now - cl[1] <= c.cl_max_age_ms + 1000)
+
+
 def decide_state(c: LockCfg, tables, asset, T, K, now_ms_, cl_by_sec, cl_last, sigma, bn_now, bn_at_last, bn_1s,
                  bn_3s, shock=None):
     """The book-independent part of the rule (time, strike, model, agreement, distance, spot, Binance guards).
@@ -616,7 +634,7 @@ def decide_state(c: LockCfg, tables, asset, T, K, now_ms_, cl_by_sec, cl_last, s
         return None, 0.0, {**ctx, "why": "no_strike"}
     if sigma is None:
         return None, 0.0, {**ctx, "why": "no_sigma"}
-    if cl_last is None or now_ms_ - cl_last[2] > c.cl_max_age_ms:
+    if _cl_stale(c, now_ms_, cl_last):
         return None, 0.0, {**ctx, "why": "cl_stale"}
     if not bn_now or not bn_at_last or not bn_1s or not bn_3s:
         return None, 0.0, {**ctx, "why": "no_binance"}
@@ -722,7 +740,7 @@ def decide_early(c: LockCfg, T, K, now_ms_, cl_last, sigma, bn_now, bn_at_last, 
         return None, {**ctx, "why": "no_strike"}
     if sigma is None:
         return None, {**ctx, "why": "no_sigma"}
-    if cl_last is None or now_ms_ - cl_last[2] > c.cl_max_age_ms:
+    if _cl_stale(c, now_ms_, cl_last):
         return None, {**ctx, "why": "cl_stale"}
     if not bn_now or not bn_at_last or not bn_1s or not bn_3s:
         return None, {**ctx, "why": "no_binance"}
@@ -1106,6 +1124,7 @@ class LockBot:
         self._shock_cache = {}     # asset -> (ms, bp)
         self._cl_seen, self._cl_lags = {}, []      # print delay samples of the status interval (stats.cl_lag_ms = median)
         self.last_why = {}
+        self._compared = set()     # first model opportunity on a paper 15m window, before any risk or execution
         self.stats = {"signals": 0, "orders": 0, "filled": 0, "missed": 0, "skipped_risk": 0,
                       "lag_max_ms": 0, "lag_over_100ms": 0, "decide_max_ms": 0}   # lag/decide: per 30 s status
         if _gc_timer not in gc.callbacks:
@@ -1431,6 +1450,7 @@ class LockBot:
                     self.next_try.pop(key, None)
                     self.guard_t.pop(key, None)
                     self.last_why.pop(key, None)
+                    self._compared.discard(key)
                     self.stop_next.pop(key, None)
                     self.stop_seen.pop(key, None)
             for f in self.feeds.values():
@@ -1718,14 +1738,15 @@ class LockBot:
                     for s in range(h.last_sec + 1, last + 1):
                         h.on_print(s, px.cl_by_sec.get(s, h.last_v))
 
-    def _shock(self, asset, now):
+    def _shock(self, asset, now, *, cache=True):
         """Largest 3 s Binance move of the last shock_s seconds (bp), cached for 200 ms per asset."""
         c = self._shock_cache.get(asset)
         if c and now - c[0] < 200:
             return c[1]
         look = self.cfg.lock.shock_s
         v = shock_from_samples(hist_samples(self.st.prices[asset].bn_hist, now, int(look * 2) + 7), look)
-        self._shock_cache[asset] = (now, v)
+        if cache:
+            self._shock_cache[asset] = (now, v)
         return v
 
     def _book_ask(self, token):
@@ -1785,7 +1806,7 @@ class LockBot:
             if lag > 100:
                 self.stats["lag_over_100ms"] += 1
 
-    def _directional_signal(self, w, Tc, K, now, px, cl, bn_now, bn_at_last):
+    def _directional_signal(self, w, Tc, K, now, px, cl, bn_now, bn_at_last, *, compare=False):
         c = self.cfg.lock
         if px.bn_last_rx and now - px.bn_last_rx > c.bn_max_age_ms:
             return None, {"why": "bn_stale", "bn_age_ms": now - px.bn_last_rx}
@@ -1799,7 +1820,7 @@ class LockBot:
                                     bn1, bn3, up, dn, shock=lambda: self._shock(a, now), band=c.asset_band.get(a))
             return decide(c, self.tables, a, Tc, strike, now, px.cl_by_sec, cl,
                           self.sig[a].sigma() if self.sig[a].n >= c.min_sigma_prints else None,
-                          bn_now, bn_at_last, bn1, bn3, up, dn, shock=lambda: self._shock(a, now))
+                          bn_now, bn_at_last, bn1, bn3, up, dn, shock=lambda: self._shock(a, now, cache=not compare))
 
         sig, ctx = evaluate(K)
         if not sig:
@@ -1815,10 +1836,35 @@ class LockBot:
                 ctx = check
             ctx.update(extra, published_p=other["p"])
         book = self.st.books.get(w.token_up if sig["side"] == "U" else w.token_down)
-        ctx.update(bn_age_ms=now - px.bn_last_rx if px.bn_last_rx else None,
+        ctx.update(bn_reference_ms=999 if compare else c.bn_reference_ms,
+                   bn_move_bp=round(1e4 * math.log(bn_now / bn_at_last), 5) if bn_now and bn_at_last else None,
+                   bn_age_ms=now - px.bn_last_rx if px.bn_last_rx else None,
                    cl_age_ms=now - cl[2] if cl else None, oracle_age_ms=now - cl[1] if cl else None,
                    book_age_ms=now - book.last_rx if book and book.last_rx else None)
         return sig, ctx
+
+    def _paper_reference(self, w, Tc, K, now, px, cl, bn_now, ref, sig, ctx):
+        """One paired observation at the first 95% opportunity for either timestamp on paper.
+        It has no broker, reservation or signal counter. A prior paper fill can truncate observation."""
+        c = self.cfg.lock
+        if (self.cfg.execution.mode != "paper" or c.zone != "close" or self.dur != 900 or c.bn_reference_ms != 0
+                or w.key in self._compared or not ref or not K or _cl_stale(c, now, cl)):
+            return
+        old_ref = px.bn_mid_at(min(now, cl[1] + 999))
+        old, info = sig, ctx
+        if old_ref != ref:
+            old, info = self._directional_signal(w, Tc, K, now, px, cl, bn_now, old_ref, compare=True)
+        if not any(s and s["p"] >= .95 for s in (sig, old)):
+            return
+
+        def reading(signal, data):
+            if not signal:
+                return {"why": data.get("why"), "p": data.get("p")}
+            return {k: signal[k] for k in ("side", "p", "ask", "limit")}
+
+        self._compared.add(w.key)
+        self.j.log("lock_reference", key=w.key, t_dec=now, cl_ts=cl[1], bn_now=bn_now,
+                   bn_at_ts=ref, bn_at_end=old_ref, aligned=reading(sig, ctx), legacy=reading(old, info))
 
     async def decide_once(self, now):
         if self.maker:
@@ -1861,7 +1907,7 @@ class LockBot:
             K = self.strike(key, w.asset, w.start)
             cl = px.cl_last
             bn_now = px.bn_mid()
-            bn_at_last = px.bn_mid_at(cl[1] + 999) if cl else None
+            bn_at_last = bn_reference(c, px.bn_mid_at, cl, now)
             if self.fair:                  # reports/83: the book lags Binance; buy an ask >= fair_edge below the Binance fair value
                 spx = self.sig_px(w.asset)
                 s_now = spx.bn_mid()
@@ -1889,6 +1935,8 @@ class LockBot:
                         due = w_due
             else:
                 sig, ctx = self._directional_signal(w, Tc, K, now, px, cl, bn_now, bn_at_last)
+                if self.cfg.execution.mode == "paper":
+                    self._paper_reference(w, Tc, K, now, px, cl, bn_now, bn_at_last, sig, ctx)
             if not sig:
                 if ctx.get("why") in GUARD_WHYS:
                     self.guard_t[key] = now
@@ -1981,7 +2029,7 @@ class LockBot:
         cl = px.cl_last
         side, p, ctx = decide_state(self.hedge_cfg, self.tables, w.asset, Tc, self.strike(key, w.asset, w.start), now,
                                     px.cl_by_sec, cl, self.sig[w.asset].sigma() if self.sig[w.asset].n >= c.min_sigma_prints
-                                    else None, px.bn_mid(), px.bn_mid_at(cl[1] + 999) if cl else None,
+                                    else None, px.bn_mid(), bn_reference(self.hedge_cfg, px.bn_mid_at, cl, now),
                                     px.bn_mid_at(now - 1000), px.bn_mid_at(now - 3000))
         if side != other:
             return
@@ -2120,7 +2168,7 @@ class LockBot:
             cl = px.cl_last
             side, p, ctx = decide_state(c, self.tables, w.asset, Tc, K, now, px.cl_by_sec, cl,
                                         self.sig[w.asset].sigma() if self.sig[w.asset].n >= c.min_sigma_prints
-                                        else None, px.bn_mid(), px.bn_mid_at(cl[1] + 999) if cl else None,
+                                        else None, px.bn_mid(), bn_reference(c, px.bn_mid_at, cl, now),
                                         px.bn_mid_at(now - 1000), px.bn_mid_at(now - 3000),
                                         shock=lambda a=w.asset: self._shock(a, now))
             if side is None or not ok:
@@ -2262,7 +2310,8 @@ class LockBot:
             if now > (self.anchor(w.start) + c.rel_hi) * 1000:
                 return "entry_expired"
             if ((ctx.get("bn_age_ms") or 0) + delay > c.bn_max_age_ms or
-                    (ctx.get("cl_age_ms") or 0) + delay > c.cl_max_age_ms):
+                    (ctx.get("cl_age_ms") or 0) + delay > c.cl_max_age_ms or
+                    (ctx.get("oracle_age_ms") or 0) + delay > c.cl_max_age_ms + 1000):
                 return "stale_before_send"
         return None
 
@@ -2644,6 +2693,10 @@ class LockBot:
                 xs = sorted(self._cl_lags)
                 self.stats["cl_lag_ms"] = xs[len(xs) // 2]
                 self._cl_lags = []
+            if self.cfg.execution.cl_feed in ("polybolt", "both"):
+                stamp = now_ms()
+                self.stats["cl_ages_ms"] = {a: stamp - px.cl_last[1] if px.cl_last else None
+                                            for a, px in self.st.prices.items()}
             self.stats["gc_max_ms"], GC_PAUSE["max_ms"] = round(GC_PAUSE["max_ms"], 1), 0.0     # longest GC pause of the 30 s
             for tok in [t for t in self._trades if t not in self.st.token_window]:
                 del self._trades[tok]                                   # lock_race: trades of windows that are gone

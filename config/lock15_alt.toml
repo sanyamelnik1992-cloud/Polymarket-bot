@@ -7,6 +7,7 @@
 journal_dir = "data/journal-lock-15-alt"
 
 [lock]
+bn_reference_ms = 0   # reports/144: Binance mid at the Chainlink timestamp
 assets = ["doge", "bnb", "hype"]
 duration = 900        # 15m windows; times below are seconds of the closing 5 minutes (end - 300 + rel)
 theta = 0.90          # lowest tier probability; the tiers below set the price limit per probability
@@ -62,6 +63,5 @@ resume_next_day = true
 
 [execution]
 mode = "paper"
-cl_feed = "both"      # reports/69: Chainlink from PolyBolt and the legacy RTDS socket, first arrival wins. RTDS alone timed out ~10 times
-                      # on the night of 11-12 Nov (a few blind seconds each); live 5m runs "both" since 11 Nov 20:50 (reports/66)
+cl_feed = "polybolt"   # reports/144: RTDS price topics retired, require Chainlink
 paper_exec_ms = 300
