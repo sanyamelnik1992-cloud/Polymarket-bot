@@ -5,6 +5,7 @@ import os
 import time
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import date
 
 from ..config import CRYPTO_FEE_RATE
 
@@ -68,45 +69,70 @@ class Budget:
     reserved: float
     room: float
     stopped: bool
+    capital_realized: float = 0.0
+    capital_reserved: float = 0.0
+    overdrawn: bool = False
 
 
-def _contribution(state, day):
+def _contribution(state, day, since, today):
     """Never spend a provisional profit. Hold the cost until Gamma resolves.
     A delayed reply to a top-up counts separately from previous fills of that window.
     """
     pnl = _number(state["realized_by_day"].get(day, 0.0))
+    total = []
+    if since:
+        for d, v in state["realized_by_day"].items():
+            if date.fromisoformat(d).isoformat() != d or d > today:
+                raise ValueError("invalid settlement date")
+            if d >= since:
+                total.append(_number(v))
     dur = state.get("duration")
-    holds = []
+    holds, outstanding = [], []
+
+    def reserve(d, amount):
+        if d == day:
+            holds.append(amount)
+        if since and d >= since:
+            outstanding.append(amount)
+
     for k, fills in state["open"].items():
         if not isinstance(fills, list) or not fills:
             raise ValueError("invalid open position")
-        if _day(k, dur) != day:
-            continue
+        d = _day(k, dur)
         cost = 0.0
         for entry in fills:
             amount, fee = _number(entry["cost"]), _number(entry["fee"])
             if fee < 0 or (amount < 0 and entry.get("sale") is not True):
                 raise ValueError("invalid fill")
             cost += amount + fee
-        holds.append(max(0.0, cost))
+        reserve(d, max(0.0, cost))
     for k, reserved in state.get("unconfirmed", {}).items():
         if _number(reserved) <= 0:
             raise ValueError("invalid pending amount")
-        if _day(k, dur) == day:
-            holds.append(reserved)
-    return pnl, math.fsum(holds)
+        reserve(_day(k, dur), reserved)
+    return pnl, math.fsum(holds), math.fsum(total), math.fsum(outstanding)
 
 
-def available(own, peers, day, today, limit):
+def available(own, peers, day, today, limit, *, since="", profit_only=False):
     """Use freshly read atomic snapshots inside reservation_lock. Day is the UTC
     settlement day, which can differ from the day of purchase at midnight.
     """
+    if profit_only and not since:
+        raise ValueError("profit-only entries require a fixed start date")
+    if not isinstance(since, str) or (since and date.fromisoformat(since).isoformat() != since):
+        raise ValueError("invalid start date")
     states = [own]
     for path in peers:
         with open(path, encoding="utf-8") as f:
             states.append(json.load(f))
     stopped = any(s.get("peer_stop_day") in (today, day) for s in states)
-    parts = [_contribution(s, day) for s in states]
-    realized = math.fsum(v for v, _ in parts)
-    reserved = math.fsum(h for _, h in parts)
-    return Budget(realized, reserved, 0.0 if stopped else max(0.0, _number(limit) + realized - reserved), stopped)
+    parts = [_contribution(s, day, since, today) for s in states]
+    realized, reserved, total, outstanding = map(math.fsum, zip(*parts))
+    room = _number(limit) + realized - reserved
+    if since:
+        # One initial risk allowance shared across dates and processes. A
+        # profitable day does not reset a prior loss or release an unknown fill.
+        stopped = stopped or today < since or day < since
+        room = min(room, (0.0 if profit_only else limit) + total - outstanding)
+    return Budget(realized, reserved, 0.0 if stopped else max(0.0, room), stopped,
+                  total, outstanding, room < -1e-8)

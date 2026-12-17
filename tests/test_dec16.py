@@ -23,7 +23,7 @@ START = 1797448500
 def bot(tmp_path, monkeypatch):
     cfg = lock.load_lock_config("config/lock15_live.toml", overrides={"risk": {
         "state_file": str(tmp_path / "state.json"), "peer_state_files": [str(tmp_path / "peer.json")],
-        "kill_file": str(tmp_path / "STOP")}})
+        "kill_file": str(tmp_path / "STOP"), "capital_since": ""}})
     (tmp_path / "peer.json").write_text(json.dumps({"realized_by_day": {}, "open": {}}))
     j = SimpleNamespace(events=[])
     j.log = lambda kind, **kw: j.events.append((kind, kw))
@@ -59,6 +59,7 @@ def test_dec16_btc_recompute_and_only_reduce_the_limit(bot, monkeypatch):
     bot._check_strike(w.key, LOCAL, OFFICIAL)
     new, ctx = bot._directional_signal(*args)
     assert new["p"] == pytest.approx(.93887, abs=.0001)
+    assert not bot._weak_signal(old) and bot._weak_signal(new)
     assert new["side"] == old["side"] and new["limit"] == .91 and ctx["local_limit"] == .93
     monkeypatch.setattr(bot, "_book_ask", lambda t: (.92, 85) if t == "u" else (.1, 85))
     assert bot._directional_signal(*args)[1]["why"] == "published_guard"

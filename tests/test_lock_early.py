@@ -876,7 +876,7 @@ def test_live_1h_4h_1d_units_are_the_paper_rule_as_a_five_share_measurement(tag,
     text = open(os.path.join(ROOT, "deploy", unit + ".service")).read()
     assert f"--config config/lock_{tag}_early_live.toml --live" in text and "CPUWeight=500" in text
     assert unit in ops.BOT_UNITS and unit in notify.BOTS and notify.TWINS[f"pmbot-lock-{tag}-early"] == unit
-    assert ops.unit_is_live(unit) and notify.limits(unit) == "запрос до 5 акций · до 2 окон одновременно · личный стоп −$3 в день"
+    assert ops.unit_is_live(unit) and notify.limits(unit) == "только из подтверждённой прибыли · запрос до 5 акций · до 2 окон одновременно · личный стоп −$3 в день"
     for f in ("install_units.sh", "autoupdate.sh"):
         assert f" {unit} " in open(os.path.join(ROOT, "deploy", f)).read(), f
     inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()

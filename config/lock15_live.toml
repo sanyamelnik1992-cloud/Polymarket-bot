@@ -74,6 +74,8 @@ peer_budget = "enforce"     # preflight on all live lock units sharing this wall
 # REAL MONEY, 17 Dec. These limits override the historical signal sizes above.
 max_request_shares = 5    # cap even on profitable days, before fitting the shared balance
 peer_loss_limit = 5.0     # one UTC settlement-day budget for all live lock processes
+capital_since = "2026-12-18"  # shared $5 of principal for the entire run, never renewed at midnight
+min_signal_p = 0.95  # keep measuring the 0.93 tier, never buy it with real funds
 
 [execution]
 mode = "live"

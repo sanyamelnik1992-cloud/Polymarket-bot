@@ -1404,7 +1404,8 @@ def test_l3_15_live_is_its_paper_twin_with_live_limits():
     assert live.risk.resume_next_day is True and live.risk.hold_streak == 2     # reports/134: resumes at 00:00 UTC, not after 2 stop days in a row
     assert live.lock.big_late_rel == 0.0 and min(t[0] for t in live.lock.tiers) >= 0.93         # reports/75
     assert dc.replace(paper.risk, state_file=live.risk.state_file, hold_streak=2, peer_state_files=live.risk.peer_state_files,
-                      peer_loss_limit=live.risk.peer_loss_limit, peer_budget=live.risk.peer_budget, max_request_shares=5) == live.risk   # reports/134 + 137: only the hold and the shared day fuse differ
+                      peer_loss_limit=live.risk.peer_loss_limit, peer_budget=live.risk.peer_budget, max_request_shares=5,
+                      capital_since="2026-12-18", min_signal_p=.95) == live.risk
     assert len({live.risk.state_file, paper.risk.state_file, l3.risk.state_file, l99.risk.state_file}) == 4
     assert len({live.journal_dir, paper.journal_dir, l3.journal_dir, l99.journal_dir}) == 4
     from pmbot import notify, ops
