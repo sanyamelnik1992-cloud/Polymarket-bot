@@ -563,7 +563,31 @@ def window_name(key, length_s=300):
             raise ValueError
     except ValueError:
         return esc(key)
+    if length_s >= 86400:
+        def stamp(t):
+            return datetime.fromtimestamp(t, timezone.utc).strftime("%d.%m %H:%M")
+        return f"{esc(asset.upper())} {stamp(start)}–{stamp(start + length_s)}"
     return f"{esc(asset.upper())} {hhmm(start)}–{hhmm(start + length_s)}"
+
+
+def _window_length(unit, rec):
+    # The event wins for old runs whose configuration has since changed.
+    duration = rec.get("duration")
+    if duration in (300, 900, 3600, 14400, 86400):
+        return int(duration)
+    if unit:
+        path = ops.unit_config(unit)
+        if path:
+            duration = (ops.load_toml(path).get("lock") or {}).get("duration")
+            if duration in (300, 900, 3600, 14400, 86400):
+                return int(duration)
+        if unit.startswith("pmbot-hourly"):
+            return 3600
+    return 300
+
+
+def _quantity(n):
+    return f"{n:.4f}".rstrip("0").rstrip(".")
 
 
 def unit_for_config(config_path):
@@ -620,7 +644,7 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
     """Text for one journal event, or None if this event should not be sent."""
     who = _who(unit, prefix)
     live = mode == "live" or rec.get("mode") == "live"
-    length = 3600 if unit and unit.startswith("pmbot-hourly") else 300
+    length = _window_length(unit, rec) if rec.get("key") else 300
     if kind == "mm_report":
         return maker_report(rec, unit or "pmbot-maker-live")
     if kind == "probe":                       # reports/119: the latency probe's own lines (a session starts / ends, a fill)
@@ -632,7 +656,7 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
         win = rec.get("winner")
         win = {"U": "Up", "D": "Down"}.get(win, win)
         if "up" in rec:
-            pos = f"Up {rec.get('up', 0):.0f} · Down {rec.get('down', 0):.0f}"
+            pos = f"Up {_quantity(rec.get('up', 0))} · Down {_quantity(rec.get('down', 0))}"
         else:
             pos = f"{esc({'U': 'Up', 'D': 'Down'}.get(rec.get('side'), rec.get('side')))} {rec.get('shares', 0):.0f}"
         detail = ""
@@ -686,7 +710,7 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
         return f"✅ {who}: связь с биржей восстановилась (не проходило {rec.get('after', '?')} heartbeat подряд), котирование продолжается"
     if kind in ERROR_RU:
         details = {k: v for k, v in rec.items() if k not in ("t", "type", "mode", "token")}
-        where = window_name(details.pop("key")) if "key" in details else ""
+        where = window_name(details.pop("key"), length) if "key" in details else ""
         body = ", ".join(f"{k}={v}" for k, v in details.items())[:400]
         return f"⚠️ {who}: {ERROR_RU[kind]}" + (f" ({where})" if where else "") + (f"\n<code>{esc(body)}</code>" if body else "")
     if kind == "lock_hedge":                  # reports/64: the insurance on a reversal of the lock bot
@@ -737,7 +761,7 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
     if kind == "balance":
         return f"💵 {who}: баланс кошелька <b>{rec.get('pusd', 0):.2f}$</b>"
     if kind == "existing_position":
-        return (f"📦 {who}: на кошельке уже есть позиция {window_name(rec.get('key'))} "
+        return (f"📦 {who}: на кошельке уже есть позиция {window_name(rec.get('key'), length)} "
                 f"{esc(rec.get('side'))} {rec.get('shares', 0):.0f} @ {rec.get('avg_price', 0):.2f} — учтена в лимитах")
     return None
 
@@ -1155,22 +1179,23 @@ def format_status():
 def format_trades(n=10):
     rows = []
     for unit in ops.BOT_UNITS:
-        journal = ops.bot_paths(unit)[0]
+        journal, _, mode = ops.bot_paths(unit)
         if not journal:
             continue
         for e in ops.events_since(journal, time.time() - 3 * 86400):
             if e["type"] == "settle":
-                rows.append((e["t"], unit, e))
+                rows.append((e["t"], unit, mode, e))
     rows.sort(key=lambda r: r[0])
     if not rows:
         return "сделок пока нет"
-    out = [f"🧾 <b>Последние {min(n, len(rows))} окон</b>", ""]
-    for _, unit, e in rows[-n:]:
+    out = [f"🧾 <b>Последние {min(n, len(rows))} окон</b> · UTC", "💰 реальные деньги · 🧪 тесты", ""]
+    for _, unit, mode, e in rows[-n:]:
         pnl = e.get("pnl", 0) or 0
         win = {"U": "Up", "D": "Down"}.get(e.get("winner"), e.get("winner"))
-        pos = f"U{e.get('up', 0):.0f}/D{e.get('down', 0):.0f}" if "up" in e else esc(e.get("side", ""))
-        length = 3600 if unit.startswith("pmbot-hourly") else 300
-        out.append(f"{dot(pnl)} {label(unit, False)} {window_name(e.get('key'), length)} → {esc(win)} "
+        pos = f"U{_quantity(e.get('up', 0))}/D{_quantity(e.get('down', 0))}" if "up" in e else esc(e.get("side", ""))
+        length = _window_length(unit, e)
+        badge = "💰" if mode == "live" else "🧪"
+        out.append(f"{badge} {dot(pnl)} {label(unit, False)} {window_name(e.get('key'), length)} → {esc(win)} "
                    f"{pos} {money(pnl, True)}")
     return "\n".join(out)
 

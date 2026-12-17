@@ -1771,7 +1771,8 @@ class LockBot:
             ctx.update(extra, published_p=other["p"])
         book = self.st.books.get(w.token_up if sig["side"] == "U" else w.token_down)
         ctx.update(bn_age_ms=now - px.bn_last_rx if px.bn_last_rx else None,
-                   cl_age_ms=now - cl[2] if cl else None, book_age_ms=now - book.last_rx if book and book.last_rx else None)
+                   cl_age_ms=now - cl[2] if cl else None, oracle_age_ms=now - cl[1] if cl else None,
+                   book_age_ms=now - book.last_rx if book and book.last_rx else None)
         return sig, ctx
 
     async def decide_once(self, now):
@@ -2222,12 +2223,22 @@ class LockBot:
                 self.next_try[key] = now_ms() + 1000
                 self.stats["skipped_risk"] += 1
                 return
-            if os.path.exists(self.cfg.risk.kill_file) or self._stop:
+            abort = "stopping" if os.path.exists(self.cfg.risk.kill_file) or self._stop else None
+            if not abort and self.cfg.execution.mode == "live" and ctx.get("t_dec") is not None:
+                now = now_ms()
+                delay = now - ctx["t_dec"]
+                c = self.cfg.lock
+                if now > (self.anchor(w.start) + c.rel_hi) * 1000:
+                    abort = "entry_expired"
+                elif ((ctx.get("bn_age_ms") or 0) + delay > c.bn_max_age_ms or
+                      (ctx.get("cl_age_ms") or 0) + delay > c.cl_max_age_ms):
+                    abort = "stale_before_send"
+            if abort:
                 self.pending.pop(key, None)
                 self._unconfirmed.pop(key, None)
                 self.busy.discard(key)
                 self._save_state()
-                self.j.log("order_suppressed", key=key, reason="stopping")
+                self.j.log("order_suppressed", key=key, reason=abort)
                 return
         t_sent = now_ms()
         self.stats["orders"] += 1
@@ -2495,7 +2506,7 @@ class LockBot:
         self._save_state()
         cuts = [e["budget_cut"] for e in es if e.get("budget_cut")]
         self.j.log("settle", key=key, winner=winner, up=round(up, 4), down=round(dn, 4), cost=round(cost, 4),
-                   **({"budget_cuts": cuts} if cuts else {}), settlement_day=day,
+                   **({"budget_cuts": cuts} if cuts else {}), settlement_day=day, duration=self.dur,
                    payoff=round(payoff, 4), rebate=0.0, pnl=round(pnl, 4), **self._market_estimate(key, es, payoff))
         sales = [e for e in es if e.get("sale")]
         if sales:                  # lock.stop_price (reports/114 section 8): the window as it was vs held to resolution
@@ -2589,6 +2600,10 @@ class LockBot:
         try:
             while self.alive():
                 await asyncio.sleep(1)
+                if self.alive() and settle.done():
+                    if not settle.cancelled() and settle.exception() is not None:
+                        raise settle.exception()
+                    raise RuntimeError("settlement loop exited while trading")
                 dead = [t for t in tasks if t.done() and t.exception()]
                 if dead:
                     raise dead[0].exception()
@@ -2607,5 +2622,6 @@ class LockBot:
                 await asyncio.wait_for(settle, timeout=self._settle_wait())
             except (asyncio.TimeoutError, asyncio.CancelledError):
                 settle.cancel()
-            await self.broker.stop()
-            self.j.log("final", pnl=round(self.day_pnl(), 4), open=len(self.entries))
+            finally:
+                await self.broker.stop()
+                self.j.log("final", pnl=round(self.day_pnl(), 4), open=len(self.entries))

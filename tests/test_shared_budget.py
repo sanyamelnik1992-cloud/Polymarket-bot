@@ -303,3 +303,54 @@ def test_all_live_peers_use_the_same_scope():
 def test_invalid_mode_never_disables_risk_silently():
     with pytest.raises(ValueError,match="peer_budget"):
         lock.load_lock_config("config/lock15_live.toml", overrides={"risk": {"peer_budget": "typo"}})
+
+
+@pytest.mark.parametrize("elapsed,reason", [(2, "stale_before_send"), (31, "entry_expired")])
+def test_slow_disk_does_not_send_an_expired_decision(account, monkeypatch, elapsed, reason):
+    bot, peer, now = account
+    save = bot._save_state
+    started = int(now[0]*1000)
+
+    def stalled():
+        save()
+        now[0] += elapsed
+
+    monkeypatch.setattr(bot, "_save_state", stalled)
+    w=Window("btc",START,"slug","cond","u","d",START+900)
+    asyncio.run(bot._execute(w, {"side":"U","p":.935626,"ask":.90,"limit":.91},40,{"t_dec":started}))
+    assert not bot.broker.calls
+    assert dict(bot.j.events)["order_suppressed"]["reason"] == reason
+    assert not bot._unconfirmed and not bot.pending
+
+
+@pytest.mark.parametrize("raises", [False, True])
+def test_live_stops_if_settlement_task_dies(account, monkeypatch, raises):
+    bot, peer, now = account
+    calls=[]
+
+    async def start():
+        calls.append("start")
+
+    async def stop():
+        calls.append("stop")
+
+    async def interrupted(*args, **kwargs):
+        await asyncio.Event().wait()
+
+    async def settle():
+        if raises:
+            raise RuntimeError("deliberate settlement failure")
+
+    bot.broker.start=start
+    bot.broker.stop=stop
+    bot.feeds={}
+    monkeypatch.setattr(lock,"freeze_gc",lambda:0)
+    for name in ("rtds_feed","polybolt_feed","binance_feed"):
+        monkeypatch.setattr(lock,name,interrupted)
+    for name in ("_refreeze","discover_loop","decide_loop","status_loop","strike_check_loop","lag_loop","warm_loop"):
+        monkeypatch.setattr(bot,name,interrupted)
+    monkeypatch.setattr(bot,"settle_loop",settle)
+    with pytest.raises(RuntimeError,match="deliberate settlement failure" if raises else "settlement loop exited"):
+        asyncio.run(asyncio.wait_for(bot.run(),timeout=8))
+    assert calls == ["start","stop"] and bot._stop
+    assert not bot.broker.calls and "final" in dict(bot.j.events)
