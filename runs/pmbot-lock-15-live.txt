@@ -1,7 +1,31 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261216-211717
-mode: live  duration: 163.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 326, 'strike': 44, 'prewarm': 44, 'lock_state': 706, 'strike_check': 40}
+mode: live  duration: 224.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 449, 'strike': 60, 'prewarm': 60, 'lock_state': 1075, 'strike_check': 56, 'order_filled': 1, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'kill': 1, 'settle': 1}
 
-окна, где модель была уверена (p >= 0.9): вход 0; без входа:
-    40  фильтр Binance (движение против нас / скачок / пауза)
+lock orders: sent 1  filled 1  ask gone 0  errors 0
+  signal -> exchange answer, ms: median 228  p90 228  max 228
+  exchange call alone, ms: median 228  p90 228  max 228
+  decision -> order sent, ms: median 2  p90 2  max 2
+  GC pause per 30 s, ms: median 1  p90 5  max 105
+  market prewarm (2 lookups + signing), ms: median 152  max 384  n 60
+  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+
+entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
+  <= 2.5 bp (the fixed pause allows too)       :    0 /    0 /   0 /    +0.00
+  > 2.5 bp (only the volatility pause)         :    1 /    1 /   1 /   -36.65
+
+окна, где модель была уверена (p >= 0.9): вход 1; без входа:
+    55  фильтр Binance (движение против нас / скачок / пауза)
      2  модель уверена, но продавца по нашей цене нет
-no fills
+
+fills: 1  shares: 40  notional: $36.40
+       fills  shares  notional  avg_price  med_rel
+asset                                             
+btc        1  40.444      36.4        0.9  869.282
+
+settled windows:
+       windows    cost     pnl  pnl_ex_rebate  rebate  win_rate   worst    best  roi
+asset                                                                               
+btc          1  36.655 -36.655        -36.655     0.0       0.0 -36.655 -36.655 -1.0
+
+TOTAL pnl $-36.65 (ex-rebate $-36.65) on cost $36.65 -> ROI -100.00%; windows 1, t-stat +nan
+max drawdown $0.00; hedged windows (both sides filled): 0
