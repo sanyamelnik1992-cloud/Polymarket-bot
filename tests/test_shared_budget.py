@@ -42,7 +42,8 @@ def account(tmp_path, monkeypatch):
     cfg = lock.load_lock_config("config/lock15_live.toml", overrides={"risk": {
         "kill_file": str(tmp_path / "STOP"), "state_file": str(tmp_path / "own.json"),
         "peer_state_files": [str(peer)], "peer_budget": "enforce",
-        "max_request_shares": 0, "peer_loss_limit": 30.0, "capital_since": "", "min_signal_p": 0.0}})
+        "max_request_shares": 0, "peer_loss_limit": 30.0, "capital_since": "", "min_signal_p": 0.0,
+        "capital_limit": 0., "peer_open_limit": 0., "daily_loss_limit": 36.}})
     j = SimpleNamespace(events=[])
     j.log = lambda kind, **kw: j.events.append((kind, kw))
     bot = lock.LockBot(cfg, j, broker=Broker())
@@ -298,10 +299,11 @@ def test_all_live_peers_use_the_same_scope():
     assert len(paths)==6
     for r in risks:
         assert set(r.peer_state_files) == paths - {r.state_file}
-        assert r.peer_budget == "enforce" and r.peer_loss_limit == 5 and r.max_request_shares == 5
+        assert r.peer_budget == "enforce" and r.peer_loss_limit == 10.70 and r.max_request_shares == 5
+        assert r.capital_limit == 40.0 and r.peer_open_limit == 10.70
         assert r.capital_since == "2026-12-18"
         primary = Path(r.state_file).name == "lock15_live.json"
-        assert r.profit_only == (not primary)
+        assert r.profit_only == (Path(r.state_file).name == "lock_99_live.json")
         assert r.min_signal_p == (.95 if primary else 0.0)
 
 
@@ -468,12 +470,15 @@ def small_account(account):
     old, peer, now = account
     cfg = lock.load_lock_config("config/lock15_live.toml", overrides={"risk": {
         "state_file": old.cfg.risk.state_file, "peer_state_files": [str(peer)], "kill_file": old.cfg.risk.kill_file,
-        "capital_since": "", "min_signal_p": 0.0}})
+        "peer_loss_limit": 5., "capital_since": "", "min_signal_p": 0.0,
+        "capital_limit": 0., "peer_open_limit": 0., "daily_loss_limit": 36.}})
     return lock.LockBot(cfg, old.j, broker=Broker()), peer, now
 
 
-def test_small_account_btc_17dec_buys_five_and_stops_after_loss(small_account):
+def test_dynamic_fit_from_40_to_five_preserves_old_stop(small_account):
     bot, peer, now = small_account
+    # Historical reduction solely due to remaining room, not the fixed request size.
+    bot.cfg.risk.max_request_shares = 40
     buy(bot)
     assert bot.broker.calls == [(KEY, 5)]
     b = day_budget.available(bot._risk_snapshot(), [peer], DAY, DAY, 5)
@@ -501,7 +506,7 @@ def test_day_and_request_limits_apply_together(small_account, price, profit, exp
     peer.write_text(json.dumps({**EMPTY, "realized_by_day": {DAY: profit}}))
     ctx = {}
     n = bot._reserve_buy(KEY, 40, price, ctx)
-    assert n == expected and ctx["requested_shares"] == 40
+    assert n == expected and ctx["requested_shares"] == 5
     if n:
         assert day_budget.buy_reserve(n, price) <= 5 + profit + 1e-8
     else:
@@ -519,8 +524,10 @@ NEXT = "2026-12-19"
 T0 = START + 86400
 
 
-def current(bot, peer, config="lock15_live"):
+def current(bot, peer, config="lock15_live", *, legacy=True):
     risk = {"state_file": bot.cfg.risk.state_file, "kill_file": bot.cfg.risk.kill_file, "peer_state_files": [str(peer)]}
+    if legacy:  # pre-owner allowance, preserve tests of the old $5 permanent budget
+        risk.update(capital_limit=0., peer_open_limit=0., peer_loss_limit=5., profit_only=config!="lock15_live")
     cfg = lock.load_lock_config(f"config/{config}.toml", overrides={"risk": risk})
     return lock.LockBot(cfg, bot.j, broker=Broker())
 
@@ -661,3 +668,125 @@ def test_consumed_daily_earnings_and_prior_days_are_not_double_counted():
     assert day_budget.fit_buy(5, .99, p.room) == 0
     with pytest.raises(ValueError):
         day_budget.available(x, [], NEXT, NEXT, 5, profit_only=True)
+
+
+def test_five_share_plan_preserves_room_after_one_loss_then_stops(account):
+    base, peer, now = account
+    now[0] += 86400
+    bot = current(base, peer, legacy=False)
+    k = try_current(bot)
+    assert bot.broker.calls == [(k, 5)] and "budget_cut" not in bot.entries[k][0]
+    assert dict(bot.j.events)["lock_entry"]["requested_shares"] == 5
+    bot._settle(k, "Down")
+    loss = -bot.day_pnl()
+    assert 4.65 < loss < 4.70 and bot.can_enter() == (True, "")
+    assert not bot.risk["killed_day"] and not bot.risk["peer_stop_day"]
+    now[0] += 900
+    bot = current(bot, peer, legacy=False)
+    b = bot._budget(bot._risk_snapshot(), [peer], EPOCH)
+    assert b.room == pytest.approx(10.70-loss) and b.capital_room == pytest.approx(40-loss)
+    k = try_current(bot, start=T0+900)
+    assert bot.broker.calls == [(k, 5)]
+    bot._settle(k, "Down")
+    assert bot.can_enter() == (False, "killed")
+    assert bot._budget(bot._risk_snapshot(), [peer], EPOCH).room < 2
+    try_current(bot, start=T0+1800)
+    assert len(bot.broker.calls) == 1
+    now[0] += 86400
+    bot = current(bot, peer, legacy=False)
+    assert bot.can_enter()[0]
+    b = bot._budget(bot._risk_snapshot(), [peer], NEXT)
+    assert b.room == 10.70 and b.capital_room == pytest.approx(40-2*loss)
+
+
+@pytest.mark.parametrize("name,dur", [("lock15_early_live", 900), ("lock_1h_early_live", 3600),
+                                      ("lock_4h_early_live", 14400), ("lock_1d_early_live",86400)])
+def test_each_early_can_enter_without_a_previous_profit(account, name, dur):
+    base, peer, now = account
+    now[0] += 86400
+    bot = current(base, peer, name, legacy=False)
+    assert not bot.cfg.risk.profit_only
+    ctx = {}
+    assert bot._reserve_buy(f"sol-{T0+900-dur}", 5, .99, ctx) == 5
+    assert ctx["capital_room"] == 40 and bot._budget(bot._risk_snapshot(), [peer], EPOCH).room == pytest.approx(5.39)
+
+
+def test_shared_open_cap_spans_midnight_and_profitable_days(account):
+    base, peer, now = account
+    now[0] += 86400
+    peer.write_text(json.dumps({**EMPTY, "realized_by_day": {EPOCH: 45},
+                                "open": {f"sol-{T0}": [{"cost": 4.95, "fee": .004}]},
+                                "unconfirmed": {f"xrp-{T0+86400-900}": 5.31}}))
+    bot = current(base, peer, legacy=False)
+    for d in [EPOCH, NEXT]:
+        b = bot._budget(bot._risk_snapshot(), [peer], d)
+        assert b.capital_reserved == pytest.approx(10.264)
+        assert b.room == pytest.approx(.436) and not b.overdrawn
+    assert bot._reserve_buy(f"btc-{T0+86400-900}", 5, .93, {}) == 0
+    now[0] += 86400
+    assert bot._reserve_buy(f"btc-{T0+86400}", 5, .93, {}) == 0
+    assert not bot._unconfirmed
+
+
+def test_shared_drawdown_tracks_combined_closes_and_never_grants_another_allowance(account, monkeypatch):
+    from pmbot import ops
+    base, peer, now = account
+    now[0] += 7*86400
+    bot = current(base, peer, legacy=False)
+    # The combined closes are 7, 1, -8, -17, -25 and -29. No prior losses or
+    # large pre-epoch gains can reset or increase the allowance.
+    bot.risk["realized_by_day"] = {DAY: 900, EPOCH: 18, NEXT: -8, "2026-12-20": -9, "2026-12-21": -9}
+    peer.write_text(json.dumps({**EMPTY, "realized_by_day": {
+        DAY: -1000, EPOCH: -11, NEXT: 2, "2026-12-22": -8, "2026-12-23": -4}}))
+    bot._save_state()
+    for _ in range(2):
+        bot = current(bot, peer, legacy=False)
+        b = bot._budget(bot._risk_snapshot(), [peer], bot.today())
+        assert b.capital_peak == 7 and b.capital_realized == -29 and b.capital_room == b.room == 4
+        assert bot.can_enter()[0] and bot._reserve_buy(f"btc-{int(now[0])-860}", 5, .93, {}) == 0
+        monkeypatch.setattr(ops, "load_toml", lambda cfg: {"risk": vars(bot.cfg.risk)})
+        line = ops.shared_budget_line([{"config": "test"}])
+        assert "−10.7$" in line and "−40$" in line and "запас 4.00$" in line and "+7.00$" in line
+        now[0] += 86400
+
+
+def test_cross_day_unconfirmed_occupies_risk_and_survives_restart(account):
+    base, peer, now = account
+    now[0] += 86400
+    bot = current(base, peer, legacy=False)
+
+    async def unknown(*args):
+        raise TimeoutError
+
+    bot.broker.buy = unknown
+    k = try_current(bot)
+    assert bot._unconfirmed == {k: 4.99}
+    now[0] += 86400 * 9
+    bot = current(bot, peer, legacy=False)
+    assert bot._unconfirmed == {k: 4.99}
+    b = bot._budget(bot._risk_snapshot(), [peer], bot.today())
+    assert b.capital_room == pytest.approx(35.01) and b.room == pytest.approx(5.71)
+    assert bot._reserve_buy(f"eth-{T0+86400*9}", 5, .99, {}) == 5
+    assert bot._reserve_buy(f"sol-{T0+86400*9}", 5, .99, {}) == 0
+
+
+def test_pending_peer_risk_over_limit_cancels_prepared_order(account):
+    base, peer, now = account
+    now[0] += 86400
+    bot = current(base, peer, legacy=False)
+    def change():
+        peer.write_text(json.dumps({**EMPTY, "unconfirmed": {f"sol-{T0}": 5.31, f"eth-{T0}": 5.31}}))
+    client = FakeSinglePost(change)
+    use_single_post(bot, client)
+    try_current(bot)
+    assert client.prepared and not client.posted and not bot._unconfirmed
+    assert dict(bot.j.events)["order_suppressed"]["reason"] == "day_budget"
+
+
+@pytest.mark.parametrize("name", ["capital_limit", "peer_open_limit"])
+@pytest.mark.parametrize("bad", [True, -1, float("nan"), float("inf"), "40"])
+def test_invalid_risk_amount_is_never_an_off_switch(name, bad):
+    with pytest.raises(ValueError, match=name):
+        lock.load_lock_config("config/lock15_live.toml", overrides={"risk": {name: bad}})
+    with pytest.raises(ValueError):
+        day_budget.available(EMPTY, [], EPOCH, EPOCH, 10.70, **{name.replace("peer_", ""): bad}, since=EPOCH)

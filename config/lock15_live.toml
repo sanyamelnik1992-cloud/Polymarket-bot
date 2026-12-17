@@ -63,18 +63,19 @@ strike_published = true   # owner 4 Dec ("для 15 минуток так же �
 max_usd_per_entry = 40.0   # reports/124: a 40-share entry at <= 0.98 + fee ($39.27). 10 from 15 Nov (reports/73)
 max_open_usd = 40.0
 max_open_entries = 1    # still one entry at a time ($40 = one 40-share entry)
-daily_loss_limit = 36.0 # reports/124: a 40-share loss (-$36.4..-39.3) on a day without wins stops it for the day (reports/134); a
-                        # 20-share one (<= -$19.7) or an XRP one does not, the next loss does. Was 9 (reports/93), 5 (reports/75).
+daily_loss_limit = 9.0  # personal day stop on actual risk PnL at the five-share live size
 state_file = "data/state/lock15_live.json"
 resume_next_day = true        # reports/134 (13 Dec, owner: "Сделай так что бы они сами включались"): after the day stop it waits
                               # and trades again from 00:00 UTC by itself; was false (a human restarted it)
 hold_streak = 2               # ... except after the 2nd stop day IN A ROW: then it exits and waits for /restart
 peer_state_files = ["data/state/lock15_early_live.json", "data/state/lock_99_live.json", "data/state/lock_1h_early_live.json", "data/state/lock_4h_early_live.json", "data/state/lock_1d_early_live.json"]
-peer_budget = "enforce"     # preflight on all live lock units sharing this wallet, no extra entry after a size cut
+peer_budget = "enforce"     # preflight on all live lock units sharing this wallet, pending orders count before dispatch
 # REAL MONEY, 17 Dec. These limits override the historical signal sizes above.
 max_request_shares = 5    # cap even on profitable days, before fitting the shared balance
-peer_loss_limit = 5.0     # one UTC settlement-day budget for all live lock processes
-capital_since = "2026-12-18"  # shared $5 of principal for the entire run, never renewed at midnight
+peer_loss_limit = 10.70   # net loss for the shared UTC settlement day, including reservations
+peer_open_limit = 10.70   # all pending and open costs combined, even at midnight or after a profitable day
+capital_since = "2026-12-18"
+capital_limit = 40.0      # total downside from the highest combined UTC close since this date, no daily reset
 min_signal_p = 0.95  # keep measuring the 0.93 tier, never buy it with real funds
 
 [execution]

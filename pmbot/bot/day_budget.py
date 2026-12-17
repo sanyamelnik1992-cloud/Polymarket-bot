@@ -72,9 +72,11 @@ class Budget:
     capital_realized: float = 0.0
     capital_reserved: float = 0.0
     overdrawn: bool = False
+    capital_peak: float = 0.0
+    capital_room: float = 0.0
 
 
-def _contribution(state, day, since, today):
+def _contribution(state, day, since, today, closes, hold_all):
     """Never spend a provisional profit. Hold the cost until Gamma resolves.
     A delayed reply to a top-up counts separately from previous fills of that window.
     """
@@ -86,13 +88,15 @@ def _contribution(state, day, since, today):
                 raise ValueError("invalid settlement date")
             if d >= since:
                 total.append(_number(v))
+                if d < today:
+                    closes.setdefault(d, []).append(v)
     dur = state.get("duration")
     holds, outstanding = [], []
 
     def reserve(d, amount):
         if d == day:
             holds.append(amount)
-        if since and d >= since:
+        if hold_all or (since and d >= since):
             outstanding.append(amount)
 
     for k, fills in state["open"].items():
@@ -113,12 +117,14 @@ def _contribution(state, day, since, today):
     return pnl, math.fsum(holds), math.fsum(total), math.fsum(outstanding)
 
 
-def available(own, peers, day, today, limit, *, since="", profit_only=False):
+def available(own, peers, day, today, limit, *, since="", profit_only=False, capital_limit=0., open_limit=0.):
     """Use freshly read atomic snapshots inside reservation_lock. Day is the UTC
     settlement day, which can differ from the day of purchase at midnight.
     """
     if profit_only and not since:
         raise ValueError("profit-only entries require a fixed start date")
+    if _number(capital_limit) < 0 or _number(open_limit) < 0 or ((capital_limit or open_limit) and not since):
+        raise ValueError("shared capital and open limits require a fixed start date and nonnegative amounts")
     if not isinstance(since, str) or (since and date.fromisoformat(since).isoformat() != since):
         raise ValueError("invalid start date")
     states = [own]
@@ -126,13 +132,27 @@ def available(own, peers, day, today, limit, *, since="", profit_only=False):
         with open(path, encoding="utf-8") as f:
             states.append(json.load(f))
     stopped = any(s.get("peer_stop_day") in (today, day) for s in states)
-    parts = [_contribution(s, day, since, today) for s in states]
+    closes = {}
+    parts = [_contribution(s, day, since, today, closes, bool(open_limit)) for s in states]
     realized, reserved, total, outstanding = map(math.fsum, zip(*parts))
     room = _number(limit) + realized - reserved
+    peak = capital_room = 0.
     if since:
-        # One initial risk allowance shared across dates and processes. A
-        # profitable day does not reset a prior loss or release an unknown fill.
+        # Lock in the highest combined close of prior UTC settlement dates.
+        # Sum peers BEFORE finding the peak. Intraday gains are not a new close.
+        # Legacy profiles without a separate capital limit keep their fixed basis.
+        if capital_limit:
+            balance = 0.
+            for d in sorted(closes):
+                balance += math.fsum(closes[d])
+                peak = max(peak, balance)
         stopped = stopped or today < since or day < since
-        room = min(room, (0.0 if profit_only else limit) + total - outstanding)
+        capital_room = (capital_limit or limit) + total - peak - outstanding
+        room = min(room, capital_room)
+        if profit_only:
+            room = min(room, total - outstanding)
+        if open_limit:
+            # No rollover at midnight, even for earlier unresolved purchases.
+            room = min(room, open_limit - outstanding)
     return Budget(realized, reserved, 0.0 if stopped else max(0.0, room), stopped,
-                  total, outstanding, room < -1e-8)
+                  total, outstanding, room < -1e-8, peak, max(0., capital_room))

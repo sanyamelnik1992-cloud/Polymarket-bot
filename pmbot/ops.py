@@ -288,15 +288,22 @@ def shared_budget_line(units):
             limit = float(risk["peer_loss_limit"])
             peers = [os.path.join(REPO, p) for p in risk["peer_state_files"]]
             since = risk.get("capital_since", "")
-            b = day_budget.available(risk_state(risk["state_file"]), peers, day, day, limit, since=since)
+            capital = risk.get("capital_limit", 0.)
+            exposure = risk.get("peer_open_limit", 0.)
+            b = day_budget.available(risk_state(risk["state_file"]), peers, day, day, limit,
+                                     since=since, capital_limit=capital, open_limit=exposure)
         except (ValueError, KeyError, IndexError, AttributeError, TypeError, OSError, OverflowError):
             return "Не удалось проверить общий остаток на сегодня."
         label = "До покупки" if mode == "enforce" else "Только оценка"
         action = "общая пауза" if b.stopped else f"остаток {b.room:.2f}$"
         line = f"{label} · дневной порог −{limit:g}$ · в резерве {b.reserved:.2f}$ · {action}"
         if since:
-            line += f"\n🛡 С {since} UTC общий порог −{limit:g}$ без сброса · итог {b.capital_realized:+.2f}$"
+            line += f"\n🛡 С {since} UTC общий порог −{capital or limit:g}$ без сброса · итог {b.capital_realized:+.2f}$"
+            if capital:
+                line += f" · лучший итог на конец дня {b.capital_peak:+.2f}$ · запас {b.capital_room:.2f}$"
             line += f" · резерв {b.capital_reserved:.2f}$"
+            if exposure:
+                line += f" из {exposure:g}$ на все открытые заявки и позиции"
             if b.room < day_budget.buy_reserve(5, .93) and not b.stopped:
                 line += " · на 5 акций по 0.93 не хватает"
         return line

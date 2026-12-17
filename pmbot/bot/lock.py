@@ -275,7 +275,9 @@ class LockRisk:
                                          # kill, no stop streak, open positions settle as usual. 0 = off
     peer_budget: str = "off"            # observe or enforce the same limit before sending a live buy
     max_request_shares: int = 0         # live FAK size ceiling even after a profit. The actual fill can have more shares.
-    capital_since: str = ""            # grant peer_loss_limit once across UTC dates, in addition to the daily check
+    capital_since: str = ""            # beginning of the shared capital history, never advanced on restart
+    capital_limit: float = 0.0         # from the best combined UTC close, zero preserves the initial peer_loss_limit basis
+    peer_open_limit: float = 0.0       # simultaneous open and unknown risk across all settlement dates
     profit_only: bool = False          # require settled group profits to cover the entire risk of this new order
     min_signal_p: float = 0.0          # additional live close-tier floor, applied to the weaker of the two strikes
 
@@ -532,6 +534,10 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("risk.capital_since requires YYYY-MM-DD")
     if r.profit_only and not r.capital_since:
         raise ValueError("risk.profit_only requires capital_since")
+    for name in ("capital_limit", "peer_open_limit"):
+        value = getattr(r, name)
+        if type(value) not in (int, float) or not math.isfinite(value) or value < 0 or (value and not r.capital_since):
+            raise ValueError(f"risk.{name} requires a nonnegative amount and capital_since when enabled")
     if e.mode == "live" and r.capital_since and (r.peer_budget != "enforce" or c.hedge_p):
         raise ValueError("capital_since requires enforced risk accounting for all buys")
     if r.min_signal_p and (not 0.5 < r.min_signal_p < 1.0 or c.zone != "close" or not c.tiers or c.hedge_p):
@@ -1204,12 +1210,13 @@ class LockBot:
     def _keep_reserve(self, key, now=None):
         day = self.today(self.end_of(key))
         since = self.cfg.risk.capital_since
-        return day >= self.today(now) or bool(since and day >= since)
+        return bool(self.cfg.risk.peer_open_limit) or day >= self.today(now) or bool(since and day >= since)
 
     def _budget(self, state, peers, day):
         r = self.cfg.risk
         return day_budget.available(state, peers, day, self.today(), r.peer_loss_limit,
-                                    since=r.capital_since, profit_only=r.profit_only)
+                                    since=r.capital_since, profit_only=r.profit_only,
+                                    capital_limit=r.capital_limit, open_limit=r.peer_open_limit)
 
     def _weak_signal(self, sig):
         floor = self.cfg.risk.min_signal_p
@@ -1904,6 +1911,10 @@ class LockBot:
             want, cap = asset_size(c, w.asset, want)                # reports/124: a coin without a proven edge keeps its old size
             if cap:
                 ctx = {**ctx, "asset_cap": cap}
+            # Apply the standing live size before computing missing shares, slots
+            # and in-flight exposure. Paper sizing is not a hypothetical live loss.
+            if self.cfg.execution.mode == "live" and self.cfg.risk.max_request_shares:
+                want = min(want, self.cfg.risk.max_request_shares)
             if self.early and self.entries.get(key):
                 # reports/126: a top-up asks only what is missing to the coin's full size, on the side already held
                 es = self.entries[key]
@@ -2188,9 +2199,10 @@ class LockBot:
                 return 0 if r.peer_budget == "enforce" else commit(capped)
             fit = day_budget.fit_buy(capped, limit, budget.room)
             ctx.update(budget_day=day, budget_room=round(budget.room, 6), budget_held=round(budget.reserved, 6),
-                       budget_mode=r.peer_budget, budget_fit=fit, requested_shares=shares)
+                       budget_mode=r.peer_budget, budget_fit=fit, requested_shares=capped)
             if r.capital_since:
                 ctx.update(capital_pnl=round(budget.capital_realized, 6), capital_held=round(budget.capital_reserved, 6),
+                           capital_peak=round(budget.capital_peak, 6), capital_room=round(budget.capital_room, 6),
                            profit_only=r.profit_only)
             if r.peer_budget == "observe":
                 return commit(capped)
@@ -2200,7 +2212,7 @@ class LockBot:
             return commit(fit)
 
     def _stop_after_cut(self, key, entries, pnl):
-        """Keep the old stops effective after reducing an order. At the same
+        """Keep stops effective if residual room trims an already sized order. At the same
         fill fraction and price would this loss have tripped a stop? Only use
         that estimate to pause, never in the cash or PnL ledgers.
         """

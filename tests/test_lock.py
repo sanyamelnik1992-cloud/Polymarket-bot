@@ -1405,7 +1405,8 @@ def test_l3_15_live_is_its_paper_twin_with_live_limits():
     assert live.lock.big_late_rel == 0.0 and min(t[0] for t in live.lock.tiers) >= 0.93         # reports/75
     assert dc.replace(paper.risk, state_file=live.risk.state_file, hold_streak=2, peer_state_files=live.risk.peer_state_files,
                       peer_loss_limit=live.risk.peer_loss_limit, peer_budget=live.risk.peer_budget, max_request_shares=5,
-                      capital_since="2026-12-18", min_signal_p=.95) == live.risk
+                      capital_since="2026-12-18", min_signal_p=.95, daily_loss_limit=9.,
+                      capital_limit=40., peer_open_limit=10.70) == live.risk
     assert len({live.risk.state_file, paper.risk.state_file, l3.risk.state_file, l99.risk.state_file}) == 4
     assert len({live.journal_dir, paper.journal_dir, l3.journal_dir, l99.journal_dir}) == 4
     from pmbot import notify, ops
@@ -1719,7 +1720,8 @@ def test_15m_live_forty_shares_on_the_proven_coins_on_the_owners_word(tmp_path, 
     from pmbot.bot.state import Window
     live = load_lock_config(os.path.join(ROOT, "config", "lock15_live.toml"))
     sniper = load_lock_config(os.path.join(ROOT, "config", "lock_99_live.toml"))
-    c, r = live.lock, live.risk
+    c, r = live.lock, load_lock_config(os.path.join(ROOT, "config", "lock15_tier.toml")).risk
+    assert live.risk.max_request_shares == 5 and live.risk.daily_loss_limit == 9
     assert c.big_shares == 40 and c.shares == 20 and c.big_calm_s == 3.0 and c.big_late_rel == 0.0
     assert c.asset_shares == {"xrp": 10} and c.assets == ["btc", "eth", "sol", "xrp"]
     assert c.big_shares_p <= min(t[0] for t in c.tiers)                       # every tier is a big tier

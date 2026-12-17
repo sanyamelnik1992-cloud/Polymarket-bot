@@ -39,12 +39,13 @@ state_file = "data/state/lock_1d_early_live.json"
 resume_next_day = true       # after the day stop it trades again from 00:00 UTC by itself (reports/134)
 hold_streak = 2              # ... except after the 2nd stop day in a row: then it exits and waits for /restart
 peer_state_files = ["data/state/lock15_live.json", "data/state/lock15_early_live.json", "data/state/lock_99_live.json", "data/state/lock_1h_early_live.json", "data/state/lock_4h_early_live.json"]
-peer_budget = "enforce"     # preflight on all live lock units sharing this wallet, no extra entry after a size cut
+peer_budget = "enforce"     # preflight on all live lock units sharing this wallet, pending orders count before dispatch
 # REAL MONEY, 17 Dec. These limits override the historical signal sizes above.
 max_request_shares = 5    # cap even on profitable days, before fitting the shared balance
-peer_loss_limit = 5.0     # one UTC settlement-day budget for all live lock processes
-capital_since = "2026-12-18"  # shared $5 of principal for the entire run, never renewed at midnight
-profit_only = true    # only spend settled group profits after all open / unknown reservations
+peer_loss_limit = 10.70   # net loss for the shared UTC settlement day, including reservations
+peer_open_limit = 10.70   # all pending and open costs combined, even at midnight or after a profitable day
+capital_since = "2026-12-18"
+capital_limit = 40.0      # total downside from the highest combined UTC close since this date, no daily reset
 
 [execution]
 mode = "live"
