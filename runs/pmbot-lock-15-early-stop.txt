@@ -1,24 +1,26 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261217-023252
-mode: paper  duration: 29.5 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 59, 'strike': 8, 'lock_state': 78, 'strike_check': 4, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'settle': 1}
+mode: paper  duration: 89.0 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 178, 'strike': 24, 'lock_state': 524, 'strike_check': 20, 'fill': 3, 'lock_entry': 3, 'provisional': 3, 'settle': 3}
 
-lock orders: sent 1  filled 1  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 301  p90 301  max 301
-  decision -> order sent, ms: median 1  p90 1  max 1
-  GC pause per 30 s, ms: median 0  p90 6  max 60
-  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+lock orders: sent 3  filled 3  ask gone 0  errors 0
+  signal -> exchange answer, ms: median 301  p90 344  max 344
+  decision -> order sent, ms: median 1  p90 2  max 2
+  GC pause per 30 s, ms: median 1  p90 5  max 60
+  fill price minus the ask we saw, cents: mean -0.03  worst +0.0
 
-окна, где модель была уверена (p >= 0.99): вход 1; без входа:
-     2  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 3; без входа:
+     9  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 1  shares: 30  notional: $29.85
+fills: 3  shares: 130  notional: $128.76
        fills  shares  notional  avg_price  med_rel
 asset                                             
 btc        1    30.0     29.85      0.995  606.287
+sol        2   100.0     98.91      0.989  628.664
 
 settled windows:
-       windows   cost   pnl  pnl_ex_rebate  rebate  win_rate  worst  best    roi
-asset                                                                           
-btc          1  29.86  0.14           0.14     0.0       1.0   0.14  0.14  0.005
+       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                              
+btc          1  29.860  0.140          0.140     0.0       1.0  0.140  0.140  0.005
+sol          2  98.985  1.015          1.015     0.0       1.0  0.465  0.549  0.010
 
-TOTAL pnl $+0.14 (ex-rebate $+0.14) on cost $29.86 -> ROI +0.47%; windows 1, t-stat +nan
+TOTAL pnl $+1.15 (ex-rebate $+1.15) on cost $128.85 -> ROI +0.90%; windows 3, t-stat +3.08
 max drawdown $0.00; hedged windows (both sides filled): 0
