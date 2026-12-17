@@ -10,6 +10,8 @@ import re
 import shutil
 import subprocess
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
@@ -64,8 +66,57 @@ def unit_is_live(unit):
         return False
 
 
+_unit_snapshot = ContextVar("unit_snapshot", default=None)
+
+
+def _service_states(with_age):
+    """Get all loaded pmbot units in one call. Missing units are inactive.
+
+    Do not "show" the entire list of past experiments. That also asks systemd
+    to load their unit files, which is costly on a contended VPS.
+    """
+    if not shutil.which("systemctl"):
+        return {}
+    listing = _run(["systemctl", "list-units", "--all", "--no-pager", "--no-legend",
+                    "--plain", "pmbot-*.service"], timeout=2)
+    loaded = {}
+    for line in listing.splitlines():
+        parts = line.split()
+        if len(parts) >= 4 and parts[0].endswith(".service"):
+            unit = parts[0].removesuffix(".service")
+            if unit in ALL_UNITS:
+                loaded[unit] = parts[2]
+    if not loaded:
+        return {}       # unavailable or unexpected output, retain individual queries
+    since = {}
+    active = [u + ".service" for u, state in loaded.items() if state == "active"]
+    if active and with_age:
+        details = _run(["systemctl", "show", "--no-pager", "--property=Id,ActiveEnterTimestampMonotonic",
+                        *active], timeout=3)
+        boot = time.time() - time.monotonic()
+        for block in details.split("\n\n"):
+            fields = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
+            ts = fields.get("ActiveEnterTimestampMonotonic", "")
+            if ts.isdigit() and int(ts) > 0:
+                since[fields.get("Id", "").removesuffix(".service")] = boot + int(ts) / 1e6
+    return {u: (loaded.get(u, "inactive"), since.get(u)) for u in ALL_UNITS}
+
+
+@contextmanager
+def unit_snapshot(with_age=True):
+    """Scope one read of systemd to a single command or watcher pass."""
+    token = _unit_snapshot.set(_service_states(with_age))
+    try:
+        yield
+    finally:
+        _unit_snapshot.reset(token)
+
+
 def unit_state(unit):
     """('active'|'inactive'|'failed'|..., since_ts or None). 'n/a' when systemd is not available."""
+    snapshot = _unit_snapshot.get()
+    if snapshot and unit in snapshot:
+        return snapshot[unit]
     if not shutil.which("systemctl"):
         return "n/a", None
     state = _run(["systemctl", "is-active", unit]) or "unknown"
@@ -463,6 +514,7 @@ def format_rewards():
     return "\n".join(out)
 
 
+@unit_snapshot()
 def format_status():
     lines = []
     total = total_live = 0.0

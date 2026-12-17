@@ -85,9 +85,9 @@ BOTS = {
     "pmbot-lock-1h-early": ("🕰", "Ранний снайпер · 1 час", "часовые рынки, 7 монет: лидер за 15–1 минуту до конца часа, только по 0.985–0.99, отрыв ≥ 4 сигм (paper, отчёты 107–108)"),
     "pmbot-lock-4h-early": ("🕰", "Ранний снайпер · 4 часа", "4-часовые рынки, 7 монет: лидер за последние 2 часа окна, только по 0.985–0.99, отрыв ≥ 4 сигм (paper, отчёт 113)"),
     "pmbot-lock-1d-early": ("🕰", "Ранний снайпер · сутки", "суточные рынки Up/Down (12:00–12:00 по Нью-Йорку), 7 монет: лидер за последние 2 часа, только по 0.985–0.99, отрыв ≥ 4 сигм (paper, отчёт 113)"),
-    "pmbot-lock-1h-early-live": ("🕰", "Ранний снайпер · 1 час", "часовые рынки, BTC/ETH/SOL/XRP: лидер за 15–1 минуту до конца часа, только по 0.985–0.99; замер на 5 акциях, до 2 окон сразу, стоп после первого проигрыша (отчёт 139)"),
-    "pmbot-lock-4h-early-live": ("🕰", "Ранний снайпер · 4 часа", "4-часовые рынки, BTC/ETH/SOL/XRP: лидер за последние 2 часа окна, только по 0.985–0.99; замер на 5 акциях, до 2 окон сразу, стоп после первого проигрыша (отчёт 139)"),
-    "pmbot-lock-1d-early-live": ("🕰", "Ранний снайпер · сутки", "суточные рынки Up/Down, BTC/ETH/SOL/XRP: лидер за последние 2 часа, только по 0.985–0.99; замер на 5 акциях, до 2 окон сразу, стоп после первого проигрыша (отчёт 139)"),
+    "pmbot-lock-1h-early-live": ("🕰", "Ранний снайпер · 1 час", "BTC/ETH/SOL/XRP за 15–1 минуту до конца часа по 0.985–0.99"),
+    "pmbot-lock-4h-early-live": ("🕰", "Ранний снайпер · 4 часа", "BTC/ETH/SOL/XRP в последние 2 часа по 0.985–0.99"),
+    "pmbot-lock-1d-early-live": ("🕰", "Ранний снайпер · сутки", "BTC/ETH/SOL/XRP в последние 2 часа по 0.985–0.99"),
     "pmbot-lock-15-early-alt": ("🌄", "Ранний снайпер 15 мин · BNB DOGE HYPE", "правило живого раннего снайпера на трёх новых монетах (paper, отчёт 109)"),
     "pmbot-lock-15-early-stop": ("🌄", "Ранний снайпер 15 мин · с продажей", "правило живого раннего снайпера, но позиция продаётся, когда рынок развернулся (продают нашу сторону по 0.80 и ниже); сравнение с близнецом, который держит до конца (paper, отчёт 114)"),
     "pmbot-range": ("🎚", "Диапазоны", "дневные диапазоны «цена BTC / ETH в 12:00»: уже решённая корзина за последние 2 часа по 0.95–0.99, отрыв ≥ 2.5 сигмы (paper, отчёт 121)"),
@@ -97,7 +97,7 @@ BOTS = {
     "pmbot-lock-fair-live": ("⚡", "Перехватчик · 5 мин", "сторона, которая в стакане на 15¢+ дешевле цены по Binance (остановлен 23 ноя, отчёт 86)"),
     "pmbot-lock-fair-fut": ("⚡", "Перехватчик 5 мин · фьючерсы", "то же правило, но сигнал по фьючерсам Binance (они обычно двигаются раньше): сравнение с обычным (paper)"),
     "pmbot-lock-15-fair": ("⚡", "Перехватчик 15 мин", "то же на 15-минутках: за 14–1 минуты до конца (paper, отчёт 83)"),
-    "pmbot-lock-15-early-live": ("🌄", "Ранний снайпер · 15 мин", "лидер за 5–2 мин до конца по 0.98–0.99 (BTC только 0.991–0.995), ETH/SOL/XRP докупают в том же окне до полного размера; до 3 окон сразу, стоп после проигрыша (отчёты 92, 109, 114, 124, 126, 127)"),
+    "pmbot-lock-15-early-live": ("🌄", "Ранний снайпер · 15 мин", "за 5–2 мин до конца по 0.98–0.99 (BTC по 0.991–0.995)"),
     "pmbot-hourly-last": ("🕐", "Часовые · последняя минута", "часовые рынки BTC/ETH: вход в последнюю минуту, когда цена Binance далеко от открытия часа (paper)"),
     "pmbot-recorder": ("📼", "REC", "рекордер"),
     "pmbot-tg": ("🤖", "TG", "телеграм-бот"),
@@ -141,8 +141,7 @@ def _shares_word(n):
 
 
 def limits(unit):
-    """What one window of a live unit can cost, from its config: '10 акций · стоп −$9.5 в день', '2 акции (10 при 99%+) · ...',
-    '40 акций (20 сразу после тревоги Binance), XRP 10 · стоп −$36 в день' (every tier big, a coin with its own size)."""
+    """Show configured requests, concurrent windows and the unit's own stop."""
     cfg = ops.unit_config(unit)
     c = ops.load_toml(cfg) if cfg else {}
     lk, rk = c.get("lock") or {}, c.get("risk") or {}
@@ -166,9 +165,13 @@ def limits(unit):
             text = f"{n:g} {_shares_word(n)}"
         elif caps:
             text += ", " + ", ".join(f"{a.upper()} {n:g}" for a, n in sorted(caps.items()))
-        parts.append(text)
+        parts.append(("план " if rk.get("peer_budget") == "enforce" else "") + text)
+    n_windows = rk.get("max_open_entries")
+    if n_windows:
+        parts.append("одно окно" if n_windows == 1 else f"до {n_windows:g} окон одновременно")
     if rk.get("daily_loss_limit"):
-        parts.append(f"стоп −${rk['daily_loss_limit']:g} в день")
+        prefix = "личный " if rk.get("peer_loss_limit") else ""
+        parts.append(f"{prefix}стоп −${rk['daily_loss_limit']:g} в день")
     return " · ".join(parts)
 
 
@@ -208,7 +211,11 @@ def _card(s, live):
     if desc:
         out.append(f"   <i>{esc(desc)}</i>")
     if s["killed"] and s.get("kill_reason"):
-        when = " · включится сам в 00:00 UTC" if "daily loss" in str(s["kill_reason"]) else ""   # running after its day stop (reports/134)
+        when = ""
+        if s.get("manual_hold"):
+            when = " · нужен /restart на следующих сутках"
+        elif "daily loss" in str(s["kill_reason"]):
+            when = " · включится сам в 00:00 UTC"
         out.append(f"   ⛔ {esc(_kill_ru(s['kill_reason']))}{when}")
     return out
 
@@ -799,6 +806,7 @@ def pairs_block(day):
     return "⚖️ <b>Строгий фильтр против контроля</b> (за сегодня)\n" + "\n".join(rows)
 
 
+@ops.unit_snapshot(with_age=False)
 def format_digest(since, hours=6):
     """The 6-hourly digest (reports/88): the period's result of the running bots, real money apart from the tests. A live unit
     stopped during the period is still listed when it closed windows in it (real money is never left out)."""
@@ -1096,6 +1104,7 @@ def rewards_digest_line(unit="pmbot-rewards"):
             f"💸 потерял {money(loss)} · итог {money(total, True)} · 🛡 осторожно {money(cautious)}{honest}{halted} · /r")
 
 
+@ops.unit_snapshot()
 def format_status():
     """/status (reports/88): real money first, then the tests, the data recorders and what is shelved or being built. Only running
     units are listed: a strategy that was dropped or a test that was switched off is not shown. Real money and paper are never

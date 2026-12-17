@@ -215,6 +215,8 @@ def test_resume_starts_only_what_stop_stopped(tmp_path, monkeypatch):
     spec.loader.exec_module(tg)
     monkeypatch.setattr(tg, "STOPPED_FILE", str(tmp_path / "stopped.json"))
     monkeypatch.setattr(ops, "KILL_FILE", str(tmp_path / "STOP"))
+    monkeypatch.setattr(ops, "REPO", str(tmp_path))
+    monkeypatch.setattr(ops, "_service_states", lambda with_age: {})
     monkeypatch.setattr(ops, "unit_state", lambda u: ("active" if u in ("pmbot-lock-99-live", "pmbot-lock-fair") else "inactive", None))
     monkeypatch.setattr(ops, "resume_after_stop", lambda: (os.path.exists(ops.KILL_FILE), []))
     calls = []
