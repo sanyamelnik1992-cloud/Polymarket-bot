@@ -1,24 +1,24 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-alt/20261217-183040
-mode: paper  duration: 451.1 min  events: {'start': 1, 'gc_freeze': 2, 'status': 902, 'strike_published': 3, 'strike': 90, 'lock_state': 3364, 'strike_check': 87, 'fill': 3, 'lock_entry': 3, 'provisional': 3, 'settle': 3, 'strike_mismatch': 1}
+mode: paper  duration: 510.1 min  events: {'start': 1, 'gc_freeze': 2, 'status': 1020, 'strike_published': 3, 'strike': 102, 'lock_state': 3752, 'strike_check': 99, 'fill': 4, 'lock_entry': 4, 'provisional': 4, 'settle': 4, 'strike_mismatch': 1}
 
-lock orders: sent 3  filled 3  ask gone 0  errors 0
+lock orders: sent 4  filled 4  ask gone 0  errors 0
   signal -> exchange answer, ms: median 302  p90 303  max 303
-  decision -> order sent, ms: median 1  p90 1  max 1
+  decision -> order sent, ms: median 1  p90 2  max 2
   GC pause per 30 s, ms: median 0  p90 1  max 101
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
 
 окна, где модель была уверена (p >= 0.99): вход 3; без входа:
-    26  фильтр Binance (движение против нас / скачок / пауза)
+    32  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 3  shares: 43  notional: $42.54
+fills: 4  shares: 43  notional: $42.80
        fills  shares  notional  avg_price  med_rel
 asset                                             
-hype       3    43.0     42.54      0.989  604.953
+hype       4   43.26    42.797       0.99  603.818
 
 settled windows:
        windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best   roi
 asset                                                                             
-hype         3  42.572  0.428          0.428     0.0       1.0  0.121  0.168  0.01
+hype         4  42.829  0.431          0.431     0.0       1.0  0.002  0.168  0.01
 
-TOTAL pnl $+0.43 (ex-rebate $+0.43) on cost $42.57 -> ROI +1.01%; windows 3, t-stat +10.54
+TOTAL pnl $+0.43 (ex-rebate $+0.43) on cost $42.83 -> ROI +1.01%; windows 4, t-stat +2.96
 max drawdown $0.00; hedged windows (both sides filled): 0
