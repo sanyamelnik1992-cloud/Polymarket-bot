@@ -55,6 +55,9 @@ class DryBroker:
     async def prewarm(self, token):
         return 0.0
 
+    def note_market(self, token, condition_id):
+        return None
+
     async def place(self, token, key, side, price, size, now_ms, end_s=None, **kw):
         self.n += 1
         oid = f"dry-{self.n}"
@@ -206,6 +209,7 @@ class Probe:
         self.windows = {s: v for s, v in self.windows.items() if s >= start - 600}
         self.windows[start] = pair
         for tok in pair:
+            self.broker.note_market(tok, w.get("condition_id"))     # NEX: the open-order read of a token needs its market
             await self.broker.prewarm(tok)
         return pair
 

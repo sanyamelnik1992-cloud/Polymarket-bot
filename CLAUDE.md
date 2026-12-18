@@ -1472,6 +1472,26 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   paper 3-14 Dec on the four coins 99 + 63 + 16 windows, 0 lost (7 coins: 258 / 0, +$21.72) - NOT a proven plus (0 of 178 cannot tell
   0 % from ~1.7 %, break-even ~1 %; a paper fill is easier). Review at ~100 real windows (fill share vs paper), size talk not before
   ~300. Started once by `START_ONCE`.
+- **Reports 142-152 (16-18 Dec, a Codex session on the owner's word, REAL MONEY)**: every live unit requests <= 5 shares
+  (`risk.max_request_shares`); a shared budget of the five live units checked BEFORE the order (`pmbot/bot/day_budget.py`): $10.70 a UTC
+  day (`peer_loss_limit`), $10.70 open at once (`peer_open_limit` = two 5-share positions for the whole fleet) and $40 below the best
+  combined UTC day close since `capital_since = "2026-12-18"` (`capital_limit`; NO reset: at -$40 every live unit stops buying until a
+  config change, and nothing is sent to Telegram, only /status "запас" shows it); Ступени `risk.min_signal_p = 0.95`; Ступени
+  `bn_reference_ms = 0` (the Binance reference of the Chainlink nowcast was taken 999 ms after the Chainlink stamp); a recheck of the
+  signal right before the order (b644116d); `/trades` coverage; `quote_trace` (book at +100 / 300 / 800 ms). Its local files:
+  `audit-2026-12-16/` next to the repo (CONTINUE.md, live/RESULT.md).
+- **`reports/153_brother_codex_review_18dec.md` (18 Dec, owner: "зайди везде и прочитай что он там делал ... зарабатывать по 50$ в день";
+  docs + `reports/153_tools`)**: all-time journals: Ступени live 259 windows / 15 lost / -0.47 c a share, early 15m live 489 / 4 / -0.09 c,
+  1h / 4h / 1d paper 336 / 0 / ~+1 c on thin books; $50 a day is not in these markets at the ~$315 wallet. On NEX (since 14 Dec) a FAK on the
+  held 15m / 5m / 1h markets takes as long as before (p50 245 -> 249 ms), a 1d FAK 63-81 ms; the CANCEL of a resting order on NEX was never
+  measured. Owner 18 Dec: "ну давай замеряй мейкер" -> `pmbot-latprobe` (reports/119) runs once more (REAL ORDERS: BTC 5m, 5 shares at
+  0.05-0.10, >= 20 c under the bid, <= $1 resting, stops at 3 fills / $1.50): sessions 19 Dec 14-16 and 21 Dec 14-17 UTC, output
+  `data/latprobe-nex` (the old engine's 7 Dec run stays in `data/latprobe`), START_ONCE `pmbot-latprobe@nex-1219`, out of RETIRED /
+  STOP_LIVE. NEX fixes in `MakerLiveBroker`: open-order reads never by `asset_id` alone (HTTP 400 "asset_id requires market" since
+  14 Dec: `note_market` + asset_id + market, else one unfiltered read counted by token), "could not process order" on a place and
+  "could not cancel order" on a cancel make the token suspect (the order may rest) instead of "refused" / "gone". Rule written before the
+  data (report 153 section 7): median cancel after a >= 2.5 bp spot move <= 100 ms and p90 <= 250 ms -> the maker back on the honest
+  paper with the new tables; >= 200 ms -> the maker is closed for good. Do NOT push to main inside those sessions.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

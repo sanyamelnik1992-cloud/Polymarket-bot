@@ -161,6 +161,7 @@ def test_quality_shows_lock_orders_misses_and_latency(tmp_path, monkeypatch):
 
 
 KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbot-tg", "pmbot-lock-15-early-live",
+              "pmbot-latprobe",      # 18 Dec (reports/153, owner: "ну давай замеряй мейкер"): one more run of the probe on NEX
               "pmbot-lock-15-early", # 3 Dec: back from PAUSED (4 vCPU), the paper twin of the live early 15m sniper
               "pmbot-lock-99-sigma", # 3 Dec: back from PAUSED (4 vCPU), the Sniper with the volatility pause, paper (reports/88)
               "pmbot-lock-1h-early", # 2 Dec (reports/108): the early sniper on the hourly markets, 7 coins, paper
@@ -178,7 +179,7 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
 # closed. Every maker unit (the live test, v2, v2h, v7, v8 and the paused ones) and the latency probe are retired; nothing is paused.
 MAKER_UNITS = {"pmbot-maker-live", "pmbot-maker-v2", "pmbot-maker-v2f", "pmbot-maker-v2h", "pmbot-maker-v3", "pmbot-maker-v3h",
                "pmbot-maker-v4", "pmbot-maker-v5", "pmbot-maker-v6", "pmbot-maker-v7", "pmbot-maker-v7e", "pmbot-maker-v7f",
-               "pmbot-maker-v8", "pmbot-latprobe"}
+               "pmbot-maker-v8"}
 PAUSED_UNITS = set()
 # the current lineup (24 Nov: the interceptor retired, live 23 Nov and its paper twin 24 Nov, reports/86-87; the two paper
 # makers of reports/89 added); every other unit is retired
@@ -202,7 +203,8 @@ def test_retired_units_are_disabled_and_the_lineup_is_not():
         assert os.path.exists(f"deploy/{u}.service"), u
     stop_live = set(re.search(r'(?m)^STOP_LIVE="([^"]*)"', text).group(1).split())
     assert stop_live <= retired and "pmbot-lock-fair-live" in stop_live          # reports/86: stopped, not only disabled
-    assert MAKER_UNITS <= retired and {"pmbot-maker-live", "pmbot-latprobe"} <= stop_live   # reports/124: the maker is closed
+    assert MAKER_UNITS <= retired and "pmbot-maker-live" in stop_live      # reports/124: the maker is closed
+    assert "pmbot-latprobe" not in retired | stop_live                          # reports/153: one more run of the probe on NEX
     for u in stop_live:
         assert "--live" in open(f"deploy/{u}.service").read(), u
 

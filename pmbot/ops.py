@@ -26,7 +26,8 @@ WEATHER_UNITS = ["pmbot-weather-rec"]       # weather recorder: public data only
 # logger, public data only, no orders; the latency probe, REAL 5-share bids 20+ c under the price inside a few sessions, <= $1 resting)
 RESEARCH_UNITS = ["pmbot-feedrec", "pmbot-release-rec", "pmbot-findaily", "pmbot-latprobe"]
 STATUS_FILES = {"pmbot-release-rec": "data/release/status.json", "pmbot-findaily": "data/findaily/status.json",
-                "pmbot-latprobe": "data/latprobe/status.json"}   # {"t", "note"}: the one-line /status note the unit writes itself
+                "pmbot-latprobe": "data/latprobe-nex/status.json"}   # {"t", "note"}: the one-line /status note the unit writes itself
+# (the probe writes to data/latprobe-nex since its NEX run of reports/153; the old engine's 7 Dec session stays in data/latprobe)
 ALL_UNITS = BOT_UNITS + REWARD_UNITS + REWARD_LIVE_UNITS + WEATHER_UNITS + RESEARCH_UNITS + ["pmbot-arb", "pmbot-recorder", "pmbot-tg"]
 KILL_FILE = os.path.join(REPO, "STOP")
 WALLET_FILE = "data/state/wallet.json"     # written by scripts/wallet_balance.py (pmbot-wallet.timer), numbers only

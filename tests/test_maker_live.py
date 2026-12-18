@@ -52,6 +52,10 @@ class Pager:
         return gen()
 
 
+class AssetOnlyRefused(Exception):
+    status = 400
+
+
 class FakeClient:
     """The exchange as the broker sees it. NO cancel_all on purpose: a call would fail the test with an AttributeError."""
 
@@ -66,6 +70,8 @@ class FakeClient:
         self.matched = {}                # order id -> shares the exchange says were matched
         self.status = {}
         self.refuse_cancel = set()       # ids the exchange answers "not canceled: matched"
+        self.cancel_reason = "matched orders can't be canceled"
+        self.reads = []                  # (asset_id, market) of every open-order read
 
     async def get_balance_allowance(self, asset_type):
         return types.SimpleNamespace(balance=self.balance)
@@ -87,9 +93,10 @@ class FakeClient:
         if self.cancel_error:
             raise self.cancel_error
         done = tuple(o for o in order_ids if o not in self.refuse_cancel and self.open.pop(o, None) is not None)
-        nc = {o: "matched orders can't be canceled" for o in order_ids if o in self.refuse_cancel}
+        nc = {o: self.cancel_reason for o in order_ids if o in self.refuse_cancel}
         for o in nc:
-            self.open.pop(o, None)
+            if "could not cancel" not in self.cancel_reason:   # NEX's internal error leaves the order resting
+                self.open.pop(o, None)
         return types.SimpleNamespace(canceled=done, not_canceled=nc)
 
     async def cancel_market_orders(self, market=None, asset_id=None, token_id=None):
@@ -103,8 +110,13 @@ class FakeClient:
         self.calls.append(("get_order", order_id))
         return types.SimpleNamespace(size_matched=str(self.matched.get(order_id, 0)), status=self.status.get(order_id, "LIVE"))
 
-    def list_open_orders(self, asset_id=None, **kw):
-        return Pager([k for k, v in self.open.items() if v["asset_id"] == asset_id])
+    def list_open_orders(self, asset_id=None, market=None, **kw):
+        # NEX (14 Dec 2026, docs trading/manage-orders): asset_id alone is refused with HTTP 400 "asset_id requires market"
+        self.reads.append((asset_id, market))
+        if asset_id is not None and market is None:
+            raise AssetOnlyRefused("HTTP 400: asset_id requires market")
+        return Pager([types.SimpleNamespace(id=k, asset_id=v["asset_id"]) for k, v in self.open.items()
+                      if asset_id is None or v["asset_id"] == asset_id])
 
     async def get_current_rebates(self, date, maker_address):
         self.calls.append(("rebates", date, maker_address))
@@ -996,3 +1008,63 @@ def test_ping_times_the_order_connection_and_reports_it():
     assert MakerLiveCfg().ping_every_s == 15.0
     with pytest.raises(ValueError):
         load_maker_live_config(LIVE, live_flag=True, overrides={"live": {"ping_every_s": 2.0}})
+
+
+# ---------------------------------------------------------------- NEX (reports/153): the probe's broker on the new engine
+def test_open_orders_never_asks_by_token_alone():
+    """Since 14 Dec 2026 GET /data/orders with asset_id alone is HTTP 400 ("asset_id requires market"): before this fix every read
+    failed, so a suspect token stayed suspect and the broker never quoted again. A token with a known market is read with asset_id +
+    market, the others by one unfiltered read counted by token."""
+    b = broker()
+    b.client.open.update({"a": {"asset_id": "U"}, "b": {"asset_id": "D"}, "c": {"asset_id": "other"}})
+    assert run(b.open_orders({"U", "D"})) == 2 and b.client.reads == [(None, None)]       # markets unknown: one unfiltered read
+    b.note_market("U", "0xcond")
+    b.client.reads.clear()
+    assert run(b.open_orders({"U", "D"})) == 2
+    assert ("U", "0xcond") in b.client.reads and (None, None) in b.client.reads
+    assert not [r for r in b.client.reads if r[0] is not None and r[1] is None]        # never asset_id alone
+    b.note_market("D", "0xcond")
+    b.client.reads.clear()
+    assert run(b.open_orders({"U", "D"})) == 2 and sorted(b.client.reads) == [("D", "0xcond"), ("U", "0xcond")]
+    assert run(b.open_orders(set())) == 0
+
+
+def test_a_suspect_token_is_cleared_on_nex():
+    b = broker()
+    b.note_market("U", "0xcond")
+    b.client.place_error = TimeoutError("read timeout")
+    assert run(b.place("U", "btc-1", "U", 0.05, 5, 0, end_s=time.time() + 200)) is None and b.suspect == {"U"}
+    b.client.place_error = None
+    b.backoff_until = 0.0
+    run(b.resolve_suspect())
+    assert not b.suspect and b.health() == (True, "") and ("U", "0xcond") in b.client.reads
+
+
+def test_nex_could_not_process_order_is_an_unknown_outcome():
+    """NEX "could not process order" (HTTP 400): an internal error, the order may exist. Not a clean refusal: the token is suspect."""
+    b = broker()
+
+    class E(Exception):
+        status = 400
+    b.client.place_error = E("could not process order")
+    assert run(b.place("U", "btc-1", "U", 0.05, 5, 0, end_s=time.time() + 200)) is None
+    assert b.suspect == {"U"} and b.health() == (False, "order_outcome_unknown")
+    b.client.place_error = E("invalid order: not enough balance / allowance")        # a plain refusal stays a refusal
+    b.suspect.clear()
+    assert run(b.place("D", "btc-1", "D", 0.05, 5, 0, end_s=time.time() + 200)) is None and not b.suspect
+
+
+def test_nex_could_not_cancel_order_keeps_the_token_suspect_until_the_sweep():
+    b = broker()
+
+    async def go():
+        oid = await b.place("U", "btc-1", "U", 0.05, 5, 0, end_s=time.time() + 200)
+        b.client.refuse_cancel.add(oid)
+        b.client.cancel_reason = "could not cancel order"
+        late = await b.cancel([oid], 0)
+        assert late == {oid} and b.suspect == {"U"} and oid in b.client.open      # it still rests at the exchange
+        assert b.health() == (False, "order_outcome_unknown")
+        b.client.refuse_cancel.clear()
+        await b.resolve_suspect()
+        assert not b.suspect and oid not in b.client.open and ("sweep", "U") in b.client.calls
+    run(go())
