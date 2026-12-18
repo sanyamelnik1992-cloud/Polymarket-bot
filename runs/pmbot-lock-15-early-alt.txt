@@ -1,3 +1,23 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-alt/20261218-193541
-mode: paper  duration: 26.5 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 3, 'status': 53, 'strike': 6, 'lock_state': 144, 'strike_check': 3}
-no fills
+mode: paper  duration: 86.5 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 3, 'status': 173, 'strike': 18, 'lock_state': 474, 'strike_check': 15, 'fill': 2, 'lock_entry': 2, 'provisional': 2, 'settle': 1}
+
+lock orders: sent 2  filled 2  ask gone 0  errors 0
+  signal -> exchange answer, ms: median 347  p90 347  max 347
+  decision -> order sent, ms: median 1  p90 1  max 1
+  GC pause per 30 s, ms: median 0  p90 1  max 84
+  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+
+окна, где модель была уверена (p >= 0.99): вход 2; без входа:
+
+fills: 2  shares: 54  notional: $53.46
+       fills  shares  notional  avg_price  med_rel
+asset                                             
+hype       2    54.0     53.46       0.99   676.34
+
+settled windows:
+       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                              
+hype         1  38.637  0.363          0.363     0.0       1.0  0.363  0.363  0.009
+
+TOTAL pnl $+0.36 (ex-rebate $+0.36) on cost $38.64 -> ROI +0.94%; windows 1, t-stat +nan
+max drawdown $0.00; hedged windows (both sides filled): 0
