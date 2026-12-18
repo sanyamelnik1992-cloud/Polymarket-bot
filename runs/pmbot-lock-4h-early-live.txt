@@ -1,26 +1,3 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early-live/20261218-082359
-mode: live  duration: 277.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 8, 'lock_state': 2333, 'strike_published': 4, 'strike': 12, 'status': 555, 'order_filled': 1, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'strike_check': 4, 'settle': 1}
-
-lock orders: sent 1  filled 1  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 130  p90 130  max 130
-  exchange call alone, ms: median 128  p90 128  max 128
-  decision -> order sent, ms: median 6  p90 6  max 6
-  GC pause per 30 s, ms: median 1  p90 2  max 94
-  market prewarm (2 lookups + signing), ms: median 182  max 194  n 8
-  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
-
-окна, где модель была уверена (p >= 0.99): вход 1; без входа:
-     4  фильтр Binance (движение против нас / скачок / пауза)
-
-fills: 1  shares: 5  notional: $4.95
-       fills  shares  notional  avg_price    med_rel
-asset                                               
-xrp        1     5.0      4.95       0.99  13059.579
-
-settled windows:
-       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                             
-xrp          1  4.954  0.046          0.046     0.0       1.0  0.046  0.046  0.009
-
-TOTAL pnl $+0.05 (ex-rebate $+0.05) on cost $4.95 -> ROI +0.94%; windows 1, t-stat +nan
-max drawdown $0.00; hedged windows (both sides filled): 0
+run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early-live/20261218-134648
+mode: live  duration: 15.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'strike': 4, 'status': 31}
+no fills
