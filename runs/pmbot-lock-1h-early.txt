@@ -1,16 +1,16 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261218-082349
-mode: paper  duration: 158.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 28, 'status': 316, 'lock_state': 2678, 'lock_miss': 1, 'fill': 5, 'lock_entry': 5, 'provisional': 5, 'strike_check': 14, 'settle': 4}
+mode: paper  duration: 218.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 35, 'status': 437, 'lock_state': 3574, 'lock_miss': 1, 'fill': 5, 'lock_entry': 5, 'provisional': 5, 'strike_check': 21, 'settle': 5}
 
 lock orders: sent 6  filled 5  ask gone 1  errors 0
   signal -> exchange answer, ms: median 302  p90 357  max 357
   decision -> order sent, ms: median 1  p90 3  max 3
-  GC pause per 30 s, ms: median 1  p90 8  max 92
+  GC pause per 30 s, ms: median 1  p90 7  max 92
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
   misses came 337-337 s before the end; model p 0.000-0.000
 
 окна, где модель была уверена (p >= 0.99): вход 5; без входа:
      1  заявка ушла, продажи уже не было
-    13  фильтр Binance (движение против нас / скачок / пауза)
+    18  фильтр Binance (движение против нас / скачок / пауза)
 
 fills: 5  shares: 40  notional: $39.65
        fills  shares  notional  avg_price   med_rel
@@ -24,7 +24,7 @@ settled windows:
 asset                                                                              
 bnb          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 eth          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
-hype         2  19.814  0.186          0.186     0.0       1.0  0.093  0.093  0.009
+hype         3  19.864  0.187          0.187     0.0       1.0  0.000  0.093  0.009
 
-TOTAL pnl $+0.37 (ex-rebate $+0.37) on cost $39.63 -> ROI +0.94%; windows 4, t-stat +nan
+TOTAL pnl $+0.37 (ex-rebate $+0.37) on cost $39.68 -> ROI +0.94%; windows 5, t-stat +4.03
 max drawdown $0.00; hedged windows (both sides filled): 0
