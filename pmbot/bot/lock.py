@@ -42,7 +42,7 @@ from ..lockmodel import (EARLY_AVG_VAR, TW_LO, BlockSigma, ClSigma, HourSigma, T
                          lock_state, prob_up, strike_from_prints)
 from . import day_budget
 from .feeds import ClobFeed, binance_feed, binance_futures_feed, polybolt_feed, rtds_feed
-from .live import OrderNotSent
+from .live import BuyPreparationFailed, OrderNotSent
 from .paper import PaperBroker
 from .state import State, Window, now_ms
 
@@ -1216,7 +1216,8 @@ class LockBot:
         os.makedirs(os.path.dirname(p) or ".", exist_ok=True)
         tmp = p + ".tmp"
         with open(tmp, "w") as f:
-            json.dump(d, f)
+            # A single encode/write shortens the shared reservation lock.
+            f.write(json.dumps(d))
         os.replace(tmp, p)
 
     def anchor(self, start):
@@ -1741,7 +1742,7 @@ class LockBot:
     def _shock(self, asset, now, *, cache=True):
         """Largest 3 s Binance move of the last shock_s seconds (bp), cached for 200 ms per asset."""
         c = self._shock_cache.get(asset)
-        if c and now - c[0] < 200:
+        if cache and c and now - c[0] < 200:
             return c[1]
         look = self.cfg.lock.shock_s
         v = shock_from_samples(hist_samples(self.st.prices[asset].bn_hist, now, int(look * 2) + 7), look)
@@ -1806,7 +1807,7 @@ class LockBot:
             if lag > 100:
                 self.stats["lag_over_100ms"] += 1
 
-    def _directional_signal(self, w, Tc, K, now, px, cl, bn_now, bn_at_last, *, compare=False):
+    def _directional_signal(self, w, Tc, K, now, px, cl, bn_now, bn_at_last, *, compare=False, recheck=False):
         c = self.cfg.lock
         if px.bn_last_rx and now - px.bn_last_rx > c.bn_max_age_ms:
             return None, {"why": "bn_stale", "bn_age_ms": now - px.bn_last_rx}
@@ -1817,10 +1818,12 @@ class LockBot:
         def evaluate(strike):
             if self.early:
                 return decide_early(c, Tc, strike, now, cl, self.hsig[a].sigma(c.min_sigma_s), bn_now, bn_at_last,
-                                    bn1, bn3, up, dn, shock=lambda: self._shock(a, now), band=c.asset_band.get(a))
+                                    bn1, bn3, up, dn, shock=lambda: self._shock(a, now, cache=not recheck),
+                                    band=c.asset_band.get(a))
             return decide(c, self.tables, a, Tc, strike, now, px.cl_by_sec, cl,
                           self.sig[a].sigma() if self.sig[a].n >= c.min_sigma_prints else None,
-                          bn_now, bn_at_last, bn1, bn3, up, dn, shock=lambda: self._shock(a, now, cache=not compare))
+                          bn_now, bn_at_last, bn1, bn3, up, dn,
+                          shock=lambda: self._shock(a, now, cache=not (compare or recheck)))
 
         sig, ctx = evaluate(K)
         if not sig:
@@ -2000,7 +2003,8 @@ class LockBot:
             self.busy.add(w.key)
             self.pending[w.key] = need
             loop = asyncio.get_running_loop()
-            loop.create_task(self._execute(w, sig, shares, {**ctx, "t_dec": now}))
+            loop.create_task(self._execute(w, sig, shares, {**ctx, "t_dec": now},
+                                           verify_signal=not self.fair and self.broker.mode == "live"))
             if self.fair:                  # reports/83 section 17: the race for this ask, logged ~1-3 s later
                 up = sig["side"] == "U"
                 t = loop.create_task(self._race(w.key, w.token_up if up else w.token_down, w.token_down if up else w.token_up,
@@ -2315,15 +2319,43 @@ class LockBot:
                 return "stale_before_send"
         return None
 
-    def _cancel_unsent(self, key, reason):
+    def _recheck_buy(self, w, sig, limit, ctx):
+        """Recompute from the latest in-memory feeds after the SDK await. Never widen a signed cap."""
+        if self.st.windows.get(w.key) is not w:
+            return "signal:window_gone"
+        now = now_ms()
+        c, px = self.cfg.lock, self.st.prices[w.asset]
+        if now - self.st.feed_alive.get("binance", 0) > c.bn_max_age_ms:
+            return "signal:bn_stale"
+        cl = px.cl_last
+        ref = bn_reference(c, px.bn_mid_at, cl, now)
+        strike = self.strike(w.key, w.asset, w.start)
+        fresh, info = self._directional_signal(w, self.anchor(w.start), strike, now, px, cl,
+                                                px.bn_mid(), ref, recheck=True)
+        if not fresh:
+            why = info.get("why", "invalid")
+            if why in GUARD_WHYS:
+                self.guard_t[w.key] = now
+            return "signal:" + why
+        ctx.update(verified_p=round(fresh["p"], 6), verified_ask=fresh["ask"],
+                   verified_limit=fresh["limit"], verified_oracle_age_ms=info["oracle_age_ms"])
+        if fresh["side"] != sig["side"]:
+            return "signal:side"
+        if self._weak_signal(fresh):
+            return "signal:min_signal_p"
+        if limit > fresh["limit"] + 1e-9 or fresh["ask"] > limit + 1e-9:
+            return "signal:limit"
+        return None
+
+    def _cancel_unsent(self, key, reason, **details):
         """Only for an order known never to have been posted."""
         self.pending.pop(key, None)
         self._unconfirmed.pop(key, None)
         self.busy.discard(key)
         self._save_state()
-        self.j.log("order_suppressed", key=key, reason=reason)
+        self.j.log("order_suppressed", key=key, reason=reason, **details)
 
-    async def _execute(self, w, sig, shares, ctx):
+    async def _execute(self, w, sig, shares, ctx, *, verify_signal=False):
         key = w.key
         token = w.token_up if sig["side"] == "U" else w.token_down
         # always on the 0.01 grid: valid whether the market tick is 0.01 or 0.001 (a 3-decimal cap on a 0.01 market
@@ -2349,7 +2381,9 @@ class LockBot:
             # its reservation before the call. A crash, cancellation or timeout must
             # never turn this window back into a retryable miss on restart.
             try:
+                t_risk = now_ms()
                 shares = self._reserve_buy(key, shares, limit, ctx)
+                ctx["risk_ms"] = now_ms() - t_risk
             except BlockingIOError:
                 # A sibling is writing a reservation. Let the next tick recheck
                 # the signal and the remaining room with fresh market data.
@@ -2382,6 +2416,8 @@ class LockBot:
 
         def before_post():
             reason = self._buy_block(w, ctx, after_prepare=True)
+            if not reason and verify_signal:
+                reason = self._recheck_buy(w, sig, limit, ctx)
             ctx["prepare_ms"] = now_ms() - t_sent
             return reason
 
@@ -2392,7 +2428,13 @@ class LockBot:
         except OrderNotSent as e:
             err = False
             self.stats["orders"] -= 1
-            self._cancel_unsent(key, str(e))
+            details = {"prepare_ms": now_ms() - t_sent}
+            details.update({k: ctx[k] for k in ("risk_ms", "verified_p", "verified_ask", "verified_limit") if k in ctx})
+            if isinstance(e, BuyPreparationFailed):
+                # Keep a bad token or local signing failure from spinning every tick.
+                self.next_try[key] = float("inf")
+                details["err"] = type(e.__cause__).__name__
+            self._cancel_unsent(key, str(e), **details)
             return
         except Exception as e:  # noqa: BLE001
             self.j.log("order_error", key=key, error=str(e)[:300])
@@ -2409,6 +2451,8 @@ class LockBot:
         # 0.01 grid), and passing them again as keywords raised TypeError inside this task, so until 9 Nov no
         # lock_entry / lock_miss line was ever written (paper and live) and the miss rate was invisible
         rec = {**ctx, "key": key, "side": sig["side"], "limit": limit, "ms": now_ms() - t_sent}
+        if "prepare_ms" in rec:
+            rec["post_ms"] = rec["ms"] - rec["prepare_ms"]
         t_dec = rec.pop("t_dec", None)
         if t_dec is not None:      # decision -> the order task running: time lost in our own event loop (reports/83 section 14)
             rec["queue_ms"] = t_sent - t_dec

@@ -402,6 +402,181 @@ def test_exact_buy_payload_no_allowance_recovery(account):
     assert not bot.pending and not bot._unconfirmed
 
 
+@pytest.mark.parametrize("exc_type", [TimeoutError, ValueError])
+def test_local_buy_preparation_cannot_lock_future_budget(account, exc_type):
+    bot, _, _ = account
+
+    def failed():
+        assert json.loads(Path(bot.cfg.risk.state_file).read_text())["unconfirmed"][KEY] > 27.3
+        raise exc_type("metadata could include private details")
+
+    client = FakeSinglePost(failed)
+    use_single_post(bot, client)
+    buy(bot)
+    assert len(client.prepared) == 1 and not client.posted
+    assert not bot.entries and not bot.pending and not bot._unconfirmed and not bot.busy
+    assert not json.loads(Path(bot.cfg.risk.state_file).read_text()).get("unconfirmed")
+    assert not bot.stats["orders"] and not bot.stats["missed"]
+    assert bot.next_try[KEY] == float("inf")
+    event = dict(bot.j.events)["order_suppressed"]
+    assert event["reason"] == "prepare_failed" and event["err"] == exc_type.__name__
+    assert "private details" not in str(bot.j.events)
+    again = lock.LockBot(bot.cfg, bot.j, broker=Broker())
+    assert not again._unconfirmed and not again.pending
+    buy(again, coin="eth")
+    assert again.broker.calls == [(f"eth-{START}", 30)]
+
+
+def test_timeout_after_submission_still_blocks_retry_and_keeps_reservation(account):
+    bot, _, _ = account
+    client = FakeSinglePost(error=TimeoutError("reply lost"))
+    use_single_post(bot, client)
+    buy(bot)
+    assert len(client.prepared) == len(client.posted) == 1
+    assert bot.pending and bot._unconfirmed[KEY] > 27.3
+    assert bot.stats["orders"] == bot.stats["missed"] == 1
+    again = lock.LockBot(bot.cfg, bot.j, broker=Broker())
+    assert again._unconfirmed == bot._unconfirmed and again.next_try[KEY] == float("inf")
+    assert "order_suppressed" not in dict(bot.j.events)
+
+
+def setup_decision(account, early=False):
+    bot, peer, now = account
+    if early:
+        cfg = lock.load_lock_config("config/lock15_early_live.toml", overrides={"risk": {
+            "kill_file": bot.cfg.risk.kill_file, "state_file": bot.cfg.risk.state_file, "peer_state_files": [str(peer)]}})
+        bot = lock.LockBot(cfg, bot.j, broker=Broker())
+    bot.cfg.risk.capital_since = DAY
+    bot.cfg.risk.peer_loss_limit = bot.cfg.risk.peer_open_limit = 10.70
+    bot.cfg.risk.capital_limit = 40
+    bot.cfg.risk.max_request_shares = 5
+    bot.cfg.risk.min_signal_p = 0 if early else .95
+    w = Window("btc", START, "slug", "cond", "u", "d", START + 900, tick=.001)
+    bot.st.add_window(w)
+    bot.strikes[KEY] = 100.
+    ts = (bot.anchor(w.start) + (150 if early else 240)) * 1000
+    now[0] = ts / 1000 + .8
+    px = bot.st.prices["btc"]
+    for offset in range(-15, 1):
+        t = ts + offset * 1000
+        px.on_chainlink(100.50 if early else 100.05, t, t+750)
+        px.on_binance(100., t-10)
+    px.on_binance(100., ts+500)
+    bot.st.feed_alive["binance"] = ts + 500
+    bot.st.feed_alive["clob"]["btc"] = ts + 785
+    bot.st.books["u"].asks = {(.993 if early else .90): 50}
+    bot.st.books["d"].asks = {.01: 50}
+    if early:
+        h = bot.hsig["btc"]
+        h.last_sec, h.last_v = ts // 1000, 100.5
+        h.buckets = {h.last_sec // 60: [3600 * 1e-8, 3600]}
+    else:
+        v = bot.sig["btc"]
+        v.num, v.den, v.n = (.5e-4)**2, 1., 5000
+    return bot, now, px
+
+
+async def run_decision(bot):
+    await bot.decide_once(lock.now_ms())
+    await asyncio.sleep(0)  # _execute runs in a new task. Our fake SDK never suspends.
+
+
+class SmallSinglePost(FakeSinglePost):
+    async def post_order(self, order):
+        self.posted.append(order)
+        return SimpleNamespace(ok=True, making_amount=order["amount"], taking_amount="5.001",
+                               status="matched", order_id="fake")
+
+
+@pytest.mark.parametrize("change,expected", [
+    ("new_strike", "min_signal_p"), ("weaker", "min_signal_p"), ("reversal", "binance_against"),
+    ("ask_falls", "ask_too_low"), ("no_ask", "no_ask"), ("gone", "window_gone"),
+    ("early_falls", "ask_too_low"), ("early_spike", "binance_against"),
+    ("unchanged", None), ("improves", None), ("early_ok", None)])
+def test_recheck_live_signal_after_sdk_wait(account, change, expected):
+    bot, now, px = setup_decision(account, change.startswith("early"))
+
+    def move():
+        now[0] += .02
+        if change == "new_strike":
+            bot.published[KEY] = 100.0025  # 0.25 bp is below the separate mismatch block
+        elif change in ("weaker", "reversal", "improves", "early_spike"):
+            mid = {"weaker": 99.997, "reversal": 99.985, "improves": 100.001, "early_spike": 99.98}[change]
+            px.on_binance(mid, lock.now_ms()-1)
+        elif change in ("ask_falls", "early_falls"):
+            bot.st.books["u"].asks = {(.99 if bot.early else .23): 40}
+        elif change == "no_ask":
+            bot.st.books["u"].asks = {}
+        elif change == "gone":
+            bot.st.drop_window(KEY)
+
+    client = SmallSinglePost(move)
+    use_single_post(bot, client)
+    asyncio.run(run_decision(bot))
+    assert len(client.prepared) == 1
+    assert not bot.pending and not bot.busy and not bot._unconfirmed
+    assert not json.loads(Path(bot.cfg.risk.state_file).read_text()).get("unconfirmed")
+    if expected:
+        assert not client.posted and not bot.entries and not bot.stats["orders"]
+        assert dict(bot.j.events)["order_suppressed"]["reason"] == "signal:" + expected
+        assert bot.next_try.get(KEY, 0) != float("inf")
+    else:
+        assert len(client.posted) == 1 and KEY in bot.entries and bot.stats["orders"] == 1
+        entry = dict(bot.j.events)["lock_entry"]
+        assert entry["verified_p"] >= .95
+        assert entry["verified_ask"] == entry["ask"]
+        assert 0 <= entry["risk_ms"] <= entry["queue_ms"]
+        assert entry["prepare_ms"] in (19, 20, 21) and entry["post_ms"] == 0
+
+
+def test_tier_drop_does_not_send_high_cap_and_allows_new_valid_entry(account):
+    bot, now, px = setup_decision(account)
+    # A 0.25 bp change takes this example below 97% but keeps it above 95%.
+    for sec in px.cl_by_sec:
+        px.cl_by_sec[sec] = 100.065
+    px.cl_last = (100.065, *px.cl_last[1:])
+    client = SmallSinglePost(lambda: bot.published.update({KEY: 100.0025}))
+    use_single_post(bot, client)
+    asyncio.run(run_decision(bot))
+    assert client.prepared[0]["max_price"] == "0.95"
+    assert not client.posted and not bot.pending and not bot._unconfirmed
+    assert dict(bot.j.events)["order_suppressed"]["reason"] == "signal:limit"
+    now[0] += .05
+    asyncio.run(run_decision(bot))
+    assert len(client.posted) == 1 and client.posted[0]["max_price"] == "0.93"
+    assert KEY in bot.entries and bot.stats["orders"] == 1
+
+
+def test_local_recheck_failure_cannot_hold_the_budget_or_expose_exception(account, monkeypatch):
+    bot, _, _ = setup_decision(account)
+    client = SmallSinglePost()
+    use_single_post(bot, client)
+
+    def fail(*args):
+        raise ValueError("untrusted value")
+
+    monkeypatch.setattr(bot, "_recheck_buy", fail)
+    asyncio.run(run_decision(bot))
+    assert len(client.prepared) == 1 and not client.posted
+    assert not bot.pending and not bot._unconfirmed and not bot.entries
+    assert bot.next_try[KEY] == float("inf")
+    assert "untrusted value" not in str(bot.j.events)
+    assert dict(bot.j.events)["order_suppressed"]["reason"] == "check_failed"
+    assert not json.loads(Path(bot.cfg.risk.state_file).read_text()).get("unconfirmed")
+
+
+def test_shock_read_back_ignores_cached_value_just_before_post(account, monkeypatch):
+    bot, _, _ = setup_decision(account)
+    values = iter([0., 12.])
+    monkeypatch.setattr(lock, "shock_from_samples", lambda *args: next(values))
+    client = SmallSinglePost()
+    use_single_post(bot, client)
+    asyncio.run(run_decision(bot))
+    assert len(client.prepared) == 1 and not client.posted
+    assert not bot.pending and not bot._unconfirmed and KEY in bot.guard_t
+    assert dict(bot.j.events)["order_suppressed"]["reason"] == "signal:shock"
+
+
 def test_balance_refusal_cannot_change_approval_or_retry(account):
     bot, _, _ = account
     refusal = RuntimeError("not enough balance / allowance")

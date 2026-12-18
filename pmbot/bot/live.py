@@ -39,6 +39,10 @@ class OrderNotSent(RuntimeError):
     """The local guard rejected a prepared order before the only POST."""
 
 
+class BuyPreparationFailed(OrderNotSent):
+    """Local buy construction or validation failed before post_order was called."""
+
+
 def check_geoblock(get=requests.get):
     r = get(GEOBLOCK_URL, timeout=15)
     d = r.json()
@@ -411,9 +415,21 @@ class TakerLiveBroker:
         The SDK may await market metadata before signing. Check the stop and
         deadline again afterwards, immediately before post_order.
         """
-        signed = await self.client.create_market_order(order_type="FAK", **params)
+        try:
+            signed = await self.client.create_market_order(order_type="FAK", **params)
+        except Exception as exc:
+            # Build/sign may await metadata. Its timeout cannot mask a fill.
+            # Keep post_order outside this try, including its first await.
+            if params["side"] == "BUY" and before_post is not None:
+                raise BuyPreparationFailed("prepare_failed") from exc
+            raise
         if before_post:
-            reason = before_post()
+            try:
+                reason = before_post()
+            except Exception as exc:
+                if params["side"] == "BUY":
+                    raise BuyPreparationFailed("check_failed") from exc
+                raise
             if reason:
                 raise OrderNotSent(reason)
         return await self.client.post_order(signed)
