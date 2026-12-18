@@ -1,28 +1,30 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261217-183044
-mode: paper  duration: 750.8 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 98, 'status': 1501, 'lock_state': 12838, 'fill': 7, 'lock_entry': 7, 'provisional': 7, 'settle': 6, 'strike_check': 84, 'lock_miss': 5}
+mode: paper  duration: 811.3 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 105, 'status': 1622, 'lock_state': 13522, 'fill': 8, 'lock_entry': 8, 'provisional': 8, 'settle': 8, 'strike_check': 91, 'lock_miss': 5}
 
-lock orders: sent 12  filled 7  ask gone 5  errors 0
-  signal -> exchange answer, ms: median 302  p90 306  max 309
+lock orders: sent 13  filled 8  ask gone 5  errors 0
+  signal -> exchange answer, ms: median 302  p90 308  max 309
   decision -> order sent, ms: median 1  p90 2  max 3
   GC pause per 30 s, ms: median 0  p90 8  max 117
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
   misses came 345-542 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 6; без входа:
+окна, где модель была уверена (p >= 0.99): вход 7; без входа:
      1  заявка ушла, продажи уже не было
-    64  фильтр Binance (движение против нас / скачок / пауза)
+    68  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 7  shares: 36  notional: $35.51
+fills: 8  shares: 41  notional: $40.46
        fills  shares  notional  avg_price   med_rel
 asset                                              
 bnb        1   0.940      0.93       0.99  3078.266
+doge       1   5.000      4.95       0.99  3531.512
 hype       6  34.929     34.58       0.99  2916.184
 
 settled windows:
        windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                              
 bnb          1   0.931  0.009          0.009     0.0       1.0  0.009  0.009  0.009
-hype         5  24.697  0.232          0.232     0.0       1.0  0.009  0.093  0.009
+doge         1   4.954  0.046          0.046     0.0       1.0  0.046  0.046  0.009
+hype         6  34.604  0.325          0.325     0.0       1.0  0.009  0.093  0.009
 
-TOTAL pnl $+0.24 (ex-rebate $+0.24) on cost $25.63 -> ROI +0.94%; windows 6, t-stat +3.15
+TOTAL pnl $+0.38 (ex-rebate $+0.38) on cost $40.49 -> ROI +0.94%; windows 8, t-stat +4.17
 max drawdown $0.00; hedged windows (both sides filled): 0
