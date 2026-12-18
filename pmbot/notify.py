@@ -4,6 +4,7 @@ Everything here only formats: data comes from pmbot.ops (journals, risk state fi
 not ours (reasons, errors, keys) goes through esc() so it cannot break the HTML.
 """
 import html
+import math
 import os
 import time
 from datetime import datetime, timezone
@@ -1194,19 +1195,72 @@ def format_status():
     return "\n".join(lines)
 
 
+def _live_coverage(closed):
+    """Group confirmed live settlements by underlying market, keeping one fee basis for the period."""
+    def valid(value):
+        return type(value) in (int, float) and math.isfinite(value)
+
+    if not closed:
+        return None
+    market = all(valid(e.get("market_pnl")) for _, e in closed)
+    field = "market_pnl" if market else "pnl"
+    grouped = {}
+    for i, (unit, event) in enumerate(closed):
+        value = event.get(field)
+        if not valid(value):
+            return None  # Never silently remove an unknown amount from the denominator.
+        key = event.get("key")
+        # A 15-minute and an hourly contract can start together. Multiple
+        # strategies trading the very same contract share its economic outcome.
+        group = (key, _window_length(unit, event)) if isinstance(key, str) and key else (None, i)
+        grouped.setdefault(group, []).append(value)
+    totals = [round(math.fsum(values), 6) for values in grouped.values()]
+    wins = [v for v in totals if v > 0]
+    losses = [-v for v in totals if v < 0]
+    plus, minus = math.fsum(wins), math.fsum(losses)
+    return dict(wins=len(wins), losses=len(losses), flat=totals.count(0), plus=plus, minus=minus,
+                net=round(plus - minus, 6), ratio=plus / minus if minus else None, market=market)
+
+
+def _coverage_text(s, period):
+    def amount(value):
+        if 0 < abs(value) < .005:
+            return f"{value:+.6f}".rstrip("0").replace("-", "−") + "$"
+        return money(value)
+
+    basis = "по ставкам рынков" if s["market"] else "по учёту для стопов"
+    flat = f" · в ноль {s['flat']}" if s["flat"] else ""
+    ratio = f"{s['ratio']:.2f}$ на 1$ потерь" if s["ratio"] is not None else "убытков пока нет"
+    return (f"<b>{period}</b> · {basis} ≈ <b>{amount(s['net'])}</b>\n"
+            f"В плюс {s['wins']} ({amount(s['plus'])}) · в минус {s['losses']} ({amount(-s['minus']) if s['minus'] else '0$'})"
+            f"{flat} · {ratio}")
+
+
 def format_trades(n=10):
     rows = []
+    now = time.time()
     for unit in ops.BOT_UNITS:
         journal, _, mode = ops.bot_paths(unit)
         if not journal:
             continue
-        for e in ops.events_since(journal, time.time() - 3 * 86400, "settle"):
+        for e in ops.events_since(journal, now - 3 * 86400, "settle"):
             if e["type"] == "settle":
                 rows.append((e["t"], unit, mode, e))
     rows.sort(key=lambda r: r[0])
     if not rows:
         return "сделок пока нет"
-    out = [f"🧾 <b>Последние {min(n, len(rows))} окон</b> · UTC", "💰 реальные деньги · 🧪 тесты", ""]
+    out = []
+    real = [(t, unit, e) for t, unit, mode, e in rows if mode == "live" and t <= now]
+    if real:
+        out.append("💰 <b>Реальные рынки</b> · по времени подтверждения, UTC")
+        for period, since in (("Сегодня", now - now % 86400), ("За 72 ч", now - 3 * 86400)):
+            batch = [(unit, e) for t, unit, e in real if t >= since]
+            if batch:
+                s = _live_coverage(batch)
+                out.append(_coverage_text(s, period) if s else f"{period} · не все суммы известны")
+        out.append("")
+    out += [f"🧾 <b>Последние {min(n, len(rows))} окон</b> · UTC",
+            "💰 реальные деньги по учёту для стопов · 🧪 тесты", ""]
     for _, unit, mode, e in rows[-n:]:
         pnl = e.get("pnl", 0) or 0
         win = {"U": "Up", "D": "Down"}.get(e.get("winner"), e.get("winner"))
