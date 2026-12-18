@@ -1,10 +1,10 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early/20261218-082359
-mode: paper  duration: 38.1 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 1680, 'strike_published': 7, 'strike': 14, 'status': 76, 'lock_miss': 4, 'fill': 1, 'lock_entry': 1, 'provisional': 1}
+mode: paper  duration: 98.1 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 1680, 'strike_published': 7, 'strike': 14, 'status': 196, 'lock_miss': 4, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'strike_check': 7, 'settle': 1}
 
 lock orders: sent 5  filled 1  ask gone 4  errors 0
   signal -> exchange answer, ms: median 301  p90 316  max 316
   decision -> order sent, ms: median 1  p90 3  max 3
-  GC pause per 30 s, ms: median 1  p90 10  max 85
+  GC pause per 30 s, ms: median 1  p90 5  max 85
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
   misses came 516-1341 s before the end; model p 0.000-0.000
 
@@ -16,4 +16,11 @@ fills: 1  shares: 5  notional: $4.95
        fills  shares  notional  avg_price    med_rel
 asset                                               
 xrp        1     5.0      4.95       0.99  13077.321
-no settled windows yet
+
+settled windows:
+       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                             
+xrp          1  4.954  0.046          0.046     0.0       1.0  0.046  0.046  0.009
+
+TOTAL pnl $+0.05 (ex-rebate $+0.05) on cost $4.95 -> ROI +0.94%; windows 1, t-stat +nan
+max drawdown $0.00; hedged windows (both sides filled): 0

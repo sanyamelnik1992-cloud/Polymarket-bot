@@ -1,7 +1,33 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261218-082333
-mode: live  duration: 38.0 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 76, 'strike': 12, 'prewarm': 12, 'lock_state': 155, 'strike_check': 8}
+mode: live  duration: 98.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 197, 'strike': 28, 'prewarm': 28, 'lock_state': 445, 'strike_check': 24, 'order_rejected': 2, 'lock_miss': 2, 'order_suppressed': 2, 'order_filled': 1, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'settle': 1}
 
-окна, где модель была уверена (p >= 0.9): вход 0; без входа:
-    10  фильтр Binance (движение против нас / скачок / пауза)
+lock orders: sent 3  filled 1  ask gone 2  errors 0
+  signal -> exchange answer, ms: median 209  p90 446  max 446
+  exchange call alone, ms: median 209  p90 445  max 445
+  decision -> order sent, ms: median 8  p90 12  max 12
+  GC pause per 30 s, ms: median 0  p90 2  max 98
+  market prewarm (2 lookups + signing), ms: median 150  max 304  n 28
+  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+  misses came 49-51 s before the end; model p 0.958-0.965
+  exchange rejections by code: {'fak_not_filled': 2}
+
+entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
+  <= 2.5 bp (the fixed pause allows too)       :    1 /    1 /   0 /    +0.38
+  > 2.5 bp (only the volatility pause)         :    0 /    0 /   0 /    +0.00
+
+окна, где модель была уверена (p >= 0.9): вход 1; без входа:
+    24  фильтр Binance (движение против нас / скачок / пауза)
      2  модель уверена, но продавца по нашей цене нет
-no fills
+
+fills: 1  shares: 5  notional: $4.49
+       fills  shares  notional  avg_price  med_rel
+asset                                             
+xrp        1   4.895     4.494      0.918  852.687
+
+settled windows:
+       windows  cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                            
+xrp          1  4.52  0.376          0.376     0.0       1.0  0.376  0.376  0.083
+
+TOTAL pnl $+0.38 (ex-rebate $+0.38) on cost $4.52 -> ROI +8.31%; windows 1, t-stat +nan
+max drawdown $0.00; hedged windows (both sides filled): 0
