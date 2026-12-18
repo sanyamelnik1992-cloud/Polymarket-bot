@@ -1,32 +1,6 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261218-134633
-mode: paper  duration: 316.2 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 632, 'strike': 84, 'lock_state': 1392, 'strike_check': 80, 'fill': 4, 'lock_entry': 4, 'provisional': 4, 'settle': 4, 'strike_mismatch': 10, 'lock_miss': 2}
+run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261218-193340
+mode: paper  duration: 28.5 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 57, 'strike': 8, 'lock_state': 170, 'strike_check': 4}
 
-lock orders: sent 6  filled 4  ask gone 2  errors 0
-  signal -> exchange answer, ms: median 316  p90 448  max 448
-  decision -> order sent, ms: median 1  p90 16  max 16
-  GC pause per 30 s, ms: median 1  p90 15  max 103
-  fill price minus the ask we saw, cents: mean +0.03  worst +0.1
-  misses came 221-222 s before the end; model p 0.000-0.000
-
-окна, где модель была уверена (p >= 0.99): вход 4; без входа:
-     1  сигнал был, но уже открыт вход (одно окно за раз)
-     1  заявка ушла, продажи уже не было
-    20  фильтр Binance (движение против нас / скачок / пауза)
-    max_open: btc-1797603300 U p None ask 0.994
-
-fills: 4  shares: 158  notional: $156.53
-       fills  shares  notional  avg_price  med_rel
-asset                                             
-btc        1   30.00     29.85      0.995  650.888
-sol        2   77.96     77.18      0.990  611.777
-xrp        1   50.00     49.50      0.990  628.181
-
-settled windows:
-       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                              
-btc          1  29.860  0.140          0.140     0.0       1.0  0.140  0.140  0.005
-sol          2  77.234  0.726          0.726     0.0       1.0  0.260  0.465  0.009
-xrp          1  49.535  0.465          0.465     0.0       1.0  0.465  0.465  0.009
-
-TOTAL pnl $+1.33 (ex-rebate $+1.33) on cost $156.63 -> ROI +0.85%; windows 4, t-stat +4.13
-max drawdown $0.00; hedged windows (both sides filled): 0
+окна, где модель была уверена (p >= 0.99): вход 0; без входа:
+     4  фильтр Binance (движение против нас / скачок / пауза)
+no fills
