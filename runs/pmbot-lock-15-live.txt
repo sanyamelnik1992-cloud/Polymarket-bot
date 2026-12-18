@@ -1,31 +1,7 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261217-183035
-mode: live  duration: 811.2 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'status': 1622, 'strike_published': 4, 'strike': 216, 'prewarm': 216, 'lock_state': 4119, 'strike_check': 212, 'strike_mismatch': 3, 'order_filled': 1, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'settle': 1}
+run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261218-082333
+mode: live  duration: 38.0 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 76, 'strike': 12, 'prewarm': 12, 'lock_state': 155, 'strike_check': 8}
 
-lock orders: sent 1  filled 1  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 259  p90 259  max 259
-  exchange call alone, ms: median 258  p90 258  max 258
-  decision -> order sent, ms: median 6  p90 6  max 6
-  GC pause per 30 s, ms: median 0  p90 4  max 96
-  market prewarm (2 lookups + signing), ms: median 134  max 695  n 216
-  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
-
-entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
-  <= 2.5 bp (the fixed pause allows too)       :    1 /    1 /   0 /    +0.43
-  > 2.5 bp (only the volatility pause)         :    0 /    0 /   0 /    +0.00
-
-окна, где модель была уверена (p >= 0.9): вход 1; без входа:
-   201  фильтр Binance (движение против нас / скачок / пауза)
-     7  модель уверена, но продавца по нашей цене нет
-
-fills: 1  shares: 5  notional: $4.65
-       fills  shares  notional  avg_price  med_rel
-asset                                             
-xrp        1    5.11      4.65       0.91  857.281
-
-settled windows:
-       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                             
-xrp          1  4.679  0.431          0.431     0.0       1.0  0.431  0.431  0.092
-
-TOTAL pnl $+0.43 (ex-rebate $+0.43) on cost $4.68 -> ROI +9.20%; windows 1, t-stat +nan
-max drawdown $0.00; hedged windows (both sides filled): 0
+окна, где модель была уверена (p >= 0.9): вход 0; без входа:
+    10  фильтр Binance (движение против нас / скачок / пауза)
+     2  модель уверена, но продавца по нашей цене нет
+no fills
