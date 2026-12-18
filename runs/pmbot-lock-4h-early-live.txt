@@ -1,12 +1,12 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early-live/20261218-082359
-mode: live  duration: 98.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 4, 'lock_state': 346, 'strike_published': 4, 'strike': 8, 'status': 196, 'order_filled': 1, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'strike_check': 4, 'settle': 1}
+mode: live  duration: 158.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 8, 'lock_state': 355, 'strike_published': 4, 'strike': 8, 'status': 316, 'order_filled': 1, 'fill': 1, 'lock_entry': 1, 'provisional': 1, 'strike_check': 4, 'settle': 1}
 
 lock orders: sent 1  filled 1  ask gone 0  errors 0
   signal -> exchange answer, ms: median 130  p90 130  max 130
   exchange call alone, ms: median 128  p90 128  max 128
   decision -> order sent, ms: median 6  p90 6  max 6
-  GC pause per 30 s, ms: median 0  p90 2  max 94
-  market prewarm (2 lookups + signing), ms: median 191  max 194  n 4
+  GC pause per 30 s, ms: median 1  p90 2  max 94
+  market prewarm (2 lookups + signing), ms: median 182  max 194  n 8
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
 
 окна, где модель была уверена (p >= 0.99): вход 1; без входа:
