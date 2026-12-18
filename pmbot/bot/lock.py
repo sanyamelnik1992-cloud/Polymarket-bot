@@ -45,6 +45,7 @@ from .feeds import ClobFeed, binance_feed, binance_futures_feed, polybolt_feed, 
 from .live import BuyPreparationFailed, OrderNotSent
 from .paper import PaperBroker
 from .state import State, Window, now_ms
+from . import quote_trace
 
 log = logging.getLogger("pmbot.lock")
 
@@ -2003,6 +2004,9 @@ class LockBot:
             self.busy.add(w.key)
             self.pending[w.key] = need
             loop = asyncio.get_running_loop()
+            if not self.fair and self.broker.mode == "live":
+                ctx = {**ctx, "decision_ms": now}
+                quote_trace.watch(self.st, self.j, w, sig["side"], now)
             loop.create_task(self._execute(w, sig, shares, {**ctx, "t_dec": now},
                                            verify_signal=not self.fair and self.broker.mode == "live"))
             if self.fair:                  # reports/83 section 17: the race for this ask, logged ~1-3 s later

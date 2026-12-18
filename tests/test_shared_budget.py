@@ -979,3 +979,20 @@ def test_stale_oracle_backlog_is_rechecked_between_preparation_and_post(account)
     assert len(client.prepared) == 1 and not client.posted
     assert not bot.entries and not bot.pending and not bot._unconfirmed and not bot.busy
     assert dict(bot.j.events)["order_suppressed"]["reason"] == "stale_before_send"
+
+
+def test_trace_does_not_order_again(account):
+    bot, now, px = setup_decision(account)
+    client = SmallSinglePost(lambda: None)
+    use_single_post(bot, client)
+
+    async def run():
+        await run_decision(bot)
+        assert len(client.posted) == 1
+        await asyncio.sleep(.85)
+        events = dict(bot.j.events)
+        assert events['quote_trace']['decision_ms'] == events['lock_entry']['decision_ms']
+        assert len(events['quote_trace']['samples']) == 4
+        assert len(client.posted) == 1
+
+    asyncio.run(run())
