@@ -1,26 +1,13 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261219-104926
-mode: paper  duration: 11.5 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 652, 'strike_published': 7, 'strike': 14, 'status': 23, 'fill': 2, 'lock_entry': 2, 'lock_miss': 1, 'provisional': 2, 'settle': 1}
+run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261219-114950
+mode: paper  duration: 11.5 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 649, 'strike_published': 7, 'strike': 14, 'status': 23, 'lock_miss': 3}
 
-lock orders: sent 3  filled 2  ask gone 1  errors 0
-  signal -> exchange answer, ms: median 302  p90 302  max 302
+lock orders: sent 3  filled 0  ask gone 3  errors 0
+  signal -> exchange answer, ms: median 301  p90 301  max 301
   decision -> order sent, ms: median 1  p90 1  max 1
-  GC pause per 30 s, ms: median 0  p90 28  max 82
-  fill price minus the ask we saw, cents: mean -0.05  worst +0.0
-  misses came 90-90 s before the end; model p 0.000-0.000
+  GC pause per 30 s, ms: median 0  p90 39  max 89
+  misses came 441-448 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 2; без входа:
-     3  фильтр Binance (движение против нас / скачок / пауза)
-
-fills: 2  shares: 20  notional: $19.79
-       fills  shares  notional  avg_price   med_rel
-asset                                              
-bnb        1    10.0      9.89      0.989  3537.050
-btc        1    10.0      9.90      0.990  3468.427
-
-settled windows:
-       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                             
-btc          1  9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
-
-TOTAL pnl $+0.09 (ex-rebate $+0.09) on cost $9.91 -> ROI +0.94%; windows 1, t-stat +nan
-max drawdown $0.00; hedged windows (both sides filled): 0
+окна, где модель была уверена (p >= 0.99): вход 0; без входа:
+     1  заявка ушла, продажи уже не было
+     5  фильтр Binance (движение против нас / скачок / пауза)
+no fills
