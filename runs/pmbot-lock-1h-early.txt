@@ -1,29 +1,30 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261219-114950
-mode: paper  duration: 131.1 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 1827, 'strike_published': 7, 'strike': 28, 'status': 262, 'lock_miss': 3, 'strike_check': 14, 'fill': 3, 'lock_entry': 3, 'provisional': 3, 'settle': 2}
+mode: paper  duration: 191.6 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 2638, 'strike_published': 7, 'strike': 35, 'status': 383, 'lock_miss': 5, 'strike_check': 21, 'fill': 4, 'lock_entry': 4, 'provisional': 4, 'settle': 4}
 
-lock orders: sent 6  filled 3  ask gone 3  errors 0
+lock orders: sent 9  filled 4  ask gone 5  errors 0
   signal -> exchange answer, ms: median 301  p90 301  max 301
   decision -> order sent, ms: median 1  p90 2  max 2
   GC pause per 30 s, ms: median 1  p90 5  max 102
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
-  misses came 441-448 s before the end; model p 0.000-0.000
+  misses came 216-448 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 3; без входа:
-     1  заявка ушла, продажи уже не было
-    12  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 4; без входа:
+     2  заявка ушла, продажи уже не было
+    14  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 3  shares: 25  notional: $24.75
+fills: 4  shares: 30  notional: $29.70
        fills  shares  notional  avg_price   med_rel
 asset                                              
-bnb        1     5.0      4.95       0.99  3524.773
-btc        1    10.0      9.90       0.99  3208.195
-hype       1    10.0      9.90       0.99  2701.816
+bnb        2    10.0       9.9       0.99  3157.233
+btc        1    10.0       9.9       0.99  3208.195
+hype       1    10.0       9.9       0.99  2701.816
 
 settled windows:
        windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                             
-bnb          1  4.954  0.046          0.046     0.0       1.0  0.046  0.046  0.009
+bnb          2  9.907  0.093          0.093     0.0       1.0  0.046  0.046  0.009
 btc          1  9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
+hype         1  9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 
-TOTAL pnl $+0.14 (ex-rebate $+0.14) on cost $14.86 -> ROI +0.94%; windows 2, t-stat +nan
+TOTAL pnl $+0.28 (ex-rebate $+0.28) on cost $29.72 -> ROI +0.94%; windows 4, t-stat +5.19
 max drawdown $0.00; hedged windows (both sides filled): 0
