@@ -1,31 +1,6 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-tier/20261219-114957
-mode: paper  duration: 251.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 42, 'status': 503, 'lock_state': 583, 'strike_check': 28, 'fill': 3, 'lock_entry': 3, 'provisional': 3, 'settle': 2}
+run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-tier/20261219-165003
+mode: paper  duration: 11.0 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 14, 'status': 22, 'lock_state': 134}
 
-lock orders: sent 3  filled 3  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 304  p90 305  max 305
-  decision -> order sent, ms: median 2  p90 3  max 3
-  GC pause per 30 s, ms: median 1  p90 10  max 99
-  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
-
-entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
-  <= 2.5 bp (the fixed pause allows too)       :    3 /    2 /   0 /    +1.03
-  > 2.5 bp (only the volatility pause)         :    0 /    0 /   0 /    +0.00
-
-окна, где модель была уверена (p >= 0.9): вход 2; без входа:
-    28  фильтр Binance (движение против нас / скачок / пауза)
-     1  модель уверена, но продавца по нашей цене нет
-
-fills: 3  shares: 25  notional: $23.60
-       fills  shares  notional  avg_price   med_rel
-asset                                              
-bnb        1     5.0       4.9      0.980  3570.902
-btc        2    20.0      18.7      0.935  3550.932
-
-settled windows:
-       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                             
-bnb          1  4.907  0.093          0.093     0.0       1.0  0.093  0.093  0.019
-btc          1  9.063  0.937          0.937     0.0       1.0  0.937  0.937  0.103
-
-TOTAL pnl $+1.03 (ex-rebate $+1.03) on cost $13.97 -> ROI +7.37%; windows 2, t-stat +nan
-max drawdown $0.00; hedged windows (both sides filled): 0
+окна, где модель была уверена (p >= 0.9): вход 0; без входа:
+     7  фильтр Binance (движение против нас / скачок / пауза)
+no fills

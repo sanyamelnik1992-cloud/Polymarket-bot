@@ -1,28 +1,6 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early-live/20261219-115008
-mode: live  duration: 251.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 8, 'lock_state': 1690, 'strike_published': 4, 'strike': 8, 'status': 503, 'order_suppressed': 1, 'quote_trace': 3, 'order_filled': 2, 'fill': 2, 'lock_entry': 2, 'provisional': 2, 'settle': 2, 'strike_check': 4}
+run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early-live/20261219-165006
+mode: live  duration: 11.0 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 4, 'lock_state': 271, 'strike_published': 4, 'strike': 8, 'status': 22}
 
-lock orders: sent 2  filled 2  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 321  p90 321  max 321
-  exchange call alone, ms: median 321  p90 321  max 321
-  decision -> order sent, ms: median 15  p90 15  max 15
-  GC pause per 30 s, ms: median 1  p90 2  max 97
-  market prewarm (2 lookups + signing), ms: median 114  max 216  n 8
-  fill price minus the ask we saw, cents: mean -0.10  worst +0.0
-
-окна, где модель была уверена (p >= 0.99): вход 2; без входа:
-     1  фильтр Binance (движение против нас / скачок / пауза)
-
-fills: 2  shares: 20  notional: $19.80
-       fills  shares  notional  avg_price    med_rel
-asset                                               
-btc        1  10.020       9.9      0.988  13697.560
-eth        1  10.061       9.9      0.984  13256.151
-
-settled windows:
-       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                             
-btc          1  9.908  0.112          0.112     0.0       1.0  0.112  0.112  0.011
-eth          1  9.911  0.150          0.150     0.0       1.0  0.150  0.150  0.015
-
-TOTAL pnl $+0.26 (ex-rebate $+0.26) on cost $19.82 -> ROI +1.32%; windows 2, t-stat +nan
-max drawdown $0.00; hedged windows (both sides filled): 0
+окна, где модель была уверена (p >= 0.99): вход 0; без входа:
+     4  фильтр Binance (движение против нас / скачок / пауза)
+no fills

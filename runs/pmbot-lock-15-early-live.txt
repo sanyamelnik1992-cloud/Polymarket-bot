@@ -1,32 +1,3 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261219-114946
-mode: live  duration: 251.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 503, 'strike': 68, 'prewarm': 68, 'lock_state': 995, 'order_filled': 6, 'fill': 6, 'lock_entry': 6, 'quote_trace': 6, 'provisional': 5, 'settle': 5, 'strike_check': 64}
-
-lock orders: sent 6  filled 6  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 210  p90 253  max 253
-  exchange call alone, ms: median 211  p90 254  max 254
-  decision -> order sent, ms: median 7  p90 25  max 25
-  GC pause per 30 s, ms: median 0  p90 2  max 114
-  market prewarm (2 lookups + signing), ms: median 106  max 192  n 68
-  fill price minus the ask we saw, cents: mean -0.03  worst +0.0
-
-окна, где модель была уверена (p >= 0.99): вход 5; без входа:
-     1  сигнал был, но уже открыт вход (одно окно за раз)
-    11  фильтр Binance (движение против нас / скачок / пауза)
-    max_open: xrp-1797683400 D p None ask 0.99
-
-fills: 6  shares: 25  notional: $24.69
-       fills  shares  notional  avg_price  med_rel
-asset                                             
-btc        2  10.015     9.940      0.992  700.328
-eth        1   5.000     4.950      0.990  644.660
-sol        3   9.901     9.802      0.990  641.331
-
-settled windows:
-       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                             
-btc          2  9.945  0.070          0.070     0.0       1.0  0.023  0.047  0.007
-eth          1  4.954  0.046          0.046     0.0       1.0  0.046  0.046  0.009
-sol          2  9.809  0.092          0.092     0.0       1.0  0.046  0.046  0.009
-
-TOTAL pnl $+0.21 (ex-rebate $+0.21) on cost $24.71 -> ROI +0.84%; windows 5, t-stat +9.01
-max drawdown $0.00; hedged windows (both sides filled): 0
+run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261219-164945
+mode: live  duration: 11.0 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 22, 'strike': 4, 'prewarm': 4, 'lock_state': 101}
+no fills
