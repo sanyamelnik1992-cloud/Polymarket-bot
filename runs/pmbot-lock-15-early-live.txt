@@ -1,18 +1,29 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261219-114946
-mode: live  duration: 11.5 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 23, 'strike': 4, 'prewarm': 4, 'lock_state': 60, 'order_filled': 2, 'fill': 2, 'lock_entry': 2, 'quote_trace': 2, 'provisional': 1}
+mode: live  duration: 72.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 144, 'strike': 20, 'prewarm': 20, 'lock_state': 276, 'order_filled': 4, 'fill': 4, 'lock_entry': 4, 'quote_trace': 4, 'provisional': 3, 'settle': 3, 'strike_check': 16}
 
-lock orders: sent 2  filled 2  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 185  p90 185  max 185
-  exchange call alone, ms: median 184  p90 184  max 184
-  decision -> order sent, ms: median 7  p90 7  max 7
-  GC pause per 30 s, ms: median 0  p90 5  max 114
-  market prewarm (2 lookups + signing), ms: median 94  max 108  n 4
+lock orders: sent 4  filled 4  ask gone 0  errors 0
+  signal -> exchange answer, ms: median 210  p90 253  max 253
+  exchange call alone, ms: median 211  p90 254  max 254
+  decision -> order sent, ms: median 7  p90 25  max 25
+  GC pause per 30 s, ms: median 0  p90 1  max 114
+  market prewarm (2 lookups + signing), ms: median 103  max 134  n 20
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
 
-окна, где модель была уверена (p >= 0.99): вход 1; без входа:
+окна, где модель была уверена (p >= 0.99): вход 3; без входа:
+     1  сигнал был, но уже открыт вход (одно окно за раз)
+    max_open: xrp-1797683400 D p None ask 0.99
 
-fills: 2  shares: 5  notional: $4.85
+fills: 4  shares: 15  notional: $14.75
        fills  shares  notional  avg_price  med_rel
 asset                                             
-sol        2   4.901     4.852       0.99  620.786
-no settled windows yet
+eth        1   5.000     4.950       0.99  644.660
+sol        3   9.901     9.802       0.99  641.331
+
+settled windows:
+       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                             
+eth          1  4.954  0.046          0.046     0.0       1.0  0.046  0.046  0.009
+sol          2  9.809  0.092          0.092     0.0       1.0  0.046  0.046  0.009
+
+TOTAL pnl $+0.14 (ex-rebate $+0.14) on cost $14.76 -> ROI +0.94%; windows 3, t-stat +154.00
+max drawdown $0.00; hedged windows (both sides filled): 0

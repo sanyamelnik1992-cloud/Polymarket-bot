@@ -1,6 +1,7 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-tier/20261219-114957
-mode: paper  duration: 11.5 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 14, 'status': 23, 'lock_state': 117}
+mode: paper  duration: 71.5 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 21, 'status': 143, 'lock_state': 223, 'strike_check': 7}
 
 окна, где модель была уверена (p >= 0.9): вход 0; без входа:
-     5  фильтр Binance (движение против нас / скачок / пауза)
+    11  фильтр Binance (движение против нас / скачок / пауза)
+     1  модель уверена, но продавца по нашей цене нет
 no fills
