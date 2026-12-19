@@ -1,3 +1,32 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261219-164945
-mode: live  duration: 11.0 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 22, 'strike': 4, 'prewarm': 4, 'lock_state': 101}
-no fills
+mode: live  duration: 72.5 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 145, 'strike': 20, 'prewarm': 20, 'lock_state': 842, 'strike_check': 16, 'order_filled': 4, 'fill': 4, 'lock_entry': 4, 'quote_trace': 4, 'provisional': 4, 'settle': 4, 'strike_mismatch': 1}
+
+lock orders: sent 4  filled 4  ask gone 0  errors 0
+  signal -> exchange answer, ms: median 254  p90 299  max 299
+  exchange call alone, ms: median 254  p90 299  max 299
+  decision -> order sent, ms: median 10  p90 14  max 14
+  GC pause per 30 s, ms: median 1  p90 3  max 73
+  market prewarm (2 lookups + signing), ms: median 114  max 170  n 20
+  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+
+окна, где модель была уверена (p >= 0.99): вход 3; без входа:
+     1  сигнал был, но уже открыт вход (одно окно за раз)
+     3  фильтр Binance (движение против нас / скачок / пауза)
+    max_open: btc-1797699600 D p None ask 0.993
+
+fills: 4  shares: 20  notional: $19.82
+       fills  shares  notional  avg_price  med_rel
+asset                                             
+btc        1   4.995      4.97      0.995  702.580
+eth        1   5.051      4.95      0.980  600.255
+sol        2  10.000      9.90      0.990  642.120
+
+settled windows:
+       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                             
+btc          1  4.972  0.023          0.023     0.0       1.0  0.023  0.023  0.005
+eth          1  4.957  0.094          0.094     0.0       1.0  0.094  0.094  0.019
+sol          2  9.907  0.093          0.093     0.0       1.0  0.046  0.046  0.009
+
+TOTAL pnl $+0.21 (ex-rebate $+0.21) on cost $19.84 -> ROI +1.06%; windows 4, t-stat +3.54
+max drawdown $0.00; hedged windows (both sides filled): 0
