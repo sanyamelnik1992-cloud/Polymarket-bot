@@ -868,7 +868,7 @@ def test_live_1h_4h_1d_units_are_the_paper_rule_at_ten_shares(tag, dur):
     assert (r.max_usd_per_entry, r.max_open_usd, r.max_open_entries, r.daily_loss_limit) == (10.0, 20.0, 2, 3.0)
     assert r.max_usd_per_entry >= fak_budget(live.lock.shares, live.lock.a_max)                      # a whole 10-share FAK fits
     assert r.daily_loss_limit < 10 * live.lock.ask_lo and r.resume_next_day is True and r.hold_streak == 2
-    assert r.peer_loss_limit == 25.0 and len(r.peer_state_files) == 5 and r.state_file not in r.peer_state_files
+    assert r.peer_loss_limit == 32.0 and len(r.peer_state_files) == 5 and r.state_file not in r.peer_state_files
     assert r.state_file not in ("", paper.risk.state_file) and live.journal_dir not in ("", paper.journal_dir)
     for over in ({"lock": {"shares": 11}, "risk": {"max_usd_per_entry": 11.0}}, {"risk": {"max_open_entries": 3, "max_open_usd": 30.0}},
                  {"lock": {"max_entries_per_window": 2, "fair_gap_s": 5.0}}, {"risk": {"daily_loss_limit": 11.0}},

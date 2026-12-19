@@ -1507,6 +1507,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   lose 16.5 % vs 5.8 % entered), the early 15m at 0.99 (451 / 4 / +0.02 c), the 5m Sniper (81 / 1 / +$1.25), the paper stop sale (6 sales,
   -$3.79 vs holding, exam to 25 Dec). Tools: `reports/154_tools`. The mechanics tests of the 17 Dec numbers pin them explicitly
   (`tests/test_shared_budget.py` `current(legacy=False)`); the live numbers are in `test_19dec_*` and `test_all_live_peers_use_the_same_scope`.
+  Section 7 (11:40 UTC, REAL MONEY, owner: "если ты уверен в этом и знаешь что так будет лучше то делай брат"): `peer_loss_limit` 25 -> 32
+  (= the open limit) in all six live configs: two 10-share 4h / 1d positions ($21, held up to 2 h) left Ступени no day room in 9 % of
+  the 15m closing minutes (7.5 days of paper: avg 13.4 -> 14.3 shares). BNB / DOGE / HYPE on the live slow units were NOT added: through
+  the live two-window cap they take BTC / ETH slots (paper since 4 Dec +$2.65 in 15 days, the daily lane negative; books ~10 shares).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

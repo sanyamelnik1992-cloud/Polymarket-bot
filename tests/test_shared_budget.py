@@ -302,7 +302,7 @@ def test_all_live_peers_use_the_same_scope():
         # reports/154 (19 Dec, REAL MONEY, owner: "сделай 2 пункта по красоте и запусти"): the shared day limit 25 and open limit 32
         # (were 10.70), the -$40 drawdown unchanged; requests: Ступени 15, the slow 1h / 4h / 1d units 10, the early 15m and L99 5
         want = {"lock15_live.json": 15, "lock_1h_early_live.json": 10, "lock_4h_early_live.json": 10, "lock_1d_early_live.json": 10}
-        assert r.peer_budget == "enforce" and r.peer_loss_limit == 25.0
+        assert r.peer_budget == "enforce" and r.peer_loss_limit == 32.0       # 25 first, 32 the same day (reports/154)
         assert r.max_request_shares == want.get(Path(r.state_file).name, 5)
         assert r.capital_limit == 40.0 and r.peer_open_limit == 32.0
         assert r.capital_since == "2026-12-18"
@@ -1015,15 +1015,15 @@ def live_now(bot, peer, config="lock15_live", state=None, peers=None):
 
 
 def test_19dec_fifteen_share_steps_entry_and_its_loss_keep_the_fleet_trading(account):
-    """reports/154 (19 Dec, REAL MONEY, owner: "сделай 2 пункта по красоте и запусти"): with the live numbers a 15-share Ступени entry
-    fits an empty day; its loss (-$14) stops neither the fleet (shared day 25) nor Ступени (personal 16); a 10-share slow entry still
-    fits after it; the next Ступени entry is cut by the shared day room, and that second loss ends Ступени's day and, judged at the
-    size it was cut from (-$14 + -$14 > $25), the fleet's day too (the 17 Dec rule of a reduced order)."""
+    """reports/154 (19 Dec, REAL MONEY, owners: "сделай 2 пункта по красоте и запусти", "если ты уверен ... делай"): with the live numbers
+    a 15-share Ступени entry fits an empty day; its loss (-$14) stops neither the fleet (shared day 32) nor Ступени (personal 16); a
+    10-share slow entry still fits after it, and so does the next full 15-share Ступени entry; that second loss ends Ступени's day
+    (-$28 < -$16), not the fleet's (-$28 > -$32)."""
     base, peer, now = account
     now[0] += 86400
     bot = live_now(base, peer)
     r = bot.cfg.risk
-    assert (r.max_request_shares, r.peer_loss_limit, r.peer_open_limit, r.capital_limit, r.daily_loss_limit) == (15, 25., 32., 40., 16.)
+    assert (r.max_request_shares, r.peer_loss_limit, r.peer_open_limit, r.capital_limit, r.daily_loss_limit) == (15, 32., 32., 40., 16.)
     k = try_current(bot)                                     # the signal asks 40: the ceiling sends 15
     assert bot.broker.calls == [(k, 15)] and "budget_cut" not in bot.entries[k][0]
     bot._settle(k, "Down")
@@ -1033,17 +1033,18 @@ def test_19dec_fifteen_share_steps_entry_and_its_loss_keep_the_fleet_trading(acc
     slow_state = Path(bot.cfg.risk.state_file).with_name("slow.json")
     slow_state.write_text(json.dumps({**EMPTY, "duration": 3600}))
     slow = live_now(bot, peer, "lock_1h_early_live", state=str(slow_state), peers=[bot.cfg.risk.state_file, peer])
-    assert slow._reserve_buy(f"sol-{T0}", 10, .99, {}) == 10          # 25 - 14 = 11 left: a 10-share slow entry ($10.61) fits
+    assert slow._reserve_buy(f"sol-{T0}", 10, .99, {}) == 10          # 32 - 14 = 18 left: a 10-share slow entry ($10.61) fits
     slow._unconfirmed.clear()
     slow._save_state()
     bot = live_now(bot, peer)
     k2 = try_current(bot, start=T0+900)
-    cut = day_budget.fit_buy(15, .93, 25 - loss)
-    assert 5 <= cut < 15 and bot.broker.calls == [(k2, cut)]           # the shared day room cut 15 to what is left of $25
+    assert bot.broker.calls == [(k2, 15)] and "budget_cut" not in bot.entries[k2][0]    # 32 - 14 = 18 >= $14.94: the full size
     bot._settle(k2, "Down")
-    assert -25 < bot.day_pnl() < -16 and bot.can_enter() == (False, "killed")
-    assert bot.risk["peer_stop_day"] == bot.today() and dict(bot.j.events)["peer_stop"]["budget_cut"]
+    assert -32 < bot.day_pnl() < -16 and bot.can_enter() == (False, "killed")
+    assert not bot.risk["peer_stop_day"] and "peer_stop" not in dict(bot.j.events)      # the rest of the fleet trades on
     assert not [e for e in bot.j.events if e[0].startswith("capital_stop")]
+    # at the old $25 the same second entry would have been cut to what was left of it
+    assert day_budget.fit_buy(15, .93, 25 - loss) < 15
 
 
 def test_19dec_drawdown_stop_sends_one_message_for_the_fleet(account, tmp_path):

@@ -1407,7 +1407,7 @@ def test_l3_15_live_is_its_paper_twin_with_live_limits():
                       peer_loss_limit=live.risk.peer_loss_limit, peer_budget=live.risk.peer_budget, max_request_shares=15,
                       capital_since="2026-12-18", min_signal_p=.95, daily_loss_limit=16.,
                       capital_limit=40., peer_open_limit=32.) == live.risk
-    assert live.risk.peer_loss_limit == 25.0                                     # reports/154: the shared day limit (was 10.70)
+    assert live.risk.peer_loss_limit == 32.0                                     # reports/154: the shared day limit (was 10.70, then 25)
     assert len({live.risk.state_file, paper.risk.state_file, l3.risk.state_file, l99.risk.state_file}) == 4
     assert len({live.journal_dir, paper.journal_dir, l3.journal_dir, l99.journal_dir}) == 4
     from pmbot import notify, ops

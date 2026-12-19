@@ -43,9 +43,11 @@ hold_streak = 2               # ... except after the 2nd stop day IN A ROW: then
 peer_state_files = ["data/state/lock15_live.json", "data/state/lock15_early_live.json", "data/state/lock_1h_early_live.json", "data/state/lock_4h_early_live.json", "data/state/lock_1d_early_live.json"]
 peer_budget = "enforce"     # preflight on all live lock units sharing this wallet, pending orders count before dispatch
 # REAL MONEY, 17 Dec. These limits override the historical signal sizes above. 19 Dec (reports/154, owner: "сделай 2
-# пункта по красоте и запусти"): the shared day limit 25, the open limit 32, the -$40 drawdown stop unchanged (it now alerts)
+# пункта по красоте и запусти"): the shared day limit 25 (32 later the same day), the open limit 32, the -$40 drawdown stop unchanged (it now alerts)
 max_request_shares = 5    # cap even on profitable days, before fitting the shared balance
-peer_loss_limit = 25.0    # net loss for the shared UTC settlement day, including reservations (reports/154, 19 Dec: was 10.70)
+peer_loss_limit = 32.0    # net loss for the shared UTC settlement day, including reservations (reports/154, 19 Dec: 10.70 -> 25,
+                          # then 32 = the open limit, owner: "если ты уверен ... делай": at 25 two 10-share 4h / 1d positions kept
+                          # Ступени out of 9 % of the 15m closing minutes)
 peer_open_limit = 32.0    # all pending and open costs combined, even at midnight or after a profitable day (reports/154: was
                           # 10.70; 32 = a 15-share Ступени entry + a 10-share slow one + a 5-share early one)
 capital_since = "2026-12-18"
