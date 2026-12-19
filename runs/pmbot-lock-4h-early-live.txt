@@ -1,22 +1,22 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early-live/20261218-193358
-mode: live  duration: 748.9 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 16, 'lock_state': 6532, 'strike_published': 4, 'strike': 16, 'status': 1497, 'order_suppressed': 2, 'order_filled': 3, 'fill': 3, 'lock_entry': 3, 'quote_trace': 6, 'provisional': 3, 'settle': 3, 'strike_check': 12}
+mode: live  duration: 806.7 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 16, 'lock_state': 7811, 'strike_published': 4, 'strike': 20, 'status': 1613, 'order_suppressed': 2, 'order_filled': 4, 'fill': 4, 'lock_entry': 4, 'quote_trace': 7, 'provisional': 4, 'settle': 3, 'strike_check': 12}
 
-lock orders: sent 3  filled 3  ask gone 0  errors 0
+lock orders: sent 4  filled 4  ask gone 0  errors 0
   signal -> exchange answer, ms: median 115  p90 118  max 118
   exchange call alone, ms: median 114  p90 118  max 118
-  decision -> order sent, ms: median 6  p90 8  max 8
+  decision -> order sent, ms: median 7  p90 8  max 8
   GC pause per 30 s, ms: median 0  p90 3  max 97
   market prewarm (2 lookups + signing), ms: median 120  max 157  n 16
-  fill price minus the ask we saw, cents: mean -0.10  worst +0.0
+  fill price minus the ask we saw, cents: mean -0.08  worst +0.0
 
-окна, где модель была уверена (p >= 0.99): вход 3; без входа:
-     9  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 4; без входа:
+    12  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 3  shares: 15  notional: $14.85
+fills: 4  shares: 20  notional: $19.80
        fills  shares  notional  avg_price    med_rel
 asset                                               
-btc        1   5.000      4.95      0.990  12873.166
-eth        2  10.025      9.90      0.988  12433.003
+btc        2  10.000       9.9      0.990  13585.293
+eth        2  10.025       9.9      0.988  12433.003
 
 settled windows:
        windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
