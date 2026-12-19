@@ -125,6 +125,11 @@ class MakerCfg:
     log_feed: bool = False               # journal for the forward test: gap in mm_quote, feed_age_ms / bot_px / exch_ts_lag_ms in mm_fill,
                                          # lat_ms / wait_ms in mm_cancel; also starts the lag record of the futures feed
     cancel_task: bool = False            # a pull's cancel request runs in its own task: the decision pass does not wait for the answer
+    # reports/156 (19 Dec, NEX, paper A/B): the FairMaker (not the ladder) only; 0 = off, every unit that does not name it is unchanged.
+    stale_c: float = 0.0                 # > 0: the urgent guard also pulls a bid on the FIRST Binance tick after which the side's fair value is
+                                         # below bid + stale_c, and no bid is placed closer than that to the fair value. On NEX a cancel takes
+                                         # ~40 ms, but the decision pass reacts only after its own place / cancel calls (decide_max 273 ms in
+                                         # v2n's first hour) and after a 0.3 bp move: 5 of v2n's first 16 fills came while its cancel was in flight
 
 
 def _parse_maker(path=None, overrides=None):
@@ -253,6 +258,8 @@ def _check_maker(cfg, mm):
     if (mm.gap_min_c or mm.feed_guard_ms or mm.feed_silent_ms or mm.log_feed or mm.cancel_task or mm.gap_mode != "G2"
             or mm.feed_hold_s != 1.0) and not mm.ladder_k:
         raise ValueError("maker.gap_min_c / gap_mode / feed_guard_ms / feed_silent_ms / feed_hold_s / log_feed / cancel_task belong to the ladder (maker.ladder_k)")
+    if not 0 <= mm.stale_c <= 0.05 or (mm.stale_c and mm.ladder_k):
+        raise ValueError("maker.stale_c: 0 (off) .. 0.05, and not with the ladder (maker.ladder_k): reports/156")
     if not (0 <= mm.gap_min_c <= 30 and mm.gap_mode in ("G1", "G2")):
         raise ValueError("maker: 0 <= gap_min_c <= 30 (cents, 0 = off) and gap_mode 'G1' or 'G2'")
     if not ((mm.feed_guard_ms == 0 or 50 <= mm.feed_guard_ms <= 5000) and (mm.feed_silent_ms == 0 or 100 <= mm.feed_silent_ms <= 5000)
@@ -568,8 +575,44 @@ class FairMaker(LockBot):
             if sides:
                 self._guard_busy[asset] = True
                 asyncio.get_running_loop().create_task(self._guard(asset, sides, jump, lim))
+            elif m.stale_c > 0:
+                stale = self._stale_bids(mine, now)
+                if stale:
+                    self._guard_busy[asset] = True
+                    asyncio.get_running_loop().create_task(self._stale_guard(asset, stale))
         except Exception as e:  # noqa: BLE001  (inside the Binance feed: never raises)
             log.warning("guard %s: %s", asset, e)
+
+    def _stale_bids(self, mine, now):
+        """maker.stale_c > 0 (reports/156): the (key, side) of our bids whose side's fair value fell below bid + stale_c."""
+        out, fair = [], {}
+        for k in mine:
+            key, side = k[0], k[1]
+            b = self.mm_bids.get(k)
+            if b is None:
+                continue
+            if key not in fair:
+                w = self.st.windows.get(key)
+                fair[key] = self.fair_up(key, w, now)[0] if w is not None else None
+            pu = fair[key]
+            if pu is None:
+                continue
+            if b["price"] > (pu if side == "U" else 1.0 - pu) - self.mm.stale_c + 1e-9:
+                out.append((key, side))
+        return out
+
+    async def _stale_guard(self, asset, stale):
+        try:
+            by = {}
+            for key, side in stale:
+                by.setdefault(key, []).append(side)
+            for key, sides in sorted(by.items()):
+                await self._cancel_sides(key, tuple(sides), now_ms(), "stale")
+                self.stats["stale"] = self.stats.get("stale", 0) + len(sides)
+        except Exception as e:  # noqa: BLE001
+            self.j.log("error", where="stale_guard", error=str(e)[:200])
+        finally:
+            self._guard_busy[asset] = False
 
     async def _guard(self, asset, sides, jump, lim):
         try:
@@ -652,6 +695,10 @@ class FairMaker(LockBot):
                         ref = min(p, mid)                                 # never above the side's book mid
                 fav = p >= m.fav_p                                   # the MODEL's favourite (not the min() reference)
                 tgt, why = bid_target(m, ref, have, long_by, ask[0] if ask else None, fav, floor)
+                if tgt is not None and m.stale_c > 0:              # reports/156: never rest a bid the stale guard would pull at once
+                    cap = round(tick_floor(p - m.stale_c, 0.01), 2)
+                    if tgt > cap + 1e-9:
+                        tgt, why = (cap, "") if cap >= MIN_BID else (None, "too_low")
                 if tgt is not None and self.gate_blocks(w.asset, side):
                     tgt, why = None, "gate"
                 hold = self._late.get((key, side))

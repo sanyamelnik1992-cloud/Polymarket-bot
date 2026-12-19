@@ -21,6 +21,8 @@ def cancel_group(why):
     why = str(why)
     if why in ("requote", "pause", "gate"):
         return why
+    if why == "stale":                      # reports/156: the stale guard (the fair value moved against a resting bid) = a gate
+        return "gate"
     if why in _END:
         return "end"
     if why in _LIMITS or why.startswith("risk"):

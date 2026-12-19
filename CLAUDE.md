@@ -1521,6 +1521,18 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   14-17 UTC session. Verdict (written before the data, report 155 section 4): `reports/116_tools/verdict.py data --units v2n,v8n`, look 1
   at >= 300 windows with fills and >= 2 UTC days: PASS = mid >= +0.5 c, out >= 0, full >= +1 c at t >= 2.5, no day > 60 % -> propose a live
   v2 test (5 shares, $20 total loss budget, $10 day stop) on the owner's word; mid < 0 and out < 0 -> the maker is closed for good.
+- **`reports/156_maker_nex_fast.md` (19 Dec evening, owner: "подумай что бы мы заработали ... сделай что бы было как по настоящему, можешь
+  там 2$ использовать на тесты"; PAPER, no money)**: first 71 min of v2n / v8n (15 / 20 fills, markout 5 s -4.8 / -1.7 c, noise). Checked:
+  the exchange's WS timestamps are 12 ms (median) before our receive time, server NTP ~0 (`reports/156_tools/wsclock.py`), so the honest
+  broker may compare exchange trade times with our cancel times; the 150 ms taker hold is still on (our live FAK since 14 Dec: 231 ms
+  median filled, 209 ms unfilled). v2n's late cancels (5 of 16 fills, like 6 of 16 on the old engine) mean takers decide >= ~100 ms
+  before our decision pass (up to 273 ms, it waits for its own calls; the v2 gate 0.5 bp / 3 s and the 4.3 bp pull fire too late).
+  PAPER A/B `pmbot-maker-v2nx` = `config/maker_v2nx.toml` = v2n + `lock.fair_feed = "futures"` + NEW `maker.stale_c = 0.005` (FairMaker
+  only, default 0 = off in every other unit: the urgent guard pulls a bid on the FIRST tick after which the side's fair value is below
+  bid + stale_c, and no bid is placed closer than that; cancel why "stale", report group "gate"); START_ONCE, not in PAPER_MAKERS, same
+  Nice / CPUWeight as v2n; `tests/test_maker_nex_fast.py`. Rule before data (section 3): at v2n's verdict look, on common windows, stale
+  share >= 1/3 lower AND mid +1 c with t >= 2 -> the live test proposal uses v2nx's settings; else v2n stays the candidate. The owner's $2
+  were NOT spent: a 5-share maker window is +-$2.5, a $2 test ends before it shows anything (keep them for the live test after the verdict).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

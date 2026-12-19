@@ -42,6 +42,7 @@ RETIRED="pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5
 # config/latprobe.toml, 19 and 21 Dec), started once by START_ONCE "pmbot-latprobe@nex-1219"; it exits after its last session.
 # 19 Dec (reports/155): the probe passed the rule of reports/153 section 7 -> the maker back on the honest paper with the NEX answer
 # times: pmbot-maker-v2n (v2h) and pmbot-maker-v8n (v8), PAPER ONLY, started once by START_ONCE.
+# 19 Dec evening (reports/156): pmbot-maker-v2nx = v2n + Binance futures + the stale guard (maker.stale_c), the paired A/B, PAPER ONLY.
 # Live units of RETIRED that are stopped too (a graceful stop: open windows settle first). reports/86 (23 Nov): the live
 # interceptor lost on the fills it can actually get (33 fills, 6 won where the prices paid implied 8.3). 24 Nov (owner: "выключай
 # перехватчика"): its paper twin pmbot-lock-fair is retired too (reports/87 section 7: no price source beats Binance).
@@ -124,7 +125,7 @@ done
 # killed_for_good() lets it run). A later day stop or /off sticks: this entry has its marker and never fires again.
 # 14 Dec (reports/139, owner: "запускай все их тогда на реальные деньги и будем смотреть и пробовать"): the LIVE early snipers on the 1h / 4h /
 # 1d markets (REAL MONEY, a measurement: 5 shares, two windows, the first loss ends the day, the shared day fuse) start once.
-START_ONCE="pmbot-feedrec pmbot-lock-99-sigma pmbot-maker-v2 pmbot-lock-15-early-live pmbot-maker-live pmbot-maker-v3 pmbot-maker-live@test2 pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-live@test3 pmbot-maker-v6 pmbot-maker-v2f pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-lock-15-early-alt pmbot-maker-v2h pmbot-maker-v3h pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-lock-15-early-stop pmbot-release-rec pmbot-findaily pmbot-latprobe pmbot-lock-touch pmbot-range pmbot-lock-1h-tier pmbot-lock-15-live@restart-1213 pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live pmbot-latprobe@nex-1219 pmbot-maker-v2n pmbot-maker-v8n"
+START_ONCE="pmbot-feedrec pmbot-lock-99-sigma pmbot-maker-v2 pmbot-lock-15-early-live pmbot-maker-live pmbot-maker-v3 pmbot-maker-live@test2 pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-live@test3 pmbot-maker-v6 pmbot-maker-v2f pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-lock-15-early-alt pmbot-maker-v2h pmbot-maker-v3h pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-lock-15-early-stop pmbot-release-rec pmbot-findaily pmbot-latprobe pmbot-lock-touch pmbot-range pmbot-lock-1h-tier pmbot-lock-15-live@restart-1213 pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live pmbot-latprobe@nex-1219 pmbot-maker-v2n pmbot-maker-v8n pmbot-maker-v2nx"
 for e in $START_ONCE; do
   u="${e%%@*}"
   [ -e "$REPO/deploy/$u.service" ] || continue
