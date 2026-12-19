@@ -1,0 +1,24 @@
+run: /home/pmbot/Polymarket-bot/data/journal-maker-v2nx/20261219-182306
+mode: paper  duration: 39.6 min  events: {'mm_config': 1, 'start': 1, 'gc_freeze': 2, 'status': 79, 'bn_strike': 8, 'strike': 3, 'fv': 47, 'strike_check': 1, 'mm_quote': 64, 'mm_cancel': 13, 'fill': 4, 'mm_fill': 4, 'mm_markout': 8, 'mm_report': 1, 'provisional': 1, 'mm_pull': 2}
+
+maker: quotes 64 (moved 50), pulls on a Binance jump 2, cancels {'gate': 7, 'stale': 3, 'unpaired': 1, 'too_low': 1, 'price': 1}
+  fills 4: 20 shares, $10.55
+  by our edge at the fill (fair - price):     fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
+  -100..  +0 c                                    2       10   -4.53   +0.12  -11.65        .
+    +3..  +5 c                                    2       10   +3.79   -4.85  -10.40        .
+  by the Binance move of the 2 s before (bp): fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
+  against us (< -0.5)                             1        5   -8.23   +2.24   +4.48        .
+  flat                                            3       15   +2.25   -3.90  -16.19        .
+  all                                             4       20   -0.37   -2.36  -11.03        .
+  by side at the quote and second of the window: fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
+  favourite (model fair >= 0.5)                   1        5   +4.29   -4.85  -10.39        .
+  second 100-140                                  3       15   -0.22   -2.49   -5.44        .
+  second 140-180                                  1        5   -0.83   -1.99  -27.78        .
+  price 0.40-0.60                                 3       15   +2.25   -3.90  -16.19        .
+  price 0.60-0.80                                 1        5   -8.23   +2.24   +4.48        .
+
+fills: 4  shares: 20  notional: $10.55
+       fills  shares  notional  avg_price  med_rel
+asset                                             
+btc        4    20.0     10.55      0.528  123.335
+no settled windows yet
