@@ -164,7 +164,18 @@ HONEST_PLACE_MS = ((46, 86, 175, 392, 689, 1134, 2205), (58, 120, 228, 499, 883,
                    (86, 172, 317, 807, 1376, 2111, 3431), (139, 275, 617, 1226, 1849, 2277, 2814))
 HONEST_CANCEL_MS = ((45, 100, 195, 431, 755, 1299, 2314), (59, 137, 306, 595, 1003, 1754, 2733), (90, 190, 435, 807, 1276, 2007, 2808),
                     (103, 206, 428, 977, 1530, 2147, 3302), (152, 274, 743, 1462, 1973, 2573, 4106))
-HONEST_KNOWN_MS = (0, 460, 810, 1260, 1850, 2830, 5480)     # a fill reaches the bot this long after the match (the account stream)
+# reports/155 (19 Dec): the NEX engine (live since 14 Dec) answers ~9x faster. pmbot-latprobe, 19 Dec 14:00-15:58 UTC (a Saturday), 481
+# places / 320 cancels of 5-share bids 20+ c under the book, 0 refusals, 0 errors: cancel after a >= 2.5 bp move 48 ms median, 63 ms p90
+# (old engine 7 Dec: 444 / 1459). Per bucket the element-wise max of its own quantiles and the pooled ones (reports/155_tools/nex_tables.py;
+# on NEX the time hardly depends on the move, the small buckets are noisy). To be rebuilt with the Monday 21 Dec session.
+HONEST_PLACE_MS_NEX = ((37, 42, 46, 50, 59, 77, 146), (38, 42, 45, 53, 60, 122, 180), (37, 42, 45, 50, 59, 77, 146),
+                       (37, 42, 45, 50, 61, 77, 160), (40, 45, 48, 58, 75, 88, 146))
+HONEST_CANCEL_MS_NEX = ((32, 37, 41, 53, 74, 91, 196), (38, 43, 56, 63, 76, 99, 196), (32, 37, 43, 58, 79, 99, 209),
+                        (33, 38, 42, 53, 77, 94, 210), (35, 38, 48, 56, 74, 91, 196))
+HONEST_TABLES = {"old": (HONEST_PLACE_MS, HONEST_CANCEL_MS),       # execution.paper_latency: the live maker tests of 26 Nov - 2 Dec
+                 "nex": (HONEST_PLACE_MS_NEX, HONEST_CANCEL_MS_NEX)}   # the NEX probe of 19 Dec
+HONEST_KNOWN_MS = (0, 460, 810, 1260, 1850, 2830, 5480)     # a fill reaches the bot this long after the match (the account stream;
+                                                             # not measured on NEX: one fill in the probe, the old times are kept)
 HONEST_NET_MS = 15                                           # the answer's way back: the order acts this long before we hear of it
 HONEST_CROSS_PAUSE_MS = 300                                  # MakerLiveCfg.cross_pause_ms
 HONEST_CLEAR_WAIT_MS = 300                                   # the book is read this long after a print at our price (was the level cleared?)
@@ -188,8 +199,10 @@ class HonestPaperBroker(PaperBroker):
     took effect (as the live broker does), `is_resting(id)` is what the BOT believes. The random draws are seeded (`seed`)."""
     honest = True
 
-    def __init__(self, on_fill=None, journal=None, stress=None, level=None, ask=None, seed=None, sleep=asyncio.sleep, clock=None):
+    def __init__(self, on_fill=None, journal=None, stress=None, level=None, ask=None, seed=None, sleep=asyncio.sleep, clock=None,
+                 latency="old"):
         super().__init__(0, 0, on_fill=self._matched, journal=journal, queue=True)
+        self.place_ms, self.cancel_ms = HONEST_TABLES[latency]        # reports/155: "old" engine or "nex"
         self._bot_fill = on_fill
         self.stress = stress or (lambda key: 0.0)
         self.level = level or (lambda token, price: None)
@@ -217,7 +230,7 @@ class HonestPaperBroker(PaperBroker):
         now = self.clock()                           # the request leaves NOW: the pass's own `now_ms` is older by the calls before it
         if now < self.pause.get(token, 0):
             return None
-        lat = self.latency(HONEST_PLACE_MS, key)
+        lat = self.latency(self.place_ms, key)
         oid = f"h{next(self._ids)}"
         o = PaperOrder(oid, token, key, side, price, size, size, int(now + max(20, lat - HONEST_NET_MS)),
                        q_ahead=float(queue_ahead or 0.0))
@@ -239,7 +252,7 @@ class HonestPaperBroker(PaperBroker):
         if not 1 <= len(orders) <= 15:
             raise ValueError("place_many: 1 to 15 orders a call")
         now = self.clock()
-        lat = self.latency(HONEST_PLACE_MS, orders[0][1])
+        lat = self.latency(self.place_ms, orders[0][1])
         made = []
         for token, key, side, price, size, q in orders:
             if now < self.pause.get(token, 0):
@@ -284,7 +297,7 @@ class HonestPaperBroker(PaperBroker):
             return set()
         now = self.clock()
         o0 = self.orders.get(oids[0])
-        lat = self.latency(HONEST_CANCEL_MS, o0.key if o0 else "")
+        lat = self.latency(self.cancel_ms, o0.key if o0 else "")
         eff = int(now + max(20, lat - HONEST_NET_MS))
         for oid in oids:
             o = self.orders.get(oid)

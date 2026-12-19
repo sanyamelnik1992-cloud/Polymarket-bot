@@ -296,6 +296,8 @@ class LockExec:
                                          # live maker tests (pmbot/bot/paper.py HonestPaperBroker: answer times by the Binance move, the bot
                                          # waits for each answer, a cleared level takes our bid, fills known 0.5-1.9 s late, post-only
                                          # refusals); paper_place_ms / paper_cancel_ms are not used then
+    paper_latency: str = "old"           # reports/155: the honest broker's answer-time tables, "old" (the live tests of 26 Nov - 2 Dec)
+                                         # or "nex" (the NEX engine, latency probe of 19 Dec); only with paper_honest
     cl_feed: str = "rtds"                # Chainlink prints: "rtds" (legacy socket), "polybolt" (new, ~0.25 s earlier, needs the
                                          # CLOB credentials) or "both" (first arrival wins, RTDS is the fallback; reports/57)
     excess_sell: bool = False            # reports/133, LIVE taker entries: the shares a dollar-budget FAK bought beyond the planned count
@@ -345,6 +347,8 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("execution.mode must be 'paper' or 'live'")
     if e.cl_feed not in ("rtds", "polybolt", "both"):
         raise ValueError("execution.cl_feed must be 'rtds', 'polybolt' or 'both'")
+    if e.paper_latency not in ("old", "nex") or (e.paper_latency != "old" and (not e.paper_honest or e.mode != "paper")):
+        raise ValueError("execution.paper_latency: 'old' or 'nex', and 'nex' only on the honest paper broker (reports/155)")
     if c.bn_reference_ms not in (0, 999):
         raise ValueError("lock.bn_reference_ms must be 0 or 999")
     if not 0.5 < c.agree <= c.theta < 1:

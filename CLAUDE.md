@@ -1511,6 +1511,16 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   (= the open limit) in all six live configs: two 10-share 4h / 1d positions ($21, held up to 2 h) left Ступени no day room in 9 % of
   the 15m closing minutes (7.5 days of paper: avg 13.4 -> 14.3 shares). BNB / DOGE / HYPE on the live slow units were NOT added: through
   the live two-window cap they take BTC / ETH slots (paper since 4 Dec +$2.65 in 15 days, the daily lane negative; books ~10 shares).
+- **`reports/155_maker_nex_probe.md` (19 Dec, owner: "че там решилось с мейкером?"; PAPER, no money)**: the first NEX session of
+  `pmbot-latprobe` (19 Dec 14:00-15:58 UTC, a Saturday: 481 places / 320 cancels, 0 refusals / errors) PASSED the rule of reports/153
+  section 7: cancel after a >= 2.5 bp spot move 48 ms median / 63 ms p90 (old engine 7 Dec: 444 / 1459; calm 40 vs 196 ms; place 48 vs
+  331 ms), i.e. faster than the 150 ms taker hold. Done: `paper.HONEST_PLACE_MS_NEX` / `HONEST_CANCEL_MS_NEX` (per bucket the max of its own
+  and the pooled quantiles, `reports/155_tools/nex_tables.py`), `execution.paper_latency` "old" (default) | "nex" (honest paper only),
+  PAPER units `pmbot-maker-v2n` (= maker_v2h, the live-capable v2 rule) and `pmbot-maker-v8n` (= maker_v8, the ladder; paper only),
+  START_ONCE, NOT in `notify.PAPER_MAKERS` (owner 8 Dec: no permanent maker reports). Rebuild the tables after the Monday 21 Dec
+  14-17 UTC session. Verdict (written before the data, report 155 section 4): `reports/116_tools/verdict.py data --units v2n,v8n`, look 1
+  at >= 300 windows with fills and >= 2 UTC days: PASS = mid >= +0.5 c, out >= 0, full >= +1 c at t >= 2.5, no day > 60 % -> propose a live
+  v2 test (5 shares, $20 total loss budget, $10 day stop) on the owner's word; mid < 0 and out < 0 -> the maker is closed for good.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

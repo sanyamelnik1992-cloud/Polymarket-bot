@@ -321,7 +321,7 @@ class FairMaker(LockBot):
             self.broker = MakerLiveBroker(live, on_fill=self._on_mm_fill, on_unfill=self._on_mm_unfill, journal=journal)
         elif cfg.execution.paper_honest:         # reports/110: paper with the live exchange's timing and fills
             self.broker = HonestPaperBroker(on_fill=self._on_mm_fill, stress=self._stress_bp, level=self._level_size,
-                                            ask=self._ask_px)
+                                            ask=self._ask_px, latency=cfg.execution.paper_latency)     # reports/155: "nex" tables
         else:
             self.broker = PaperBroker(cfg.execution.paper_place_ms, cfg.execution.paper_cancel_ms,
                                       on_fill=self._on_mm_fill, queue=True)
