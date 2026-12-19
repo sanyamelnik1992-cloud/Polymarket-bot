@@ -1,32 +1,3 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early/20261218-193355
-mode: paper  duration: 868.3 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 22569, 'strike_published': 7, 'strike': 35, 'status': 1736, 'fill': 8, 'lock_entry': 8, 'provisional': 8, 'settle': 8, 'strike_check': 28}
-
-lock orders: sent 8  filled 8  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 301  p90 305  max 305
-  decision -> order sent, ms: median 1  p90 2  max 2
-  GC pause per 30 s, ms: median 0  p90 12  max 249
-  fill price minus the ask we saw, cents: mean -0.04  worst +0.0
-
-окна, где модель была уверена (p >= 0.99): вход 8; без входа:
-    19  фильтр Binance (движение против нас / скачок / пауза)
-
-fills: 8  shares: 70  notional: $69.25
-       fills  shares  notional  avg_price    med_rel
-asset                                               
-bnb        1    10.0      9.90      0.990  12911.771
-btc        2    20.0     19.80      0.990  13584.270
-eth        2    20.0     19.75      0.988  12432.872
-hype       2    10.0      9.90      0.990  14062.911
-sol        1    10.0      9.90      0.990  13870.948
-
-settled windows:
-       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                              
-bnb          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
-btc          2  19.814  0.186          0.186     0.0       1.0  0.093  0.093  0.009
-eth          2  19.767  0.233          0.233     0.0       1.0  0.093  0.140  0.012
-hype         2   9.907  0.093          0.093     0.0       1.0  0.046  0.046  0.009
-sol          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
-
-TOTAL pnl $+0.70 (ex-rebate $+0.70) on cost $69.30 -> ROI +1.01%; windows 8, t-stat +8.27
-max drawdown $0.00; hedged windows (both sides filled): 0
+run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early/20261219-104937
+mode: paper  duration: 11.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 7, 'status': 23, 'lock_state': 45}
+no fills
