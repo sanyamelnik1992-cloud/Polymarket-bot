@@ -55,7 +55,7 @@ def test_every_live_lock_unit_watches_the_other_two(name):
     cfg = load_lock_config(os.path.join(CFG, name))
     others = sorted(f"data/state/{v}.json" for k, v in LIVE.items() if k != name)
     assert cfg.execution.mode == "live" and cfg.risk.state_file == f"data/state/{LIVE[name]}.json"
-    assert sorted(cfg.risk.peer_state_files) == others and cfg.risk.peer_loss_limit == 10.70
+    assert sorted(cfg.risk.peer_state_files) == others and cfg.risk.peer_loss_limit == 25.0      # reports/154 (was 10.70)
 
 
 def test_the_early_sniper_holds_two_windows_of_a_slot_at_most():

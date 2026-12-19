@@ -153,26 +153,31 @@ def limits(unit):
         parts.append("только из подтверждённой прибыли")
     sh = (c.get("maker") or {}).get("shares") or lk.get("shares")       # the maker's bids: [maker] shares
     if sh:
+        cap = rk.get("max_request_shares") or 0                      # reports/154: the sizes as live really asks them
         big, big_p = lk.get("big_shares") or 0, lk.get("big_shares_p") or 0
+
+        def asked(n):
+            return min(n, cap) if cap else n
         tiers = lk.get("tiers") or []
         if big > sh and big_p and tiers and big_p <= min(t[0] for t in tiers) + 1e-9:   # every tier buys big (reports/93, 124)
-            text = f"{big:g} {_shares_word(big)}"
-            if lk.get("big_calm_s"):
-                text += f" ({sh:g} сразу после тревоги Binance)"
+            text = f"{asked(big):g} {_shares_word(asked(big))}"
+            if lk.get("big_calm_s") and asked(sh) < asked(big):
+                text += f" ({asked(sh):g} сразу после тревоги Binance)"
         else:
-            text = f"{sh:g} {_shares_word(sh)}"
-            if big > sh and big_p:
-                text += f" ({big:g} при {big_p * 100:.0f}%+)"
+            text = f"{asked(sh):g} {_shares_word(asked(sh))}"
+            if big > sh and big_p and asked(big) > asked(sh):
+                text += f" ({asked(big):g} при {big_p * 100:.0f}%+)"
         caps = lk.get("asset_shares") or {}                          # reports/124: a coin that keeps a smaller size
         coins = lk.get("assets") or []
         if caps and coins and set(caps) >= set(coins) and len({caps[a] for a in coins}) == 1:   # reports/138: every coin one small size
-            n = caps[coins[0]]
+            n = asked(caps[coins[0]])
             text = f"{n:g} {_shares_word(n)}"
-        elif caps:
-            text += ", " + ", ".join(f"{a.upper()} {n:g}" for a, n in sorted(caps.items()))
-        cap = rk.get("max_request_shares")
+        else:
+            small = {a: asked(n) for a, n in caps.items() if asked(n) < asked(max(sh, big))}
+            if small:
+                text += ", " + ", ".join(f"{a.upper()} {n:g}" for a, n in sorted(small.items()))
         if cap:
-            parts.append(f"запрос до {cap:g} акций")
+            parts.append(f"запрос до {text}")
         else:
             parts.append(("план " if rk.get("peer_budget") == "enforce" else "") + text)
     n_windows = rk.get("max_open_entries")
@@ -737,6 +742,11 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
                 f"{rec.get('price', 0):.2f}\nИтог окна теперь {money(rec.get('worst'), True)}"
                 + (f" … {money(rec.get('best'), True)}" if abs((rec.get("best") or 0) - (rec.get("worst") or 0)) > 0.05 else "")
                 + (" 💰" if live else " (paper)"))
+    if kind == "capital_stop":                # reports/154: the shared drawdown limit, once for the whole fleet
+        return (f"🛑 <b>Сработал лимит просадки −{rec.get('limit', 0):g}$</b>\n"
+                f"Живые боты вместе ушли на {rec.get('drawdown', 0):.2f}$ ниже лучшего итога дня (с {esc(rec.get('since', ''))}). "
+                f"Все живые боты больше не покупают: ни в 00:00 UTC, ни после перезапуска. Открытые позиции доживают как обычно.\n"
+                f"Первым это увидел {who}. Включить снова можно только правкой лимита в конфигах — решает владелец.")
     if kind == "peer_stop":                   # reports/137: the shared day fuse of the real-money lock units
         cut = ("После уменьшения заявки сохранили остановку, которая сработала бы при исходном объёме. "
                if rec.get("budget_cut") else "")

@@ -299,8 +299,12 @@ def test_all_live_peers_use_the_same_scope():
     assert len(paths)==6
     for r in risks:
         assert set(r.peer_state_files) == paths - {r.state_file}
-        assert r.peer_budget == "enforce" and r.peer_loss_limit == 10.70 and r.max_request_shares == 5
-        assert r.capital_limit == 40.0 and r.peer_open_limit == 10.70
+        # reports/154 (19 Dec, REAL MONEY, owner: "сделай 2 пункта по красоте и запусти"): the shared day limit 25 and open limit 32
+        # (were 10.70), the -$40 drawdown unchanged; requests: Ступени 15, the slow 1h / 4h / 1d units 10, the early 15m and L99 5
+        want = {"lock15_live.json": 15, "lock_1h_early_live.json": 10, "lock_4h_early_live.json": 10, "lock_1d_early_live.json": 10}
+        assert r.peer_budget == "enforce" and r.peer_loss_limit == 25.0
+        assert r.max_request_shares == want.get(Path(r.state_file).name, 5)
+        assert r.capital_limit == 40.0 and r.peer_open_limit == 32.0
         assert r.capital_since == "2026-12-18"
         primary = Path(r.state_file).name == "lock15_live.json"
         assert r.profit_only == (Path(r.state_file).name == "lock_99_live.json")
@@ -645,7 +649,7 @@ def small_account(account):
     old, peer, now = account
     cfg = lock.load_lock_config("config/lock15_live.toml", overrides={"risk": {
         "state_file": old.cfg.risk.state_file, "peer_state_files": [str(peer)], "kill_file": old.cfg.risk.kill_file,
-        "peer_loss_limit": 5., "capital_since": "", "min_signal_p": 0.0,
+        "peer_loss_limit": 5., "capital_since": "", "min_signal_p": 0.0, "max_request_shares": 5,
         "capital_limit": 0., "peer_open_limit": 0., "daily_loss_limit": 36.}})
     return lock.LockBot(cfg, old.j, broker=Broker()), peer, now
 
@@ -703,6 +707,10 @@ def current(bot, peer, config="lock15_live", *, legacy=True):
     risk = {"state_file": bot.cfg.risk.state_file, "kill_file": bot.cfg.risk.kill_file, "peer_state_files": [str(peer)]}
     if legacy:  # pre-owner allowance, preserve tests of the old $5 permanent budget
         risk.update(capital_limit=0., peer_open_limit=0., peer_loss_limit=5., profit_only=config!="lock15_live")
+    else:       # the 17 Dec numbers these mechanics were written for; reports/154 raised the live ones (test_19dec_* below)
+        risk.update(peer_loss_limit=10.70, peer_open_limit=10.70, max_request_shares=5)
+        if config == "lock15_live":
+            risk.update(daily_loss_limit=9.)
     cfg = lock.load_lock_config(f"config/{config}.toml", overrides={"risk": risk})
     return lock.LockBot(cfg, bot.j, broker=Broker())
 
@@ -996,3 +1004,84 @@ def test_trace_does_not_order_again(account):
         assert len(client.posted) == 1
 
     asyncio.run(run())
+
+
+def live_now(bot, peer, config="lock15_live", state=None, peers=None):
+    """The live numbers of 19 Dec (reports/154) with local files only."""
+    risk = {"state_file": state or bot.cfg.risk.state_file, "kill_file": bot.cfg.risk.kill_file,
+            "peer_state_files": [str(p) for p in (peers or [peer])]}
+    cfg = lock.load_lock_config(f"config/{config}.toml", overrides={"risk": risk})
+    return lock.LockBot(cfg, bot.j, broker=Broker())
+
+
+def test_19dec_fifteen_share_steps_entry_and_its_loss_keep_the_fleet_trading(account):
+    """reports/154 (19 Dec, REAL MONEY, owner: "сделай 2 пункта по красоте и запусти"): with the live numbers a 15-share Ступени entry
+    fits an empty day; its loss (-$14) stops neither the fleet (shared day 25) nor Ступени (personal 16); a 10-share slow entry still
+    fits after it; the next Ступени entry is cut by the shared day room, and that second loss ends Ступени's day and, judged at the
+    size it was cut from (-$14 + -$14 > $25), the fleet's day too (the 17 Dec rule of a reduced order)."""
+    base, peer, now = account
+    now[0] += 86400
+    bot = live_now(base, peer)
+    r = bot.cfg.risk
+    assert (r.max_request_shares, r.peer_loss_limit, r.peer_open_limit, r.capital_limit, r.daily_loss_limit) == (15, 25., 32., 40., 16.)
+    k = try_current(bot)                                     # the signal asks 40: the ceiling sends 15
+    assert bot.broker.calls == [(k, 15)] and "budget_cut" not in bot.entries[k][0]
+    bot._settle(k, "Down")
+    loss = -bot.day_pnl()
+    assert 13.9 < loss < 14.1 and bot.can_enter() == (True, "")
+    assert not bot.risk["killed_day"] and not bot.risk["peer_stop_day"]
+    slow_state = Path(bot.cfg.risk.state_file).with_name("slow.json")
+    slow_state.write_text(json.dumps({**EMPTY, "duration": 3600}))
+    slow = live_now(bot, peer, "lock_1h_early_live", state=str(slow_state), peers=[bot.cfg.risk.state_file, peer])
+    assert slow._reserve_buy(f"sol-{T0}", 10, .99, {}) == 10          # 25 - 14 = 11 left: a 10-share slow entry ($10.61) fits
+    slow._unconfirmed.clear()
+    slow._save_state()
+    bot = live_now(bot, peer)
+    k2 = try_current(bot, start=T0+900)
+    cut = day_budget.fit_buy(15, .93, 25 - loss)
+    assert 5 <= cut < 15 and bot.broker.calls == [(k2, cut)]           # the shared day room cut 15 to what is left of $25
+    bot._settle(k2, "Down")
+    assert -25 < bot.day_pnl() < -16 and bot.can_enter() == (False, "killed")
+    assert bot.risk["peer_stop_day"] == bot.today() and dict(bot.j.events)["peer_stop"]["budget_cut"]
+    assert not [e for e in bot.j.events if e[0].startswith("capital_stop")]
+
+
+def test_19dec_drawdown_stop_sends_one_message_for_the_fleet(account, tmp_path):
+    """reports/154 (owner: the -$40 stop must not be silent): once the fleet's realized result is $40 below its best UTC close since
+    18 Dec, so that even an empty book of positions leaves no room for 5 shares, the first unit journals `capital_stop` (one Telegram
+    message) and creates a marker next to the state files; every other unit then journals `capital_stop_seen` (no message)."""
+    from pmbot.bot import alerts
+    base, peer, now = account
+    now[0] += 4 * 86400                                                # 21 Dec 00:14 UTC
+    own = Path(base.cfg.risk.state_file)
+    own.write_text(json.dumps({**EMPTY, "realized_by_day": {"2026-12-18": 5., "2026-12-19": -36.}}))
+    peer.write_text(json.dumps({**EMPTY, "realized_by_day": {"2026-12-20": -4.}}))
+    bot = live_now(base, peer)
+    key = f"btc-{START + 4 * 86400}"
+    ctx = {}
+    assert bot._reserve_buy(key, 15, .93, ctx) == 0 and ctx["capital_room"] == 0
+    stops = [e for e in bot.j.events if e[0].startswith("capital_stop")]
+    assert [e[0] for e in stops] == ["capital_stop"]
+    rec = stops[0][1]
+    assert rec["limit"] == 40 and rec["drawdown"] == 40 and rec["peak"] == 5 and rec["total"] == -35 and rec["since"] == "2026-12-18"
+    assert (tmp_path / ".capital_stop-2026-12-18-40").exists()
+    bot._reserve_buy(key, 15, .93, {})                                  # again: no second record from this process
+    assert len([e for e in bot.j.events if e[0].startswith("capital_stop")]) == 1
+    slow_state = tmp_path / "slow.json"
+    slow_state.write_text(json.dumps({**EMPTY, "duration": 3600}))
+    slow = live_now(bot, peer, "lock_1h_early_live", state=str(slow_state), peers=[own, peer])
+    assert slow._reserve_buy(f"sol-{START + 4 * 86400}", 10, .99, {}) == 0
+    assert [e[0] for e in bot.j.events if e[0].startswith("capital_stop")] == ["capital_stop", "capital_stop_seen"]
+    text = notify.event_message("capital_stop", rec, unit="pmbot-lock-15-live", mode="live")
+    assert "лимит просадки −40$" in text and "40.00$" in text and "ни в 00:00 UTC" in text and "2026-12-18" in text
+    assert "capital_stop" in alerts.ALERT_TYPES and "capital_stop" in alerts.LIVE_ONLY
+    assert "capital_stop_seen" not in alerts.ALERT_TYPES
+
+
+def test_19dec_drawdown_alert_never_breaks_a_buy(account, monkeypatch):
+    base, peer, now = account
+    now[0] += 86400
+    bot = live_now(base, peer)
+    monkeypatch.setattr(lock.day_budget, "buy_reserve", lambda *a: (_ for _ in ()).throw(RuntimeError("boom")), raising=True)
+    bot._capital_alert(SimpleNamespace(capital_realized=-50., capital_peak=0.), .93)     # a fault is only logged
+    assert not [e for e in bot.j.events if e[0].startswith("capital_stop")]

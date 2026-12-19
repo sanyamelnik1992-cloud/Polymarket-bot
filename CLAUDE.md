@@ -1492,6 +1492,21 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   "could not cancel order" on a cancel make the token suspect (the order may rest) instead of "refused" / "gone". Rule written before the
   data (report 153 section 7): median cancel after a >= 2.5 bp spot move <= 100 ms and p90 <= 250 ms -> the maker back on the honest
   paper with the new tables; >= 200 ms -> the maker is closed for good. Do NOT push to main inside those sessions.
+- **`reports/154_stakes_19dec.md` (19 Dec, REAL MONEY, owner: "брат сделай 2 пункта по красоте и запусти что бы начали зарабатывать
+  уже")**: Ступени (`lock15_live.toml` + twins `lock15_tier`, `lock15_alt`) BTC / ETH / SOL 15 shares on a calm entry, 5 within 3 s of a
+  Binance guard block (`big_shares` 15, `shares` 5), XRP 5 (`asset_shares`; 2 near a guard), `max_request_shares` 15, personal day stop
+  16 (one 15-share loss keeps the day); the live 1h / 4h / 1d early units 10 shares (= paper twins; `LIVE_LONG_SHARES` 5 -> 10, $10 an
+  entry, $20 open, the first loss still ends a unit's day); all six live configs: `peer_loss_limit` 25 and `peer_open_limit` 32 (were
+  10.70), `capital_limit` 40 unchanged. NEW: `LockBot._capital_alert` journals `capital_stop` ONCE for the fleet (marker
+  `data/state/.capital_stop-<since>-<limit>`, the other units `capital_stop_seen`; alerts.py + notify: "🛑 Сработал лимит просадки") when
+  the realized drawdown leaves no room for 5 shares; it never touches a buy. /status shows the sizes live really asks. Evidence: Ступени
+  (p >= 0.95) calm BTC / ETH / SOL 66 / 1 lost / +5.4 c a share, near a guard 32 / 2 / +1.2 c, XRP 19 / 2 / -3.6 c; slow paper 358 windows
+  + live 30, none lost. Reduced orders: a loss of a budget-cut entry is judged at its requested size (two Ступени losses in a day stop the
+  fleet); on the 22 Ступени entries since 14 Dec the new limits give 15 shares to 17, 14 to 1, none to 4 (others held $21-26). Back to 5:
+  Ступени at 2 losses in the next 30 entries; slow at the 2nd loss in 100. Checked and NOT worth doing: chasing missed FAKs (missed windows
+  lose 16.5 % vs 5.8 % entered), the early 15m at 0.99 (451 / 4 / +0.02 c), the 5m Sniper (81 / 1 / +$1.25), the paper stop sale (6 sales,
+  -$3.79 vs holding, exam to 25 Dec). Tools: `reports/154_tools`. The mechanics tests of the 17 Dec numbers pin them explicitly
+  (`tests/test_shared_budget.py` `current(legacy=False)`); the live numbers are in `test_19dec_*` and `test_all_live_peers_use_the_same_scope`.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

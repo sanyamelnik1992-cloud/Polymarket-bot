@@ -6,6 +6,7 @@ flew) buys more shares than planned: 12 Dec, 15m Ступени BTC, 158 shares 
 settles, the accounting as a negative entry, every stop condition, the configs and the Telegram text.
 """
 import asyncio
+import math
 import os
 import time
 import types
@@ -326,14 +327,21 @@ def test_stop_after_queueing_suppresses_buy_and_frees_reservation(tmp_path):
     assert not j.of("fill") and not br.sale_calls
 
 
-def test_dec12_reversal_with_current_request_ceiling(tmp_path):
-    br = LiveEx(0.23, sells=[("fill", 0.15, 14)])
+@pytest.mark.parametrize("cap", [5, 15])
+def test_dec12_reversal_with_current_request_ceiling(tmp_path, cap):
+    """The 12 Dec reversal (a 0.91 FAK filled at 0.23) under a request ceiling: 5 (the early sniper, L99; Ступени 17-19 Dec) and 15
+    (Ступени since reports/154). The dollar budget of the capped order buys more shares, the whole extra ones are sold."""
+    if cap == 15:
+        assert load_lock_config(os.path.join(CFG, "lock15_live.toml")).risk.max_request_shares == cap
+    budget = cap * 0.91
+    extra = math.floor(budget / .23 - cap + 1e-9)                # 14 at 5, 44 at 15
+    br = LiveEx(0.23, sells=[("fill", 0.15, extra)])
     bot, j, w = _bot(tmp_path, br)
-    bot.cfg.risk.max_request_shares = load_lock_config(os.path.join(CFG, "lock15_live.toml")).risk.max_request_shares
+    bot.cfg.risk.max_request_shares = cap
     _run(bot, w)
     ex = j.of("lock_excess")[0]
-    assert ex["planned"] == 5 and ex["extra"] == 14
-    assert ex["got"] == pytest.approx(4.55 / .23, abs=.0001)
-    assert [call["shares"] for call in br.sale_calls] == [14]
-    assert bot.entries[w.key][0]["cost"] == pytest.approx(4.55)
-    assert bot.open_cost() < 5
+    assert ex["planned"] == cap and ex["extra"] == extra
+    assert ex["got"] == pytest.approx(budget / .23, abs=.0001)
+    assert [call["shares"] for call in br.sale_calls] == [extra]
+    assert bot.entries[w.key][0]["cost"] == pytest.approx(budget)
+    assert bot.open_cost() < cap

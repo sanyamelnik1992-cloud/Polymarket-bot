@@ -58,7 +58,9 @@ DURATIONS = {300: "5m", 900: "15m", 3600: "1h",     # window length -> slug tag 
                                                     # own slugs "bitcoin-above-on-december-3-2026")
 ET_ANCHORED = (14400, 86400)            # window lengths whose windows start at New York hours, not at multiples of the length (updown_start)
 LIVE_DURATIONS = (300, 900)             # the window lengths real money trades freely: the hourly markets were a paper test (reports/107-108)
-LIVE_LONG_SHARES = 5                    # reports/139: a live 1h / 4h / 1d unit (early zone) is a measurement at the exchange minimum
+LIVE_LONG_SHARES = 10                   # reports/139: a live 1h / 4h / 1d unit (early zone) began as a measurement at the exchange
+                                        # minimum (5); reports/154 (19 Dec, REAL MONEY, owner: "сделай 2 пункта по красоте и запусти"):
+                                        # 10 = the paper twins (1h / 4h / 1d paper 358 windows, live 30, none lost)
 ABOVE_ASSETS = ("btc", "eth", "sol", "xrp")   # coins with daily "above K" events (pmbot/bot/above.py; SOL / XRP trade little)
 PAPER_ASSETS = ("doge", "bnb", "hype")  # 15m / 5m Up/Down markets exist for them too; no model tables of their own yet
                                         # (Tables.surv falls back to the first asset's tails): paper until measured (reports/73)
@@ -459,7 +461,7 @@ def load_lock_config(path=None, overrides=None):
     if e.mode == "live" and c.duration not in LIVE_DURATIONS:
         # reports/107-108, 113: the 1h / 4h / 1d markets were measured on paper first. reports/139 (owner 14 Dec: "запускай все их тогда
         # на реальные деньги"): real money trades them as a MEASUREMENT - the early rule only, one entry a window, at most
-        # LIVE_LONG_SHARES shares and two open windows. Anything bigger is the owner's decision after the measurement
+        # LIVE_LONG_SHARES shares and two open windows (10 since reports/154). Anything bigger is the owner's decision
         if not (c.zone == "early" and max(c.shares, c.big_shares) <= LIVE_LONG_SHARES and c.max_entries_per_window == 1
                 and not c.asset_shares and 0 < r.max_open_entries <= 2
                 and 0 < r.max_usd_per_entry <= LIVE_LONG_SHARES and 0 < r.daily_loss_limit <= LIVE_LONG_SHARES):
@@ -2260,12 +2262,42 @@ class LockBot:
                 ctx.update(capital_pnl=round(budget.capital_realized, 6), capital_held=round(budget.capital_reserved, 6),
                            capital_peak=round(budget.capital_peak, 6), capital_room=round(budget.capital_room, 6),
                            profit_only=r.profit_only)
+                if r.capital_limit:
+                    self._capital_alert(budget, limit)
             if r.peer_budget == "observe":
                 return commit(capped)
             if not fit:
                 self._why(key, "risk:day_budget", ctx)
                 return 0
             return commit(fit)
+
+    def _capital_alert(self, budget, limit):
+        """reports/154 (19 Dec, owner: the -$40 stop must not be silent): risk.capital_limit stops every live unit for good once the
+        combined realized result is that far below its best UTC close since capital_since (only /status "запас" showed it). When
+        even with nothing open a 5-share order no longer fits, journal `capital_stop` ONCE for the whole fleet: the first unit to
+        create the marker file next to the state files sends it (alerts.py -> Telegram), the others journal `capital_stop_seen`.
+        Read only: it never blocks, resizes or delays a buy, and a fault here is only logged."""
+        r = self.cfg.risk
+        try:
+            left = r.capital_limit + budget.capital_realized - budget.capital_peak
+            if left >= day_budget.buy_reserve(5, limit) or getattr(self, "_capital_noted", False):
+                return
+            self._capital_noted = True
+            mark = os.path.join(os.path.dirname(r.state_file) or ".", f".capital_stop-{r.capital_since}-{r.capital_limit:g}")
+            first = True
+            try:
+                os.close(os.open(mark, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644))
+            except FileExistsError:
+                first = False
+            except OSError:
+                pass                                   # no marker: a second message is better than none
+            self.j.log("capital_stop" if first else "capital_stop_seen", limit=r.capital_limit, since=r.capital_since,
+                       drawdown=round(budget.capital_peak - budget.capital_realized, 2), left=round(left, 2),
+                       total=round(budget.capital_realized, 2), peak=round(budget.capital_peak, 2))
+            if first:
+                log.error("shared drawdown limit -%.2f reached: no live unit buys until the config changes", r.capital_limit)
+        except Exception as ex:  # noqa: BLE001  (an alert must never break the buy path)
+            log.warning("capital alert failed: %s", ex)
 
     def _stop_after_cut(self, key, entries, pnl):
         """Keep stops effective if residual room trims an already sized order. At the same

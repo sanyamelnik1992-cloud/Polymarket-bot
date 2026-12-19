@@ -850,33 +850,36 @@ def test_a_long_window_stop_does_not_wait_for_a_settlement_hours_away(tmp_path):
 
 
 @pytest.mark.parametrize("tag,dur", [("1h", 3600), ("4h", 14400), ("1d", 86400)])
-def test_live_1h_4h_1d_units_are_the_paper_rule_as_a_five_share_measurement(tag, dur):
+def test_live_1h_4h_1d_units_are_the_paper_rule_at_ten_shares(tag, dur):
     """reports/139 (owner 14 Dec: "запускай все их тогда на реальные деньги и будем смотреть и пробовать"): the paper unit's frozen rule on
-    the four coins real money may trade, 5 shares, two windows, the first loss ends the day, the shared day fuse. The loader refuses
-    anything bigger on these window lengths."""
+    the four coins real money may trade, two windows, the first loss ends the day, the shared day fuse. 5 shares until reports/154
+    (19 Dec, REAL MONEY, owner: "сделай 2 пункта по красоте и запусти"): 10 = the paper twins' size (paper 358 windows, live 30,
+    none lost). The loader refuses anything bigger on these window lengths (LIVE_LONG_SHARES)."""
     import re
     from dataclasses import replace
     from pmbot import notify, ops
     path = os.path.join(ROOT, "config", f"lock_{tag}_early_live.toml")
     live, paper = load_lock_config(path), load_lock_config(os.path.join(ROOT, "config", f"lock_{tag}_early.toml"))
     assert live.execution.mode == "live" and paper.execution.mode == "paper" and live.lock.duration == dur
-    assert live.lock.assets == ["btc", "eth", "sol", "xrp"] and live.lock.shares == 5 and live.lock.max_entries_per_window == 1
+    assert live.lock.assets == ["btc", "eth", "sol", "xrp"] and live.lock.shares == 10 and live.lock.max_entries_per_window == 1
+    assert live.lock.shares == paper.lock.shares == live.risk.max_request_shares
     assert replace(live.lock, assets=paper.lock.assets, shares=paper.lock.shares) == paper.lock       # nothing else of the rule moved
     r = live.risk
-    assert (r.max_usd_per_entry, r.max_open_usd, r.max_open_entries, r.daily_loss_limit) == (5.0, 10.0, 2, 3.0)
-    assert r.max_usd_per_entry >= fak_budget(live.lock.shares, live.lock.a_max)                      # a whole 5-share FAK fits
-    assert r.daily_loss_limit < 5 * live.lock.ask_lo and r.resume_next_day is True and r.hold_streak == 2
-    assert r.peer_loss_limit == 10.70 and len(r.peer_state_files) == 5 and r.state_file not in r.peer_state_files
+    assert (r.max_usd_per_entry, r.max_open_usd, r.max_open_entries, r.daily_loss_limit) == (10.0, 20.0, 2, 3.0)
+    assert r.max_usd_per_entry >= fak_budget(live.lock.shares, live.lock.a_max)                      # a whole 10-share FAK fits
+    assert r.daily_loss_limit < 10 * live.lock.ask_lo and r.resume_next_day is True and r.hold_streak == 2
+    assert r.peer_loss_limit == 25.0 and len(r.peer_state_files) == 5 and r.state_file not in r.peer_state_files
     assert r.state_file not in ("", paper.risk.state_file) and live.journal_dir not in ("", paper.journal_dir)
-    for over in ({"lock": {"shares": 6}, "risk": {"max_usd_per_entry": 6.0}}, {"risk": {"max_open_entries": 3, "max_open_usd": 15.0}},
-                 {"lock": {"max_entries_per_window": 2, "fair_gap_s": 5.0}}, {"risk": {"daily_loss_limit": 6.0}}, {"risk": {"max_usd_per_entry": 10.0}}):
+    for over in ({"lock": {"shares": 11}, "risk": {"max_usd_per_entry": 11.0}}, {"risk": {"max_open_entries": 3, "max_open_usd": 30.0}},
+                 {"lock": {"max_entries_per_window": 2, "fair_gap_s": 5.0}}, {"risk": {"daily_loss_limit": 11.0}},
+                 {"risk": {"max_usd_per_entry": 11.0}}):
         with pytest.raises(ValueError, match="measurement"):
             load_lock_config(path, overrides=over)
     unit = f"pmbot-lock-{tag}-early-live"
     text = open(os.path.join(ROOT, "deploy", unit + ".service")).read()
     assert f"--config config/lock_{tag}_early_live.toml --live" in text and "CPUWeight=500" in text
     assert unit in ops.BOT_UNITS and unit in notify.BOTS and notify.TWINS[f"pmbot-lock-{tag}-early"] == unit
-    assert ops.unit_is_live(unit) and notify.limits(unit) == "запрос до 5 акций · до 2 окон одновременно · личный стоп −$3 в день"
+    assert ops.unit_is_live(unit) and notify.limits(unit) == "запрос до 10 акций · до 2 окон одновременно · личный стоп −$3 в день"
     for f in ("install_units.sh", "autoupdate.sh"):
         assert f" {unit} " in open(os.path.join(ROOT, "deploy", f)).read(), f
     inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
@@ -896,8 +899,8 @@ class _FakeLive:
         return limit, shares, 0.0
 
 
-def test_live_hourly_bot_buys_five_shares_holds_two_windows_and_keeps_the_position_over_a_restart(tmp_path):
-    """reports/139: the decision path of the LIVE hourly unit with its real config: 5 shares at 0.99 once a window, the third coin of a
+def test_live_hourly_bot_buys_ten_shares_holds_two_windows_and_keeps_the_position_over_a_restart(tmp_path):
+    """reports/139, 154: the decision path of the LIVE hourly unit with its real config: 10 shares at 0.99 once a window, the third coin of a
     slot is refused (two open windows), a stop does not wait for a window that ends later, and the next start still holds the position."""
     import time as _t
     from pmbot.bot.state import Book
@@ -939,11 +942,11 @@ def test_live_hourly_bot_buys_five_shares_holds_two_windows_and_keeps_the_positi
             await bot.decide_once(now_s * 1000 + 50 * k)
             await asyncio.sleep(0.02)
     asyncio.run(go())
-    assert len(broker.orders) == 2 and all(o[3] == 0.99 and o[4] == 5 and o[2] == "U" for o in broker.orders), (broker.orders, j.ev[-4:])
-    assert bot.open_windows() == 2 and abs(bot.open_cost() - 2 * 4.95) < 1e-6
-    assert all(len(es) == 1 and es[0]["shares"] == 5 for es in bot.entries.values())
+    assert len(broker.orders) == 2 and all(o[3] == 0.99 and o[4] == 10 and o[2] == "U" for o in broker.orders), (broker.orders, j.ev[-4:])
+    assert bot.open_windows() == 2 and abs(bot.open_cost() - 2 * 9.9) < 1e-6
+    assert all(len(es) == 1 and es[0]["shares"] == 10 for es in bot.entries.values())
     assert bot._settle_wait(now_s) == 900                # the windows end in 10 min: a stop waits for them to settle
     assert bot._settle_wait(now_s - 600) == 0            # ... and does not wait for windows that end later than 14 min: the state file keeps them
     again = LockBot(cfg, _J(), broker=_FakeLive())       # the next start (an autoupdate restart) knows the two positions
-    assert sorted(again.entries) == sorted(bot.entries) and again.open_windows() == 2 and abs(again.open_cost() - 9.9) < 1e-6
+    assert sorted(again.entries) == sorted(bot.entries) and again.open_windows() == 2 and abs(again.open_cost() - 19.8) < 1e-6
     assert again.open_windows() == cfg.risk.max_open_entries == 2

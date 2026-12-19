@@ -210,9 +210,9 @@ def test_recorder_replay_uses_actual_window_end_and_received_ticks(tmp_path, mon
         seen.append((tc, now, last[2], mid, ref))
         return {"side": "U", "limit": .91, "p": .94 if now == t else .96}, {}
     monkeypatch.setattr(replay_lock, "decide", decision)
-    result = replay_lock.main(prefix, markets, "config/lock15_live.toml")
+    result = replay_lock.main(prefix, markets, "config/lock15_live.toml", shares=40.0)
     assert seen == [(t0+600, t, t-20, 101., 100.), (t0+600, t+100, t-20, 102., 100.)]
-    assert result.sh.to_list() == [5] and result.won.to_list() == [True]
+    assert result.sh.to_list() == [15] and result.won.to_list() == [True]       # the live request ceiling (reports/154)
 
 
 def test_silent_subscription_reconnects_and_releases_old_stream(monkeypatch):
