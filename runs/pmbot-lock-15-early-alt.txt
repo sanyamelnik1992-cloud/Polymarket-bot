@@ -1,24 +1,24 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-alt/20261219-114952
-mode: paper  duration: 71.5 min  events: {'start': 1, 'gc_freeze': 2, 'status': 143, 'strike_published': 3, 'strike': 15, 'lock_state': 473, 'fill': 2, 'lock_entry': 2, 'provisional': 2, 'settle': 2, 'strike_check': 12}
+mode: paper  duration: 131.1 min  events: {'start': 1, 'gc_freeze': 2, 'status': 262, 'strike_published': 3, 'strike': 27, 'lock_state': 875, 'fill': 3, 'lock_entry': 3, 'provisional': 3, 'settle': 3, 'strike_check': 24}
 
-lock orders: sent 2  filled 2  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 304  p90 304  max 304
+lock orders: sent 3  filled 3  ask gone 0  errors 0
+  signal -> exchange answer, ms: median 303  p90 304  max 304
   decision -> order sent, ms: median 1  p90 1  max 1
   GC pause per 30 s, ms: median 0  p90 1  max 78
-  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+  fill price minus the ask we saw, cents: mean +0.07  worst +0.2
 
-окна, где модель была уверена (p >= 0.99): вход 1; без входа:
-     3  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 2; без входа:
+     7  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 2  shares: 19  notional: $18.72
+fills: 3  shares: 30  notional: $29.55
        fills  shares  notional  avg_price  med_rel
 asset                                             
-hype       2   18.91    18.721       0.99  633.577
+hype       3   29.85    29.551       0.99  666.801
 
 settled windows:
        windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                              
-hype         2  18.734  0.176          0.176     0.0       1.0  0.083  0.093  0.009
+hype         3  29.572  0.278          0.278     0.0       1.0  0.083  0.102  0.009
 
-TOTAL pnl $+0.18 (ex-rebate $+0.18) on cost $18.73 -> ROI +0.94%; windows 2, t-stat +nan
+TOTAL pnl $+0.28 (ex-rebate $+0.28) on cost $29.57 -> ROI +0.94%; windows 3, t-stat +16.95
 max drawdown $0.00; hedged windows (both sides filled): 0
