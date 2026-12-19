@@ -1,20 +1,22 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early/20261218-193355
-mode: paper  duration: 267.6 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 5665, 'strike_published': 7, 'strike': 14, 'status': 535, 'fill': 3, 'lock_entry': 3, 'provisional': 3, 'settle': 3, 'strike_check': 7}
+mode: paper  duration: 328.1 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 10478, 'strike_published': 7, 'strike': 21, 'status': 656, 'fill': 7, 'lock_entry': 7, 'provisional': 7, 'settle': 3, 'strike_check': 7}
 
-lock orders: sent 3  filled 3  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 300  p90 301  max 301
+lock orders: sent 7  filled 7  ask gone 0  errors 0
+  signal -> exchange answer, ms: median 301  p90 304  max 304
   decision -> order sent, ms: median 1  p90 2  max 2
-  GC pause per 30 s, ms: median 1  p90 9  max 249
-  fill price minus the ask we saw, cents: mean -0.10  worst +0.0
+  GC pause per 30 s, ms: median 1  p90 10  max 249
+  fill price minus the ask we saw, cents: mean -0.04  worst +0.0
 
-окна, где модель была уверена (p >= 0.99): вход 3; без входа:
-     4  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 7; без входа:
+     7  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 3  shares: 25  notional: $24.70
+fills: 7  shares: 60  notional: $59.35
        fills  shares  notional  avg_price    med_rel
 asset                                               
-eth        1    10.0      9.85      0.985  13732.674
-hype       1     5.0      4.95      0.990  14078.411
+bnb        1    10.0      9.90      0.990  12911.771
+btc        1    10.0      9.90      0.990  12870.908
+eth        2    20.0     19.75      0.988  12432.872
+hype       2    10.0      9.90      0.990  14062.911
 sol        1    10.0      9.90      0.990  13870.948
 
 settled windows:
