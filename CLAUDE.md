@@ -1533,6 +1533,11 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   Nice / CPUWeight as v2n; `tests/test_maker_nex_fast.py`. Rule before data (section 3): at v2n's verdict look, on common windows, stale
   share >= 1/3 lower AND mid +1 c with t >= 2 -> the live test proposal uses v2nx's settings; else v2n stays the candidate. The owner's $2
   were NOT spent: a 5-share maker window is +-$2.5, a $2 test ends before it shows anything (keep them for the live test after the verdict).
+  Section 5 (evening research, public data): NEX gave nothing to small makers on BTC / ETH / SOL / XRP 5m and 15m (the top-10 grew, the
+  tail lost its edge), the after-end pool is ~$700/day at 0.999 (ours $1-4), mention markets ~$300/week for everyone; own race recording
+  (`reports/156_tools/race_rec.py` + `race_an.py`, 67 moves >= 2 bp): our taker would arrive ~6th (8.3 orders ahead, background 1.4) and
+  the trades at our arrival earned ~0 after fees -> the interceptor stays closed unless the Monday 21 Dec 14-17 UTC repeat (transient
+  timer `race-rec-1221`, /tmp/race-1221) says otherwise.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
