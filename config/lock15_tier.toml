@@ -28,6 +28,9 @@ shares = 5            # reports/154 (19 Dec): within 3 s of a Binance guard bloc
                       # (near a guard: 32 / 2 lost / +1.2 c a share vs calm 66 / 1 / +5.4 c, reports/154). Before: 20 (reports/124),
                       # 5 (reports/93), 2 (reports/76)
 max_entries_per_window = 1
+close_react = true    # reports/157 (20 Dec, owner: "если мы улучшим время и нам поможет то давай сделаем"): decide at once on a new
+                      # Binance mid / Chainlink print of a coin in its closing minute or a new ask at the tier price, not up to
+                      # tick_ms (50 ms) later; the decision is unchanged. The races lost since 16 Nov: 106 windows, 103 won
 tiers = [[0.99, 0.98], [0.97, 0.95], [0.95, 0.93], [0.93, 0.91]]   # reports/75 (16 Nov): the bottom tier needs p >= 0.93 (was 0.90). At p 0.90-0.93 the market
                       # price is the real odds: 527 window states 10-16 Nov, 8.0 % lost against a ~0.906 cost; live 39 entries / 4 lost
                       # (every live 15m loss). At p 0.93-0.95: 162 states / 4 lost (2.5 %). theta stays 0.90 so the journals keep the zone

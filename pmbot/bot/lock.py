@@ -113,6 +113,7 @@ MIN_SELL_USD = 1.05      # and a marketable order under $1 is refused (reports/6
 EXCESS_SLIP = 0.10       # the sale takes bids down to min(our fill, the best bid we see) - 0.10, never below 0.01
 PEER_FUSE = True         # reports/137: the shared day fuse reads the peers' state files; the test suite switches it off (tests/conftest.py),
                          # or a test run on the server would read the REAL files of the day (a losing day failed the deploy gate)
+CLOSE_MIN_GAP_S = 0.005  # reports/157: close_react passes at most every 5 ms (a burst of Binance ticks is one pass, the CPU stays bounded)
 EXCESS_RETRY_MS = 500    # the bought shares become sellable once the purchase settles on chain (seconds): retry while it is refused
 EXCESS_MAX_S = 30.0      # for that reason; give up after this many seconds (and always STOP_LAST_S before the window ends)
 
@@ -146,6 +147,10 @@ class LockCfg:
                                          # agreement on direction and price when both estimates are available.
     tables: str = "config/lock_tables.npz"
     tick_ms: int = 50
+    close_react: bool = False            # reports/157 (zone "close", taker): decide at once, not up to tick_ms later, when a coin with an
+                                         # enterable closing minute gets a new Binance mid or a new Chainlink print, or its favoured side
+                                         # gets an ask at or under the tier price (the windows of the races lost since 16 Nov won 103 of 106).
+                                         # Only the moment of the decision changes, never the decision; tick_ms stays the fallback
     duration: int = 300                  # window length in s: 300 (5m markets), 900 (15m), 3600 (1h; paper only, reports/108), 14400 (4h) or
                                          # 86400 (1d; both paper only, reports/113). The decision times stay "seconds after end - 300": a 1h
                                          # window is decided from rel_lo = -600 (900 s before the end), the 4h / 1d units from -6900 (2 h before)
@@ -418,6 +423,8 @@ def load_lock_config(path=None, overrides=None):
                              "risk.max_open_entries > 0 only (reports/83 section 10)")
         if c.fair_feed not in ("spot", "futures") or not 0 <= c.fair_react_bp <= 5:
             raise ValueError("lock.fair_feed must be 'spot' or 'futures', 0 <= fair_react_bp <= 5")
+    if c.close_react and (c.zone != "close" or c.entry != "taker"):
+        raise ValueError("lock.close_react: zone 'close' taker entries only (reports/157)")
     if c.zone == "close" and not 238 <= c.rel_lo < c.rel_hi < 300:
         raise ValueError("lock: 238 <= rel_lo < rel_hi < 300 (the model is valid inside the closing TWAP window only)")
     if c.zone == "early":
@@ -703,6 +710,19 @@ def tier_limit(c: LockCfg, p, rel=None):
         if p >= pm - 1e-12 and (best is None or am > best):
             best = am
     return best
+
+
+def close_wake_cap(c: LockCfg, ctx):
+    """reports/157 (close_react): the highest NEW ask of the favoured side that can be an entry at the model probability of the last
+    pass: the tier price (or p - min_edge without tiers, a little above decide()'s cap that also takes the fee off). None when no
+    ask can be. A book event at or under it wakes the decision loop; decide() still makes the decision."""
+    side, p = ctx.get("side"), ctx.get("p")
+    if side not in ("U", "D") or type(p) not in (int, float):
+        return None
+    if c.tiers:
+        tl = tier_limit(c, p, ctx.get("rel"))
+        return None if tl is None else min(c.a_max, tl)
+    return min(c.a_max, p - c.min_edge)
 
 
 def decide(c: LockCfg, tables, asset, T, K, now_ms_, cl_by_sec, cl_last, sigma, bn_now, bn_at_last, bn_1s, bn_3s,
@@ -1082,7 +1102,10 @@ class LockBot:
         self.bsig = {a: BlockSigma(c.fair_sigma_s) for a in c.assets} if self.fair else {}   # fair: Binance sigma (reports/83)
         self.bn_strikes = {}       # fair: window key -> Binance strike (mean of the mids of [T-62, T-3])
         self.fut = self.fair and c.fair_feed == "futures"
-        self._wake = asyncio.Event() if self.fair and c.fair_react_bp > 0 else None    # fair: a Binance move wakes the loop
+        self.close_react = c.zone == "close" and c.close_react and c.entry == "taker"     # reports/157
+        self._wake = (asyncio.Event() if (self.fair and c.fair_react_bp > 0) or self.close_react
+                      else None)       # fair: a Binance move wakes the loop; close_react: a new mid / print / cheap ask (reports/157)
+        self._hot = {}             # close_react: asset -> its Binance mid at the last pass, only while a window of it can still enter
         self._react_mid = {}       # fair: asset -> signal mid at that coin's last decision
         self._caps = {}            # fair: token -> a new ask at or under this wakes the loop (fair_wake_levels, reports/83 s. 17)
         self._trig = {}            # fair: asset -> [(mid_up, mid_dn)]: a Binance tick past one of these wakes the loop
@@ -1094,6 +1117,8 @@ class LockBot:
         if self._wake is not None:
             self.st.on_tick = self._on_tick
             self.st.on_book = self._on_book
+            if self.close_react:
+                self.st.on_cl = self._on_cl
         self.hsig = {a: HourSigma(c.sigma_window_s) for a in c.assets}     # early: one-hour sigma (reports/81)
         self.maker = c.entry == "maker"
         # reports/64: the insurance reads the same model as the entries, without the entry filters (any p from hedge_p)
@@ -1512,8 +1537,16 @@ class LockBot:
     def _on_tick(self, asset):
         """fair (fair_react_bp > 0): wake the decision loop when the signal mid moved enough since the coin's last decision, or
         when it changed and is past a level at which a resting ask becomes an entry (fair_wake_levels, reports/83 section 17).
+        close_react (reports/157): any new Binance mid of a coin whose closing minute can still enter (the nowcast moved).
         Runs inside the Binance feed on every update: cheap, and it never raises."""
         try:
+            if self.close_react:
+                ref = self._hot.get(asset)
+                if ref is not None:
+                    mid = self.st.prices[asset].bn_mid()
+                    if mid and mid != ref:                 # an unchanged mid (a size update) changes nothing in the model
+                        self._set_wake("move")
+                return
             mid = self.sig_px(asset).bn_mid()
             if not mid:
                 return
@@ -1527,6 +1560,15 @@ class LockBot:
                         break
         except Exception as e:  # noqa: BLE001
             log.warning("on_tick %s: %s", asset, e)
+
+    def _on_cl(self, asset):
+        """close_react (reports/157): a new Chainlink print of a coin whose closing minute can still enter (each print is 1/60 of
+        the closing TWAP) wakes the decision loop at once. Inside the price feed: never raises."""
+        try:
+            if asset in self._hot:
+                self._set_wake("cl")
+        except Exception as e:  # noqa: BLE001
+            log.warning("on_cl %s: %s", asset, e)
 
     def _on_book(self, token, price):
         """fair: a book event added or grew an ask at or under the price we would pay for that token now (and under the best ask
@@ -1794,12 +1836,16 @@ class LockBot:
                     await asyncio.wait_for(self._wake.wait(), timeout=delay)
                     self.stats["woken"] = self.stats.get("woken", 0) + 1
                     cause = self._wake_cause or "move"
+                    if self.close_react:   # reports/157: at most one woken pass every CLOSE_MIN_GAP_S (a burst of ticks = one pass)
+                        gap = CLOSE_MIN_GAP_S - (time.time() - t0)
+                        if gap > 0:
+                            await asyncio.sleep(gap)
                 except asyncio.TimeoutError:
                     cause = "due" if due is not None and now_ms() >= due - 1 else "timer"
                 self._wake.clear()
                 self._wake_cause = None
                 self._cause = cause
-                if cause in ("level", "book", "due"):
+                if cause in ("level", "book", "due") or (self.close_react and cause in ("move", "cl")):
                     self.stats["wake_" + cause] = self.stats.get("wake_" + cause, 0) + 1
 
     async def lag_loop(self, period_s=0.05):
@@ -1889,7 +1935,8 @@ class LockBot:
                 self._unconfirmed.pop(k, None)
         ok, why_risk = self.can_enter()
         cands = []                 # signals of this tick: (margin p - ask, window, signal, shares, ctx)
-        caps, trig, due = {}, {}, None      # fair: the wake levels of this pass (fair_wake_levels)
+        caps, trig, due = {}, {}, None      # fair: the wake levels of this pass (fair_wake_levels); close_react: caps too
+        hot = {}                            # close_react: asset -> Binance mid of this pass, for the coins that can still enter
         for key, w in list(self.st.windows.items()):
             Tc = self.anchor(w.start)
             rel = now / 1000 - Tc
@@ -1947,6 +1994,13 @@ class LockBot:
                 sig, ctx = self._directional_signal(w, Tc, K, now, px, cl, bn_now, bn_at_last)
                 if self.cfg.execution.mode == "paper":
                     self._paper_reference(w, Tc, K, now, px, cl, bn_now, bn_at_last, sig, ctx)
+                if self.close_react:       # reports/157: what woke this pass, and what wakes the next one
+                    ctx["wake"] = self._cause
+                    if not sig and ok and now >= wait:
+                        hot[w.asset] = bn_now
+                        cap = close_wake_cap(c, ctx)
+                        if cap is not None:
+                            caps[w.token_up if ctx["side"] == "U" else w.token_down] = cap
             if not sig:
                 if ctx.get("why") in GUARD_WHYS:
                     self.guard_t[key] = now
@@ -1991,6 +2045,7 @@ class LockBot:
             cands.append((sig["p"] - sig["ask"], w, sig, shares, ctx))
         if self._wake is not None:
             self._caps, self._trig, self._due = caps, trig, due
+            self._hot = hot
         # Open risk counts the orders still in flight: all coins become eligible in the same tick at rel_lo, and an
         # order takes ~0.3 s to come back, so without the reservation two or three coins went out together past
         # max_open_usd (the limit that makes live "one entry at a time"). The widest margin goes first.

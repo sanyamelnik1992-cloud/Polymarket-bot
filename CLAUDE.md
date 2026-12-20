@@ -1538,6 +1538,26 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   (`reports/156_tools/race_rec.py` + `race_an.py`, 67 moves >= 2 bp): our taker would arrive ~6th (8.3 orders ahead, background 1.4) and
   the trades at our arrival earned ~0 after fees -> the interceptor stays closed unless the Monday 21 Dec 14-17 UTC repeat (transient
   timer `race-rec-1221`, /tmp/race-1221) says otherwise.
+- **`reports/157_steps_few_trades_speed.md` (20 Dec, owner: "почему ступени так мало работают?", "почему кто то быстрее нас?", then
+  "если это нам поможет выигрывать а не проигрывать ... если мы улучшим время и нам поможет то давай сделаем"; REAL MONEY, timing only)**:
+  - Few buys = the market: in the closing minute 97 % of windows are decided but the winning side has no ask 60-85 % of that time.
+    Windows the rule wanted: ~12 a day (7-17 Dec), ~8 (18-20 Dec); ~3 a day blocked by `risk.min_signal_p` 0.95, ~1-1.5 FAK misses.
+  - Equal stake since 16 Nov: the p .93-.95 zone is the best tier (98 / 6 lost / +4.27 c, t 2.0; its -$43 came from 158 / 43 / 40-share
+    losses); the 14 signals the floor blocked since 17 Dec all won. Its return at 5 shares is the owner's call, NOT done.
+  - Races (`reports/157_tools`): fill share 47 % / 53 % / 40 % (old engine / NEX / since the 17 Dec reservation + recheck, which take
+    18 ms median, p90 ~44, before the post); the close zone decided on a 50 ms timer; ~10 rival wallets recur.
+  - The windows of the races lost since 16 Nov won 103 of 106 (+4.0 c / +7.0 c a share vs +2.5 c for our first-order fills), so
+    winning more races adds good windows.
+  - DONE: `lock.close_react = true` in `lock15_live.toml` + `lock15_tier`, `lock15_alt`, `lock_1h_tier` (default false; the loader
+    allows only zone close / taker). The close-zone loop wakes at once on a new Binance mid (`_on_tick`), a new Chainlink print
+    (`State.on_cl` from `polybolt_feed`, `_on_cl`) or a new ask at or under `close_wake_cap` (= exactly where `decide()` buys) of a coin
+    whose closing minute can still enter (`_hot`, `_caps`).
+  - Guarantees: passes at most every `CLOSE_MIN_GAP_S` 5 ms, the 50 ms timer stays, the decision is unchanged.
+  - Journal: `wake` in lock_state / lock_entry / lock_miss; `stats.wake_move / wake_cl / wake_book`. Tests:
+    `tests/test_lock_close_react.py`.
+  - Review after >= 30 orders: keep if the fill share >= 47 % and equal-stake losses <= ~6 %; off at < 40 % or 2x `lag_over_100ms`.
+  - Also found: the Binance freshness checks blind XRP / SOL 4-15 % / 2-8 % of the closing minute (Binance silent = unchanged); the
+    server steal ~30 %.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

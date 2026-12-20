@@ -835,7 +835,8 @@ def test_l3_on_15m_is_the_live_rule_with_another_duration():
               "asset_shares",                                       # reports/124: 15m XRP keeps the old size
               "late_tier_rel", "late_tier_p", "big_calm_s",         # reports/71 (weak tier from second 260): 5m-only
               "big_late_rel", "tiers",                              # reports/75: the 15m bottom tier needs p >= 0.93
-              "strike_published"):                                  # reports/113 s. 7: 15m only (Gamma has no 5m priceToBeat in time)
+              "strike_published",                                   # reports/113 s. 7: 15m only (Gamma has no 5m priceToBeat in time)
+              "close_react"):                                       # reports/157: 15m decides on events (the moment, not the rule)
         a.pop(k), b.pop(k)
     assert a == b, "L3-15 must keep the L3 rule"
     # reports/75 (16 Nov): at p 0.90-0.93 the price was the real odds (527 states, 8.0 % lost; every live 15m loss was there)

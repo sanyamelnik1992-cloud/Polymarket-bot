@@ -203,12 +203,18 @@ async def polybolt_feed(st: State, alive=lambda: True, client=None, env=None):
                     if not pr or pr[2] > rx:
                         continue
                     px = st.prices[pr[0]]
-                    if rx - pr[2] <= 3600 and (px.cl_last is None or pr[2] > px.cl_last[1]):
+                    fresh = rx - pr[2] <= 3600 and (px.cl_last is None or pr[2] > px.cl_last[1])
+                    if fresh:
                         st.feed_alive["polybolt"] = rx
                         st.feed_alive["rtds"] = rx          # compatibility for code that only knows RTDS
                         deadline.reschedule(loop.time() + 15)
                     # An out-of-order print can still fill a gap in the settlement average.
                     px.on_chainlink(pr[1], pr[2], rx)
+                    if fresh and st.on_cl is not None:      # reports/157: a new print can decide a closing minute at once
+                        try:
+                            st.on_cl(pr[0])
+                        except Exception as e:  # noqa: BLE001
+                            log.warning("on_cl %s: %s", pr[0], e)
             if alive():
                 raise ConnectionError("PolyBolt stream ended")
         except Exception as e:  # noqa: BLE001
