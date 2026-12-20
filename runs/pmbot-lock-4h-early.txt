@@ -1,20 +1,24 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early/20261219-182351
-mode: paper  duration: 578.4 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 21, 'status': 1156, 'lock_state': 17899, 'strike_check': 14, 'fill': 2, 'lock_entry': 2, 'provisional': 2, 'settle': 2}
+mode: paper  duration: 637.2 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 28, 'status': 1274, 'lock_state': 23225, 'strike_check': 14, 'fill': 4, 'lock_entry': 4, 'provisional': 4, 'settle': 2, 'lock_miss': 1}
 
-lock orders: sent 2  filled 2  ask gone 0  errors 0
+lock orders: sent 5  filled 4  ask gone 1  errors 0
   signal -> exchange answer, ms: median 301  p90 301  max 301
-  decision -> order sent, ms: median 2  p90 2  max 2
+  decision -> order sent, ms: median 1  p90 2  max 2
   GC pause per 30 s, ms: median 0  p90 11  max 923
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+  misses came 1608-1608 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 2; без входа:
-    11  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 4; без входа:
+     1  заявка ушла, продажи уже не было
+    15  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 2  shares: 4  notional: $4.42
+fills: 4  shares: 6  notional: $5.52
        fills  shares  notional  avg_price    med_rel
 asset                                               
-doge       1   0.475      0.47       0.99  13199.556
-sol        1   3.990      3.95       0.99  13419.972
+bnb        1   0.290     0.287       0.99  12093.504
+doge       1   0.475     0.470       0.99  13199.556
+eth        1   0.820     0.812       0.99  11808.377
+sol        1   3.990     3.950       0.99  13419.972
 
 settled windows:
        windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
