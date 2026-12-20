@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-early/20261219-182340
-mode: paper  duration: 1357.5 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 168, 'status': 2714, 'lock_state': 27029, 'fill': 9, 'lock_entry': 9, 'provisional': 9, 'settle': 8, 'strike_check': 154, 'lock_miss': 3}
+mode: paper  duration: 1418.0 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 7, 'strike': 175, 'status': 2835, 'lock_state': 27870, 'fill': 9, 'lock_entry': 9, 'provisional': 9, 'settle': 9, 'strike_check': 161, 'lock_miss': 3}
 
 lock orders: sent 12  filled 9  ask gone 3  errors 0
   signal -> exchange answer, ms: median 302  p90 338  max 584
@@ -10,7 +10,7 @@ lock orders: sent 12  filled 9  ask gone 3  errors 0
 
 окна, где модель была уверена (p >= 0.99): вход 9; без входа:
      3  заявка ушла, продажи уже не было
-    99  фильтр Binance (движение против нас / скачок / пауза)
+   103  фильтр Binance (движение против нас / скачок / пауза)
 
 fills: 9  shares: 80  notional: $79.21
        fills  shares  notional  avg_price   med_rel
@@ -25,11 +25,12 @@ xrp        2   20.00     19.80       0.99  3264.355
 settled windows:
        windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                              
+bnb          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 btc          2  19.814  0.186          0.186     0.0       1.0  0.093  0.093  0.009
 doge         1   0.010  0.000          0.000     0.0       1.0  0.000  0.000  0.010
 eth          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
 sol          2  19.814  0.186          0.186     0.0       1.0  0.093  0.093  0.009
 xrp          2  19.814  0.186          0.186     0.0       1.0  0.093  0.093  0.009
 
-TOTAL pnl $+0.65 (ex-rebate $+0.65) on cost $69.36 -> ROI +0.94%; windows 8, t-stat +7.01
+TOTAL pnl $+0.74 (ex-rebate $+0.74) on cost $79.27 -> ROI +0.94%; windows 9, t-stat +8.01
 max drawdown $0.00; hedged windows (both sides filled): 0
