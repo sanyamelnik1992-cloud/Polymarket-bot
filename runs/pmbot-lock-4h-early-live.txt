@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early-live/20261220-190349
-mode: live  duration: 118.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 4, 'lock_state': 2688, 'strike_published': 4, 'strike': 8, 'status': 236, 'order_filled': 1, 'fill': 1, 'lock_entry': 1, 'quote_trace': 1, 'provisional': 1}
+mode: live  duration: 177.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 4, 'lock_state': 2688, 'strike_published': 4, 'strike': 8, 'status': 355, 'order_filled': 1, 'fill': 1, 'lock_entry': 1, 'quote_trace': 1, 'provisional': 1, 'strike_check': 4, 'settle': 1}
 
 lock orders: sent 1  filled 1  ask gone 0  errors 0
   signal -> exchange answer, ms: median 138  p90 138  max 138
@@ -16,4 +16,11 @@ fills: 1  shares: 10  notional: $9.90
        fills  shares  notional  avg_price    med_rel
 asset                                               
 btc        1    10.0       9.9       0.99  14159.783
-no settled windows yet
+
+settled windows:
+       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                             
+btc          1  9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
+
+TOTAL pnl $+0.09 (ex-rebate $+0.09) on cost $9.91 -> ROI +0.94%; windows 1, t-stat +nan
+max drawdown $0.00; hedged windows (both sides filled): 0
