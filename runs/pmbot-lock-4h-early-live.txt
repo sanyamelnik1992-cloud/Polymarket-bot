@@ -1,34 +1,3 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early-live/20261219-182351
-mode: live  duration: 1477.3 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'strike': 28, 'status': 2954, 'prewarm': 28, 'lock_state': 15445, 'strike_check': 24, 'order_suppressed': 2, 'quote_trace': 10, 'order_filled': 8, 'fill': 8, 'lock_entry': 8, 'provisional': 8, 'settle': 8}
-
-lock orders: sent 8  filled 8  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 131  p90 339  max 339
-  exchange call alone, ms: median 131  p90 338  max 338
-  decision -> order sent, ms: median 9  p90 42  max 42
-  GC pause per 30 s, ms: median 0  p90 3  max 232
-  market prewarm (2 lookups + signing), ms: median 114  max 223  n 28
-  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
-
-окна, где модель была уверена (p >= 0.99): вход 8; без входа:
-     1  сигнал был, но уже открыт вход (одно окно за раз)
-    12  фильтр Binance (движение против нас / скачок / пауза)
-    max_open: btc-1797757200 D p None ask 0.99
-
-fills: 8  shares: 50  notional: $49.68
-       fills  shares  notional  avg_price    med_rel
-asset                                               
-btc        2  15.051    14.850      0.988  13448.871
-eth        3  25.919    25.660      0.990  12663.323
-sol        2   7.948     7.869      0.990  12966.705
-xrp        1   1.313     1.300      0.990  14219.929
-
-settled windows:
-       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                              
-btc          2  14.864  0.187          0.187     0.0       1.0  0.046  0.140  0.013
-eth          3  25.678  0.241          0.241     0.0       1.0  0.055  0.093  0.009
-sol          2   7.874  0.074          0.074     0.0       1.0  0.037  0.037  0.009
-xrp          1   1.301  0.012          0.012     0.0       1.0  0.012  0.012  0.009
-
-TOTAL pnl $+0.51 (ex-rebate $+0.51) on cost $49.72 -> ROI +1.03%; windows 8, t-stat +4.38
-max drawdown $0.00; hedged windows (both sides filled): 0
+run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early-live/20261220-190349
+mode: live  duration: 58.2 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 4, 'lock_state': 1334, 'strike_published': 4, 'strike': 4, 'status': 116}
+no fills
