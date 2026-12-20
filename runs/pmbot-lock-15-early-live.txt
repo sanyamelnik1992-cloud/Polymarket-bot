@@ -1,24 +1,24 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261219-182329
-mode: live  duration: 697.7 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 1395, 'strike': 188, 'prewarm': 188, 'lock_state': 4463, 'strike_check': 184, 'order_filled': 9, 'fill': 9, 'lock_entry': 9, 'quote_trace': 12, 'provisional': 9, 'settle': 9, 'order_rejected': 1, 'lock_miss': 1, 'order_suppressed': 2, 'strike_mismatch': 1}
+mode: live  duration: 758.7 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 1517, 'strike': 204, 'prewarm': 204, 'lock_state': 4754, 'strike_check': 200, 'order_filled': 10, 'fill': 10, 'lock_entry': 10, 'quote_trace': 13, 'provisional': 10, 'settle': 9, 'order_rejected': 1, 'lock_miss': 1, 'order_suppressed': 2, 'strike_mismatch': 1}
 
-lock orders: sent 10  filled 9  ask gone 1  errors 0
-  signal -> exchange answer, ms: median 199  p90 379  max 379
-  exchange call alone, ms: median 198  p90 378  max 378
-  decision -> order sent, ms: median 17  p90 97  max 97
+lock orders: sent 11  filled 10  ask gone 1  errors 0
+  signal -> exchange answer, ms: median 199  p90 266  max 379
+  exchange call alone, ms: median 198  p90 266  max 378
+  decision -> order sent, ms: median 11  p90 22  max 97
   GC pause per 30 s, ms: median 0  p90 2  max 281
-  market prewarm (2 lookups + signing), ms: median 108  max 273  n 188
+  market prewarm (2 lookups + signing), ms: median 108  max 273  n 204
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
   misses came 201-201 s before the end; model p 0.000-0.000
   exchange rejections by code: {'fak_not_filled': 1}
 
-окна, где модель была уверена (p >= 0.99): вход 9; без входа:
+окна, где модель была уверена (p >= 0.99): вход 10; без входа:
      1  заявка ушла, продажи уже не было
-    32  фильтр Binance (движение против нас / скачок / пауза)
+    35  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 9  shares: 45  notional: $44.69
+fills: 10  shares: 50  notional: $49.66
        fills  shares  notional  avg_price  med_rel
 asset                                             
-btc        7  35.035     34.79      0.993  701.488
+btc        8  40.030     39.76      0.993  705.677
 sol        1   5.005      4.95      0.989  652.058
 xrp        1   5.000      4.95      0.990  718.841
 
