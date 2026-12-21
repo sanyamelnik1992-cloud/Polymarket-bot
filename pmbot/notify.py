@@ -750,6 +750,15 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
                 f"Живые боты вместе ушли на {rec.get('drawdown', 0):.2f}$ ниже лучшего итога дня (с {esc(rec.get('since', ''))}). "
                 f"Все живые боты больше не покупают: ни в 00:00 UTC, ни после перезапуска. Открытые позиции доживают как обычно.\n"
                 f"Первым это увидел {who}. Включить снова можно только правкой лимита в конфигах — решает владелец.")
+    if kind == "cl_blind":                    # reports/158: no Chainlink prints, so no live bot can decide
+        why = ("Ключ Chainlink не задан: с 21 декабря Polymarket отдаёт эти цены только по ключу (reports/158). Нужен ключ в "
+               "PMBOT_CHAINLINK_API_KEY на сервере." if not rec.get("key_set") else
+               "Ключ Chainlink задан: значит, сбой у Polymarket (PolyBolt) или сети.")
+        return (f"🙈 <b>Боты не видят цену Chainlink</b> уже {rec.get('age_s', '?')} с\n"
+                f"Без этой цены боты не видят, кто выигрывает, поэтому ни один живой бот не покупает. Открытые позиции доживают как обычно.\n{why}")
+    if kind == "cl_back":                     # reports/158
+        mins = (rec.get("after_s") or 0) / 60
+        return f"👀 Цены Chainlink снова идут (не было ~{mins:.0f} мин). Боты торгуют по своим правилам."
     if kind == "peer_stop":                   # reports/137: the shared day fuse of the real-money lock units
         cut = ("После уменьшения заявки сохранили остановку, которая сработала бы при исходном объёме. "
                if rec.get("budget_cut") else "")

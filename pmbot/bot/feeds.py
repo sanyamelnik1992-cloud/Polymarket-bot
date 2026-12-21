@@ -175,13 +175,62 @@ def pb_event_print(ev, assets):
         return None
 
 
+CHAINLINK_KEY_ENV = "PMBOT_CHAINLINK_API_KEY"   # reports/158: the "Username" of Chainlink Data Streams credentials (not the secret)
+
+
+def chainlink_key(env):
+    """The Chainlink API key PolyBolt wants for Chainlink prices, None when it is not set."""
+    key = str(env.get(CHAINLINK_KEY_ENV) or "").strip()
+    return key or None
+
+
+def install_chainlink_key(key):
+    """reports/158: since 21 Dec 2026 ~17:00 UTC PolyBolt refuses Chainlink prices (spot and TWAP) on a connection whose first auth
+    frame has no `chainlink_api_key` (error frame chainlink_key_required, 4010; SDK 0.16 never resolves that answer and times out).
+    Newer SDKs take the key in CryptoPriceSpec.provider_api_key; ours has no such field, so its auth frame gets the key here (the frame
+    is otherwise the one SDK 0.16 sends). The server ignores the key on other providers. True when the frame now carries the key."""
+    try:
+        from polymarket._internal.streams.realtime import socket as rt
+    except Exception:  # noqa: BLE001
+        return False
+    cls = getattr(rt, "PriceConnection", None)
+    if cls is None or not hasattr(cls, "authorize"):
+        return False
+    if getattr(cls, "_pmbot_chainlink_key", None) == key:
+        return True
+
+    async def authorize(self):
+        await self._request({"op": "auth",
+                             "auth": {"apiKey": self._credentials.key, "secret": self._credentials.secret,
+                                      "passphrase": self._credentials.passphrase},
+                             "chainlink_api_key": key}, "authed", [])
+
+    cls.authorize = authorize
+    cls._pmbot_chainlink_key = key
+    return True
+
+
+def chainlink_spec(spec_cls, symbols, key):
+    """A Chainlink price subscription that carries the key: as a spec field where the SDK has one, else through its auth frame."""
+    if key and "provider_api_key" in getattr(spec_cls, "__dataclass_fields__", {}):
+        return spec_cls(symbols=symbols, provider="chainlink", provider_api_key=key)
+    if key and not install_chainlink_key(key):
+        log.warning("polybolt: this SDK has no place for the Chainlink API key, Chainlink prices will be refused")
+    return spec_cls(symbols=symbols, provider="chainlink")
+
+
 async def polybolt_feed(st: State, alive=lambda: True, client=None, env=None):
     """Chainlink prints from Polymarket's new price socket (PolyBolt) through the exchange SDK; reports/54: the same prints as
     the legacy RTDS socket 0.23-0.29 s earlier and without dropped seconds. Needs the CLOB credentials (only to log in to
-    the socket). Request Chainlink explicitly and check the provider of each update. Legacy dual-feed
-    configurations still deduplicate prints in AssetPrices.on_chainlink."""
+    the socket) and, since 21 Dec 2026, a Chainlink API key (PMBOT_CHAINLINK_API_KEY, reports/158). Request Chainlink
+    explicitly and check the provider of each update. Legacy dual-feed configurations still deduplicate prints in
+    AssetPrices.on_chainlink."""
     import os
     env = os.environ if env is None else env
+    key = chainlink_key(env)
+    if key is None:
+        log.warning("polybolt: %s is not set; since 21 Dec 2026 PolyBolt sends Chainlink prices only with a Chainlink API key "
+                    "(reports/158), so this bot stays without Chainlink prints and does not trade", CHAINLINK_KEY_ENV)
     while alive():
         try:
             if client is None:
@@ -189,7 +238,7 @@ async def polybolt_feed(st: State, alive=lambda: True, client=None, env=None):
                 client = await AsyncSecureClient.create(private_key=env["PMBOT_PRIVATE_KEY"],
                                                         wallet=env.get("PMBOT_WALLET") or None)
             from polymarket.streams import CryptoPriceSpec
-            spec = CryptoPriceSpec(symbols=[a + "usd" for a in st.assets], provider="chainlink")
+            spec = chainlink_spec(CryptoPriceSpec, [a + "usd" for a in st.assets], key)
             # The SDK can leave an iterator open without delivering usable prices.
             loop = asyncio.get_running_loop()
             async with asyncio.timeout(20):

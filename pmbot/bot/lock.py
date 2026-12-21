@@ -41,7 +41,7 @@ from ..gamma import fetch_event, parse_event, slug_for, window_start
 from ..lockmodel import (EARLY_AVG_VAR, TW_LO, BlockSigma, ClSigma, HourSigma, Tables, close_from_prints, early_z, expected_dist_bp,
                          lock_state, prob_up, strike_from_prints)
 from . import day_budget
-from .feeds import ClobFeed, binance_feed, binance_futures_feed, polybolt_feed, rtds_feed
+from .feeds import ClobFeed, binance_feed, binance_futures_feed, chainlink_key, polybolt_feed, rtds_feed
 from .live import BuyPreparationFailed, OrderNotSent
 from .paper import PaperBroker
 from .state import State, Window, now_ms
@@ -100,6 +100,22 @@ def _iso_ts(s):
 
 
 PROV_MIN_BP = 0.5        # provisional result with forward-filled prints: |TWAP / strike - 1| must be at least this (bp)
+CL_BLIND_S = 120         # reports/158: a unit with execution.cl_blind_alert tells Telegram once when no new Chainlink print came for this
+                         # long (cl_blind: the fleet cannot trade, e.g. 21 Dec 2026 from ~17:00 UTC, when PolyBolt began to want a Chainlink
+                         # API key) and once when prints are back (cl_back)
+
+
+def cl_blind_step(outage_from, newest_ms, now, limit_s=CL_BLIND_S):
+    """(outage start or None, event or None). outage_from = the time of the last print before a reported outage, None while prints
+    come; newest_ms = the newest Chainlink print time of any coin (or the process start), now = ms."""
+    age_s = (now - newest_ms) / 1000
+    if outage_from is None:
+        return (newest_ms, ("cl_blind", {"age_s": round(age_s)})) if age_s >= limit_s else (None, None)
+    if age_s < 10:
+        return None, ("cl_back", {"after_s": round((newest_ms - outage_from) / 1000)})
+    return outage_from, None
+
+
 PUBLISHED_MAX_DEV = 0.2  # lock.strike_published: |ln(priceToBeat / last Chainlink print)| above this is a gross error (another coin, a
                          # unit change), not a price move: such a value is not used (journal `strike_published_bad`)
 MIN_BUY_USD = 1.05       # the exchange refuses a marketable BUY under $1 ("invalid amount ... min size: 1"): the insurance of 12 Nov 07:24
@@ -305,6 +321,8 @@ class LockExec:
                                          # or "nex" (the NEX engine, latency probe of 19 Dec); only with paper_honest
     cl_feed: str = "rtds"                # Chainlink prints: "rtds" (legacy socket), "polybolt" (new, ~0.25 s earlier, needs the
                                          # CLOB credentials) or "both" (first arrival wins, RTDS is the fallback; reports/57)
+    cl_blind_alert: bool = False         # reports/158: journal cl_blind / cl_back (Telegram in live) when Chainlink prints stop for
+                                         # CL_BLIND_S and when they are back; on in ONE live unit (lock15_live) so a fleet outage is one message
     excess_sell: bool = False            # reports/133, LIVE taker entries: the shares a dollar-budget FAK bought beyond the planned count
                                          # (a fill far below the cap, i.e. the market turned while the order flew) are sold at once
                                          # (EXCESS_*); paper fills never exceed the order, so a paper twin is unaffected
@@ -1155,6 +1173,7 @@ class LockBot:
         self.stop_seen = {}        # lock.stop_price: window key -> the book when the sale signal was first seen (journal)
         self._shock_cache = {}     # asset -> (ms, bp)
         self._cl_seen, self._cl_lags = {}, []      # print delay samples of the status interval (stats.cl_lag_ms = median)
+        self._cl_blind, self._cl_t0 = None, now_ms()  # reports/158: start of a reported Chainlink outage; process start (no print yet)
         self.last_why = {}
         self._compared = set()     # first model opportunity on a paper 15m window, before any risk or execution
         self.stats = {"signals": 0, "orders": 0, "filled": 0, "missed": 0, "skipped_risk": 0,
@@ -2836,6 +2855,14 @@ class LockBot:
                 stamp = now_ms()
                 self.stats["cl_ages_ms"] = {a: stamp - px.cl_last[1] if px.cl_last else None
                                             for a, px in self.st.prices.items()}
+                if self.cfg.execution.cl_blind_alert:
+                    newest = max([px.cl_last[1] for px in self.st.prices.values() if px.cl_last] or [self._cl_t0])
+                    self._cl_blind, ev = cl_blind_step(self._cl_blind, newest, stamp)
+                    if ev:
+                        kind, kw = ev
+                        if kind == "cl_blind":
+                            kw["key_set"] = chainlink_key(os.environ) is not None
+                        self.j.log(kind, **kw)
             self.stats["gc_max_ms"], GC_PAUSE["max_ms"] = round(GC_PAUSE["max_ms"], 1), 0.0     # longest GC pause of the 30 s
             for tok in [t for t in self._trades if t not in self.st.token_window]:
                 del self._trades[tok]                                   # lock_race: trades of windows that are gone

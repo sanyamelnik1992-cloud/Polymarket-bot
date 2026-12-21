@@ -1558,6 +1558,20 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Review after >= 30 orders: keep if the fill share >= 47 % and equal-stake losses <= ~6 %; off at < 40 % or 2x `lag_over_100ms`.
   - Also found: the Binance freshness checks blind XRP / SOL 4-15 % / 2-8 % of the closing minute (Binance silent = unchanged); the
     server steal ~30 %.
+- **`reports/158_chainlink_key_21dec.md` (21 Dec, owner: "снова проигрыши и проигрыши ... не должно так быть же"; code in branch
+  `claude/chainlink-key-158`, main only on the owner's word)**:
+  - 21 Dec 16:57 UTC: early 15m + 1h (BTC Down, the same millisecond) and 4h (SOL Down) bought 2.5 min before the 17:00 close; crypto
+    rose ~0.5 % in 100 s: -$20.83 (day -$15.23). One bet bought twice: since 3 Dec 11 of 342 live bets shared coin + side + closing
+    second, the second lane earned +$0.74 on the won ones. Early lanes live since 15 Dec 202 / 3 / -$10.67 (~0 edge).
+  - From ~17:00 UTC 21 Dec the WHOLE FLEET IS BLIND: PolyBolt serves Chainlink prices (spot and TWAP) only with the user's own Chainlink
+    API key in the first auth frame (`chainlink_api_key`; error `chainlink_key_required` 4010; SDK 0.16 only times out). Free key:
+    https://institutional.polymarket.com/request-chainlink-api-key (the owner applies); paid Chainlink Data Streams >= $150 a month.
+    The value is the Data Streams Username. Pyth / Binance stay keyless; Gamma `priceToBeat` stays public.
+  - Code: `feeds.chainlink_key` / `install_chainlink_key` / `chainlink_spec` (env `PMBOT_CHAINLINK_API_KEY`; SDK 0.16 has no field, so
+    the key goes into its auth frame; the wire format of 0.16 and 0.24 is otherwise identical), `execution.cl_blind_alert` (only
+    `lock15_live.toml`): `cl_blind` / `cl_back` alerts after `CL_BLIND_S` 120 s (`lock.cl_blind_step`). Tests: `tests/test_chainlink_key.py`.
+  - Plan B measured, not built: Pyth through PolyBolt vs the published strike (recorder `pythcl-rec-1221`, /tmp/pythcl-1221; first window
+    Pyth -0.07..+0.65 bp, Binance ~+10 bp); pre-registered rule in report 158 section 4.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

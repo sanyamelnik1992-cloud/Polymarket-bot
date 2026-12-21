@@ -19,13 +19,14 @@ ALERT_TYPES = {"start", "kill", "pause", "order_rejected", "cancel_failed", "hea
                "order_failed", "order_pending", "lock_hedge", "budget_error",
                "peer_stop",                                                          # the shared day fuse paused this unit (reports/137)
                "capital_stop",                                                       # the shared drawdown limit, once a fleet (reports/154)
+               "cl_blind", "cl_back",                                                # no Chainlink prints / back again (reports/158)
                "lock_excess_done",                                                   # the sold excess of a live purchase (reports/133)
                "rlive_market", "rlive_fill", "rlive_done", "rlive_no_market",       # the live rewards test
                "mm_live_error", "fill_failed",                                       # the live maker (reports/94)
                "mm_report",                                                          # its periodic report (reports/95 section 10)
                "probe"}                                                              # the latency probe: session start / end, a fill (reports/119)
 LIVE_ONLY = {"start", "pause", "final", "settle", "existing_position", "geoblock_ok", "balance", "lock_hedge", "lock_excess_done",
-             "mm_report", "probe", "peer_stop", "capital_stop"}
+             "mm_report", "probe", "peer_stop", "capital_stop", "cl_blind", "cl_back"}
 RATE_LIMITED = {"order_rejected", "cancel_failed", "heartbeat_error", "user_stream_error", "settle_timeout",
                 "api_error", "reset_failed", "order_failed", "order_pending", "mm_live_error", "fill_failed", "budget_error"}
 # the book moved during our latency: routine, not an alert (a maker's post-only bid would cross; a taker's FAK found
