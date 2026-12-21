@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early-live/20261220-190349
-mode: live  duration: 1318.9 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 24, 'lock_state': 10631, 'strike_published': 4, 'strike': 28, 'status': 2637, 'order_filled': 7, 'fill': 7, 'lock_entry': 7, 'quote_trace': 7, 'provisional': 7, 'strike_check': 20, 'settle': 5, 'kill': 1}
+mode: live  duration: 1379.4 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 24, 'lock_state': 10631, 'strike_published': 4, 'strike': 28, 'status': 2758, 'order_filled': 7, 'fill': 7, 'lock_entry': 7, 'quote_trace': 7, 'provisional': 7, 'strike_check': 24, 'settle': 7, 'kill': 1}
 
 lock orders: sent 7  filled 7  ask gone 0  errors 0
   signal -> exchange answer, ms: median 138  p90 338  max 338
@@ -27,10 +27,10 @@ xrp        1   4.989     4.934      0.989  13207.433
 settled windows:
        windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                              
-btc          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
-eth          1   9.907  0.099          0.099     0.0       1.0  0.099  0.099  0.010
-sol          2  19.815  0.205          0.205     0.0       1.0  0.093  0.112  0.010
-xrp          1   4.938  0.051          0.051     0.0       1.0  0.051  0.051  0.010
+btc          1   9.907  0.093          0.093     0.0     1.000  0.093  0.093  0.009
+eth          2  14.861  0.145          0.145     0.0     1.000  0.046  0.099  0.010
+sol          3  25.759 -5.739         -5.739     0.0     0.667 -5.944  0.112 -0.223
+xrp          1   4.938  0.051          0.051     0.0     1.000  0.051  0.051  0.010
 
-TOTAL pnl $+0.45 (ex-rebate $+0.45) on cost $44.57 -> ROI +1.01%; windows 5, t-stat +8.76
-max drawdown $0.00; hedged windows (both sides filled): 0
+TOTAL pnl $-5.45 (ex-rebate $-5.45) on cost $55.46 -> ROI -9.83%; windows 7, t-stat -0.90
+max drawdown $-5.94; hedged windows (both sides filled): 0
