@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early-live/20261220-190349
-mode: live  duration: 1078.3 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 20, 'lock_state': 10079, 'strike_published': 4, 'strike': 24, 'status': 2156, 'order_filled': 5, 'fill': 5, 'lock_entry': 5, 'quote_trace': 5, 'provisional': 5, 'strike_check': 16, 'settle': 3}
+mode: live  duration: 1139.3 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 20, 'lock_state': 10079, 'strike_published': 4, 'strike': 24, 'status': 2278, 'order_filled': 5, 'fill': 5, 'lock_entry': 5, 'quote_trace': 5, 'provisional': 5, 'strike_check': 20, 'settle': 5}
 
 lock orders: sent 5  filled 5  ask gone 0  errors 0
   signal -> exchange answer, ms: median 132  p90 338  max 338
@@ -25,11 +25,12 @@ sol        2  20.020    19.800      0.989  12581.097
 xrp        1   4.989     4.934      0.989  13207.433
 
 settled windows:
-       windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                             
-btc          1  9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
-eth          1  9.907  0.099          0.099     0.0       1.0  0.099  0.099  0.010
-sol          1  9.908  0.112          0.112     0.0       1.0  0.112  0.112  0.011
+       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                              
+btc          1   9.907  0.093          0.093     0.0       1.0  0.093  0.093  0.009
+eth          1   9.907  0.099          0.099     0.0       1.0  0.099  0.099  0.010
+sol          2  19.815  0.205          0.205     0.0       1.0  0.093  0.112  0.010
+xrp          1   4.938  0.051          0.051     0.0       1.0  0.051  0.051  0.010
 
-TOTAL pnl $+0.30 (ex-rebate $+0.30) on cost $29.72 -> ROI +1.02%; windows 3, t-stat +18.07
+TOTAL pnl $+0.45 (ex-rebate $+0.45) on cost $44.57 -> ROI +1.01%; windows 5, t-stat +8.76
 max drawdown $0.00; hedged windows (both sides filled): 0
