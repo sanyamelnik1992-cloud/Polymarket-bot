@@ -1,37 +1,43 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261220-190513
-mode: paper  duration: 1257.5 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 2514, 'strike': 336, 'lock_state': 5618, 'strike_check': 332, 'fill': 33, 'lock_entry': 33, 'provisional': 30, 'settle': 30, 'lock_miss': 6, 'strike_mismatch': 1}
+mode: paper  duration: 1317.2 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 2633, 'strike': 352, 'lock_state': 5708, 'strike_check': 348, 'fill': 35, 'lock_entry': 35, 'provisional': 32, 'settle': 32, 'lock_miss': 6, 'strike_mismatch': 1, 'lock_stop': 1, 'lock_stop_result': 1}
 
-lock orders: sent 39  filled 33  ask gone 6  errors 0
-  signal -> exchange answer, ms: median 302  p90 325  max 395
-  decision -> order sent, ms: median 1  p90 6  max 8
-  GC pause per 30 s, ms: median 0  p90 11  max 2121
-  fill price minus the ask we saw, cents: mean +0.06  worst +1.0
+lock orders: sent 41  filled 35  ask gone 6  errors 0
+  signal -> exchange answer, ms: median 302  p90 325  max 506
+  decision -> order sent, ms: median 1  p90 4  max 8
+  GC pause per 30 s, ms: median 0  p90 12  max 2121
+  fill price minus the ask we saw, cents: mean +0.07  worst +1.0
   misses came 141-285 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 26; без входа:
-     4  сигнал был, но уже открыт вход (одно окно за раз)
+окна, где модель была уверена (p >= 0.99): вход 28; без входа:
+     5  сигнал был, но уже открыт вход (одно окно за раз)
      5  заявка ушла, продажи уже не было
-    54  фильтр Binance (движение против нас / скачок / пауза)
+    55  фильтр Binance (движение против нас / скачок / пауза)
     max_open: btc-1797802200 D p None ask 0.991
     max_open: xrp-1797821100 D p None ask 0.98
     max_open: btc-1797847200 D p None ask 0.995
     max_open: sol-1797847200 D p None ask 0.99
+    max_open: sol-1797871500 D p None ask 0.987
 
-fills: 33  shares: 1156  notional: $1145.04
+sales on a reversal (lock.stop_price): windows 1, sales 1, tries that found no bid >= the floor 0
+  sold 30 shares at 0.634 on average (asks at the signal 0.76-0.76), 57-57 s before the end; partial (shares left after the sale) 0
+  settled sold windows 1: the side won after all 0 (the sales cost $0.00), it lost 1 (the sales saved $18.53); net against holding $+18.53
+    btc-1797871500 D sold 30 at 0.634 -> Up: window -11.33, held -29.86, saved +18.53
+
+fills: 35  shares: 1236  notional: $1224.06
        fills   shares  notional  avg_price  med_rel
 asset                                              
-btc        9  245.000   243.499      0.994  656.354
+btc       10  275.000   273.349      0.994  693.077
 eth        3  150.000   148.500      0.990  642.824
 sol       11  455.995   451.165      0.990  661.716
-xrp       10  305.258   301.881      0.989  648.589
+xrp       11  355.258   351.046      0.988  648.185
 
 settled windows:
-       windows     cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                               
-btc          9  243.604  1.396          1.396     0.0       1.0  0.023  0.251  0.006
-eth          3  148.604  1.396          1.396     0.0       1.0  0.465  0.465  0.009
-sol         10  451.499  4.496          4.496     0.0       1.0  0.056  0.717  0.010
-xrp          8  302.113  3.146          3.146     0.0       1.0  0.009  0.592  0.010
+       windows     cost    pnl  pnl_ex_rebate  rebate  win_rate   worst   best    roi
+asset                                                                                
+btc         10  254.932 -9.932         -9.932     0.0       0.9 -11.328  0.251 -0.039
+eth          3  148.604  1.396          1.396     0.0       1.0   0.465  0.465  0.009
+sol         10  451.499  4.496          4.496     0.0       1.0   0.056  0.717  0.010
+xrp          9  351.336  3.922          3.922     0.0       1.0   0.009  0.777  0.011
 
-TOTAL pnl $+10.43 (ex-rebate $+10.43) on cost $1145.82 -> ROI +0.91%; windows 30, t-stat +9.70
-max drawdown $0.00; hedged windows (both sides filled): 0
+TOTAL pnl $-0.12 (ex-rebate $-0.12) on cost $1206.37 -> ROI -0.01%; windows 32, t-stat -0.01
+max drawdown $-11.33; hedged windows (both sides filled): 0

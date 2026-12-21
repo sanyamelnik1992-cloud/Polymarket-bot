@@ -1,27 +1,27 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early-live/20261220-190349
-mode: live  duration: 1258.8 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 24, 'lock_state': 10221, 'strike_published': 4, 'strike': 24, 'status': 2517, 'order_filled': 5, 'fill': 5, 'lock_entry': 5, 'quote_trace': 5, 'provisional': 5, 'strike_check': 20, 'settle': 5}
+mode: live  duration: 1318.9 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 24, 'lock_state': 10631, 'strike_published': 4, 'strike': 28, 'status': 2637, 'order_filled': 7, 'fill': 7, 'lock_entry': 7, 'quote_trace': 7, 'provisional': 7, 'strike_check': 20, 'settle': 5, 'kill': 1}
 
-lock orders: sent 5  filled 5  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 132  p90 338  max 338
-  exchange call alone, ms: median 131  p90 338  max 338
-  decision -> order sent, ms: median 7  p90 16  max 16
-  GC pause per 30 s, ms: median 1  p90 5  max 108
+lock orders: sent 7  filled 7  ask gone 0  errors 0
+  signal -> exchange answer, ms: median 138  p90 338  max 338
+  exchange call alone, ms: median 138  p90 338  max 338
+  decision -> order sent, ms: median 7  p90 30  max 30
+  GC pause per 30 s, ms: median 1  p90 6  max 108
   market prewarm (2 lookups + signing), ms: median 172  max 249  n 24
   fill price minus the ask we saw, cents: mean +0.01  worst +0.0
 
-окна, где модель была уверена (p >= 0.99): вход 5; без входа:
+окна, где модель была уверена (p >= 0.99): вход 7; без входа:
      3  сигнал был, но уже открыт вход (одно окно за раз)
-    11  фильтр Binance (движение против нас / скачок / пауза)
+    13  фильтр Binance (движение против нас / скачок / пауза)
     max_open: btc-1797800400 D p None ask 0.99
     max_open: btc-1797843600 D p None ask 0.99
     max_open: eth-1797843600 D p None ask 0.99
 
-fills: 5  shares: 45  notional: $44.53
+fills: 7  shares: 56  notional: $55.42
        fills  shares  notional  avg_price    med_rel
 asset                                               
 btc        1  10.000     9.900      0.990  14159.783
-eth        1  10.006     9.900      0.989  12878.671
-sol        2  20.020    19.800      0.989  12581.097
+eth        2  15.006    14.850      0.990  13505.730
+sol        3  26.020    25.740      0.989  13611.318
 xrp        1   4.989     4.934      0.989  13207.433
 
 settled windows:
