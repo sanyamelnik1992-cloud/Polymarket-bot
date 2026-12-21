@@ -1,14 +1,14 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-99-sigma/20261220-190411
-mode: paper  duration: 298.1 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 3783, 'status': 596, 'strike': 232, 'strike_check': 68, 'lock_miss': 1}
+mode: paper  duration: 357.6 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 4404, 'status': 715, 'strike': 280, 'strike_check': 85, 'lock_miss': 2}
 
-lock orders: sent 1  filled 0  ask gone 1  errors 0
-  signal -> exchange answer, ms: median 301  p90 301  max 301
-  decision -> order sent, ms: median 1  p90 1  max 1
-  GC pause per 30 s, ms: median 0  p90 8  max 86
-  misses came 49-49 s before the end; model p 0.995-0.995
+lock orders: sent 2  filled 0  ask gone 2  errors 0
+  signal -> exchange answer, ms: median 306  p90 306  max 306
+  decision -> order sent, ms: median 2  p90 2  max 2
+  GC pause per 30 s, ms: median 0  p90 9  max 86
+  misses came 49-51 s before the end; model p 0.995-0.995
 
 окна, где модель была уверена (p >= 0.99): вход 0; без входа:
-     1  заявка ушла, продажи уже не было
-   188  фильтр Binance (движение против нас / скачок / пауза)
+     2  заявка ушла, продажи уже не было
+   231  фильтр Binance (движение против нас / скачок / пауза)
     13  модель уверена, но продавца по нашей цене нет
 no fills

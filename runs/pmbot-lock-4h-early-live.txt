@@ -1,21 +1,25 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early-live/20261220-190349
-mode: live  duration: 298.5 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 8, 'lock_state': 3452, 'strike_published': 4, 'strike': 8, 'status': 596, 'order_filled': 1, 'fill': 1, 'lock_entry': 1, 'quote_trace': 1, 'provisional': 1, 'strike_check': 4, 'settle': 1}
+mode: live  duration: 357.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 8, 'lock_state': 4547, 'strike_published': 4, 'strike': 12, 'status': 715, 'order_filled': 3, 'fill': 3, 'lock_entry': 3, 'quote_trace': 3, 'provisional': 3, 'strike_check': 4, 'settle': 1}
 
-lock orders: sent 1  filled 1  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 138  p90 138  max 138
-  exchange call alone, ms: median 138  p90 138  max 138
-  decision -> order sent, ms: median 6  p90 6  max 6
+lock orders: sent 3  filled 3  ask gone 0  errors 0
+  signal -> exchange answer, ms: median 117  p90 138  max 138
+  exchange call alone, ms: median 117  p90 138  max 138
+  decision -> order sent, ms: median 6  p90 8  max 8
   GC pause per 30 s, ms: median 1  p90 3  max 89
   market prewarm (2 lookups + signing), ms: median 114  max 143  n 8
-  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+  fill price minus the ask we saw, cents: mean +0.01  worst +0.0
 
-окна, где модель была уверена (p >= 0.99): вход 1; без входа:
-     2  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 3; без входа:
+     1  сигнал был, но уже открыт вход (одно окно за раз)
+     3  фильтр Binance (движение против нас / скачок / пауза)
+    max_open: btc-1797800400 D p None ask 0.99
 
-fills: 1  shares: 10  notional: $9.90
+fills: 3  shares: 30  notional: $29.70
        fills  shares  notional  avg_price    med_rel
 asset                                               
-btc        1    10.0       9.9       0.99  14159.783
+btc        1  10.000       9.9      0.990  14159.783
+eth        1  10.006       9.9      0.989  12878.671
+sol        1  10.020       9.9      0.988  11550.875
 
 settled windows:
        windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
