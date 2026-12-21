@@ -1,12 +1,12 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261220-190511
-mode: live  duration: 1198.3 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 2396, 'strike': 320, 'prewarm': 320, 'lock_state': 5554, 'strike_check': 316, 'order_filled': 31, 'fill': 31, 'lock_entry': 31, 'quote_trace': 47, 'provisional': 31, 'settle': 31, 'order_rejected': 3, 'lock_miss': 3, 'order_suppressed': 1, 'strike_mismatch': 1}
+mode: live  duration: 1257.3 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 2514, 'strike': 336, 'prewarm': 336, 'lock_state': 5598, 'strike_check': 332, 'order_filled': 31, 'fill': 31, 'lock_entry': 31, 'quote_trace': 47, 'provisional': 31, 'settle': 31, 'order_rejected': 3, 'lock_miss': 3, 'order_suppressed': 1, 'strike_mismatch': 1}
 
 lock orders: sent 34  filled 31  ask gone 3  errors 0
   signal -> exchange answer, ms: median 226  p90 318  max 360
   exchange call alone, ms: median 226  p90 318  max 360
   decision -> order sent, ms: median 9  p90 22  max 33
-  GC pause per 30 s, ms: median 0  p90 4  max 75
-  market prewarm (2 lookups + signing), ms: median 123  max 660  n 320
+  GC pause per 30 s, ms: median 0  p90 5  max 75
+  market prewarm (2 lookups + signing), ms: median 125  max 660  n 336
   fill price minus the ask we saw, cents: mean +0.04  worst +1.0
   misses came 226-249 s before the end; model p 0.000-0.000
   exchange rejections by code: {'fak_not_filled': 3}
