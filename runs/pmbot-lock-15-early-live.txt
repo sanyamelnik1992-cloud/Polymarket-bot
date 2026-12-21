@@ -1,27 +1,28 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-live/20261220-190511
-mode: live  duration: 417.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 834, 'strike': 112, 'prewarm': 112, 'lock_state': 2251, 'strike_check': 108, 'order_filled': 7, 'fill': 7, 'lock_entry': 7, 'quote_trace': 10, 'provisional': 7, 'settle': 7, 'order_rejected': 3, 'lock_miss': 3}
+mode: live  duration: 476.1 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 952, 'strike': 128, 'prewarm': 128, 'lock_state': 2488, 'strike_check': 124, 'order_filled': 9, 'fill': 9, 'lock_entry': 9, 'quote_trace': 13, 'provisional': 9, 'settle': 7, 'order_rejected': 3, 'lock_miss': 3, 'order_suppressed': 1}
 
-lock orders: sent 10  filled 7  ask gone 3  errors 0
-  signal -> exchange answer, ms: median 242  p90 360  max 360
-  exchange call alone, ms: median 243  p90 360  max 360
-  decision -> order sent, ms: median 8  p90 22  max 22
+lock orders: sent 12  filled 9  ask gone 3  errors 0
+  signal -> exchange answer, ms: median 242  p90 357  max 360
+  exchange call alone, ms: median 243  p90 357  max 360
+  decision -> order sent, ms: median 8  p90 12  max 22
   GC pause per 30 s, ms: median 0  p90 4  max 75
-  market prewarm (2 lookups + signing), ms: median 119  max 253  n 112
-  fill price minus the ask we saw, cents: mean +0.14  worst +1.0
+  market prewarm (2 lookups + signing), ms: median 119  max 253  n 128
+  fill price minus the ask we saw, cents: mean +0.11  worst +1.0
   misses came 226-249 s before the end; model p 0.000-0.000
   exchange rejections by code: {'fak_not_filled': 3}
 
-окна, где модель была уверена (p >= 0.99): вход 6; без входа:
-     1  сигнал был, но уже открыт вход (одно окно за раз)
+окна, где модель была уверена (p >= 0.99): вход 8; без входа:
+     2  сигнал был, но уже открыт вход (одно окно за раз)
      3  заявка ушла, продажи уже не было
-    17  фильтр Binance (движение против нас / скачок / пауза)
+    21  фильтр Binance (движение против нас / скачок / пауза)
     max_open: btc-1797802200 D p None ask 0.991
+    max_open: xrp-1797821100 D p None ask 0.98
 
-fills: 7  shares: 35  notional: $34.69
+fills: 9  shares: 45  notional: $44.61
        fills  shares  notional  avg_price  med_rel
 asset                                             
-btc        2  10.010      9.94      0.993  702.385
-eth        1   5.000      4.95      0.990  605.486
+btc        3  15.015     14.91      0.993  656.391
+eth        2  10.000      9.90      0.990  624.077
 sol        3  15.000     14.85      0.990  650.025
 xrp        1   5.005      4.95      0.989  600.346
 

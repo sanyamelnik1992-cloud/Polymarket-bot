@@ -1,24 +1,25 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early/20261220-190516
-mode: paper  duration: 417.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 834, 'strike': 112, 'lock_state': 2238, 'strike_check': 108, 'fill': 8, 'lock_entry': 8, 'provisional': 7, 'settle': 7, 'lock_miss': 1}
+mode: paper  duration: 476.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 952, 'strike': 128, 'lock_state': 2478, 'strike_check': 124, 'fill': 10, 'lock_entry': 10, 'provisional': 9, 'settle': 7, 'lock_miss': 1}
 
-lock orders: sent 9  filled 8  ask gone 1  errors 0
-  signal -> exchange answer, ms: median 302  p90 463  max 463
-  decision -> order sent, ms: median 1  p90 33  max 33
-  GC pause per 30 s, ms: median 0  p90 6  max 457
-  fill price minus the ask we saw, cents: mean +0.12  worst +1.0
+lock orders: sent 11  filled 10  ask gone 1  errors 0
+  signal -> exchange answer, ms: median 302  p90 375  max 463
+  decision -> order sent, ms: median 1  p90 13  max 33
+  GC pause per 30 s, ms: median 0  p90 7  max 457
+  fill price minus the ask we saw, cents: mean +0.11  worst +1.0
   misses came 249-249 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 6; без входа:
-     1  сигнал был, но уже открыт вход (одно окно за раз)
+окна, где модель была уверена (p >= 0.99): вход 8; без входа:
+     2  сигнал был, но уже открыт вход (одно окно за раз)
      1  заявка ушла, продажи уже не было
-    19  фильтр Binance (движение против нас / скачок / пауза)
+    23  фильтр Binance (движение против нас / скачок / пауза)
     max_open: btc-1797802200 D p None ask 0.995
+    max_open: xrp-1797821100 D p None ask 0.98
 
-fills: 8  shares: 310  notional: $307.06
+fills: 10  shares: 390  notional: $386.38
        fills  shares  notional  avg_price  med_rel
 asset                                             
-btc        2    60.0    59.580      0.993  702.491
-eth        1    50.0    49.500      0.990  605.839
+btc        3    90.0    89.400      0.993  656.527
+eth        2   100.0    99.000      0.990  624.340
 sol        4   150.0   148.500      0.990  665.089
 xrp        1    50.0    49.475      0.990  600.534
 

@@ -1,24 +1,25 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early-stop/20261220-190513
-mode: paper  duration: 417.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 834, 'strike': 112, 'lock_state': 2232, 'strike_check': 108, 'fill': 8, 'lock_entry': 8, 'provisional': 7, 'settle': 7, 'lock_miss': 2}
+mode: paper  duration: 476.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 952, 'strike': 128, 'lock_state': 2467, 'strike_check': 124, 'fill': 10, 'lock_entry': 10, 'provisional': 9, 'settle': 7, 'lock_miss': 2}
 
-lock orders: sent 10  filled 8  ask gone 2  errors 0
-  signal -> exchange answer, ms: median 302  p90 325  max 325
-  decision -> order sent, ms: median 1  p90 6  max 6
+lock orders: sent 12  filled 10  ask gone 2  errors 0
+  signal -> exchange answer, ms: median 302  p90 307  max 325
+  decision -> order sent, ms: median 1  p90 2  max 6
   GC pause per 30 s, ms: median 0  p90 9  max 2121
   fill price minus the ask we saw, cents: mean +0.12  worst +1.0
   misses came 227-249 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 6; без входа:
-     1  сигнал был, но уже открыт вход (одно окно за раз)
+окна, где модель была уверена (p >= 0.99): вход 8; без входа:
+     2  сигнал был, но уже открыт вход (одно окно за раз)
      2  заявка ушла, продажи уже не было
-    18  фильтр Binance (движение против нас / скачок / пауза)
+    22  фильтр Binance (движение против нас / скачок / пауза)
     max_open: btc-1797802200 D p None ask 0.991
+    max_open: xrp-1797821100 D p None ask 0.98
 
-fills: 8  shares: 285  notional: $282.18
+fills: 10  shares: 365  notional: $361.50
        fills  shares  notional  avg_price  med_rel
 asset                                             
-btc        2    35.0    34.705      0.993  702.416
-eth        1    50.0    49.500      0.990  605.821
+btc        3    65.0    64.525      0.993  656.354
+eth        2   100.0    99.000      0.990  624.322
 sol        4   150.0   148.500      0.990  665.088
 xrp        1    50.0    49.475      0.990  600.418
 
