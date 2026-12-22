@@ -1,19 +1,19 @@
 run: /home/pmbot/Polymarket-bot/data/journal-above/20261220-190357
-mode: paper  duration: 2578.5 min  events: {'start': 1, 'gc_freeze': 2, 'above_event': 6, 'status': 5155, 'lock_state': 1236, 'fill': 10, 'lock_entry': 10, 'provisional': 2, 'settle': 2}
+mode: paper  duration: 2641.7 min  events: {'start': 1, 'gc_freeze': 2, 'above_event': 6, 'status': 5281, 'lock_state': 1290, 'fill': 15, 'lock_entry': 15, 'provisional': 2, 'settle': 2}
 
-lock orders: sent 10  filled 10  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 304  p90 324  max 324
-  decision -> order sent, ms: median 2  p90 2  max 2
+lock orders: sent 15  filled 15  ask gone 0  errors 0
+  signal -> exchange answer, ms: median 303  p90 324  max 362
+  decision -> order sent, ms: median 2  p90 2  max 26
   GC pause per 30 s, ms: median 0  p90 3  max 632
-  fill price minus the ask we saw, cents: mean +0.02  worst +0.1
+  fill price minus the ask we saw, cents: mean +0.01  worst +0.1
 
 окна, где модель была уверена (p >= 0.99): вход 2; без входа:
-    19  фильтр Binance (движение против нас / скачок / пауза)
+    30  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 10  shares: 1000  notional: $989.49
+fills: 15  shares: 1500  notional: $1477.49
            fills  shares  notional  avg_price    med_rel
 asset                                                   
-btc@44000      5   500.0    494.80      0.990  82083.401
+btc@44000     10  1000.0    982.80      0.983  80702.450
 btc@46000      5   500.0    494.69      0.989  83176.617
 
 settled windows:
