@@ -1,34 +1,3 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early/20261220-190347
-mode: paper  duration: 3000.3 min  events: {'start': 1, 'gc_freeze': 2, 'lock_state': 58730, 'strike_published': 55, 'strike': 97, 'status': 5977, 'fill': 14, 'lock_entry': 14, 'provisional': 14, 'strike_check': 42, 'settle': 14, 'lock_miss': 6}
-
-lock orders: sent 20  filled 14  ask gone 6  errors 0
-  signal -> exchange answer, ms: median 301  p90 307  max 310
-  decision -> order sent, ms: median 1  p90 8  max 46
-  GC pause per 30 s, ms: median 2  p90 29  max 523
-  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
-  misses came 131-1193 s before the end; model p 0.000-0.000
-
-окна, где модель была уверена (p >= 0.99): вход 14; без входа:
-     1  заявка ушла, продажи уже не было
-    25  фильтр Binance (движение против нас / скачок / пауза)
-
-fills: 14  shares: 106  notional: $104.84
-       fills  shares  notional  avg_price    med_rel
-asset                                               
-bnb        2  14.989    14.824      0.989  13854.685
-btc        2  12.984    12.854      0.990  13302.455
-eth        2  15.000    14.840      0.990  13525.162
-hype       5  33.000    32.646      0.989  12121.000
-sol        3  30.000    29.680      0.989  13611.498
-
-settled windows:
-       windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
-asset                                                                              
-bnb          2  14.835  0.154          0.154     0.0     1.000  0.051  0.102  0.010
-btc          2  12.863  0.121          0.121     0.0     1.000  0.028  0.093  0.009
-eth          2  14.851  0.149          0.149     0.0     1.000  0.046  0.102  0.010
-hype         5  32.671 -4.671         -4.671     0.0     0.800 -4.954  0.099 -0.143
-sol          3  29.702 -9.702         -9.702     0.0     0.667 -9.907  0.112 -0.327
-
-TOTAL pnl $-13.95 (ex-rebate $-13.95) on cost $104.92 -> ROI -13.29%; windows 14, t-stat -1.29
-max drawdown $-14.86; hedged windows (both sides filled): 0
+run: /home/pmbot/Polymarket-bot/data/journal-lock-4h-early/20261222-215357
+mode: paper  duration: 9.5 min  events: {'start': 1, 'gc_freeze': 2, 'status': 19}
+no fills
