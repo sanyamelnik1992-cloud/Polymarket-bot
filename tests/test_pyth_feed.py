@@ -364,6 +364,18 @@ def test_nowcast_starts_at_the_moment_of_the_pyth_print(tmp_path):
     assert bot.bn_ref(c, px, cl, T0 * 1000 + 950) == lock.bn_reference(c, px.bn_mid_at, cl, T0 * 1000 + 950) == 100.0
 
 
+def test_a_blind_bot_does_not_search_its_whole_tick_history():
+    """21-22 Dec: with a day-old Chainlink print every pass of every blind bot walked through 20 000 Binance ticks (80 % of a core)."""
+    calls = []
+    for ms in (0, 999):
+        c = SimpleNamespace(bn_reference_ms=ms, bn_max_age_ms=2500)
+        cl = (45000.0, 10_000_000, 10_001_200)
+        assert lock.bn_reference(c, lambda *a, **k: calls.append(a) or 1.0, cl, 10_000_000 + lock.BN_REF_MAX_MS + 1) is None and not calls
+        assert lock.bn_reference(c, lambda *a, **k: 1.0, cl, 10_002_500) == 1.0                  # a normal print: as before
+    for path in glob.glob("config/lock*.toml"):
+        assert lock.load_lock_config(path, None).lock.cl_max_age_ms + 1000 < lock.BN_REF_MAX_MS, path      # stale for the rule long before
+
+
 def test_volatility_comes_from_the_raw_prints_and_the_state_is_kept(tmp_path):
     bot = make_bot(tmp_path)
     now = int(time.time())

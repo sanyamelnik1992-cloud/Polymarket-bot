@@ -1584,6 +1584,8 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     (`reports/159_tools/replay.py`): p >= 0.95 lost 0.45 %, p >= 0.99 0.09 %. Fresh-data rule: report 159 section 4 (>= 400 windows).
   - `PythRef.watch`: Pyth repeating one price >= 2 s while Binance moved > 2 bp = frozen, the coin is not traded for 65 s (`why = pyth_frozen`,
     status `stats.pyth_frozen`). Calm-market pauses of 3-15 s are normal (SOL).
+  - FOUND: a blind bot burned up to 80 % of a core (`bn_reference` walked 20 000 ticks for a day-old print on every pass; load 8 on 4 vCPU,
+    late wake-ups 1 300-2 700 an hour instead of 20-35). `BN_REF_MAX_MS` 60 s ends it; no decision changes.
   - `execution.pyth_max_shares` lowers entries while on Pyth. An inflated error is not "safer": it delays the 15m steps' entries by 1-2 s.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport

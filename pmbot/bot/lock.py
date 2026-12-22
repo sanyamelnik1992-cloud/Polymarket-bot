@@ -659,10 +659,13 @@ def hist_samples(hist, now_ms_, n, step_ms=500):
 GUARD_WHYS = ("binance_against", "binance_jump", "shock")     # Binance moving: an otherwise valid state is not bought
 
 
+BN_REF_MAX_MS = 60_000      # far above cl_max_age_ms: such a print is stale for every rule, its Binance reference is not needed
+
+
 def bn_reference(c, bn_at, cl, now):
     """Anchor the Binance return to the latest received oracle print, using information available now."""
-    if not cl or cl[1] > now:
-        return None
+    if not cl or cl[1] > now or now - cl[1] > BN_REF_MAX_MS:
+        return None                                # reports/159: a blind bot searched its whole tick history for a day-old print on every pass
     if c.bn_reference_ms == 0:
         return bn_at(cl[1], max_age_ms=c.bn_max_age_ms)
     return bn_at(min(now, cl[1] + c.bn_reference_ms))
