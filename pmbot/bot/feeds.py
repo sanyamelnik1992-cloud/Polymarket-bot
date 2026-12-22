@@ -175,6 +175,7 @@ def pb_event_print(ev, assets, source="chainlink"):
         return None
 
 
+PYTH_BN_MS = 200        # = pythref.BN_MS: a print stamped s is the market of our clock at s + 0.2 s
 PYTH_REBASE_S = 400     # pyth_rebase: seconds put on a new offset (the running 5 minutes and more)
 CHAINLINK_KEY_ENV = "PMBOT_CHAINLINK_API_KEY"   # reports/158: the "Username" of Chainlink Data Streams credentials (not the secret)
 
@@ -342,6 +343,7 @@ async def pyth_feed(st: State, ref, alive=lambda: True, client=None, env=None):
                         if ts <= rx:
                             if ts // 1000 not in ref.raw[a]:
                                 ref.on_print(a, ts // 1000, v)
+                            ref.watch(a, ts // 1000, v, st.prices[a].bn_mid_at(ts + PYTH_BN_MS, max_age_ms=2500))
                             if ts // 1000 not in st.prices[a].cl_by_sec:
                                 pyth_apply(st, ref, a, ts // 1000, rx)
                     pr = pb_event_print(ev, ref.assets, "pyth")
@@ -353,6 +355,7 @@ async def pyth_feed(st: State, ref, alive=lambda: True, client=None, env=None):
                         st.feed_alive["pyth"] = rx
                         deadline.reschedule(loop.time() + 15)
                     ref.on_print(a, ts // 1000, v)
+                    ref.watch(a, ts // 1000, v, st.prices[a].bn_mid())
                     if pyth_apply(st, ref, a, ts // 1000, rx) and fresh:
                         st.feed_alive["polybolt"] = st.feed_alive["rtds"] = rx      # what the shared code calls the resolution feed
                         if st.on_cl is not None:

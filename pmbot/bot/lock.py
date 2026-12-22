@@ -1975,6 +1975,8 @@ class LockBot:
         c = self.cfg.lock
         if px.bn_last_rx and now - px.bn_last_rx > c.bn_max_age_ms:
             return None, {"why": "bn_stale", "bn_age_ms": now - px.bn_last_rx}
+        if self.ref is not None and self.ref.is_frozen(w.asset, now / 1000):
+            return None, {"why": "pyth_frozen"}                              # reports/159: Pyth stands still, the market does not
         bn1, bn3 = px.bn_mid_at(now - 1000), px.bn_mid_at(now - 3000)
         up, dn = self._book_ask(w.token_up), self._book_ask(w.token_down)
         a = w.asset
@@ -2203,7 +2205,7 @@ class LockBot:
         need = math.floor(held[mine] - held[other] + 1e-6)       # whole shares, like every live FAK of this bot
         if need < 1 or held[mine] < c.hedge_min_shares - 1e-9:
             return
-        if now - self.st.feed_alive.get("binance", 0) > c.bn_max_age_ms:
+        if now - self.st.feed_alive.get("binance", 0) > c.bn_max_age_ms or (self.ref is not None and self.ref.is_frozen(w.asset, now / 1000)):
             return
         px = self.st.prices[w.asset]
         cl = px.cl_last
@@ -2948,6 +2950,7 @@ class LockBot:
                 self.stats["pyth"] = {a: [None if self.ref.offset_bp(a, time.time()) is None else
                                           round(self.ref.offset_bp(a, time.time()), 2), round(self.ref.noise_bp(a), 2)]
                                       for a in self.ref.assets}
+                self.stats["pyth_frozen"] = [a for a in self.ref.assets if self.ref.is_frozen(a, time.time())]
             if self.feed in ("polybolt", "both", "pyth"):
                 stamp = now_ms()
                 self.stats["cl_ages_ms"] = {a: stamp - px.cl_last[1] if px.cl_last else None

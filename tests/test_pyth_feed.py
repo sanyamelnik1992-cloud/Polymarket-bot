@@ -92,6 +92,24 @@ def test_a_gross_gap_and_a_hole_are_not_offsets():
     assert rec["bad"] and len(ref.gaps["btc"]) == n and ("btc", T0 + 300) in ref.bad
 
 
+def test_a_frozen_price_is_not_a_calm_market():
+    def frozen(prints):                              # [(second, pyth, binance)] -> the seconds after which the coin is not traded
+        ref = PythRef(["btc"])
+        out = []
+        for s, v, b in prints:
+            ref.watch("btc", s, v, b)
+            if ref.is_frozen("btc", s):
+                out.append(s)
+        return ref, out
+    assert frozen([(s, 100.0, 100.0 + 0.0001 * (s % 3)) for s in range(40)])[1] == []             # a calm market: both stand still
+    assert frozen([(s, 100.0 + 0.05 * s, 100.0 + 0.05 * s) for s in range(40)])[1] == []           # a fast one: both move, 5 bp a second
+    assert frozen([(0, 100.0, 100.0), (1, 100.0, 100.05), (2, 100.05, 100.05)])[1] == []           # one print late is a lag, not a freeze
+    assert frozen([(s, 100.0, None if s < 5 else 100.0) for s in range(9)])[1] == []               # Binance just came up
+    ref, out = frozen([(s, 100.0, 100.0 + 0.01 * s) for s in range(10)])                          # Pyth stands still, Binance goes 1 bp a second
+    assert out == list(range(3, 10)) and ref.frozen["btc"] == 9
+    assert ref.is_frozen("btc", 9 + 64) and not ref.is_frozen("btc", 9 + 65) and not ref.is_frozen("eth", 9)   # a closing minute later it is gone
+
+
 def test_wants_only_windows_whose_opening_minute_we_saw():
     ref = fed_ref()
     assert ref.wants(T0 + 25) == []                                        # known already
@@ -206,6 +224,22 @@ def test_feed_is_silent_without_an_offset_and_on_scale_with_one(monkeypatch, pha
     assert px.cl_last[0] == pytest.approx(pyth_price(now, 0.0), rel=2e-6)                    # the newest price: not delayed
     for s in range(now - 60, now + 1):
         assert abs(px.cl_by_sec[s] / cl_price(s) - 1) * 1e4 < 0.05                             # the averages: Chainlink's timing
+
+
+def test_feed_sees_a_frozen_price_live_and_in_the_history_of_a_reconnect(monkeypatch):
+    monkeypatch.setitem(sys.modules, "polymarket.streams", SimpleNamespace(CryptoPriceSpec=SimpleNamespace))
+    monkeypatch.setattr(feeds, "now_ms", lambda: (T0 + 10) * 1000)
+    assert feeds.PYTH_BN_MS == BN_MS
+    for live in (True, False):
+        st, ref = State(["btc"]), fed_ref(upto=T0)
+        for s in range(T0, T0 + 10):                                                              # Binance climbs 1 bp a second
+            st.prices["btc"].on_binance(45000.0 * (1 + 1e-4 * (s - T0)), s * 1000)
+        if live:                                                                                  # each print meets the newest mid
+            ref.still["btc"] = (45000.0, T0, 45000.0)
+            run_feed([ev("btc", 45000.0, T0 + 9)], ref, st)
+        else:
+            run_feed([ev("btc", None, None, points=[(s, 45000.0) for s in range(T0, T0 + 10)])], ref, st)
+        assert ref.frozen == {"btc": T0 + 9}, live
 
 
 def test_first_offset_fills_the_seconds_without_a_price():
@@ -378,7 +412,7 @@ def test_provisional_waits_when_pyth_cannot_tell(tmp_path):
 
 
 @pytest.mark.parametrize("change,reason", [
-    ("unchanged", None), ("noise", "p"), ("bad_strike", "no_strike"), ("reversal", "binance_against")])
+    ("unchanged", None), ("noise", "p"), ("frozen", "pyth_frozen"), ("bad_strike", "no_strike"), ("reversal", "binance_against")])
 def test_live_order_path_on_pyth(account, change, reason):                  # noqa: F811
     """The last check before a real order (reports/145) with Pyth prices: what changed while the order was being prepared stops it."""
     bot, now, px = setup_decision(account)
@@ -394,6 +428,8 @@ def test_live_order_path_on_pyth(account, change, reason):                  # no
         now[0] += .02
         if change == "noise":                        # Pyth has just been 8 bp wrong
             bot.ref.errs["btc"].append((START, 8.0))
+        elif change == "frozen":
+            bot.ref.frozen["btc"] = int(now[0])
         elif change == "bad_strike":
             bot.ref.bad.add(("btc", START))
         elif change == "reversal":

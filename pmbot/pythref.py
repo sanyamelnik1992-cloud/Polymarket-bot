@@ -14,6 +14,9 @@ Chainlink; a Pyth print is moved onto its scale and carries the size of its own 
   noise (lockmodel.prob_up, early_z): a lead that Pyth could have invented is no lead. After a jump of the gap (XRP 21 Dec 23:05 UTC:
   4 bp) the noise grows at once and the coin gets careful by itself.
 
+A Pyth price that repeats itself while Binance moves is a source that stands still (`watch`): Chainlink standing still would be right by
+definition, the markets resolve on it; Pyth standing still is simply wrong. That coin is not traded for FREEZE_HOLD_S.
+
 The strike is never computed from Pyth: the bots take the published one (LockBot.strike). No offset (a cold start needs MIN_GAPS windows,
 ~15 minutes; Gamma silent for GAP_MAX_AGE_S) = no price = no entry, the same as a dead Chainlink feed."""
 import math
@@ -34,6 +37,9 @@ NOISE_BP = {"btc": 0.23, "eth": 0.20, "sol": 0.26, "xrp": 0.50}     # the rms er
 NOISE_OTHER_BP = 0.80       # a coin without its own measurement (DOGE, BNB)
 NOISE_K = 1.0
 NOISE_START_BP = 1.25       # until MIN_GAPS errors are known
+FREEZE_S = 2                # the same price for this long AND Binance moved by more than FREEZE_BP since it appeared = frozen. The 45 pauses of
+FREEZE_BP = 2.0             # 3-15 s in the first raw prints (22 Dec, mostly SOL) were all calm markets: Binance did not move 1 bp in any
+FREEZE_HOLD_S = 65          # the wrong prints stay in a closing average for a minute
 KEEP_S = 1200               # seconds of raw prints kept
 PYTH_COINS = ("btc", "eth", "sol", "xrp", "doge", "bnb")     # on hypeusd / zecusd a Pyth pin falls back to Chainlink (PolyBolt docs)
 
@@ -47,6 +53,8 @@ class PythRef:
         self.errs = {a: deque(maxlen=N_GAPS) for a in self.assets}   # (T, gap - the offset known before it, bp)
         self.strikes = {}                                            # (coin, T) -> the published strike of a 5-minute boundary
         self.bad = set()                                             # (coin, T) whose strike and prints contradict each other: not traded
+        self.still = {}                                              # coin -> (price, the second it appeared, the Binance mid then)
+        self.frozen = {}                                             # coin -> the newest second of a frozen price
 
     # ---- prints
     def on_print(self, a, sec, v):
@@ -56,6 +64,17 @@ class PythRef:
         if len(d) > KEEP_S + 200:
             for s in sorted(d)[:len(d) - KEEP_S]:
                 del d[s]
+
+    def watch(self, a, sec, v, bn):
+        """A print and the Binance mid of the same moment, in time order: is the source frozen (FREEZE_S, FREEZE_BP)?"""
+        s = self.still.get(a)
+        if s is None or s[0] != v or not s[2] or not bn:
+            self.still[a] = (v, sec, bn)
+        elif sec - s[1] >= FREEZE_S and abs(math.log(bn / s[2])) * 1e4 > FREEZE_BP:
+            self.frozen[a] = max(sec, self.frozen.get(a, sec))
+
+    def is_frozen(self, a, now):
+        return a in self.frozen and now - self.frozen[a] < FREEZE_HOLD_S
 
     def shifted(self, a, sec):
         """The Pyth price SHIFT_S before `sec` (between the prints of sec - 1 and sec), None without the print of `sec`."""
