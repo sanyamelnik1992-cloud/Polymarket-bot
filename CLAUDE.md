@@ -1573,8 +1573,8 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Plan B measured, not built: Pyth through PolyBolt vs the published strike (recorder `pythcl-rec-1221`, /tmp/pythcl-1221; first window
     Pyth -0.07..+0.65 bp, Binance ~+10 bp); pre-registered rule in report 158 section 4.
 - **`reports/159_pyth_instead_of_chainlink_22dec.md` (22 Dec, owner: "так что брат может решим вопрос с ботом нашим или нте?", then "ну доавбь
-  pyth и запусти проверим"; code + paper twin in main since 22 Dec, no live decision changes; the REAL MONEY switch of the 15m steps to Pyth at 5
-  shares is a separate commit, only after the check of report 159 section 4 has passed)**:
+  pyth и запусти проверим", 23 Dec "давай включай и сделай по красоте"; code + paper twin in main since 22 Dec; REAL MONEY since 23 Dec: the live
+  15m steps `lock15_live.toml` run on Pyth with `cl_feed = "auto"` and `pyth_max_shares = 5`, all other rules and limits unchanged)**:
   - `execution.cl_feed = "pyth"` | `"auto"` (Chainlink with `PMBOT_CHAINLINK_API_KEY`, else Pyth): keyless Pyth prints of PolyBolt moved onto
     the Chainlink scale by `pmbot/pythref.py` `PythRef` (offset = median gap of the last 6 five-minute windows to the published strike,
     0.75 s shift, the measured error as noise in `prob_up` / `early_z` via `basis`). The strike is ONLY the published one, never from
@@ -1586,6 +1586,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - CHECK of 23 Dec 12:34 UTC (816 windows, one look): FAILED on one point of four. p >= 0.99 lost 3 of 758 = 0.40 % (limit 0.3 %): one market-wide jump
     of 19-32 bp in 3 s (11:54:06 UTC) on BTC / ETH / XRP at once, not an error of Pyth. p >= 0.95 6 of 794 = 0.76 %, error > 3 claimed 0.49 %, twin
     100 % / 268 of 268 strikes. Pyth's own close named the wrong winner in 5 of 816 windows, all closer than 0.5 bp (report 159 section 7).
+    The owner was told that the point failed and switched the steps on anyway. Back to `cl_feed = "polybolt"` at 2 losses in the first 20 live trades on
+    Pyth; 15 shares again only on the owner's word, to be proposed after 30 trades with <= 1 lost. The early snipers stay on Chainlink (wait for the key).
+  - Telegram: `notify.price_feed` (the bot's choice of the price: "pyth", "chainlink", "" = waits for the key) feeds /status and the start message;
+    `lock.PYTH_WARM_S`: the first ~16 min of a cold start on Pyth are not an outage for `cl_blind`.
   - `PythRef.watch`: Pyth repeating one price >= 2 s while Binance moved > 2 bp = frozen, the coin is not traded for 65 s (`why = pyth_frozen`,
     status `stats.pyth_frozen`). Calm-market pauses of 3-15 s are normal (SOL).
   - FOUND: a blind bot burned up to 80 % of a core (`bn_reference` walked 20 000 ticks for a day-old print on every pass; load 8 on 4 vCPU,

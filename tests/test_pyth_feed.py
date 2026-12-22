@@ -493,7 +493,9 @@ def test_real_money_configs_change_their_price_source_only_on_purpose():
             ex = (tomllib.load(f).get("execution") or {})
         if ex.get("mode") == "live" and ex.get("cl_feed") in ("pyth", "auto"):
             on.append(path)
-    assert on == []
+    assert on == ["config/lock15_live.toml"]                                # the 15m steps only: the early snipers wait for the key
+    with open("config/lock15_live.toml", "rb") as f:
+        assert tomllib.load(f)["execution"]["pyth_max_shares"] == 5
 
 
 # ---------------------------------------------------------------- what the owner sees in Telegram (23 Dec)
