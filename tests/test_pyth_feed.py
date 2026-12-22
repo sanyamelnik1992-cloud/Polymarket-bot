@@ -16,6 +16,7 @@ from pmbot.bot import feeds, lock
 from pmbot.bot.state import State
 from pmbot.lockmodel import Tables, early_z, prob_up
 from pmbot.pythref import BN_MS, GAP_MAX_AGE_S, MIN_GAPS, NOISE_BP, NOISE_START_BP, SHIFT_S, PythRef
+from test_shared_budget import KEY, START, SmallSinglePost, account, run_decision, setup_decision, use_single_post  # noqa: E402,F401
 
 T0 = 1_797_966_000                 # a 15-minute boundary
 CL = 45_000.0
@@ -77,7 +78,7 @@ def test_no_offset_until_enough_windows_and_after_a_long_silence():
 def test_a_jump_of_the_offset_raises_the_noise_at_once():
     ref = fed_ref(n=8, off=lambda i: 0.6 if i < 7 else 4.6)
     assert ref.offset_bp("btc", T0 + 30) == pytest.approx(0.6, abs=0.02)      # the median does not follow one window
-    assert ref.noise_bp("btc") > 1.5                                             # but the bot now knows that Pyth can be 4 bp wrong
+    assert ref.noise_bp("btc") == pytest.approx(math.sqrt(16 / 5), abs=0.05)      # but the bot now knows: the rms of five errors, one of 4 bp
 
 
 def test_a_gross_gap_and_a_hole_are_not_offsets():
@@ -182,10 +183,11 @@ def run_feed(events, ref, state):
     asyncio.run(feeds.pyth_feed(state, ref, alive=lambda: not done, client=SimpleNamespace(subscribe=subscribe), env={}))
 
 
-def test_feed_is_silent_without_an_offset_and_on_scale_with_one(monkeypatch):
+@pytest.mark.parametrize("phase", [2, 47, 130, 298])                       # the place of `now` in the 5-minute window must not matter
+def test_feed_is_silent_without_an_offset_and_on_scale_with_one(monkeypatch, phase):
     monkeypatch.setitem(sys.modules, "polymarket.streams", SimpleNamespace(CryptoPriceSpec=SimpleNamespace))
-    now = int(time.time())
-    T = now // 300 * 300
+    now, T = T0 + phase, T0
+    monkeypatch.setattr(feeds, "now_ms", lambda: now * 1000 + 170)
     snap = ev("btc", None, None, points=[(s, pyth_price(s, 0.6)) for s in range(now - 120, now)])
     st, woke = State(["btc"]), []
     st.on_cl = woke.append
@@ -270,9 +272,8 @@ def test_smaller_entries_while_on_pyth_and_full_ones_with_the_key(monkeypatch, t
     monkeypatch.setenv(feeds.CHAINLINK_KEY_ENV, "k")
     c = make_bot(tmp_path, cl_feed="auto", pyth_max_shares=5).cfg.lock
     assert (c.shares, c.big_shares, c.asset_shares) == (full.shares, 15, {"xrp": 5})
-    for ex in ({"cl_feed": "auto", "pyth_max_shares": 4}, {"cl_feed": "polybolt", "pyth_max_shares": 5}):
-        with pytest.raises(ValueError, match="pyth_max_shares"):
-            lock.load_lock_config(overrides={"execution": ex})
+    with pytest.raises(ValueError, match="pyth_max_shares"):
+        lock.load_lock_config(overrides={"execution": {"cl_feed": "auto", "pyth_max_shares": 4}})
 
 
 def test_the_strike_is_only_the_published_one(tmp_path):
@@ -294,8 +295,8 @@ def test_the_strike_is_only_the_published_one(tmp_path):
 
 def test_strike_loop_measures_the_offset(tmp_path, monkeypatch):
     bot = make_bot(tmp_path)
-    now = int(time.time())
-    T = now // 300 * 300
+    now, T = T0 + 31, T0
+    monkeypatch.setattr(time, "time", lambda: now + 0.5)
     bot.ref = fed_ref(n=5, upto=T - 300)
     for s in range(T - 75, now + 1):
         bot.ref.on_print("btc", s, pyth_price(s, 0.6))
@@ -310,7 +311,7 @@ def test_strike_loop_measures_the_offset(tmp_path, monkeypatch):
     real = asyncio.sleep
     monkeypatch.setattr(lock.asyncio, "sleep", lambda s: real(0))
     asyncio.run(bot.pyth_strike_loop())
-    assert asked and asked[0][0] == f"btc-updown-5m-{T}" and asked[0][1] == (int(time.time()) - T) // 5 or asked[0][1] >= 0
+    assert asked == [(f"btc-updown-5m-{T}", 6)]                             # 31 s into the window: the 7th address of the cache
     assert bot.ref.strikes[("btc", T)] == strike(T) and len(bot.ref.gaps["btc"]) == 6
     assert min(bot.st.prices["btc"].cl_by_sec) <= T - 60
 
@@ -372,8 +373,43 @@ def test_provisional_waits_when_pyth_cannot_tell(tmp_path):
             bot.st.prices["btc"].cl_by_sec[s] = CL * (1 + lead_bp * 1e-4)
         bot._provisional(key)
         return bot.risk["provisional"].get(key)
-    assert close(0.7) is None                                                # inside three errors of 0.28 bp: Gamma decides
+    assert close(0.6) is None                                                # inside three errors of 0.23 bp: Gamma decides
     assert close(2.0) == pytest.approx(1.0)
+
+
+@pytest.mark.parametrize("change,reason", [
+    ("unchanged", None), ("noise", "p"), ("bad_strike", "no_strike"), ("reversal", "binance_against")])
+def test_live_order_path_on_pyth(account, change, reason):                  # noqa: F811
+    """The last check before a real order (reports/145) with Pyth prices: what changed while the order was being prepared stops it."""
+    bot, now, px = setup_decision(account)
+    bot.feed, bot.ref = "pyth", PythRef(["btc"])
+    bot.ref.errs["btc"].extend((START - 300 * i, 0.1) for i in (3, 2, 1))
+    bot.strikes.pop(KEY)
+    bot.ref.strikes[("btc", START)] = 100.
+    for sec in px.cl_by_sec:                         # a 6 bp lead (5 bp are 94.98 % with the error of Pyth, 95.0 % without: no entry)
+        px.cl_by_sec[sec] = 100.06
+    px.cl_last = (100.06, *px.cl_last[1:])
+
+    def move():
+        now[0] += .02
+        if change == "noise":                        # Pyth has just been 8 bp wrong
+            bot.ref.errs["btc"].append((START, 8.0))
+        elif change == "bad_strike":
+            bot.ref.bad.add(("btc", START))
+        elif change == "reversal":
+            px.on_binance(99.985, lock.now_ms() - 1)
+
+    client = SmallSinglePost(move)
+    use_single_post(bot, client)
+    asyncio.run(run_decision(bot))
+    assert len(client.prepared) == 1 and not bot.pending and not bot._unconfirmed
+    if reason is None:
+        assert len(client.posted) == 1 and KEY in bot.entries
+        assert dict(bot.j.events)["lock_entry"]["basis_bp"] == NOISE_BP["btc"]
+        assert dict(bot.j.events)["strike"]["src"] == "published"
+    else:
+        assert not client.posted and not bot.entries
+        assert dict(bot.j.events)["order_suppressed"]["reason"] == "signal:" + reason
 
 
 def test_fetch_strike_asks_past_the_cache(monkeypatch):

@@ -389,8 +389,8 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("execution.mode must be 'paper' or 'live'")
     if e.cl_feed not in ("rtds", "polybolt", "both", "pyth", "auto"):
         raise ValueError("execution.cl_feed must be 'rtds', 'polybolt', 'both', 'pyth' or 'auto'")
-    if e.pyth_max_shares and (e.pyth_max_shares < 5 or e.cl_feed not in ("pyth", "auto")):
-        raise ValueError("execution.pyth_max_shares: 0 (off) or >= 5 (the exchange's minimum), and only with cl_feed 'pyth' or 'auto'")
+    if e.pyth_max_shares and e.pyth_max_shares < 5:
+        raise ValueError("execution.pyth_max_shares: 0 (off) or >= 5 (the exchange's minimum)")
     if e.paper_latency not in ("old", "nex") or (e.paper_latency != "old" and (not e.paper_honest or e.mode != "paper")):
         raise ValueError("execution.paper_latency: 'old' or 'nex', and 'nex' only on the honest paper broker (reports/155)")
     if c.bn_reference_ms not in (0, 999):

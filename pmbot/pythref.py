@@ -28,9 +28,11 @@ N_GAPS = 6
 MIN_GAPS = 3
 GAP_MAX_AGE_S = 2700        # an offset from older gaps is not used
 MAX_GAP_BP = 25.0           # a larger gap is a gross error (another coin, a broken print), not a basis: 24 h of 21-22 Dec had 5.1 at most
-NOISE_BP = {"btc": 0.28, "eth": 0.25, "sol": 0.33, "xrp": 0.60}     # sd of the error over 24 h: 0.23 / 0.20 / 0.26 / 0.58 bp
+NOISE_BP = {"btc": 0.23, "eth": 0.20, "sol": 0.26, "xrp": 0.50}     # the rms error of 21-22 Dec (XRP 0.58 with its three jumps, which the
+                            # live part catches). With these numbers 24 / 3.4 / 0.27 % of 1100 errors were above 1 / 2 / 3 claimed ones (a
+                            # normal law: 32 / 4.6 / 0.27 %). A larger number is not "safer": it delays every entry of the 15m steps
 NOISE_OTHER_BP = 0.80       # a coin without its own measurement (DOGE, BNB)
-NOISE_K = 1.25
+NOISE_K = 1.0
 NOISE_START_BP = 1.25       # until MIN_GAPS errors are known
 KEEP_S = 1200               # seconds of raw prints kept
 PYTH_COINS = ("btc", "eth", "sol", "xrp", "doge", "bnb")     # on hypeusd / zecusd a Pyth pin falls back to Chainlink (PolyBolt docs)

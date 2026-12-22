@@ -339,9 +339,11 @@ async def pyth_feed(st: State, ref, alive=lambda: True, client=None, env=None):
                     if not alive():
                         return
                     for a, v, ts in pb_snapshot_prints(ev, ref.assets, "pyth"):
-                        if ts <= rx and ts // 1000 not in ref.raw[a]:
-                            ref.on_print(a, ts // 1000, v)
-                            pyth_apply(st, ref, a, ts // 1000, rx)
+                        if ts <= rx:
+                            if ts // 1000 not in ref.raw[a]:
+                                ref.on_print(a, ts // 1000, v)
+                            if ts // 1000 not in st.prices[a].cl_by_sec:
+                                pyth_apply(st, ref, a, ts // 1000, rx)
                     pr = pb_event_print(ev, ref.assets, "pyth")
                     if not pr or pr[2] > rx:
                         continue
