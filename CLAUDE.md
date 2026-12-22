@@ -1586,6 +1586,8 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     status `stats.pyth_frozen`). Calm-market pauses of 3-15 s are normal (SOL).
   - FOUND: a blind bot burned up to 80 % of a core (`bn_reference` walked 20 000 ticks for a day-old print on every pass; load 8 on 4 vCPU,
     late wake-ups 1 300-2 700 an hour instead of 20-35). `BN_REF_MAX_MS` 60 s ends it; no decision changes.
+  - No key at all (report 159 section 6): Pyth stays; the next fallback is Binance (its replay is the table above; not built). Do NOT read the
+    Chainlink reports that GMX's public API carries: Chainlink's rules want every consumer on its own credentials.
   - `execution.pyth_max_shares` lowers entries while on Pyth. An inflated error is not "safer": it delays the 15m steps' entries by 1-2 s.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
