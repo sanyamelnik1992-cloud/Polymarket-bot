@@ -86,6 +86,13 @@ class AssetPrices:
             for s in sorted(self.cl_by_sec)[:1000]:
                 self.cl_by_sec.pop(s, None)
 
+    def on_pyth(self, sec, value, spot, rx_ms):
+        """reports/159: a Pyth print already on the Chainlink scale (pmbot/pythref.py). value = what the averages use (the price
+        ~0.75 s before `sec`, Chainlink's timing), spot = the print itself: the newest price, where the nowcast starts."""
+        self.on_chainlink(value, sec * 1000, rx_ms)
+        if self.cl_last[1] == sec * 1000:
+            self.cl_last = (spot, sec * 1000, self.cl_last[2])
+
     def cl_vol_5m_bp(self, now_sec, lookback=600):
         """Realized vol of Chainlink 1 s prints over the last `lookback` s, scaled to bp per 5 minutes
         (None if fewer than 80% of the seconds are present). Same estimator as the analysis in reports/40.

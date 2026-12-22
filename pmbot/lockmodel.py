@@ -244,13 +244,15 @@ class BlockSigma:
 EARLY_AVG_VAR = 19.5              # variance of the mean of 60 one-second prints after the first one, in seconds of sigma^2
 
 
-def early_z(S, K, sigma, tau0):
+def early_z(S, K, sigma, tau0, basis=0.0):
     """z of the lead before the closing TWAP: ln(S / K) / (sigma * sqrt(tau0 + 19.5)); tau0 = seconds to the first closing
     print. The 60 closing prints are all in the future: their mean moves like the price tau0 s ahead plus the average
-    over the minute (sum of min(i, j) for i, j in 0..59 over 60^2 = 19.5)."""
+    over the minute (sum of min(i, j) for i, j in 0..59 over 60^2 = 19.5). basis = the error of the price source against the
+    resolution source (a fraction of the price, pmbot/pythref.py), independent noise on the lead; 0 = Chainlink itself."""
     if not S or not K or S <= 0 or K <= 0 or not sigma or sigma <= 0:
         return 0.0
-    return math.log(S / K) / (sigma * math.sqrt(max(tau0, 0.0) + EARLY_AVG_VAR))
+    sd = sigma * math.sqrt(max(tau0, 0.0) + EARLY_AVG_VAR)
+    return math.log(S / K) / (math.hypot(sd, basis) if basis > 0 else sd)
 
 
 def mean_prints(cl_by_sec, first_sec, max_missing=3):
@@ -304,15 +306,21 @@ def lock_state(cl_by_sec, last_ts_sec, cl_last_v, T, K, now_s, bn_now=None, bn_a
             "A_nc": A + p_past * S_nc, "m_nc": M - n - p_past, "S_nc": S_nc, "p_past": p_past}
 
 
-def prob_up(tables, asset, A, m, S, K, sigma):
-    """P(C >= K) given the known sum A, m random future prints from S, empirical tails."""
+def prob_up(tables, asset, A, m, S, K, sigma, basis=0.0):
+    """P(C >= K) given the known sum A, m random future prints from S, empirical tails. basis = the error of the price source on the
+    60-print mean (a fraction of the price: Pyth instead of Chainlink, pmbot/pythref.py), independent noise next to the future
+    prints; with every print known it is the only noise left (the fat one-print tails). 0 = Chainlink itself, the plain model."""
     if m <= 0:
+        if basis > 0:
+            return tables.surv(asset, 1, (1.0 - A / (M * K)) / basis)
         return 1 - FLOOR if A >= M * K else FLOOR
     if not sigma or sigma <= 0 or not S or S <= 0:
         return 0.5
     thr = (M * K - A) / (m * S) - 1.0
-    y = thr / (sigma * math.sqrt(vfac(m)))
-    return tables.surv(asset, m, y)
+    sd = sigma * math.sqrt(vfac(m))
+    if basis > 0:
+        sd = math.hypot(sd, basis * M / m)
+    return tables.surv(asset, m, thr / sd)
 
 
 def expected_dist_bp(A, m, S, K):

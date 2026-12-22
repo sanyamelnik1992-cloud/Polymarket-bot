@@ -67,5 +67,6 @@ resume_next_day = true
 
 [execution]
 mode = "paper"
-cl_feed = "polybolt"   # reports/144: RTDS price topics retired, require Chainlink
+cl_feed = "auto"       # reports/159: Chainlink when PMBOT_CHAINLINK_API_KEY is set, until then Pyth prices moved onto the Chainlink scale
+                       # (pmbot/pythref.py); was "polybolt" (reports/144). PAPER: the live unit changes only on the owner's word
 paper_exec_ms = 300

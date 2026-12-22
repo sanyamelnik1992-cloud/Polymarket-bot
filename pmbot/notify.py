@@ -750,6 +750,12 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
                 f"Живые боты вместе ушли на {rec.get('drawdown', 0):.2f}$ ниже лучшего итога дня (с {esc(rec.get('since', ''))}). "
                 f"Все живые боты больше не покупают: ни в 00:00 UTC, ни после перезапуска. Открытые позиции доживают как обычно.\n"
                 f"Первым это увидел {who}. Включить снова можно только правкой лимита в конфигах — решает владелец.")
+    if kind == "cl_blind" and rec.get("feed") == "pyth":       # reports/159: the bots trade on Pyth prices moved onto Chainlink's scale
+        return (f"🙈 <b>Нет цены для решений</b> уже {rec.get('age_s', '?')} с\n"
+                f"Ступени сейчас работают по ценам Pyth с поправкой (ключа Chainlink ещё нет). Нет либо самих цен Pyth, либо поправки: "
+                f"после холодного старта она набирается ~15 минут. Без цены бот не покупает, открытые позиции доживают как обычно.")
+    if kind == "cl_back" and rec.get("feed") == "pyth":
+        return f"👀 Цены снова идут (не было ~{(rec.get('after_s') or 0) / 60:.0f} мин). Бот работает по ценам Pyth с поправкой."
     if kind == "cl_blind":                    # reports/158: no Chainlink prints, so no live bot can decide
         why = ("Ключ Chainlink не задан: с 21 декабря Polymarket отдаёт эти цены только по ключу (reports/158). Нужен ключ в "
                "PMBOT_CHAINLINK_API_KEY на сервере." if not rec.get("key_set") else

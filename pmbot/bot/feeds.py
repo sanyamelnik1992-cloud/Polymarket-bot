@@ -156,15 +156,15 @@ def _pb_asset(symbol):
     return x[:-3] if x.endswith("usd") else x
 
 
-def pb_event_print(ev, assets):
-    """(asset, value, ts_ms) of a PolyBolt Chainlink price update, None for anything else (history snapshots of the
-    subscription, TWAP updates, other symbols)."""
+def pb_event_print(ev, assets, source="chainlink"):
+    """(asset, value, ts_ms) of a PolyBolt price update of that vendor, None for anything else (history snapshots of the
+    subscription, TWAP updates, other symbols, another vendor: a pin the server cannot serve falls back to the default one)."""
     if getattr(ev, "type", None) != "update" or getattr(ev, "topic", None) != "prices.crypto":
         return None
     pl = getattr(ev, "payload", None)
     try:
         a = _pb_asset(pl.symbol)
-        if a not in assets or str(pl.source).lower() != "chainlink" or isinstance(pl.value, bool):
+        if a not in assets or str(pl.source).lower() != source or isinstance(pl.value, bool):
             return None
         price = float(pl.value)
         ts = int(round(pl.timestamp.timestamp() * 1000))
@@ -175,6 +175,7 @@ def pb_event_print(ev, assets):
         return None
 
 
+PYTH_REBASE_S = 400     # pyth_rebase: seconds put on a new offset (the running 5 minutes and more)
 CHAINLINK_KEY_ENV = "PMBOT_CHAINLINK_API_KEY"   # reports/158: the "Username" of Chainlink Data Streams credentials (not the secret)
 
 
@@ -268,6 +269,99 @@ async def polybolt_feed(st: State, alive=lambda: True, client=None, env=None):
                 raise ConnectionError("PolyBolt stream ended")
         except Exception as e:  # noqa: BLE001
             log.warning("polybolt error %s, retrying", type(e).__name__)
+            await asyncio.sleep(2)
+
+
+def pb_snapshot_prints(ev, assets, source):
+    """[(asset, value, ts_ms)] of the history a new subscription starts with (the last two minutes of one symbol), [] for the rest."""
+    pl = getattr(ev, "payload", None)
+    if getattr(ev, "type", None) == "update" or getattr(ev, "topic", None) != "prices.crypto" or pl is None:
+        return []
+    out = []
+    try:
+        a = _pb_asset(pl.symbol)
+        if a not in assets or str(pl.source).lower() != source:
+            return []
+        for pt in pl.data:
+            price, ts = float(pt.value), int(round(pt.timestamp.timestamp() * 1000))
+            if math.isfinite(price) and price > 0 and ts > 0:
+                out.append((a, price, ts))
+    except (AttributeError, TypeError, ValueError, OverflowError, OSError):
+        return []
+    return out
+
+
+def pyth_apply(st: State, ref, a, sec, rx):
+    """One Pyth second of coin `a` (already in ref) -> the bot's price store on the Chainlink scale. False while the offset is unknown."""
+    f = ref.factor(a, sec)
+    v = ref.shifted(a, sec) if f is not None else None
+    if v is None:
+        return False
+    st.prices[a].on_pyth(sec, v * f, ref.raw[a][sec] * f, rx)
+    return True
+
+
+def pyth_rebase(st: State, ref, a, now_sec, back_s=PYTH_REBASE_S):
+    """A new offset of coin `a`: put its last minutes on the new scale, so one closing average never mixes two offsets. The first
+    offset (or one after a silence of Gamma) also fills the seconds that had no price until now: a closing minute with a hole at its
+    start would count the missing prints as future ones."""
+    f = ref.factor(a, now_sec)
+    if f is None:
+        return
+    px = st.prices[a]
+    for s in [s for s in ref.raw[a] if s >= now_sec - back_s]:
+        px.cl_by_sec[s] = ref.shifted(a, s) * f
+    last = px.cl_last
+    if last is not None and last[1] // 1000 in ref.raw[a]:
+        px.cl_last = (ref.raw[a][last[1] // 1000] * f, last[1], last[2])
+
+
+async def pyth_feed(st: State, ref, alive=lambda: True, client=None, env=None):
+    """reports/159: Pyth prints of PolyBolt (no API key needed) through `ref` (pmbot/pythref.PythRef) into the store the Chainlink feed
+    fills, moved onto the Chainlink scale. Nothing is stored while the offset is unknown: the bot then sees no price and does not trade.
+    The snapshot of a new subscription (two minutes) covers the seconds a reconnect missed."""
+    import os
+    env = os.environ if env is None else env
+    while alive():
+        try:
+            if client is None:
+                from polymarket import AsyncSecureClient
+                client = await AsyncSecureClient.create(private_key=env["PMBOT_PRIVATE_KEY"],
+                                                        wallet=env.get("PMBOT_WALLET") or None)
+            from polymarket.streams import CryptoPriceSpec
+            spec = CryptoPriceSpec(symbols=[a + "usd" for a in ref.assets], provider="pyth")
+            loop = asyncio.get_running_loop()
+            async with asyncio.timeout(20):
+                subscription = await client.subscribe([spec])
+            async with subscription as stream, asyncio.timeout(15) as deadline:
+                async for ev in stream:
+                    rx = now_ms()
+                    if not alive():
+                        return
+                    for a, v, ts in pb_snapshot_prints(ev, ref.assets, "pyth"):
+                        if ts <= rx and ts // 1000 not in ref.raw[a]:
+                            ref.on_print(a, ts // 1000, v)
+                            pyth_apply(st, ref, a, ts // 1000, rx)
+                    pr = pb_event_print(ev, ref.assets, "pyth")
+                    if not pr or pr[2] > rx:
+                        continue
+                    a, v, ts = pr
+                    fresh = rx - ts <= 3600
+                    if fresh:
+                        st.feed_alive["pyth"] = rx
+                        deadline.reschedule(loop.time() + 15)
+                    ref.on_print(a, ts // 1000, v)
+                    if pyth_apply(st, ref, a, ts // 1000, rx) and fresh:
+                        st.feed_alive["polybolt"] = st.feed_alive["rtds"] = rx      # what the shared code calls the resolution feed
+                        if st.on_cl is not None:
+                            try:
+                                st.on_cl(a)
+                            except Exception as e:  # noqa: BLE001
+                                log.warning("on_cl %s: %s", a, e)
+            if alive():
+                raise ConnectionError("PolyBolt stream ended")
+        except Exception as e:  # noqa: BLE001
+            log.warning("pyth error %s, retrying", type(e).__name__)
             await asyncio.sleep(2)
 
 
