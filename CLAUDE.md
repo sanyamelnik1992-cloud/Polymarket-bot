@@ -1572,6 +1572,17 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     `lock15_live.toml`): `cl_blind` / `cl_back` alerts after `CL_BLIND_S` 120 s (`lock.cl_blind_step`). Tests: `tests/test_chainlink_key.py`.
   - Plan B measured, not built: Pyth through PolyBolt vs the published strike (recorder `pythcl-rec-1221`, /tmp/pythcl-1221; first window
     Pyth -0.07..+0.65 bp, Binance ~+10 bp); pre-registered rule in report 158 section 4.
+- **`reports/159_pyth_instead_of_chainlink_22dec.md` (22 Dec, owner: "так что брат может решим вопрос с ботом нашим или нте?"; code in branch
+  `claude/pyth-feed-159` (on top of 158), the live switch alone in `claude/pyth-live-159`; main only on the owner's word)**:
+  - `execution.cl_feed = "pyth"` | `"auto"` (Chainlink with `PMBOT_CHAINLINK_API_KEY`, else Pyth): keyless Pyth prints of PolyBolt moved onto
+    the Chainlink scale by `pmbot/pythref.py` `PythRef` (offset = median gap of the last 6 five-minute windows to the published strike,
+    0.75 s shift, the measured error as noise in `prob_up` / `early_z` via `basis`). The strike is ONLY the published one, never from
+    Pyth. No offset (first ~15 min of a cold start, Gamma silent 45 min) = no price = no entry. Journal `pyth_gap`, status `stats.pyth`.
+  - `gamma.fetch_strike(slug, n)`: Gamma caches an answer per URL for 5 min; with a new `n` the 5m `priceToBeat` is there 22-27 s after
+    the start. It equals the 15m / 1h / 4h / 1d strike of the same start (208 of 208).
+  - The report-158 rule FAILED on 24 h (XRP clearly); replay of the closing minute on 11 488 windows with Binance as a worse stand-in
+    (`reports/159_tools/replay.py`): p >= 0.95 lost 0.45 %, p >= 0.99 0.09 %. Fresh-data rule: report 159 section 4 (>= 400 windows).
+  - `execution.pyth_max_shares` lowers entries while on Pyth. An inflated error is not "safer": it delays the 15m steps' entries by 1-2 s.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
