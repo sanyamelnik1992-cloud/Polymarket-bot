@@ -1,24 +1,25 @@
 run: /home/pmbot/Polymarket-bot/data/journal-range/20261220-190400
-mode: paper  duration: 2642.1 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 12, 'status': 5281, 'lock_state': 2379, 'lock_miss': 7, 'fill': 23, 'lock_entry': 23, 'provisional': 5, 'settle': 5}
+mode: paper  duration: 2701.0 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 12, 'status': 5399, 'lock_state': 3964, 'lock_miss': 86, 'fill': 26, 'lock_entry': 26, 'provisional': 5, 'settle': 5}
 
-lock orders: sent 30  filled 23  ask gone 7  errors 0
-  signal -> exchange answer, ms: median 305  p90 425  max 924
-  decision -> order sent, ms: median 5  p90 43  max 76
-  GC pause per 30 s, ms: median 0  p90 13  max 255
-  fill price minus the ask we saw, cents: mean +0.10  worst +0.5
+lock orders: sent 112  filled 26  ask gone 86  errors 0
+  signal -> exchange answer, ms: median 304  p90 363  max 924
+  decision -> order sent, ms: median 3  p90 44  max 174
+  GC pause per 30 s, ms: median 0  p90 14  max 255
+  fill price minus the ask we saw, cents: mean +0.12  worst +0.7
   misses came 4746-7176 s before the end; model p 0.000-0.000
 
-окна, где модель была уверена (p >= 0.99): вход 5; без входа:
-    71  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 8; без входа:
+    77  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 23  shares: 2065  notional: $2031.73
+fills: 26  shares: 2270  notional: $2231.40
                  fills  shares  notional  avg_price    med_rel
 asset                                                         
 btc#42000_44000     10  910.00    896.79      0.986  80523.623
 btc#44000_46000      5  500.00    489.09      0.978  82563.524
 btc#46000_48000      5  500.00    492.41      0.985  82563.557
-eth#1500_1600        1   50.00     49.50      0.990  84331.260
-sol#50_60            2  105.01    103.94      0.989  79294.822
+eth#1400_1500        1  100.00     97.00      0.970  80411.388
+eth#1500_1600        2  150.00    147.22      0.984  82371.398
+sol#50_60            3  110.01    108.89      0.989  79351.141
 
 settled windows:
                  windows     cost     pnl  pnl_ex_rebate  rebate  win_rate   worst    best    roi
