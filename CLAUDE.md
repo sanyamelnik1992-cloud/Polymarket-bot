@@ -1558,8 +1558,8 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Review after >= 30 orders: keep if the fill share >= 47 % and equal-stake losses <= ~6 %; off at < 40 % or 2x `lag_over_100ms`.
   - Also found: the Binance freshness checks blind XRP / SOL 4-15 % / 2-8 % of the closing minute (Binance silent = unchanged); the
     server steal ~30 %.
-- **`reports/158_chainlink_key_21dec.md` (21 Dec, owner: "снова проигрыши и проигрыши ... не должно так быть же"; code in branch
-  `claude/chainlink-key-158`, main only on the owner's word)**:
+- **`reports/158_chainlink_key_21dec.md` (21 Dec, owner: "снова проигрыши и проигрыши ... не должно так быть же"; in main since 22 Dec
+  together with report 159)**:
   - 21 Dec 16:57 UTC: early 15m + 1h (BTC Down, the same millisecond) and 4h (SOL Down) bought 2.5 min before the 17:00 close; crypto
     rose ~0.5 % in 100 s: -$20.83 (day -$15.23). One bet bought twice: since 3 Dec 11 of 342 live bets shared coin + side + closing
     second, the second lane earned +$0.74 on the won ones. Early lanes live since 15 Dec 202 / 3 / -$10.67 (~0 edge).
@@ -1572,8 +1572,9 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     `lock15_live.toml`): `cl_blind` / `cl_back` alerts after `CL_BLIND_S` 120 s (`lock.cl_blind_step`). Tests: `tests/test_chainlink_key.py`.
   - Plan B measured, not built: Pyth through PolyBolt vs the published strike (recorder `pythcl-rec-1221`, /tmp/pythcl-1221; first window
     Pyth -0.07..+0.65 bp, Binance ~+10 bp); pre-registered rule in report 158 section 4.
-- **`reports/159_pyth_instead_of_chainlink_22dec.md` (22 Dec, owner: "так что брат может решим вопрос с ботом нашим или нте?"; code in branch
-  `claude/pyth-feed-159` (on top of 158), the live switch alone in `claude/pyth-live-159`; main only on the owner's word)**:
+- **`reports/159_pyth_instead_of_chainlink_22dec.md` (22 Dec, owner: "так что брат может решим вопрос с ботом нашим или нте?", then "ну доавбь
+  pyth и запусти проверим"; code + paper twin in main since 22 Dec, no live decision changes; the REAL MONEY switch of the 15m steps to Pyth at 5
+  shares is a separate commit, only after the check of report 159 section 4 has passed)**:
   - `execution.cl_feed = "pyth"` | `"auto"` (Chainlink with `PMBOT_CHAINLINK_API_KEY`, else Pyth): keyless Pyth prints of PolyBolt moved onto
     the Chainlink scale by `pmbot/pythref.py` `PythRef` (offset = median gap of the last 6 five-minute windows to the published strike,
     0.75 s shift, the measured error as noise in `prob_up` / `early_z` via `basis`). The strike is ONLY the published one, never from
