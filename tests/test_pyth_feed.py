@@ -88,7 +88,7 @@ def test_a_gross_gap_and_a_hole_are_not_offsets():
     for s in range(T0 + 225, T0 + 301):
         ref.on_print("btc", s, 2 * CL)
     rec = ref.on_strike("btc", T0 + 300, strike(T0 + 300))
-    assert rec["bad"] and len(ref.gaps["btc"]) == n
+    assert rec["bad"] and len(ref.gaps["btc"]) == n and ("btc", T0 + 300) in ref.bad
 
 
 def test_wants_only_windows_whose_opening_minute_we_saw():
@@ -261,6 +261,20 @@ def test_auto_follows_the_key(monkeypatch, tmp_path):
     assert bot.feed == "pyth" and bot.ref is not None and bot.basis_bp("btc") == NOISE_START_BP
 
 
+def test_smaller_entries_while_on_pyth_and_full_ones_with_the_key(monkeypatch, tmp_path):
+    full = lock.load_lock_config("config/lock15_tier.toml").lock
+    assert full.big_shares == 15 and full.asset_shares == {"xrp": 5}
+    bot = make_bot(tmp_path, cl_feed="auto", pyth_max_shares=5)
+    c = bot.cfg.lock
+    assert (c.shares, c.big_shares, c.asset_shares) == (5, 5, {})
+    monkeypatch.setenv(feeds.CHAINLINK_KEY_ENV, "k")
+    c = make_bot(tmp_path, cl_feed="auto", pyth_max_shares=5).cfg.lock
+    assert (c.shares, c.big_shares, c.asset_shares) == (full.shares, 15, {"xrp": 5})
+    for ex in ({"cl_feed": "auto", "pyth_max_shares": 4}, {"cl_feed": "polybolt", "pyth_max_shares": 5}):
+        with pytest.raises(ValueError, match="pyth_max_shares"):
+            lock.load_lock_config(overrides={"execution": ex})
+
+
 def test_the_strike_is_only_the_published_one(tmp_path):
     bot = make_bot(tmp_path)
     key = f"btc-{T0}"
@@ -270,6 +284,8 @@ def test_the_strike_is_only_the_published_one(tmp_path):
     assert bot.strike(key, "btc", T0) is None
     bot.ref.strikes[("btc", T0)] = 45_123.0                       # the 5m window of the same start
     assert bot.strike(key, "btc", T0) == 45_123.0 and bot.published[key] == 45_123.0 and bot.meta[key]["_checked"]
+    bot.ref.bad.add(("btc", T0))                                   # a strike that contradicts our prints of the same minute
+    assert bot.strike(key, "btc", T0) is None
     bot.published[f"btc-{T0 + 900}"] = 45_200.0                   # or the window's own value (fetch_published)
     assert bot.strike(f"btc-{T0 + 900}", "btc", T0 + 900) == 45_200.0
     bot.j.close()

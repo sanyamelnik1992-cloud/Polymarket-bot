@@ -123,6 +123,13 @@ def resolve_cl_feed(feed, env):
     return feed if feed != "auto" else ("polybolt" if chainlink_key(env) else "pyth")
 
 
+def cap_shares(c, most):
+    """reports/159: no entry of this unit above `most` shares (every size of [lock] is lowered to it, none is raised)."""
+    c.shares = min(c.shares, most)
+    c.big_shares = min(c.big_shares, most)
+    c.asset_shares = {a: n for a, n in c.asset_shares.items() if n < most}
+
+
 PUBLISHED_MAX_DEV = 0.2  # lock.strike_published: |ln(priceToBeat / last Chainlink print)| above this is a gross error (another coin, a
                          # unit change), not a price move: such a value is not used (journal `strike_published_bad`)
 MIN_BUY_USD = 1.05       # the exchange refuses a marketable BUY under $1 ("invalid amount ... min size: 1"): the insurance of 12 Nov 07:24
@@ -331,6 +338,8 @@ class LockExec:
                                          # reports/159: "pyth" = Pyth prints of the same socket (no Chainlink API key) moved onto the
                                          # Chainlink scale with the published strikes (pmbot/pythref.py), the strike only as published;
                                          # "auto" = polybolt when PMBOT_CHAINLINK_API_KEY is set, else pyth (read once at the start)
+    pyth_max_shares: int = 0             # reports/159: > 0 = the most shares of one entry while the unit runs on Pyth prices (it only makes
+                                         # an entry smaller; on Chainlink's own prices the sizes of [lock] apply unchanged). 0 = no cap
     cl_blind_alert: bool = False         # reports/158: journal cl_blind / cl_back (Telegram in live) when Chainlink prints stop for
                                          # CL_BLIND_S and when they are back; on in ONE live unit (lock15_live) so a fleet outage is one message
     excess_sell: bool = False            # reports/133, LIVE taker entries: the shares a dollar-budget FAK bought beyond the planned count
@@ -380,6 +389,8 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("execution.mode must be 'paper' or 'live'")
     if e.cl_feed not in ("rtds", "polybolt", "both", "pyth", "auto"):
         raise ValueError("execution.cl_feed must be 'rtds', 'polybolt', 'both', 'pyth' or 'auto'")
+    if e.pyth_max_shares and (e.pyth_max_shares < 5 or e.cl_feed not in ("pyth", "auto")):
+        raise ValueError("execution.pyth_max_shares: 0 (off) or >= 5 (the exchange's minimum), and only with cl_feed 'pyth' or 'auto'")
     if e.paper_latency not in ("old", "nex") or (e.paper_latency != "old" and (not e.paper_honest or e.mode != "paper")):
         raise ValueError("execution.paper_latency: 'old' or 'nex', and 'nex' only on the honest paper broker (reports/155)")
     if c.bn_reference_ms not in (0, 999):
@@ -1201,6 +1212,8 @@ class LockBot:
         self.tag = DURATIONS[c.duration]
         self.feed = resolve_cl_feed(cfg.execution.cl_feed, os.environ)
         self.ref = PythRef(c.assets) if self.feed == "pyth" else None      # reports/159: Pyth on the Chainlink scale and its error
+        if self.ref is not None and cfg.execution.pyth_max_shares:
+            cap_shares(c, cfg.execution.pyth_max_shares)
         self._stop = False
         self.risk = {"peer_stop_day": None, "realized_by_day": {}, "provisional": {}, "killed_day": None, "kill_reason": "", "settled": [],
                      "kill_streak": 0, "kill_hold": False}        # reports/134: stop days in a row, and whether the last stop waits for a human
@@ -1689,7 +1702,7 @@ class LockBot:
         return K
 
     def strike(self, key, asset, T):
-        if key in self.strike_bad:
+        if key in self.strike_bad or (self.ref is not None and (asset, int(T)) in self.ref.bad):
             return None
         K = self.strikes.get(key)
         if K is None and self.ref is not None:

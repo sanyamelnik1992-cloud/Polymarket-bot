@@ -44,6 +44,7 @@ class PythRef:
         self.gaps = {a: deque(maxlen=N_GAPS) for a in self.assets}   # (T, gap bp), oldest first
         self.errs = {a: deque(maxlen=N_GAPS) for a in self.assets}   # (T, gap - the offset known before it, bp)
         self.strikes = {}                                            # (coin, T) -> the published strike of a 5-minute boundary
+        self.bad = set()                                             # (coin, T) whose strike and prints contradict each other: not traded
 
     # ---- prints
     def on_print(self, a, sec, v):
@@ -76,15 +77,18 @@ class PythRef:
         return [(a, T) for a in self.assets if (a, T) not in self.strikes and self.mean(a, T) is not None]
 
     def on_strike(self, a, T, K):
-        """The published strike K of the 5-minute boundary T. Returns the journal record: the gap, the offset known before it, the error."""
+        """The published strike K of the 5-minute boundary T. Returns the journal record: the gap, the offset known before it, the error.
+        A strike further than MAX_GAP_BP from our own prints of the same minute is a wrong strike or a wrong price: `bad`, no entry."""
         self.strikes[(a, T)] = K
         for k in [k for k in self.strikes if k[1] < T - 2 * 86400]:
             del self.strikes[k]
+        self.bad = {k for k in self.bad if k[1] >= T - 2 * 86400}
         m = self.mean(a, T)
         if m is None or not K or K <= 0:
             return None
         gap = math.log(m / K) * 1e4
         if abs(gap) > MAX_GAP_BP:
+            self.bad.add((a, T))
             return {"gap_bp": round(gap, 3), "bad": True}
         before = self.offset_bp(a, T)
         rec = {"gap_bp": round(gap, 3), "offset_bp": None if before is None else round(before, 3)}
