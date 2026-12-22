@@ -1,19 +1,38 @@
 run: /home/pmbot/Polymarket-bot/data/journal-maker-v2n/20261222-215421
-mode: paper  duration: 9.5 min  events: {'mm_config': 1, 'start': 1, 'gc_freeze': 2, 'status': 19, 'bn_strike': 1, 'fv': 22, 'mm_quote': 58, 'mm_cancel': 15, 'fill': 1, 'mm_fill': 1, 'mm_markout': 2, 'mm_pull': 5}
+mode: paper  duration: 68.4 min  events: {'mm_config': 1, 'start': 1, 'gc_freeze': 2, 'status': 136, 'bn_strike': 13, 'fv': 297, 'mm_quote': 891, 'mm_cancel': 167, 'fill': 26, 'mm_fill': 26, 'mm_markout': 52, 'mm_pull': 37, 'settle': 7, 'mm_report': 1}
 
-maker: quotes 58 (moved 43), pulls on a Binance jump 5, cancels {'gate': 13, 'pause': 2}
-  fills 1: 5 shares, $2.60
+maker: quotes 891 (moved 715), pulls on a Binance jump 37, cancels {'gate': 139, 'price': 16, 'pause': 9, 'unpaired': 1, 'time': 1, 'too_low': 1}
+  fills 26: 105 shares, $54.55
   by our edge at the fill (fair - price):     fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
-  -100..  +0 c                                    1        5   -0.48   +4.35  -23.01        .
+  -100..  +0 c                                   20       83   -2.42   -0.97   -2.31   -11.96 (78)
+    +0..  +1 c                                    2        5   +0.34  -18.06  -12.88   -48.00 (5)
+    +1..  +2 c                                    1        5   +1.02   -6.42  -25.50   -47.00 (5)
+    +2..  +3 c                                    2        7   +2.16   -0.96   -4.10    -6.04 (7)
+    +5..+100 c                                    1        5  +10.61   +4.23  +17.34   +48.00 (5)
   by the Binance move of the 2 s before (bp): fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
-  against us (< -0.5)                             1        5   -0.48   +4.35  -23.01        .
-  all                                             1        5   -0.48   +4.35  -23.01        .
+  against us (< -0.5)                            21       80   -2.16   -0.96   -3.85   -11.74 (75)
+  toward us (> 0.5)                               5       25   +1.97   -4.53   -0.61   -13.20 (25)
+  all                                            26      105   -1.20   -1.79   -3.18   -12.10 (100)
   by side at the quote and second of the window: fills  shares  edge c  mk5 c  mk30 c  by outcome c/share (settled shares)
-  second 100-140                                  1        5   -0.48   +4.35  -23.01        .
-  price 0.40-0.60                                 1        5   -0.48   +4.35  -23.01        .
+  favourite (model fair >= 0.5)                   1        5   -2.51   -6.75  -23.06   +40.00 (5)
+  underdog (model fair < 0.5)                     2       10   +1.50   -5.42  -25.36   -46.52 (10)
+  second 100-140                                 16       65   -2.90   -0.74   -2.62   -16.31 (65)
+  second 140-180                                  5       20   +0.59   -3.07  -19.82   -15.33 (15)
+  second 180-300                                  5       20   +2.54   -3.94  +26.45    +4.00 (20)
+  price 0.00-0.40                                 2        5   +0.99   +5.32  +35.55   +69.00 (5)
+  price 0.40-0.60                                21       85   -1.21   -1.58   -5.42   -14.06 (80)
+  price 0.60-0.80                                 3       15   -1.84   -5.38   -4.92   -28.67 (15)
+  windows settled 7: pnl -12.10 (won 0, lost 7, worst -4.65, best -0.25); shares paired 40, unpaired 20
 
-fills: 1  shares: 5  notional: $2.60
+fills: 26  shares: 105  notional: $54.55
        fills  shares  notional  avg_price  med_rel
 asset                                             
-btc        1     5.0       2.6       0.52  103.485
-no settled windows yet
+btc       26   105.0     54.55      0.508  136.454
+
+settled windows:
+       windows  cost   pnl  pnl_ex_rebate  rebate  win_rate  worst  best    roi
+asset                                                                          
+btc          7  52.1 -12.1          -12.1     0.0       0.0  -4.65 -0.25 -0.232
+
+TOTAL pnl $-12.10 (ex-rebate $-12.10) on cost $52.10 -> ROI -23.22%; windows 7, t-stat -2.88
+max drawdown $-9.50; hedged windows (both sides filled): 4
