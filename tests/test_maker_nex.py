@@ -44,7 +44,7 @@ def test_nex_units_are_their_twins_on_the_nex_answer_times(new, twin, unit):
     paused = re.search(r'^PAUSED="([^"]*)"', inst, re.M).group(1).split()
     svc = open(os.path.join(ROOT, "deploy", f"{unit}.service")).read()
     assert f"scripts/run_maker.py --config config/{new}" in svc and "--live" not in svc and "CPUWeight=20" in svc and "Nice=10" in svc
-    assert unit in start_once and unit not in retired and unit not in paused
+    assert unit in start_once and unit in retired and unit not in paused      # 23 Dec (reports/155 section 5): closed by its own rule
     assert f" {unit} " in open(os.path.join(ROOT, "deploy", "autoupdate.sh")).read()
     assert unit in ops.BOT_UNITS and not ops.unit_is_live(unit)
     assert ops.bot_paths(unit) == (cn.journal_dir, cn.risk.state_file, "paper")

@@ -1551,6 +1551,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   14-17 UTC session. Verdict (written before the data, report 155 section 4): `reports/116_tools/verdict.py data --units v2n,v8n`, look 1
   at >= 300 windows with fills and >= 2 UTC days: PASS = mid >= +0.5 c, out >= 0, full >= +1 c at t >= 2.5, no day > 60 % -> propose a live
   v2 test (5 shares, $20 total loss budget, $10 day stop) on the owner's word; mid < 0 and out < 0 -> the maker is closed for good.
+  CLOSED FOR GOOD 23 Dec (report 155 section 5, owner: "Да, выключай бумажных мейкеров"): `pmbot-maker-v2n`, `-v8n`, `-v2nx` are in RETIRED.
+  19-23 Dec on paper: v2n 759 windows / -$376 / -3.5 c a share (t -6.6), v8n 872 / -$348 / -2.5 c (t -2.8), v2nx 726 / -$343 / -3.3 c (t -6.2),
+  every one of 15 bot-days negative, the book 60 s after the fill -2..-3 c. The futures signal + the first-tick pull changed nothing (702 common
+  windows, t 0.65): the loss is who sells to us, not milliseconds. Do not propose a maker again.
 - **`reports/156_maker_nex_fast.md` (19 Dec evening, owner: "подумай что бы мы заработали ... сделай что бы было как по настоящему, можешь
   там 2$ использовать на тесты"; PAPER, no money)**: first 71 min of v2n / v8n (15 / 20 fills, markout 5 s -4.8 / -1.7 c, noise). Checked:
   the exchange's WS timestamps are 12 ms (median) before our receive time, server NTP ~0 (`reports/156_tools/wsclock.py`), so the honest
