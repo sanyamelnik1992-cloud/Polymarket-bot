@@ -144,11 +144,23 @@ def _shares_word(n):
     return "акций"
 
 
+def price_feed(conf):
+    """reports/159: the price a lock bot with this config decides on right now: "chainlink", "pyth", or "" (Chainlink wanted, but the server has
+    no key: the bot sees no price and does not trade). The same choice as lock.resolve_cl_feed, without importing the bot."""
+    feed = (conf.get("execution") or {}).get("cl_feed")
+    key = (os.environ.get("PMBOT_CHAINLINK_API_KEY") or "").strip()
+    if feed == "pyth" or (feed == "auto" and not key):
+        return "pyth"
+    return "chainlink" if key else ""
+
+
 def limits(unit):
     """Show configured requests, concurrent windows and the unit's own stop."""
     cfg = ops.unit_config(unit)
     c = ops.load_toml(cfg) if cfg else {}
     lk, rk = c.get("lock") or {}, c.get("risk") or {}
+    pyth = price_feed(c) == "pyth"
+    most = ((c.get("execution") or {}).get("pyth_max_shares") or 0) if pyth else 0     # reports/159: the smaller size while on Pyth
     parts = []
     if rk.get("min_signal_p"):
         parts.append(f"оценка модели от {rk['min_signal_p'] * 100:g}%")
@@ -160,6 +172,7 @@ def limits(unit):
         big, big_p = lk.get("big_shares") or 0, lk.get("big_shares_p") or 0
 
         def asked(n):
+            n = min(n, most) if most else n
             return min(n, cap) if cap else n
         tiers = lk.get("tiers") or []
         if big > sh and big_p and tiers and big_p <= min(t[0] for t in tiers) + 1e-9:   # every tier buys big (reports/93, 124)
@@ -183,6 +196,8 @@ def limits(unit):
             parts.append(f"запрос до {text}")
         else:
             parts.append(("план " if rk.get("peer_budget") == "enforce" else "") + text)
+        if pyth:
+            parts.append("цены Pyth")
     n_windows = rk.get("max_open_entries")
     if n_windows:
         parts.append("одно окно" if n_windows == 1 else f"до {n_windows:g} окон одновременно")
@@ -228,6 +243,10 @@ def _card(s, live):
             desc += f" · сейчас в сделке {s['open_worst']:.2f}$"
     if desc:
         out.append(f"   <i>{esc(desc)}</i>")
+    if live:
+        conf = ops.load_toml(ops.unit_config(unit)) if ops.unit_config(unit) else {}
+        if conf.get("lock") and not conf.get("maker") and not price_feed(conf):       # reports/159: running, but it cannot see a price
+            out.append("   🙈 ждёт ключ Chainlink, пока не торгует")
     if s["killed"] and s.get("kill_reason"):
         when = ""
         if s.get("manual_hold"):
@@ -696,8 +715,16 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
     if kind == "start":
         cfg = ops.unit_config(unit) if unit else None
         m = rec.get("mode", mode)
+        price = ""
+        if rec.get("feed") == "pyth":               # reports/159: which price it decides on, and why it is silent at first
+            most = ((rec.get("config") or {}).get("execution") or {}).get("pyth_max_shares") or 0
+            price = "\nцены: Pyth с поправкой под Chainlink" + (f", до {most:g} {_shares_word(most)} на сделку" if most else "")
+            if rec.get("cold"):
+                price += "\nпервые ~15 минут не торгует: подстраивает цену"
+        elif rec.get("feed") == "polybolt" and rec.get("key_set") is False:
+            price = "\n🙈 ждёт ключ Chainlink, пока не торгует"
         return (f"▶️ {who} запущен\n"
-                f"режим: {'<b>LIVE 💰 реальные деньги</b>' if m == 'live' else 'paper (без денег)'}"
+                f"режим: {'<b>LIVE 💰 реальные деньги</b>' if m == 'live' else 'paper (без денег)'}" + price
                 + (f"\nконфиг: <code>{esc(cfg)}</code>" if cfg else ""))
     if kind == "kill":
         reason = str(rec.get("reason", ""))
@@ -751,9 +778,10 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
                 f"Все живые боты больше не покупают: ни в 00:00 UTC, ни после перезапуска. Открытые позиции доживают как обычно.\n"
                 f"Первым это увидел {who}. Включить снова можно только правкой лимита в конфигах — решает владелец.")
     if kind == "cl_blind" and rec.get("feed") == "pyth":       # reports/159: the bots trade on Pyth prices moved onto Chainlink's scale
-        return (f"🙈 <b>Нет цены для решений</b> уже {rec.get('age_s', '?')} с\n"
-                f"Ступени сейчас работают по ценам Pyth с поправкой (ключа Chainlink ещё нет). Нет либо самих цен Pyth, либо поправки: "
-                f"после холодного старта она набирается ~15 минут. Без цены бот не покупает, открытые позиции доживают как обычно.")
+        age = rec.get("age_s") or 0
+        return (f"🙈 <b>Нет цены для решений</b> уже {f'{age / 60:.0f} мин' if age >= 600 else f'{age:g} с'}\n"
+                f"Ступени сейчас работают по ценам Pyth с поправкой (ключа Chainlink ещё нет). Нет либо самих цен Pyth, либо поправки. "
+                f"Без цены бот не покупает, открытые позиции доживают как обычно.")
     if kind == "cl_back" and rec.get("feed") == "pyth":
         return f"👀 Цены снова идут (не было ~{(rec.get('after_s') or 0) / 60:.0f} мин). Бот работает по ценам Pyth с поправкой."
     if kind == "cl_blind":                    # reports/158: no Chainlink prints, so no live bot can decide

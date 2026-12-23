@@ -61,7 +61,8 @@ def warm(cache):
         for t in sorted(kl):
             s.on_print(t, kl[t])
             h.on_print(t, kl[t])
-        d["sigma"][a] = {"num": s.num, "den": s.den, "n": s.n, "last_sec": s.last_sec, "last_v": s.last_v, "saved": time.time()}
+        d["sigma"][a] = {"num": s.num, "den": s.den, "n": s.n, "last_sec": s.last_sec, "last_v": s.last_v, "saved": time.time(),
+                         "gap_s": lock.SIGMA_GAP_S}
         d["hsigma"][a] = {**h.to_dict(), "saved": time.time()}
         d["kl"][a] = {str(t): v for t, v in kl.items() if t > now - 130}
     d["pyth"] = ref.to_dict()

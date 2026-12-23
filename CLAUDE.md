@@ -1573,8 +1573,8 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Plan B measured, not built: Pyth through PolyBolt vs the published strike (recorder `pythcl-rec-1221`, /tmp/pythcl-1221; first window
     Pyth -0.07..+0.65 bp, Binance ~+10 bp); pre-registered rule in report 158 section 4.
 - **`reports/159_pyth_instead_of_chainlink_22dec.md` (22 Dec, owner: "так что брат может решим вопрос с ботом нашим или нте?", then "ну доавбь
-  pyth и запусти проверим"; code + paper twin in main since 22 Dec, no live decision changes; the REAL MONEY switch of the 15m steps to Pyth at 5
-  shares is a separate commit, only after the check of report 159 section 4 has passed)**:
+  pyth и запусти проверим", 23 Dec "давай включай и сделай по красоте"; code + paper twin in main since 22 Dec; REAL MONEY since 23 Dec: the live
+  15m steps `lock15_live.toml` run on Pyth with `cl_feed = "auto"` and `pyth_max_shares = 5`, all other rules and limits unchanged)**:
   - `execution.cl_feed = "pyth"` | `"auto"` (Chainlink with `PMBOT_CHAINLINK_API_KEY`, else Pyth): keyless Pyth prints of PolyBolt moved onto
     the Chainlink scale by `pmbot/pythref.py` `PythRef` (offset = median gap of the last 6 five-minute windows to the published strike,
     0.75 s shift, the measured error as noise in `prob_up` / `early_z` via `basis`). The strike is ONLY the published one, never from
@@ -1583,6 +1583,15 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     the start. It equals the 15m / 1h / 4h / 1d strike of the same start (208 of 208).
   - The report-158 rule FAILED on 24 h (XRP clearly); replay of the closing minute on 11 488 windows with Binance as a worse stand-in
     (`reports/159_tools/replay.py`): p >= 0.95 lost 0.45 %, p >= 0.99 0.09 %. Fresh-data rule: report 159 section 4 (>= 400 windows).
+  - CHECK of 23 Dec 12:34 UTC (816 windows, one look): FAILED on one point of four. p >= 0.99 lost 3 of 758 = 0.40 % (limit 0.3 %): one market-wide jump
+    of 19-32 bp in 3 s (11:54:06 UTC) on BTC / ETH / XRP at once, not an error of Pyth. p >= 0.95 6 of 794 = 0.76 %, error > 3 claimed 0.49 %, twin
+    100 % / 268 of 268 strikes. Pyth's own close named the wrong winner in 5 of 816 windows, all closer than 0.5 bp (report 159 section 7).
+    The owner was told that the point failed and switched the steps on anyway. Back to `cl_feed = "polybolt"` at 2 losses in the first 20 live trades on
+    Pyth; 15 shares again only on the owner's word, to be proposed after 30 trades with <= 1 lost. The early snipers stay on Chainlink (wait for the key).
+  - Telegram: `notify.price_feed` (the bot's choice of the price: "pyth", "chainlink", "" = waits for the key) feeds /status and the start message;
+    `lock.PYTH_WARM_S`: the first ~16 min of a cold start on Pyth are not an outage for `cl_blind`.
+  - FOUND at the switch: after two blind days the whole move came back as a one-second return (ClSigma 11.6 bp instead of ~0.6). `lock.SIGMA_GAP_S`
+    300 s: a longer hole in the prints starts ClSigma over (then 15 min without entries); a saved sigma without `gap_s` is not restored.
   - `PythRef.watch`: Pyth repeating one price >= 2 s while Binance moved > 2 bp = frozen, the coin is not traded for 65 s (`why = pyth_frozen`,
     status `stats.pyth_frozen`). Calm-market pauses of 3-15 s are normal (SOL).
   - FOUND: a blind bot burned up to 80 % of a core (`bn_reference` walked 20 000 ticks for a day-old print on every pass; load 8 on 4 vCPU,
@@ -1590,20 +1599,19 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - No key at all (report 159 section 6): Pyth stays; the next fallback is Binance (its replay is the table above; not built). Do NOT read the
     Chainlink reports that GMX's public API carries: Chainlink's rules want every consumer on its own credentials.
   - `execution.pyth_max_shares` lowers entries while on Pyth. An inflated error is not "safer": it delays the 15m steps' entries by 1-2 s.
-- **`reports/160_pyth_paper_and_check_23dec.md` (23 Dec, owner: "нам врятли одобрят чейлинк поэтому нужно подключить pyth"; PAPER on Pyth, no live
-  config changed)**:
-  - `cl_feed = "auto"` in every running paper lock unit (`lock15_early`, `_alt`, `_stop`, `lock_1h_early`, `lock_4h_early`, `lock_1d_early`,
-    `lock_1h_tier`, `lock_99_sigma`); the paper twin `pmbot-lock-15-tier` is out of RETIRED (START_ONCE `@pyth-1223`, AUTOSTART). HYPE has no
-    Pyth price on this socket: not bought. The live configs stay `"polybolt"` = blind without a Chainlink key.
-  - `execution.pyth_max_shares` caps the FINAL size of an entry (`LockBot._size`), after `asset_size`: capping the [lock] numbers had turned XRP's 2
-    shares near a guard into 5. `SIGMA_GAP_S` 300: a hole in the prints longer than 5 min starts `ClSigma` over (no entry before
-    `min_sigma_prints` = 15 min of prints), live too when its prices come back (filled forward, the 41 h hole gave 0.2-8 bp instead of 0.8 for an hour). The `start` record names the `feed`.
-  - THE GATE TO REAL MONEY: `scripts/pyth_check.py` (hourly from `push_reports.sh`, until 26 Dec, numbers only) runs the check of report 159 section 4
-    on the server's recording -> server-reports `pyth/check.txt`. The FIRST file with >= 400 windows decides, later ones only watch. If the
-    recording is not found, the same tool runs on the prints the paper twin journals itself (`execution.pyth_journal`, `pyth_prints`: this
-    unit only; ~8.5 h for 400 windows). Pyth price series never go to the public branch.
-  - Passed: `git apply reports/160_tools/live_switch.patch` (REAL MONEY: `lock15_live.toml` `cl_feed = "auto"`, `pyth_max_shares = 5`; /status names
-    the cap) as its own commit with the numbers of the check in the message. Not passed: no real money on Pyth; tell the owner.
+- **`reports/160_pyth_paper_and_check_23dec.md` (23 Dec, owner: "нам врятли одобрят чейлинк поэтому нужно подключить pyth", then "Посмотри еще
+  или брат нечего не сделал и что сил нет то выкладывай на сервер"; the rest of the fleet after the switch of report 159)**:
+  - PAPER: `cl_feed = "auto"` in every running paper lock unit (`lock15_early`, `_alt`, `_stop`, `lock_1h_early`, `lock_4h_early`, `lock_1d_early`,
+    `lock_1h_tier`, `lock_99_sigma`), so the paper exams go on; the paper twin of the 15m steps `pmbot-lock-15-tier` is a systemd unit again
+    (START_ONCE `@pyth-1223`, AUTOSTART; the twin of report 159 was run by hand and is in no report). HYPE has no Pyth price on this socket: not
+    bought. The live early units stay `"polybolt"` = they wait for the Chainlink key.
+  - REAL MONEY, only smaller: `execution.pyth_max_shares` caps the FINAL size of an entry (`LockBot._size`, after `asset_size`). Capping the [lock]
+    numbers had dropped XRP's own size: within 3 s of a Binance guard block the live steps would have asked 5 XRP shares instead of 2.
+  - `scripts/pyth_check.py` (hourly from `push_reports.sh`, until 30 Dec, numbers only) repeats the tools of report 159 on the server's recording and on
+    the prints the twin journals itself (`execution.pyth_journal`, `pyth_prints`: this unit only) -> server-reports `pyth/check.txt`. It only
+    watches: the one look of the rule was the brother's on 23 Dec. Read it before 15 shares are proposed. Pyth price series never go to the
+    public branch.
+  - The first 5 h of the live steps on Pyth: no trade, 74 of 80 windows blocked by a Binance guard; the same as on Chainlink (20 Dec evening 73 of 80).
   - Live rehearsal without exchange keys: `reports/160_tools/smoke.py` (real books, strikes and Binance, the Pyth socket played by Binance mids).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport

@@ -106,6 +106,12 @@ CL_BLIND_S = 120         # reports/158: a unit with execution.cl_blind_alert tel
                          # long (cl_blind: the fleet cannot trade, e.g. 21 Dec 2026 from ~17:00 UTC, when PolyBolt began to want a Chainlink
                          # API key) and once when prints are back (cl_back)
 
+SIGMA_GAP_S = 300        # reports/159: a longer hole in the prints starts the one-second volatility over (then min_sigma_prints, 15 min, without an
+                         # entry), like HourSigma after an hour: the move of a whole outage is not a return of one second. 23 Dec: two blind
+                         # days came back as one jump, sigma 11.6 bp instead of ~0.6, the model would have been too unsure to buy for 2-3 h
+PYTH_WARM_S = 960        # reports/159: a cold start on Pyth has no offset, so no price, until three 5-minute strikes are published (13-16 min): by
+                         # design, not an outage. cl_blind waits this much longer then
+
 
 def cl_blind_step(outage_from, newest_ms, now, limit_s=CL_BLIND_S):
     """(outage start or None, event or None). outage_from = the time of the last print before a reported outage, None while prints
@@ -123,10 +129,6 @@ def resolve_cl_feed(feed, env):
     return feed if feed != "auto" else ("polybolt" if chainlink_key(env) else "pyth")
 
 
-SIGMA_GAP_S = 300        # reports/160: no print for longer than this = the volatility of the closing-minute model starts over, as after a cold
-                         # start (no entry before lock.min_sigma_prints = 15 min of prints). Filled forward, the hole of 21-23 Dec (41 h) ended
-                         # in one "return" of 0.5-3 %: 2-10 times the real volatility for an hour or more, or half of it when the price happened
-                         # to come back
 PUBLISHED_MAX_DEV = 0.2  # lock.strike_published: |ln(priceToBeat / last Chainlink print)| above this is a gross error (another coin, a
                          # unit change), not a price move: such a value is not used (journal `strike_published_bad`)
 MIN_BUY_USD = 1.05       # the exchange refuses a marketable BUY under $1 ("invalid amount ... min size: 1"): the insurance of 12 Nov 07:24
@@ -1222,6 +1224,7 @@ class LockBot:
         self.risk = {"peer_stop_day": None, "realized_by_day": {}, "provisional": {}, "killed_day": None, "kill_reason": "", "settled": [],
                      "kill_streak": 0, "kill_hold": False}        # reports/134: stop days in a row, and whether the last stop waits for a human
         self._load_state()
+        self._cl_cold = self.ref is not None and all(self.ref.offset_bp(a, time.time()) is None for a in self.ref.assets)   # no saved offset
 
     # ---------------------------------------------------------------- state
     def _state_path(self):
@@ -1264,8 +1267,8 @@ class LockBot:
                         self.next_try[k] = math.ceil((last + self.cfg.lock.fair_gap_s) * 1000)
         sg = d.get("sigma") or {}
         for a, s in sg.items():
-            if a in self.sig and time.time() - s.get("saved", 0) < 300:
-                o = self.sig[a]
+            if a in self.sig and time.time() - s.get("saved", 0) < 300 and s.get("gap_s"):      # no gap_s = saved by the code before 23 Dec:
+                o = self.sig[a]                                                                # it may hold such a jump (SIGMA_GAP_S)
                 o.num, o.den, o.n, o.last_sec, o.last_v = s["num"], s["den"], s["n"], s["last_sec"], s["last_v"]
         if self.ref is not None:                           # reports/159: the offsets of the last 45 min survive a restart
             self.ref.load(d.get("pyth"), time.time())
@@ -1294,7 +1297,7 @@ class LockBot:
             return
         d = self._risk_snapshot()
         d["sigma"] = {a: {"num": o.num, "den": o.den, "n": o.n, "last_sec": o.last_sec, "last_v": o.last_v,
-                          "saved": time.time()} for a, o in self.sig.items() if o.last_sec is not None}
+                          "saved": time.time(), "gap_s": SIGMA_GAP_S} for a, o in self.sig.items() if o.last_sec is not None}
         if self.ref is not None:
             d["pyth"] = self.ref.to_dict()
         if self.early:
@@ -2970,8 +2973,9 @@ class LockBot:
                 self.stats["cl_ages_ms"] = {a: stamp - px.cl_last[1] if px.cl_last else None
                                             for a, px in self.st.prices.items()}
                 if self.cfg.execution.cl_blind_alert:
-                    newest = max([px.cl_last[1] for px in self.st.prices.values() if px.cl_last] or [self._cl_t0])
-                    self._cl_blind, ev = cl_blind_step(self._cl_blind, newest, stamp)
+                    seen = [px.cl_last[1] for px in self.st.prices.values() if px.cl_last]
+                    self._cl_blind, ev = cl_blind_step(self._cl_blind, max(seen or [self._cl_t0]), stamp,
+                                                       CL_BLIND_S + (PYTH_WARM_S if self._cl_cold and not seen else 0))
                     if ev:
                         kind, kw = ev
                         if kind == "cl_blind":
@@ -3030,7 +3034,8 @@ class LockBot:
         if self.cfg.execution.mode == "live" and self.cfg.risk.capital_since and not os.path.isfile(self._state_path()):
             raise RuntimeError("missing live risk history; refusing to reset the cumulative allowance")
         await self.broker.start()
-        self.j.log("start", mode=self.broker.mode, feed=self.feed, config=asdict(self.cfg))
+        self.j.log("start", mode=self.broker.mode, config=asdict(self.cfg), feed=self.feed, cold=self._cl_cold,
+                   key_set=chainlink_key(os.environ) is not None)
         self._accept_restart()
         if self.killed_for_good():
             self.j.log("kill_restart", reason=self.risk.get("kill_reason"), pnl_day=round(self.day_pnl(), 4))

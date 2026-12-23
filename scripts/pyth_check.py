@@ -1,14 +1,14 @@
-"""reports/160: run the check of reports/159 section 4 (may the bots trade on Pyth prices?) on the server, where its data lie, and put the
-numbers into the hourly report (branch server-reports, pyth/check.txt).
+"""reports/160: watch how exact the Pyth prices are: the two tools of reports/159 on the server, where the data lie, their numbers in the
+hourly report (branch server-reports, pyth/check.txt).
 
-    python scripts/pyth_check.py OUT_DIR [--roots DIR ...] [--until 2026-12-26T00:00:00]
+    python scripts/pyth_check.py OUT_DIR [--roots DIR ...] [--until 2026-12-31T00:00:00]
 
 The recording of all Pyth prices since 22 Dec 19:11 UTC and the journal of the paper twin were started by hand, so their folders are looked
 for: a folder with raw-*.jsonl of the recorder (rows ["p", coin, ts, rx, value, "pyth"]) and the journals of 15m Ступени (duration 900, zone
 close) whose status lines carry stats.pyth, only their runs on Pyth. Then the report's own two tools run on them, unchanged:
-reports/159_tools/paper_check.py and replay.py --basis on. If that recording cannot be read, the same tool runs on the prints the paper twin
-journals itself (execution.pyth_journal: `pyth_prints`, and the strikes of `pyth_gap`). The rule looks once: the first check.txt with
->= 400 windows decides.
+reports/159_tools/paper_check.py and replay.py --basis on, the latter also on the prints the paper twin journals itself (execution.pyth_journal:
+`pyth_prints`, and the strikes of `pyth_gap`), so the watch goes on when the recording has ended. It decides nothing: the one look of the rule was
+on 23 Dec 12:34 UTC (816 windows, one point of four failed) and the owner switched the 15m steps on. Read it before 15 shares are proposed.
 
 Read only, no orders, no keys, no network. The output branch is public: it gets numbers only, never a folder, a price series or anything
 of the environment. After --until it does nothing. Never fails the report."""
@@ -199,10 +199,10 @@ def replay(folder):
 def report(roots, now):
     """The text part by part (the caller saves after every part: a slow tool or the outer timeout loses only the rest)."""
     recs, runs = find(roots, now)
-    yield (f"The check of reports/159 section 4, {datetime.fromtimestamp(now, timezone.utc).strftime('%d %b %Y %H:%M')} UTC (scripts/pyth_check.py)\n"
-           "Rule: p >= 0.95 lost <= 1.0 %; p >= 0.99 lost <= 0.3 %; errors above 3 claimed ones <= 1 %; the twin's offset >= 95 % of the time\n"
-           "The rule looks once: the first of these files with >= 400 windows decides (the recording since 22 Dec 19:11 UTC; the twin's own\n"
-           "prints only if that recording is not found), the later ones only watch\n"
+    yield (f"How exact are the Pyth prices, {datetime.fromtimestamp(now, timezone.utc).strftime('%d %b %Y %H:%M')} UTC (scripts/pyth_check.py)\n"
+           "Limits of reports/159 section 4: p >= 0.95 lost <= 1.0 %; p >= 0.99 lost <= 0.3 %; errors above 3 claimed ones <= 1 %; the twin's offset\n"
+           "known >= 95 % of the time. Only to watch: the one look was on 23 Dec 12:34 UTC (816 windows: p >= 0.99 lost 3 of 758 = 0.40 %, the\n"
+           "other points passed), then the owner switched the live 15m steps on at 5 shares\n"
            f"Found: {len(recs)} recording(s) with Pyth prints, {len(runs)} journal(s) of 15m Ступени on Pyth")
     for i, rr in enumerate(runs.values(), 1):
         yield f"\n=== paper journal {i} ({len(rr)} run(s) on Pyth)\n" + journal(rr)
@@ -218,7 +218,7 @@ def main(argv=None, now=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--roots", nargs="+", default=list(ROOTS))
-    ap.add_argument("--until", default="2026-12-26T00:00:00")
+    ap.add_argument("--until", default="2026-12-31T00:00:00")
     a = ap.parse_args(argv)
     now = time.time() if now is None else now
     if now > datetime.fromisoformat(a.until).replace(tzinfo=timezone.utc).timestamp():

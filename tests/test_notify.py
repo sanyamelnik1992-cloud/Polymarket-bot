@@ -178,11 +178,15 @@ def test_status_shows_running_bots_real_money_apart_and_the_shelf(tmp_path, monk
     assert notify._shares_word(2) == "акции" and notify._shares_word(1) == "акция" and notify._shares_word(12) == "акций"
 
 
-def test_limits_line_of_the_live_lock_bots_reads_their_real_configs():
+def test_limits_line_of_the_live_lock_bots_reads_their_real_configs(monkeypatch):
     """reports/124: the /status line of a live bot shows what one window can cost, read from its real config: the big size when every
     tier buys it (the small one only right after a Binance alarm), and a coin that keeps a smaller size."""
+    monkeypatch.setenv("PMBOT_CHAINLINK_API_KEY", "k")
     assert notify.limits("pmbot-lock-15-live") == (                 # reports/154: the sizes live really asks, per coin
         "оценка модели от 95% · запрос до 15 акций (5 сразу после тревоги Binance), XRP 5 · одно окно · личный стоп −$16 в день")
+    monkeypatch.delenv("PMBOT_CHAINLINK_API_KEY")                   # reports/159: without the key on Pyth prices, 5 shares
+    assert notify.limits("pmbot-lock-15-live") == (
+        "оценка модели от 95% · запрос до 5 акций · цены Pyth · одно окно · личный стоп −$16 в день")
     for duration in ("15", "1h", "4h", "1d"):
         unit = f"pmbot-lock-{duration}-early-live"
         n = 5 if duration == "15" else 10                               # reports/154: the slow units 10

@@ -17,7 +17,7 @@ def test_reference_only_changed_for_15m_steps_and_twins():
     for name in ("lock15_live", "lock15_tier", "lock15_alt", "lock15_early_live",
                  "lock_1h_early_live", "lock_4h_early_live", "lock_1d_early_live"):
         cfg = lock.load_lock_config(f"config/{name}.toml")
-        assert cfg.execution.cl_feed == ("auto" if name == "lock15_tier" else "polybolt")     # reports/159-160: paper units first
+        assert cfg.execution.cl_feed == ("auto" if name in ("lock15_live", "lock15_tier") else "polybolt")     # reports/159
         assert cfg.lock.bn_reference_ms == (999 if "early" in name else 0)
     for name in ("lock_live", "lock_1h_tier", "lock15_early"):
         assert lock.load_lock_config(f"config/{name}.toml").lock.bn_reference_ms == 999
