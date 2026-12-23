@@ -1,13 +1,6 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261223-125809
-mode: live  duration: 303.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'prewarm': 84, 'status': 607, 'lock_state': 1314, 'pyth_gap': 244, 'strike': 80, 'order_suppressed': 1, 'quote_trace': 2, 'order_failed': 1, 'order_error': 1, 'window_blocked': 1, 'lock_miss': 1}
-
-lock orders: sent 1  filled 0  ask gone 0  errors 1
-  GC pause per 30 s, ms: median 1  p90 8  max 239
-  market prewarm (2 lookups + signing), ms: median 219  max 675  n 84
-  order_failed sol-1798039800: TransportError Request failed
-  order_error sol-1798039800:  Request failed
+run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261223-182016
+mode: live  duration: 42.0 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'pyth_gap': 36, 'strike_published': 4, 'status': 84, 'strike': 12, 'prewarm': 12, 'lock_state': 176}
 
 окна, где модель была уверена (p >= 0.9): вход 0; без входа:
-    74  фильтр Binance (движение против нас / скачок / пауза)
-     5  модель уверена, но продавца по нашей цене нет
+    11  фильтр Binance (движение против нас / скачок / пауза)
 no fills
