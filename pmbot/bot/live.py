@@ -396,14 +396,13 @@ class TakerLiveBroker:
         return round((time.perf_counter() - t0) * 1000, 1)
 
     async def ping(self, token):
-        """One cheap public CLOB request on the SDK's own connection pool. The pool drops a connection idle for 30 s and
-        a new one costs a TCP + TLS handshake: from Dublin 85-120 ms against 25-30 ms on a warm connection (10 Nov).
-        The prewarm runs ~40 s before the closing minute, so without this the first order of a window paid the handshake
-        (first live order with the prewarm: 585 ms, the next one a second later: 239 ms). Returns ms, None on an error."""
+        """Warm the authenticated HTTP pool used by post_order with a read-only account query.
+        get_midpoint uses the SDK's separate public pool. Keep the token argument for the broker interface."""
         t0 = time.perf_counter()
         try:
-            await self.client.get_midpoint(token_id=token)
-        except Exception:  # noqa: BLE001
+            await self.client.get_closed_only_mode()
+        except Exception as exc:  # noqa: BLE001
+            self.log("ping_error", err=type(exc).__name__, latency_ms=round((time.perf_counter() - t0) * 1000, 1))
             return None
         return round((time.perf_counter() - t0) * 1000, 1)
 
@@ -458,8 +457,10 @@ class TakerLiveBroker:
                 self.log("order_rejected", key=key, side=side, limit=limit, code="fak_not_filled", message=msg[:200],
                          latency_ms=lat)
                 return None
+            # SDK TransportError hides the underlying HTTP failure. Only record its class, never request data.
+            cause = {"cause": type(e.__cause__).__name__} if e.__cause__ is not None else {}
             self.log("order_failed", key=key, side=side, limit=limit, err=type(e).__name__,
-                     status=getattr(e, "status", None), error=msg[:300], latency_ms=lat)
+                     status=getattr(e, "status", None), error=msg[:300], latency_ms=lat, **cause)
             raise
         lat = round((time.perf_counter() - t0) * 1000, 1)
         if not getattr(resp, "ok", False):

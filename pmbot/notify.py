@@ -779,9 +779,11 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
                 f"Первым это увидел {who}. Включить снова можно только правкой лимита в конфигах — решает владелец.")
     if kind == "cl_blind" and rec.get("feed") == "pyth":       # reports/159: the bots trade on Pyth prices moved onto Chainlink's scale
         age = rec.get("age_s") or 0
+        why = {True: "Свежие котировки Pyth не поступают.",
+               False: "Котировки Pyth поступают. Проверьте поправку к цене Chainlink и публикацию страйков в Gamma."
+               }.get(rec.get("raw_stale"), "Проверьте поток Pyth и поправку к цене Chainlink.")
         return (f"🙈 <b>Нет цены для решений</b> уже {f'{age / 60:.0f} мин' if age >= 600 else f'{age:g} с'}\n"
-                f"Ступени сейчас работают по ценам Pyth с поправкой (ключа Chainlink ещё нет). Нет либо самих цен Pyth, либо поправки. "
-                f"Без цены бот не покупает, открытые позиции доживают как обычно.")
+                f"{why} Без цены бот не покупает, открытые позиции доживают как обычно.")
     if kind == "cl_back" and rec.get("feed") == "pyth":
         return f"👀 Цены снова идут (не было ~{(rec.get('after_s') or 0) / 60:.0f} мин). Бот работает по ценам Pyth с поправкой."
     if kind == "cl_blind":                    # reports/158: no Chainlink prints, so no live bot can decide

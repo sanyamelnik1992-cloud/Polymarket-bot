@@ -110,7 +110,7 @@ SIGMA_GAP_S = 300        # reports/159: a longer hole in the prints starts the o
                          # entry), like HourSigma after an hour: the move of a whole outage is not a return of one second. 23 Dec: two blind
                          # days came back as one jump, sigma 11.6 bp instead of ~0.6, the model would have been too unsure to buy for 2-3 h
 PYTH_WARM_S = 960        # reports/159: a cold start on Pyth has no offset, so no price, until three 5-minute strikes are published (13-16 min): by
-                         # design, not an outage. cl_blind waits this much longer then
+                         # design, not an outage. allow extra time only while raw Pyth prints arrive
 
 
 def cl_blind_step(outage_from, newest_ms, now, limit_s=CL_BLIND_S):
@@ -2974,12 +2974,19 @@ class LockBot:
                                             for a, px in self.st.prices.items()}
                 if self.cfg.execution.cl_blind_alert:
                     seen = [px.cl_last[1] for px in self.st.prices.values() if px.cl_last]
-                    self._cl_blind, ev = cl_blind_step(self._cl_blind, max(seen or [self._cl_t0]), stamp,
-                                                       CL_BLIND_S + (PYTH_WARM_S if self._cl_cold and not seen else 0))
+                    # A cold start needs time for calibration, but the raw stream should be live at once.
+                    limit = CL_BLIND_S
+                    if self.feed == "pyth":
+                        raw_age = (stamp - self.st.feed_alive.get("pyth", self._cl_t0)) / 1000
+                        if self._cl_cold and not seen and raw_age < CL_BLIND_S:
+                            limit += PYTH_WARM_S
+                    self._cl_blind, ev = cl_blind_step(self._cl_blind, max(seen or [self._cl_t0]), stamp, limit)
                     if ev:
                         kind, kw = ev
                         if kind == "cl_blind":
                             kw["key_set"] = chainlink_key(os.environ) is not None
+                            if self.feed == "pyth":
+                                kw["raw_stale"] = raw_age >= CL_BLIND_S
                         self.j.log(kind, **kw, feed=self.feed)
             self.stats["gc_max_ms"], GC_PAUSE["max_ms"] = round(GC_PAUSE["max_ms"], 1), 0.0     # longest GC pause of the 30 s
             for tok in [t for t in self._trades if t not in self.st.token_window]:
