@@ -69,4 +69,6 @@ resume_next_day = true
 mode = "paper"
 cl_feed = "auto"       # reports/159: Chainlink when PMBOT_CHAINLINK_API_KEY is set, until then Pyth prices moved onto the Chainlink scale
                        # (pmbot/pythref.py); was "polybolt" (reports/144). PAPER: the live unit changes only on the owner's word
+pyth_journal = true    # reports/160: this unit alone writes the raw Pyth prints into its journal, so that the check of reports/159 (may the
+                       # live Ступени trade on Pyth?) can be repeated from it; they stay on the server
 paper_exec_ms = 300

@@ -134,13 +134,18 @@ def main():
                 errs[c] += e
                 nwin += n
         print(f"\n== the model {'KNOWS' if on else 'does NOT know'} the error of the source; windows {nwin}")
+        pooled = []                                # reports/160: rule 3 of report 159 speaks of all measurements together
         for c in COINS:
             if errs[c] and on:
                 z = [abs(x[1]) for x in errs[c]]
                 q = sorted(z)
                 r = [abs(x[1]) / y[2] for x, y in zip(errs[c][1:], errs[c][:-1])]        # the error against the noise known BEFORE it
+                pooled += r
                 print(f"  {c}: |error| p50 {q[len(q) // 2]:.2f} p95 {q[int(.95 * len(q))]:.2f} max {q[-1]:.2f} bp; error / claimed noise: > 1 "
                       f"{sum(x > 1 for x in r) / len(r):.1%}, > 2 {sum(x > 2 for x in r) / len(r):.1%}, > 3 {sum(x > 3 for x in r) / len(r):.2%}")
+        if pooled:
+            print(f"  all: {len(pooled)} measurements; error / claimed noise: > 1 {sum(x > 1 for x in pooled) / len(pooled):.1%}, "
+                  f"> 2 {sum(x > 2 for x in pooled) / len(pooled):.1%}, > 3 {sum(x > 3 for x in pooled) / len(pooled):.2%}")
         for name, rr in [("all", rows)] + ([(c, {c: rows[c]}) for c in COINS] if a.by_coin else []):
             for lv, n, lost, m, l2, promised in table(rr, levels):
                 if n:

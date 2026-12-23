@@ -497,6 +497,26 @@ def test_fetch_strike_asks_past_the_cache(monkeypatch):
         assert gamma.fetch_strike("s", 1) is None
 
 
+def test_the_twin_journals_its_raw_prints_once_a_minute(tmp_path):
+    """reports/160: every whole minute once, per coin, missing seconds as null; one paper unit only, never a live one."""
+    bot = make_bot(tmp_path)
+    for s in range(T0 - 130, T0 + 65):
+        if s != T0 - 50:
+            bot.ref.on_print("btc", s, 100.0 + s % 60)
+    bot.journal_prints(T0 + 4.9)                               # the minute of T0 - 60 is not 5 s old yet
+    bot.journal_prints(T0 + 30.0)
+    bot.journal_prints(T0 + 40.0)                              # nothing new
+    bot.journal_prints(T0 + 66.0)
+    rows = [r for r in journal(tmp_path) if r["type"] == "pyth_prints"]
+    assert T0 % 60 == 0 and [r["s0"] - T0 for r in rows] == [-180, -120, -60, 0] and {r["asset"] for r in rows} == {"btc"}
+    assert rows[2]["v"] == [None if i == 10 else 100.0 + i for i in range(60)]          # the prices as they came, not moved to Chainlink's scale
+    assert sum(x is not None for x in rows[0]["v"]) == 10
+    on = [p for p in sorted(glob.glob("config/lock*.toml")) if lock.load_lock_config(p).execution.pyth_journal]
+    assert on == ["config/lock15_tier.toml"]
+    with pytest.raises(ValueError, match="pyth_journal"):
+        lock.load_lock_config("config/lock15_live.toml", overrides={"execution": {"pyth_journal": True}})
+
+
 def test_messages_and_loader():
     m = notify.event_message("cl_blind", {"age_s": 130, "feed": "pyth"}, mode="live")
     assert "Pyth" in m and "130" in m

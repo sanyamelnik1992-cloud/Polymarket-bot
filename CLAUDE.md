@@ -1590,6 +1590,21 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - No key at all (report 159 section 6): Pyth stays; the next fallback is Binance (its replay is the table above; not built). Do NOT read the
     Chainlink reports that GMX's public API carries: Chainlink's rules want every consumer on its own credentials.
   - `execution.pyth_max_shares` lowers entries while on Pyth. An inflated error is not "safer": it delays the 15m steps' entries by 1-2 s.
+- **`reports/160_pyth_paper_and_check_23dec.md` (23 Dec, owner: "нам врятли одобрят чейлинк поэтому нужно подключить pyth"; PAPER on Pyth, no live
+  config changed)**:
+  - `cl_feed = "auto"` in every running paper lock unit (`lock15_early`, `_alt`, `_stop`, `lock_1h_early`, `lock_4h_early`, `lock_1d_early`,
+    `lock_1h_tier`, `lock_99_sigma`); the paper twin `pmbot-lock-15-tier` is out of RETIRED (START_ONCE `@pyth-1223`, AUTOSTART). HYPE has no
+    Pyth price on this socket: not bought. The live configs stay `"polybolt"` = blind without a Chainlink key.
+  - `execution.pyth_max_shares` caps the FINAL size of an entry (`LockBot._size`), after `asset_size`: capping the [lock] numbers had turned XRP's 2
+    shares near a guard into 5. `SIGMA_GAP_S` 300: a hole in the prints longer than 5 min starts `ClSigma` over (no entry before
+    `min_sigma_prints` = 15 min of prints), live too when its prices come back (filled forward, the 41 h hole gave 0.2-8 bp instead of 0.8 for an hour). The `start` record names the `feed`.
+  - THE GATE TO REAL MONEY: `scripts/pyth_check.py` (hourly from `push_reports.sh`, until 26 Dec, numbers only) runs the check of report 159 section 4
+    on the server's recording -> server-reports `pyth/check.txt`. The FIRST file with >= 400 windows decides, later ones only watch. If the
+    recording is not found, the same tool runs on the prints the paper twin journals itself (`execution.pyth_journal`, `pyth_prints`: this
+    unit only; ~8.5 h for 400 windows). Pyth price series never go to the public branch.
+  - Passed: `git apply reports/160_tools/live_switch.patch` (REAL MONEY: `lock15_live.toml` `cl_feed = "auto"`, `pyth_max_shares = 5`; /status names
+    the cap) as its own commit with the numbers of the check in the message. Not passed: no real money on Pyth; tell the owner.
+  - Live rehearsal without exchange keys: `reports/160_tools/smoke.py` (real books, strikes and Binance, the Pyth socket played by Binance mids).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
