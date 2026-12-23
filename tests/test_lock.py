@@ -977,13 +977,27 @@ def test_ping_uses_the_sdk_client_and_an_error_is_not_fatal(tmp_path):
     class C:
         n = 0
 
-        async def get_midpoint(self, token_id=None):
+        async def get_closed_only_mode(self):
             C.n += 1
             if C.n == 2:
                 raise TimeoutError("x")
-            return 0.5
+            return False
     lt.b.client = C()
     assert asyncio.run(lt.b.ping("tok")) >= 0 and asyncio.run(lt.b.ping("tok")) is None
+
+
+def test_transport_failure_keeps_cause_type_without_retry_or_request_details():
+    from pmbot.bot.live import TakerLiveBroker
+    j = _J()
+    error = RuntimeError("Request failed")
+    error.__cause__ = TimeoutError("private request details")
+    client = _FakClient([error])
+    b = TakerLiveBroker(5.0, journal=j, client=client)
+    with pytest.raises(RuntimeError, match="Request failed"):
+        asyncio.run(b.place_fak("tok", "btc-1", "U", 0.91, 4.55))
+    assert len(client.placed) == 1
+    assert j.ev[-1][0] == "order_failed" and j.ev[-1][1]["cause"] == "TimeoutError"
+    assert "private request details" not in str(j.ev)
 
 
 def test_warm_loop_pings_only_in_the_closing_minute_of_a_live_bot(tmp_path):

@@ -34,8 +34,8 @@ fi
 # reports/119: the FOMC / CPI release recordings, the finance daily paper logger and the latency probe (summaries, rows, books;
 # a file only when it changed, no wallet addresses, no order journal)
 timeout 300 nice -n 19 "$REPO/.venv/bin/python" scripts/research_export.py data "$WT" >/dev/null 2>&1 || true
-# reports/160 (23 Dec, owner: "нужно подключить pyth"): the check of reports/159 section 4 on the server's own recording of the Pyth prices
-# (finds the folders itself, read only, numbers only) -> pyth/check.txt; the script stops by itself after 26 Dec
+# reports/160 (23 Dec, owner: "нужно подключить pyth"): how exact the Pyth prices are, from the server's own recording and the paper twin's
+# journal (finds the folders itself, read only, numbers only) -> pyth/check.txt; only to watch, stops by itself after 30 Dec
 timeout 240 nice -n 19 "$REPO/.venv/bin/python" scripts/pyth_check.py "$WT" >/dev/null 2>&1 || true
 cd "$WT"
 git add -A
