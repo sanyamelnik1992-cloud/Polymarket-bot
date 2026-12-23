@@ -100,7 +100,7 @@ def test_v2nx_is_v2n_but_the_futures_signal_and_the_stale_guard():
     assert cx.journal_dir == "data/journal-maker-v2nx" and cx.risk.state_file == "data/state/maker_v2nx.json"
     inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
     lists = {k: re.search(rf'^{k}="([^"]*)"', inst, re.M).group(1).split() for k in ("START_ONCE", "RETIRED", "PAUSED")}
-    assert UNIT in lists["START_ONCE"] and UNIT not in lists["RETIRED"] and UNIT not in lists["PAUSED"]
+    assert UNIT in lists["START_ONCE"] and UNIT in lists["RETIRED"] and UNIT not in lists["PAUSED"]     # 23 Dec: closed (reports/155 section 5)
     svc = open(os.path.join(ROOT, "deploy", f"{UNIT}.service")).read()
     assert "scripts/run_maker.py --config config/maker_v2nx.toml" in svc and "--live" not in svc
     assert "Nice=10" in svc and "CPUWeight=20" in svc                  # the same priority as v2n: a fair A/B
