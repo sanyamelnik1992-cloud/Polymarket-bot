@@ -1,10 +1,10 @@
 run: /home/pmbot/Polymarket-bot/data/journal-range/20261223-125847
-mode: paper  duration: 243.2 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 8, 'status': 486, 'lock_state': 3009, 'fill': 21, 'lock_entry': 21, 'lock_miss': 159, 'provisional': 5}
+mode: paper  duration: 303.7 min  events: {'start': 1, 'gc_freeze': 2, 'range_event': 8, 'status': 607, 'lock_state': 3009, 'fill': 21, 'lock_entry': 21, 'lock_miss': 159, 'provisional': 5, 'settle': 5}
 
 lock orders: sent 180  filled 21  ask gone 159  errors 0
   signal -> exchange answer, ms: median 302  p90 320  max 429
   decision -> order sent, ms: median 4  p90 18  max 69
-  GC pause per 30 s, ms: median 1  p90 15  max 185
+  GC pause per 30 s, ms: median 1  p90 14  max 185
   fill price minus the ask we saw, cents: mean +0.08  worst +0.9
   misses came 2352-6226 s before the end; model p 0.000-0.000
 
@@ -19,4 +19,15 @@ btc#46000_48000      5  341.76   337.732      0.989  83927.353
 btc#48000_50000      4  285.00   281.770      0.989  80083.872
 sol#50_60            5  500.00   492.990      0.986  81073.018
 sol#60_70            4  227.56   223.188      0.983  80742.708
-no settled windows yet
+
+settled windows:
+                 windows     cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                                         
+btc#44000_46000        1  296.832  3.168          3.168     0.0       1.0  3.168  3.168  0.011
+btc#46000_48000        1  337.772  3.988          3.988     0.0       1.0  3.988  3.988  0.012
+btc#48000_50000        1  281.802  3.198          3.198     0.0       1.0  3.198  3.198  0.011
+sol#50_60              1  493.062  6.938          6.938     0.0       1.0  6.938  6.938  0.014
+sol#60_70              1  223.231  4.329          4.329     0.0       1.0  4.329  4.329  0.019
+
+TOTAL pnl $+21.62 (ex-rebate $+21.62) on cost $1632.70 -> ROI +1.32%; windows 5, t-stat +6.26
+max drawdown $0.00; hedged windows (both sides filled): 0
