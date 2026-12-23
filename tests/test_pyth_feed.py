@@ -3,6 +3,7 @@ import asyncio
 import glob
 import json
 import math
+import os
 import sys
 import time
 import tomllib
@@ -15,7 +16,7 @@ from pmbot import gamma, notify
 from pmbot.bot import feeds, lock
 from pmbot.bot.state import State
 from pmbot.lockmodel import Tables, early_z, prob_up
-from pmbot.pythref import BN_MS, GAP_MAX_AGE_S, MIN_GAPS, NOISE_BP, NOISE_START_BP, SHIFT_S, PythRef
+from pmbot.pythref import BN_MS, GAP_MAX_AGE_S, MIN_GAPS, NOISE_BP, NOISE_START_BP, PYTH_COINS, SHIFT_S, PythRef
 from test_shared_budget import KEY, START, SmallSinglePost, account, run_decision, setup_decision, use_single_post  # noqa: E402,F401
 
 T0 = 1_797_966_000                 # a 15-minute boundary
@@ -299,13 +300,17 @@ def test_auto_follows_the_key(monkeypatch, tmp_path):
 
 def test_smaller_entries_while_on_pyth_and_full_ones_with_the_key(monkeypatch, tmp_path):
     full = lock.load_lock_config("config/lock15_tier.toml").lock
-    assert full.big_shares == 15 and full.asset_shares == {"xrp": 5}
-    bot = make_bot(tmp_path, cl_feed="auto", pyth_max_shares=5)
-    c = bot.cfg.lock
-    assert (c.shares, c.big_shares, c.asset_shares) == (5, 5, {})
+    assert (full.shares, full.big_shares, full.asset_shares) == (5, 15, {"xrp": 5})
+
+    def sizes(**ex):                             # (calm entry, entry near a Binance guard) of a normal coin and of XRP
+        bot = make_bot(tmp_path, cl_feed="auto", **ex)
+        c = bot.cfg.lock
+        assert (c.shares, c.big_shares, c.asset_shares) == (5, 15, {"xrp": 5})               # the numbers of [lock] stay as they are
+        return [tuple(bot._size(a, n)[0] for n in (c.big_shares, c.shares)) for a in ("btc", "xrp")]
+    assert sizes(pyth_max_shares=5) == [(5, 5), (5, 1)]                    # the cap lowers BTC and raises nothing: XRP near a guard stays small
+    assert sizes() == sizes(pyth_max_shares=15) == [(15, 5), (5, 1)]
     monkeypatch.setenv(feeds.CHAINLINK_KEY_ENV, "k")
-    c = make_bot(tmp_path, cl_feed="auto", pyth_max_shares=5).cfg.lock
-    assert (c.shares, c.big_shares, c.asset_shares) == (full.shares, 15, {"xrp": 5})
+    assert sizes(pyth_max_shares=5) == [(15, 5), (5, 1)]                   # on Chainlink's own prices: no cap
     with pytest.raises(ValueError, match="pyth_max_shares"):
         lock.load_lock_config(overrides={"execution": {"cl_feed": "auto", "pyth_max_shares": 4}})
 
@@ -389,6 +394,24 @@ def test_volatility_comes_from_the_raw_prints_and_the_state_is_kept(tmp_path):
     again = make_bot(tmp_path)
     again._load_state()
     assert again.ref.offset_bp("btc", now) == pytest.approx(0.7) and again.sig["btc"].n == 50
+
+
+def test_volatility_starts_over_after_a_long_hole_in_the_prints(tmp_path):
+    """reports/160: the bots were blind from 21 to 23 Dec. The first print afterwards is no one-second return of 3 %."""
+    bot = make_bot(tmp_path)
+    now, old = int(time.time()), bot.sig["btc"]
+    for s in range(now - 150_000, now - 148_500):
+        old.on_print(s, pyth_price(s, 0.6) * 0.97)
+    calm, n = old.sigma(), old.n
+    for s in range(now - 60, now + 1):
+        bot.ref.on_print("btc", s, pyth_price(s, 0.6))
+        bot._update_sigma()
+    assert n == 1499 and bot.sig["btc"] is not old and bot.sig["btc"].n == 60 < bot.cfg.lock.min_sigma_prints      # no entry before 15 min of prints
+    for s in range(now - 60, now + 1 + lock.SIGMA_GAP_S):                      # a shorter hole (a reconnect, a restart) is filled as before
+        if not now - 40 < s < now + lock.SIGMA_GAP_S - 40:
+            bot.ref.on_print("btc", s, pyth_price(s, 0.6))
+            bot._update_sigma()
+    assert bot.sig["btc"].n == 60 + lock.SIGMA_GAP_S and bot.sig["btc"].sigma() < 2 * calm
 
 
 def test_decision_carries_the_error_and_a_thin_lead_is_no_entry(tables):
@@ -494,3 +517,78 @@ def test_real_money_configs_change_their_price_source_only_on_purpose():
         if ex.get("mode") == "live" and ex.get("cl_feed") in ("pyth", "auto"):
             on.append(path)
     assert on == []
+
+
+def test_running_paper_units_get_a_price_without_a_chainlink_key(monkeypatch):
+    """reports/160 (owner 23 Dec): every paper lock unit that runs on the server and reads the resolution feed takes Pyth while there is no key."""
+    import re
+    monkeypatch.delenv(feeds.CHAINLINK_KEY_ENV, raising=False)
+    text = open("deploy/install_units.sh").read()
+    auto = re.search(r'(?m)^AUTOSTART="([^"]*)"', text).group(1).split()
+    assert "pmbot-lock-15-tier" in auto
+    on = []
+    for u in auto:
+        unit = open(f"deploy/{u}.service").read()
+        cfg = lock.load_lock_config(re.search(r"--config (\S+)", unit).group(1))
+        if "--live" in unit or cfg.lock.zone in ("above", "range", "touch"):       # those three resolve by Binance and read nothing else
+            continue
+        assert lock.resolve_cl_feed(cfg.execution.cl_feed, os.environ) == "pyth", u
+        assert set(cfg.lock.assets) & set(PYTH_COINS), u
+        on.append(u)
+    assert len(on) == 9
+
+
+@pytest.mark.parametrize("name,dur", [("lock_1h_early", 3600), ("lock_4h_early", 14400), ("lock_1d_early", 86400)])
+def test_long_windows_on_pyth_trade_on_the_published_strike(name, dur, tmp_path, monkeypatch):
+    """reports/160: the paper 1h / 4h / 1d units as they run on the server without a key: the strike of a window that began long before the
+    prints comes from Gamma during the window, a coin without a Pyth price (HYPE) is neither asked nor bought, and the lead carries the error."""
+    from pmbot.bot.journal import Journal
+    from pmbot.bot.state import Book
+    monkeypatch.delenv(feeds.CHAINLINK_KEY_ENV, raising=False)
+    cfg = lock.load_lock_config(f"config/{name}.toml", overrides={
+        "journal_dir": str(tmp_path), "risk": {"state_file": str(tmp_path / "s.json"), "kill_file": ""}})
+    bot = lock.LockBot(cfg, Journal(str(tmp_path / "j")))
+    assert bot.feed == "pyth" and "hype" in cfg.lock.assets and "hype" not in bot.ref.assets
+    now = int(time.time())
+    start = now + 600 - dur                                             # 10 minutes before the end: inside the decision zone
+    asked = []
+
+    def event(slug):
+        asked.append(slug)
+        return {"eventMetadata": {"priceToBeat": str(CL)}}
+    monkeypatch.setattr(lock, "fetch_event", event)
+    for a in ("btc", "hype"):
+        bot.meta[f"{a}-{start}"] = {"slug": f"{a}-updown-x-{start}"}
+        bot.st.add_window(SimpleNamespace(asset=a, start=start, slug=f"{a}-x", cond="0x", token_up=a + "u", token_down=a + "d", key=f"{a}-{start}"))
+        for t, ask in ((a + "u", 0.99), (a + "d", 0.02)):
+            bot.st.books[t] = Book()
+            bot.st.books[t].asks = {ask: 300.0}
+        bot.st.feed_alive["clob"][a] = now * 1000
+    px = bot.st.prices["btc"]
+    asyncio.run(bot.fetch_published(now))
+    assert asked == []                                                  # no price yet (the offset is unknown): nothing to compare a strike with
+    lead = 30e-4
+    for s in range(now - 200, now + 1):
+        bot.ref.on_print("btc", s, CL * math.exp(lead) * (1 + 1e-6 * (s % 2)))
+    for k in range(4):
+        bot.ref.gaps["btc"].append((now - 300 * (4 - k), 0.0))
+    feeds.pyth_rebase(bot.st, bot.ref, "btc", now)
+    assert feeds.pyth_apply(bot.st, bot.ref, "btc", now, now * 1000)
+    asyncio.run(bot.fetch_published(now))
+    assert asked == [f"btc-updown-x-{start}"] and bot.published == {f"btc-{start}": CL}
+    h = bot.hsig["btc"]
+    h.last_sec, h.last_v, h.buckets = now - 1, px.cl_last[0], {(now - 1) // 60: [3600 * 4e-10, 3600]}      # an hour of 0.2 bp seconds
+    for k in range(60):
+        px.bn_hist.append((now * 1000 - 5000 + k * 100, CL * math.exp(lead)))
+    px.bn_last_rx = now * 1000
+    bot.st.feed_alive["binance"] = now * 1000
+
+    async def go():
+        await bot.decide_once(now * 1000 + 100)
+        await asyncio.sleep(0.4)
+    asyncio.run(go())
+    bot.j.close()
+    ev = journal(tmp_path)
+    got = [r for r in ev if r.get("type") == "lock_entry"]
+    assert [r["key"] for r in got] == [f"btc-{start}"] and got[0]["basis_bp"] == NOISE_START_BP, [r for r in ev if r.get("type") != "start"][-4:]
+    assert {r.get("why") for r in ev if str(r.get("key", "")).startswith("hype")} <= {"no_strike"}

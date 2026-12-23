@@ -293,7 +293,8 @@ def _fake_hour_event(slug):
 
 
 def _hour_bot(tmp_path, assets=None, **lock_over):
-    over = {"risk": {"state_file": str(tmp_path / "s.json"), "kill_file": ""}}
+    over = {"risk": {"state_file": str(tmp_path / "s.json"), "kill_file": ""},
+            "execution": {"cl_feed": "polybolt"}}         # these tests are about the strike from Chainlink's own prints; Pyth: test_pyth_feed.py
     lock = dict(lock_over)
     if assets:
         lock["assets"] = assets
@@ -596,7 +597,8 @@ def _fake_event(slug, end):
 
 
 def _bot(path, tmp_path, assets=None, **lock_over):
-    over = {"risk": {"state_file": str(tmp_path / "s.json"), "kill_file": ""}}
+    over = {"risk": {"state_file": str(tmp_path / "s.json"), "kill_file": ""},
+            "execution": {"cl_feed": "polybolt"}}         # Chainlink's own prints; the same units on Pyth: test_pyth_feed.py
     lock = dict(lock_over)
     if assets:
         lock["assets"] = assets

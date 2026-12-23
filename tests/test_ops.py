@@ -164,6 +164,7 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
               "pmbot-latprobe",      # 18 Dec (reports/153, owner: "ну давай замеряй мейкер"): one more run of the probe on NEX
               "pmbot-maker-v2n", "pmbot-maker-v8n", "pmbot-maker-v2nx",   # 19 Dec (reports/155): the probe passed, honest paper with the NEX times
               "pmbot-lock-15-early", # 3 Dec: back from PAUSED (4 vCPU), the paper twin of the live early 15m sniper
+              "pmbot-lock-15-tier",  # 23 Dec (reports/160): the paper twin of the live 15m Ступени is back, on Pyth prices
               "pmbot-lock-99-sigma", # 3 Dec: back from PAUSED (4 vCPU), the Sniper with the volatility pause, paper (reports/88)
               "pmbot-lock-1h-early", # 2 Dec (reports/108): the early sniper on the hourly markets, 7 coins, paper
               "pmbot-lock-1h-early-live", "pmbot-lock-4h-early-live", "pmbot-lock-1d-early-live",   # 14 Dec (reports/139): REAL MONEY, 5 shares

@@ -123,13 +123,9 @@ def resolve_cl_feed(feed, env):
     return feed if feed != "auto" else ("polybolt" if chainlink_key(env) else "pyth")
 
 
-def cap_shares(c, most):
-    """reports/159: no entry of this unit above `most` shares (every size of [lock] is lowered to it, none is raised)."""
-    c.shares = min(c.shares, most)
-    c.big_shares = min(c.big_shares, most)
-    c.asset_shares = {a: n for a, n in c.asset_shares.items() if n < most}
-
-
+SIGMA_GAP_S = 300        # reports/160: no print for longer than this = the volatility of the closing-minute model starts over (15 min of prints).
+                         # Filled forward, the hole of 21-23 Dec (41 h) ended in one "return" of 0.5-3 %: 2-10 times the real volatility
+                         # for an hour or more, or half of it when the price happened to come back
 PUBLISHED_MAX_DEV = 0.2  # lock.strike_published: |ln(priceToBeat / last Chainlink print)| above this is a gross error (another coin, a
                          # unit change), not a price move: such a value is not used (journal `strike_published_bad`)
 MIN_BUY_USD = 1.05       # the exchange refuses a marketable BUY under $1 ("invalid amount ... min size: 1"): the insurance of 12 Nov 07:24
@@ -1215,8 +1211,7 @@ class LockBot:
         self.tag = DURATIONS[c.duration]
         self.feed = resolve_cl_feed(cfg.execution.cl_feed, os.environ)
         self.ref = PythRef(c.assets) if self.feed == "pyth" else None      # reports/159: Pyth on the Chainlink scale and its error
-        if self.ref is not None and cfg.execution.pyth_max_shares:
-            cap_shares(c, cfg.execution.pyth_max_shares)
+        self.feed_cap = cfg.execution.pyth_max_shares if self.ref is not None else 0      # the most shares of one entry, 0 = the sizes of [lock]
         self._stop = False
         self.risk = {"peer_stop_day": None, "realized_by_day": {}, "provisional": {}, "killed_day": None, "kill_reason": "", "settled": [],
                      "kill_streak": 0, "kill_hold": False}        # reports/134: stop days in a row, and whether the last stop waits for a human
@@ -1886,6 +1881,8 @@ class LockBot:
             else:
                 continue
             o = self.sig[a]
+            if o.last_sec is not None and last - o.last_sec > SIGMA_GAP_S:
+                o = self.sig[a] = ClSigma()
             if o.last_sec is None:
                 o.on_print(last, first)
             else:
@@ -1973,6 +1970,12 @@ class LockBot:
                 self.stats["lag_max_ms"] = lag
             if lag > 100:
                 self.stats["lag_over_100ms"] += 1
+
+    def _size(self, asset, want):
+        """asset_size, and on Pyth prices never more than execution.pyth_max_shares. The cap comes last: it lowers a size and raises none
+        (reports/160: capping the numbers of [lock] first dropped XRP's own size and turned its 2 shares near a guard into 5)."""
+        want, cap = asset_size(self.cfg.lock, asset, want)
+        return (min(want, float(self.feed_cap)) if self.feed_cap else want), cap
 
     def _directional_signal(self, w, Tc, K, now, px, cl, bn_now, bn_at_last, *, compare=False, recheck=False):
         c = self.cfg.lock
@@ -2067,7 +2070,7 @@ class LockBot:
             if key in self.busy or len(self.entries.get(key, [])) >= max_entries(c, w.asset):
                 continue                   # reports/126: a coin's own cap (lock.asset_entries: BTC 1 = no top-ups)
             if self.early and self.entries.get(key) and (any(e.get("sale") for e in self.entries[key]) or
-                                                         asset_size(c, w.asset, c.shares)[0] - self.filled(key)
+                                                         self._size(w.asset, c.shares)[0] - self.filled(key)
                                                          < TOPUP_MIN_SHARES - 1e-9):
                 continue                   # reports/126: the window holds the coin's full size (or was sold: never bought back)
             wait = self.next_try.get(key, 0)
@@ -2136,7 +2139,7 @@ class LockBot:
             want = c.big_shares if big else c.shares
             if want > c.shares and c.big_calm_s and now - self.guard_t.get(key, -1e18) < c.big_calm_s * 1000:
                 want, ctx = c.shares, {**ctx, "calm": False}       # reports/71: an alarm a moment ago = the small size
-            want, cap = asset_size(c, w.asset, want)                # reports/124: a coin without a proven edge keeps its old size
+            want, cap = self._size(w.asset, want)                   # reports/124: a coin without a proven edge keeps its old size
             if cap:
                 ctx = {**ctx, "asset_cap": cap}
             # Apply the standing live size before computing missing shares, slots
@@ -3008,7 +3011,7 @@ class LockBot:
         if self.cfg.execution.mode == "live" and self.cfg.risk.capital_since and not os.path.isfile(self._state_path()):
             raise RuntimeError("missing live risk history; refusing to reset the cumulative allowance")
         await self.broker.start()
-        self.j.log("start", mode=self.broker.mode, config=asdict(self.cfg))
+        self.j.log("start", mode=self.broker.mode, feed=self.feed, config=asdict(self.cfg))
         self._accept_restart()
         if self.killed_for_good():
             self.j.log("kill_restart", reason=self.risk.get("kill_reason"), pnl_day=round(self.day_pnl(), 4))
