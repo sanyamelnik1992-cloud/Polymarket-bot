@@ -28,11 +28,11 @@ def make_recording(folder, T0, hours=0.75):
         f.write('["p", "btc", 17')                                    # a line cut by a kill
 
 
-def make_journal(folder, T0, duration=900, pyth=True, name="2026-run"):
+def make_journal(folder, T0, duration=900, pyth=True, name="2026-run", mode="paper"):
     run = folder / name
     run.mkdir(parents=True)
     stats = {"pyth": {"btc": [0.6, 0.23]}, "pyth_frozen": [], "cl_ages_ms": {"btc": 300}} if pyth else {"cl_ages_ms": {"btc": 900}}
-    rows = [{"t": T0, "type": "start", "config": {"lock": {"duration": duration, "zone": "close"}}}]
+    rows = [{"t": T0, "type": "start", "mode": mode, "config": {"lock": {"duration": duration, "zone": "close"}}}]
     rows += [{"t": T0 + 30 * i, "type": "status", "stats": stats} for i in range(1, 80)]
     key = f"btc-{T0 + 900}"
     rows += [{"t": T0 + 905, "type": "strike", "key": key, "K": 45_000.0, "src": "published"},
@@ -50,6 +50,8 @@ def test_check_finds_the_data_and_publishes_numbers_only(tmp_path):
     make_journal(tmp_path / "secret-place" / "journal-twin", T0)
     make_journal(tmp_path / "secret-place" / "journal-twin", T0 - 20 * 86400, pyth=False, name="2025-run-on-chainlink")     # the unit's old runs
     make_journal(tmp_path / "secret-place" / "journal-1h", T0, duration=3600)                                             # not the twin
+    make_journal(tmp_path / "secret-place" / "pytest-of-x" / "pytest-1" / "journal-twin", T0)                             # files of these tests
+    make_recording(tmp_path / "secret-place" / "pytest-of-x" / "pytest-1" / "rec", T0)                                    # on the server
     (tmp_path / "secret-place" / "other").mkdir()
     (tmp_path / "secret-place" / "other" / "raw-1.jsonl").write_text('["p", "btc", 1, 2, 3.0, "chainlink"]\n')      # another recorder
     out = tmp_path / "out"
@@ -62,6 +64,15 @@ def test_check_finds_the_data_and_publishes_numbers_only(tmp_path):
     assert "5m windows with a published strike: 9" in text and "btc 100.0%" in text
     assert re.search(r"all +p >= 0.95: windows +[1-9]\d* .* lost +\d+ = ", text) and "error / claimed noise" in text          # replay.py ran
     assert "exit code" not in text and "secret-place" not in text and "0x" + "ab" * 8 not in text and str(ROOT) not in text
+
+
+def test_the_journal_of_real_money_is_called_live(tmp_path):
+    T0 = int(time.time()) // 900 * 900 - 3600
+    make_journal(tmp_path / "in" / "journal-a", T0, mode="live")
+    make_journal(tmp_path / "in" / "journal-b", T0)
+    assert pc.main([str(tmp_path / "out"), "--roots", str(tmp_path / "in"), "--until", "2100-01-01T00:00:00"]) == 0
+    text = (tmp_path / "out" / "pyth" / "check.txt").read_text()
+    assert "=== live journal 1 (1 run(s) on Pyth)" in text and "=== paper journal 2 (1 run(s) on Pyth)" in text
 
 
 def test_the_twins_own_prints_replace_an_unreadable_recording(tmp_path):

@@ -1647,6 +1647,16 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     public branch.
   - The first 5 h of the live steps on Pyth: no trade, 74 of 80 windows blocked by a Binance guard; the same as on Chainlink (20 Dec evening 73 of 80).
   - Live rehearsal without exchange keys: `reports/160_tools/smoke.py` (real books, strikes and Binance, the Pyth socket played by Binance mids).
+  - Deployed 23 Dec 19:18-19:35 UTC, checked at 20:02 (report 160 section 7). `pyth/check.txt` of that evening also lists test files of the auto-update as
+    recordings / journals: fixed in the branch (`pytest-of-*` folders skipped, a real-money journal is labelled "live").
+- **`reports/161_daily_markets_without_chainlink.md` (23 Dec evening, analysis + `reports/161_tools`; nothing changed on the server)**: `pmbot-range` and `pmbot-above`
+  decide and settle by Binance, no Chainlink needed. Paper 143 markets / 0 lost / +$663.55, but by the minute prices of Binance 2023 - Oct 2026 (4 coins) a bet of
+  their rules loses about 1 in 100-110 (z 2.5 at 120-90 min before the end 2.40 %, at 30-10 min 1.11 %; a normal distribution would promise 0.13 % at z 3: use the
+  table of section 2, never Phi). Public tape 5 Nov - 22 Dec: outcome by Binance right in 4224 of 4224 markets; prices 30 and 60 s old give the same edge (not a
+  speed race). At 10 shares, one bet a level (an "above" strike and a range boundary at one price are ONE bet: 18 Dec ETH 1,500 lost on both), $60 in the market:
+  paper rule + a margin >= 0.5 c against the table = 116 trades and 0.8 losses a month, +$12-13 on average, a bad month -$9, the worst day of four years -$39.
+  Money for it only on the owner's word (asked 23 Dec evening): own budget apart from the $32 of the other live units (positions stay open up to 2 h), total test
+  loss limit $40, stop at 3 losses in the first 100 markets; range markets are neg-risk (another exchange contract: check the wallet's allowance and payouts first).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

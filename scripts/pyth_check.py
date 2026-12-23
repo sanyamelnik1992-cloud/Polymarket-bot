@@ -43,7 +43,7 @@ def walk(roots, limit_s=WALK_S):
                 dirs[:] = []
                 continue
             seen.add(real)
-            dirs[:] = [x for x in dirs if x not in SKIP]
+            dirs[:] = [x for x in dirs if x not in SKIP and not x.startswith("pytest-of-")]      # the test files of the auto-update
             yield real, files
 
 
@@ -94,6 +94,19 @@ def find(roots, now):
     return sorted(recs, key=recs.get, reverse=True), {k: sorted(v) for k, v in sorted(runs.items())}
 
 
+def mode_of(runs):
+    """"live" (real money) or "paper": the newest run's start record."""
+    try:
+        with open(os.path.join(runs[-1], "events.jsonl"), errors="ignore") as h:
+            for _, line in zip(range(20), h):
+                if '"start"' in line:
+                    e = json.loads(line)
+                    return "live" if "live" in (e.get("mode"), ((e.get("config") or {}).get("execution") or {}).get("mode")) else "paper"
+    except (OSError, ValueError, AttributeError, IndexError):
+        pass
+    return "paper"
+
+
 def clean(text, folders=()):
     """Only what may be public: folders of this server and long hex strings are cut out."""
     for f in sorted(folders, key=len, reverse=True):
@@ -138,7 +151,7 @@ def span(folder):
 
 
 def trades(folder):
-    """The paper orders of a bot on Pyth, one line each (paper money, no order ids)."""
+    """The orders of a bot on Pyth, one line each (no order ids)."""
     out, pnl = [], {}
     rows = []
     for f in sorted(glob.glob(os.path.join(folder, "*", "events.jsonl"))):
@@ -205,7 +218,7 @@ def report(roots, now):
            "other points passed), then the owner switched the live 15m steps on at 5 shares\n"
            f"Found: {len(recs)} recording(s) with Pyth prints, {len(runs)} journal(s) of 15m Ступени on Pyth")
     for i, rr in enumerate(runs.values(), 1):
-        yield f"\n=== paper journal {i} ({len(rr)} run(s) on Pyth)\n" + journal(rr)
+        yield f"\n=== {mode_of(rr)} journal {i} ({len(rr)} run(s) on Pyth)\n" + journal(rr)
     for i, d in enumerate(recs, 1):
         yield f"\n=== recording {i}: {span(d)}\n" + replay(d)
     for rr in runs.values():
