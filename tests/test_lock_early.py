@@ -832,8 +832,8 @@ def test_15m_units_take_the_published_strike_only_before_the_closing_minute(name
     assert {"key": f"eth-{starts['eth']}", "K": 30000.0, "last": 3000.0} in [kw for k, kw in j.ev if k == "strike_published_bad"]
     assert bot.strike(f"sol-{starts['sol']}", "sol", starts["sol"]) is None
     calls.clear()
-    asyncio.run(bot.fetch_published(now + 31))                         # eth is asked again later; sol never
-    assert calls == [f"eth-updown-15m-{starts['eth']}"]
+    asyncio.run(bot.fetch_published(now + 40))                         # eth is asked again 30 s after the loop's own clock, which may be a
+    assert calls == [f"eth-updown-15m-{starts['eth']}"]                # second past the whole-second `now` (now + 31 failed on a busy machine); sol never
 
 
 def test_a_long_window_stop_does_not_wait_for_a_settlement_hours_away(tmp_path):
