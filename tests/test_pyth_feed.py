@@ -494,3 +494,96 @@ def test_real_money_configs_change_their_price_source_only_on_purpose():
         if ex.get("mode") == "live" and ex.get("cl_feed") in ("pyth", "auto"):
             on.append(path)
     assert on == []
+
+
+# ---------------------------------------------------------------- what the owner sees in Telegram (23 Dec)
+def steps_config(tmp_path, monkeypatch, feed):
+    """The real config of the live 15m steps with another price source, as notify reads it."""
+    with open("config/lock15_live.toml", "rb") as f:
+        conf = tomllib.load(f)
+    conf["execution"].update(cl_feed=feed, pyth_max_shares=5)
+    monkeypatch.setattr(notify.ops, "unit_config", lambda u: "config/lock15_live.toml")
+    monkeypatch.setattr(notify.ops, "load_toml", lambda p: conf)
+
+
+def test_status_line_shows_the_size_and_the_price_the_bot_really_uses(tmp_path, monkeypatch):
+    steps_config(tmp_path, monkeypatch, "auto")
+    monkeypatch.delenv(feeds.CHAINLINK_KEY_ENV, raising=False)
+    assert notify.limits("pmbot-lock-15-live") == "оценка модели от 95% · запрос до 5 акций · цены Pyth · одно окно · личный стоп −$16 в день"
+    monkeypatch.setenv(feeds.CHAINLINK_KEY_ENV, "k")              # with the key the full sizes are back by themselves
+    full = notify.limits("pmbot-lock-15-live")
+    assert "запрос до 15 акций" in full and "Pyth" not in full
+
+
+def test_status_card_says_that_a_live_bot_waits_for_the_key(tmp_path, monkeypatch):
+    s = dict(unit="pmbot-lock-15-live", state="active", settles=0, wins=0, losses=0, pnl_today=0.0, pnl_all=None, pnl_by_day={}, open_worst=0, killed=False)
+    monkeypatch.delenv(feeds.CHAINLINK_KEY_ENV, raising=False)
+    steps_config(tmp_path, monkeypatch, "polybolt")
+    assert any("ждёт ключ Chainlink" in x for x in notify._card(s, True)) and not any("ждёт ключ" in x for x in notify._card(s, False))
+    steps_config(tmp_path, monkeypatch, "auto")
+    assert not any("ждёт ключ" in x for x in notify._card(s, True))
+    monkeypatch.setenv(feeds.CHAINLINK_KEY_ENV, "k")
+    steps_config(tmp_path, monkeypatch, "polybolt")
+    assert not any("ждёт ключ" in x for x in notify._card(s, True))
+
+
+def test_price_feed_in_telegram_is_the_choice_of_the_bot(monkeypatch):
+    for key in (None, " ", "k"):
+        monkeypatch.delenv(feeds.CHAINLINK_KEY_ENV, raising=False)
+        if key is not None:
+            monkeypatch.setenv(feeds.CHAINLINK_KEY_ENV, key)
+        env = {} if key is None else {feeds.CHAINLINK_KEY_ENV: key}
+        for feed in ("pyth", "auto", "polybolt", "both"):
+            got = notify.price_feed({"execution": {"cl_feed": feed}})
+            assert (got == "pyth") == (lock.resolve_cl_feed(feed, env) == "pyth")
+            assert (got == "") == (got != "pyth" and feeds.chainlink_key(env) is None)
+
+
+def test_start_message_names_the_price(monkeypatch):
+    cfg = {"execution": {"pyth_max_shares": 5}}
+    cold = notify.event_message("start", {"mode": "live", "feed": "pyth", "cold": True, "key_set": False, "config": cfg}, unit="pmbot-lock-15-live", mode="live")
+    assert "Pyth" in cold and "до 5 акций" in cold and "~15 минут" in cold and "LIVE" in cold
+    warm = notify.event_message("start", {"mode": "live", "feed": "pyth", "cold": False, "key_set": False, "config": cfg}, unit="pmbot-lock-15-live", mode="live")
+    assert "Pyth" in warm and "15 минут" not in warm
+    blind = notify.event_message("start", {"mode": "live", "feed": "polybolt", "key_set": False}, unit="pmbot-lock-15-early-live", mode="live")
+    assert "ждёт ключ Chainlink" in blind
+    plain = notify.event_message("start", {"mode": "live", "feed": "polybolt", "key_set": True}, unit="pmbot-lock-15-early-live", mode="live")
+    assert "Pyth" not in plain and "ключ" not in plain
+
+
+def alarm_at(bot, monkeypatch, seconds):
+    """The kinds journalled by status passes `seconds` after the start (one pass each)."""
+    kinds, passes, t0 = [], iter(seconds), bot._cl_t0
+    real_sleep = asyncio.sleep
+
+    async def sleep(s):
+        t = next(passes, None)
+        if t is None:
+            bot._stop = True
+            t = seconds[-1]
+        monkeypatch.setattr(lock, "now_ms", lambda: t0 + t * 1000)
+        await real_sleep(0)
+    monkeypatch.setattr(lock.asyncio, "sleep", sleep)
+    monkeypatch.setattr(bot.j, "log", lambda kind, **kw: kinds.append((kind, kw)) if kind.startswith("cl_") else None)
+    asyncio.run(bot.status_loop())
+    monkeypatch.setattr(lock.asyncio, "sleep", real_sleep)
+    return kinds
+
+
+def test_the_warm_up_of_a_cold_start_is_not_an_outage(tmp_path, monkeypatch):
+    limit = lock.CL_BLIND_S + lock.PYTH_WARM_S
+    bot = make_bot(tmp_path, cl_blind_alert=True)
+    assert bot._cl_cold and alarm_at(bot, monkeypatch, [130, 600, limit - 30]) == []
+    bot = make_bot(tmp_path, cl_blind_alert=True)
+    kinds = alarm_at(bot, monkeypatch, [600, limit + 5])
+    assert [k for k, _ in kinds] == ["cl_blind"] and kinds[0][1]["feed"] == "pyth" and kinds[0][1]["age_s"] == limit + 5
+    assert "18 мин" in notify.event_message("cl_blind", kinds[0][1], mode="live")
+    now = time.time()                                          # a restart with saved offsets has a price at once: the short limit
+    (tmp_path / "s.json").write_text(json.dumps({"pyth": {"btc": {"gaps": [[now - 300 * i, 0.5] for i in range(3)], "errs": []}}}))
+    bot = make_bot(tmp_path, cl_blind_alert=True)
+    assert not bot._cl_cold and [k for k, _ in alarm_at(bot, monkeypatch, [130])] == ["cl_blind"]
+
+
+def test_the_alarm_of_the_chainlink_feed_is_unchanged(tmp_path, monkeypatch):
+    bot = make_bot(tmp_path, cl_feed="polybolt", cl_blind_alert=True)
+    assert not bot._cl_cold and [k for k, _ in alarm_at(bot, monkeypatch, [130])] == ["cl_blind"]
