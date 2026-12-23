@@ -125,9 +125,10 @@ def resolve_cl_feed(feed, env):
     return feed if feed != "auto" else ("polybolt" if chainlink_key(env) else "pyth")
 
 
-SIGMA_GAP_S = 300        # reports/160: no print for longer than this = the volatility of the closing-minute model starts over (15 min of prints).
-                         # Filled forward, the hole of 21-23 Dec (41 h) ended in one "return" of 0.5-3 %: 2-10 times the real volatility
-                         # for an hour or more, or half of it when the price happened to come back
+SIGMA_GAP_S = 300        # reports/160: no print for longer than this = the volatility of the closing-minute model starts over, as after a cold
+                         # start (no entry before lock.min_sigma_prints = 15 min of prints). Filled forward, the hole of 21-23 Dec (41 h) ended
+                         # in one "return" of 0.5-3 %: 2-10 times the real volatility for an hour or more, or half of it when the price happened
+                         # to come back
 PUBLISHED_MAX_DEV = 0.2  # lock.strike_published: |ln(priceToBeat / last Chainlink print)| above this is a gross error (another coin, a
                          # unit change), not a price move: such a value is not used (journal `strike_published_bad`)
 MIN_BUY_USD = 1.05       # the exchange refuses a marketable BUY under $1 ("invalid amount ... min size: 1"): the insurance of 12 Nov 07:24
@@ -351,6 +352,8 @@ class LockExec:
                                          # "auto" = polybolt when PMBOT_CHAINLINK_API_KEY is set, else pyth (read once at the start)
     pyth_max_shares: int = 0             # reports/159: > 0 = the most shares of one entry while the unit runs on Pyth prices (it only makes
                                          # an entry smaller; on Chainlink's own prices the sizes of [lock] apply unchanged). 0 = no cap
+    pyth_journal: bool = False           # reports/160, PAPER: journal the raw Pyth prints minute by minute (`pyth_prints`), so that
+                                         # scripts/pyth_check.py can repeat the check of reports/159 on the unit's own journal (one unit)
     cl_blind_alert: bool = False         # reports/158: journal cl_blind / cl_back (Telegram in live) when Chainlink prints stop for
                                          # CL_BLIND_S and when they are back; on in ONE live unit (lock15_live) so a fleet outage is one message
     excess_sell: bool = False            # reports/133, LIVE taker entries: the shares a dollar-budget FAK bought beyond the planned count
@@ -402,6 +405,8 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("execution.cl_feed must be 'rtds', 'polybolt', 'both', 'pyth' or 'auto'")
     if e.pyth_max_shares and e.pyth_max_shares < 5:
         raise ValueError("execution.pyth_max_shares: 0 (off) or >= 5 (the exchange's minimum)")
+    if e.pyth_journal and e.mode != "paper":
+        raise ValueError("execution.pyth_journal is for paper units")
     if e.paper_latency not in ("old", "nex") or (e.paper_latency != "old" and (not e.paper_honest or e.mode != "paper")):
         raise ValueError("execution.paper_latency: 'old' or 'nex', and 'nex' only on the honest paper broker (reports/155)")
     if c.bn_reference_ms not in (0, 999):
@@ -1289,6 +1294,7 @@ class LockBot:
         self.feed = resolve_cl_feed(cfg.execution.cl_feed, os.environ)
         self.ref = PythRef(c.assets) if self.feed == "pyth" else None      # reports/159: Pyth on the Chainlink scale and its error
         self.feed_cap = cfg.execution.pyth_max_shares if self.ref is not None else 0      # the most shares of one entry, 0 = the sizes of [lock]
+        self._prints_m = None      # execution.pyth_journal: the first minute whose prints are not in the journal yet
         self._stop = False
         self.risk = {"peer_stop_day": None, "realized_by_day": {}, "provisional": {}, "killed_day": None, "kill_reason": "", "settled": [],
                      "kill_streak": 0, "kill_hold": False}        # reports/134: stop days in a row, and whether the last stop waits for a human
@@ -3104,6 +3110,8 @@ class LockBot:
                                           round(self.ref.offset_bp(a, time.time()), 2), round(self.ref.noise_bp(a), 2)]
                                       for a in self.ref.assets}
                 self.stats["pyth_frozen"] = [a for a in self.ref.assets if self.ref.is_frozen(a, time.time())]
+                if self.cfg.execution.pyth_journal:
+                    self.journal_prints(time.time())
             if self.feed in ("polybolt", "both", "pyth"):
                 stamp = now_ms()
                 self.stats["cl_ages_ms"] = {a: stamp - px.cl_last[1] if px.cl_last else None
@@ -3129,6 +3137,17 @@ class LockBot:
             self.stats.pop("ping_ms", None)
             self.stats.pop("cl_lag_ms", None)
             self._save_state()
+
+    def journal_prints(self, now):
+        """reports/160: the raw Pyth prints of every whole minute that ended 5 s ago or more, one `pyth_prints` line per coin (v = the prices
+        of the seconds s0 .. s0 + 59, null = no print). They stay in the server's journal: the prices are Pyth's and are not published."""
+        end = int(now - 5) // 60 * 60
+        for m in range(max(self._prints_m or 0, end - 600 if self._prints_m else end - 120), end, 60):
+            for a in self.ref.assets:
+                v = [self.ref.raw[a].get(s) for s in range(m, m + 60)]
+                if any(v):
+                    self.j.log("pyth_prints", asset=a, s0=m, v=v)
+        self._prints_m = end
 
     async def _on_stopping(self):
         """Hook of run(): called once the bot stops, before it waits up to 15 min for its open windows to settle. The lock

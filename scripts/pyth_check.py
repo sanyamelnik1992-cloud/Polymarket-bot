@@ -4,8 +4,11 @@ numbers into the hourly report (branch server-reports, pyth/check.txt).
     python scripts/pyth_check.py OUT_DIR [--roots DIR ...] [--until 2026-12-26T00:00:00]
 
 The recording of all Pyth prices since 22 Dec 19:11 UTC and the journal of the paper twin were started by hand, so their folders are looked
-for: a folder with raw-*.jsonl of the recorder (rows ["p", coin, ts, rx, value, "pyth"]) and journal folders whose status lines carry
-stats.pyth. Then the report's own two tools run on them, unchanged: reports/159_tools/paper_check.py and replay.py --basis on.
+for: a folder with raw-*.jsonl of the recorder (rows ["p", coin, ts, rx, value, "pyth"]) and the journals of 15m Ступени (duration 900, zone
+close) whose status lines carry stats.pyth, only their runs on Pyth. Then the report's own two tools run on them, unchanged:
+reports/159_tools/paper_check.py and replay.py --basis on. If that recording cannot be read, the same tool runs on the prints the paper twin
+journals itself (execution.pyth_journal: `pyth_prints`, and the strikes of `pyth_gap`). The rule looks once: the first check.txt with
+>= 400 windows decides.
 
 Read only, no orders, no keys, no network. The output branch is public: it gets numbers only, never a folder, a price series or anything
 of the environment. After --until it does nothing. Never fails the report."""
@@ -16,6 +19,7 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 
@@ -23,8 +27,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ROOTS = ("/tmp", "/var/tmp", "/dev/shm", "/root", "/home", "/opt", "/srv", ROOT)
 SKIP = {".git", ".venv", "venv", "node_modules", "site-packages", "server-reports", "__pycache__", ".cache", "proc", "sys", "snap"}
 FRESH_S = 3 * 86400
-WALK_S = 60
-TOOL_S = 150
+WALK_S = 40
+TOOL_S = 100
 
 
 def walk(roots, limit_s=WALK_S):
@@ -62,27 +66,32 @@ def is_recording(folder, files, now):
     return False
 
 
-def is_pyth_run(path, now, tail=400_000):
-    """An events.jsonl written lately by a bot on Pyth (stats.pyth in its last status lines)."""
+def is_steps_run(path, now, tail=400_000):
+    """An events.jsonl written lately by a 15m Ступени (duration 900, zone close) on Pyth: stats.pyth in its last status lines."""
     try:
         if now - os.path.getmtime(path) > FRESH_S:
             return False
         with open(path, "rb") as h:
+            head = [h.readline() for _ in range(20)]
             h.seek(max(0, os.path.getsize(path) - tail))
-            return re.search(rb'"pyth": ?\{', h.read()) is not None
-    except OSError:
+            if re.search(rb'"pyth": ?\{', h.read()) is None:
+                return False
+        start = next((json.loads(x) for x in head if b'"start"' in x), {})
+        c = (start.get("config") or {}).get("lock") or {}
+        return c.get("duration") == 900 and c.get("zone", "close") == "close"
+    except (OSError, ValueError, AttributeError):
         return False
 
 
 def find(roots, now):
-    """(recording folders, journal folders of bots on Pyth), each sorted."""
-    recs, runs = set(), set()
+    """(recording folders, the newest one first; {journal folder: its runs of 15m Ступени on Pyth})."""
+    recs, runs = {}, {}
     for d, files in walk(roots):
         if any(f.startswith("raw-") for f in files) and is_recording(d, files, now):
-            recs.add(d)
-        if "events.jsonl" in files and is_pyth_run(os.path.join(d, "events.jsonl"), now):
-            runs.add(os.path.dirname(d))
-    return sorted(recs), sorted(runs)
+            recs[d] = max(os.path.getmtime(os.path.join(d, f)) for f in files if f.startswith("raw-"))
+        if "events.jsonl" in files and is_steps_run(os.path.join(d, "events.jsonl"), now):
+            runs.setdefault(os.path.dirname(d), []).append(d)
+    return sorted(recs, key=recs.get, reverse=True), {k: sorted(v) for k, v in sorted(runs.items())}
 
 
 def clean(text, folders=()):
@@ -151,18 +160,58 @@ def trades(folder):
     return "\n".join(clean(x) for x in out[-60:]) or "  none"
 
 
+def journal(runs):
+    """paper_check.py and the orders on these runs only: the folder of a unit also holds its old runs on Chainlink."""
+    with tempfile.TemporaryDirectory() as d:
+        for i, r in enumerate(runs):
+            os.symlink(r, os.path.join(d, f"{i:03d}"))
+        return run([sys.executable, "-I", os.path.join("reports", "159_tools", "paper_check.py"), d], d) + "\norders:\n" + trades(d)
+
+
+def own_prints(runs):
+    """replay.py on the prints and strikes the twin journalled itself, "" when it has none."""
+    with tempfile.TemporaryDirectory() as d:
+        n = 0
+        with open(os.path.join(d, "raw-journal.jsonl"), "w") as out:
+            for r in runs:
+                with open(os.path.join(r, "events.jsonl"), errors="ignore") as h:
+                    for line in h:
+                        if '"pyth_prints"' not in line and '"pyth_gap"' not in line:
+                            continue
+                        try:
+                            e = json.loads(line)
+                        except ValueError:
+                            continue
+                        if e.get("type") == "pyth_prints":
+                            n += 1
+                            for i, v in enumerate(e["v"]):
+                                if v:
+                                    out.write(json.dumps(["p", e["asset"], (e["s0"] + i) * 1000, 0, v, "pyth"]) + "\n")
+                        elif e.get("type") == "pyth_gap":
+                            out.write(json.dumps(["k", f"{e['asset']}-updown-5m-{e['T']}", "priceToBeat", e["T"], e["K"]]) + "\n")
+        return f"=== the twin's own prints: {span(d)}\n" + replay(d) if n else ""
+
+
+def replay(folder):
+    return run([sys.executable, os.path.join("reports", "159_tools", "replay.py"), folder, "--basis", "on", "--by-coin"], folder)
+
+
 def report(roots, now):
     """The text part by part (the caller saves after every part: a slow tool or the outer timeout loses only the rest)."""
     recs, runs = find(roots, now)
     yield (f"The check of reports/159 section 4, {datetime.fromtimestamp(now, timezone.utc).strftime('%d %b %Y %H:%M')} UTC (scripts/pyth_check.py)\n"
            "Rule: p >= 0.95 lost <= 1.0 %; p >= 0.99 lost <= 0.3 %; errors above 3 claimed ones <= 1 %; the twin's offset >= 95 % of the time\n"
-           f"Found: {len(recs)} recording(s) with Pyth prints, {len(runs)} journal(s) of bots on Pyth")
-    for i, d in enumerate(runs, 1):
-        yield (f"\n=== paper journal {i}\n" + run([sys.executable, "-I", os.path.join("reports", "159_tools", "paper_check.py"), d], d)
-               + "\norders:\n" + trades(d))
+           "The rule looks once: the first of these files with >= 400 windows decides (the recording since 22 Dec 19:11 UTC; the twin's own\n"
+           "prints only if that recording is not found), the later ones only watch\n"
+           f"Found: {len(recs)} recording(s) with Pyth prints, {len(runs)} journal(s) of 15m Ступени on Pyth")
+    for i, rr in enumerate(runs.values(), 1):
+        yield f"\n=== paper journal {i} ({len(rr)} run(s) on Pyth)\n" + journal(rr)
     for i, d in enumerate(recs, 1):
-        yield (f"\n=== recording {i}: {span(d)}\n"
-               + run([sys.executable, os.path.join("reports", "159_tools", "replay.py"), d, "--basis", "on", "--by-coin"], d))
+        yield f"\n=== recording {i}: {span(d)}\n" + replay(d)
+    for rr in runs.values():
+        text = own_prints(rr)
+        if text:
+            yield "\n" + text
 
 
 def main(argv=None, now=None):
