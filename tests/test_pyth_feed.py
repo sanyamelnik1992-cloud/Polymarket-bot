@@ -553,7 +553,7 @@ def test_start_message_names_the_price(monkeypatch):
     assert "Pyth" not in plain and "ключ" not in plain
 
 
-def alarm_at(bot, monkeypatch, seconds):
+def alarm_at(bot, monkeypatch, seconds, *, raw=False):
     """The kinds journalled by status passes `seconds` after the start (one pass each)."""
     kinds, passes, t0 = [], iter(seconds), bot._cl_t0
     real_sleep = asyncio.sleep
@@ -563,6 +563,8 @@ def alarm_at(bot, monkeypatch, seconds):
         if t is None:
             bot._stop = True
             t = seconds[-1]
+        if raw:
+            bot.st.feed_alive["pyth"] = t0 + t * 1000
         monkeypatch.setattr(lock, "now_ms", lambda: t0 + t * 1000)
         await real_sleep(0)
     monkeypatch.setattr(lock.asyncio, "sleep", sleep)
@@ -572,14 +574,30 @@ def alarm_at(bot, monkeypatch, seconds):
     return kinds
 
 
+def test_cold_start_without_raw_pyth_warns_once_before_calibration(tmp_path, monkeypatch):
+    bot = make_bot(tmp_path, cl_blind_alert=True)
+    kinds = alarm_at(bot, monkeypatch, [119, 120, 150, 300])
+    assert [k for k, _ in kinds] == ["cl_blind"]
+    rec = kinds[0][1]
+    assert rec["age_s"] == 120 and rec["raw_stale"]
+    assert "Pyth не поступают" in notify.event_message("cl_blind", rec, mode="live")
+    # Raw prints alone cannot restore the decision price.
+    bot._stop = False
+    assert alarm_at(bot, monkeypatch, [330], raw=True) == []
+    bot._stop = False
+    bot.st.prices["btc"].on_pyth(bot._cl_t0 // 1000 + 360, CL, CL, bot._cl_t0 + 360000)
+    assert [k for k, _ in alarm_at(bot, monkeypatch, [360], raw=True)] == ["cl_back"]
+
+
 def test_the_warm_up_of_a_cold_start_is_not_an_outage(tmp_path, monkeypatch):
     limit = lock.CL_BLIND_S + lock.PYTH_WARM_S
     bot = make_bot(tmp_path, cl_blind_alert=True)
-    assert bot._cl_cold and alarm_at(bot, monkeypatch, [130, 600, limit - 30]) == []
+    assert bot._cl_cold and alarm_at(bot, monkeypatch, [130, 600, limit - 30], raw=True) == []
     bot = make_bot(tmp_path, cl_blind_alert=True)
-    kinds = alarm_at(bot, monkeypatch, [600, limit + 5])
+    kinds = alarm_at(bot, monkeypatch, [600, limit + 5], raw=True)
     assert [k for k, _ in kinds] == ["cl_blind"] and kinds[0][1]["feed"] == "pyth" and kinds[0][1]["age_s"] == limit + 5
-    assert "18 мин" in notify.event_message("cl_blind", kinds[0][1], mode="live")
+    msg = notify.event_message("cl_blind", kinds[0][1], mode="live")
+    assert "18 мин" in msg and "Gamma" in msg
     now = time.time()                                          # a restart with saved offsets has a price at once: the short limit
     (tmp_path / "s.json").write_text(json.dumps({"pyth": {"btc": {"gaps": [[now - 300 * i, 0.5] for i in range(3)], "errs": []}}}))
     bot = make_bot(tmp_path, cl_blind_alert=True)
