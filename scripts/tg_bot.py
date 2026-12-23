@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 import time
+from pathlib import Path
 from datetime import datetime, timezone
 
 import requests
@@ -48,8 +49,8 @@ HELP = """🤖 <b>pmbot — команды</b>
 🖥 /server — CPU, RAM, диск
 📜 /log [юнит] — последние строки лога
 
-⛔ /stop — <b>АВАРИЙНЫЙ СТОП</b>: снять все заявки и остановить торговлю
-▶️ /resume — снять STOP и запустить ботов снова
+⛔ /stop — запретить новые заявки. Купленные позиции остаются до расчёта
+▶️ /resume — снять STOP с сохранением дневных ограничений
 🔄 /update — подтянуть код с GitHub
 ♻️ /restart [юнит] — перезапустить (или запустить) юнит
 ⏹ /off юнит — остановить один юнит (например /off pmbot-5m-live)
@@ -101,46 +102,89 @@ STOPPED_FILE = os.path.join(ops.REPO, "data", "state", "stopped_by_tg.json")   #
 
 
 def cmd_stop(_):
-    running = [u for u in ops.BOT_UNITS + ops.REWARD_UNITS if ops.unit_state(u)[0] == "active"]
-    os.makedirs(os.path.dirname(STOPPED_FILE), exist_ok=True)
-    with open(STOPPED_FILE, "w") as f:
-        json.dump(running, f)
-    open(ops.KILL_FILE, "w").write(f"stopped from Telegram at {datetime.now(timezone.utc).isoformat()}\n")
-    return ("⛔ <b>STOP создан</b>\nБоты снимают все заявки и выключаются (обычно за несколько секунд).\n"
-            "Вернуть: /resume (запустит те же боты, что работали сейчас)")
+    # Trading processes check for this file. Do not wait for systemd or a
+    # successful snapshot write before stopping new orders.
+    stamp = f"stopped from Telegram at {datetime.now(timezone.utc).isoformat()}"
+    try:
+        with open(ops.KILL_FILE, "x") as f:
+            f.write(stamp + "\n")
+    except FileExistsError:
+        return "⛔ STOP уже действует. Список служб для /resume сохранён без изменений."
+    except OSError:
+        if not os.path.exists(ops.KILL_FILE):
+            return "⚠️ Не удалось создать STOP. Проверь /status и останови торговые службы через /off."
+        return "⛔ STOP создан. Записать список для /resume не удалось."
+    try:
+        with ops.unit_snapshot(with_age=False):
+            running = [u for u in ops.BOT_UNITS + ops.REWARD_UNITS if ops.unit_state(u)[0] == "active"]
+        path = Path(STOPPED_FILE)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps({"stop": stamp, "units": running}))
+        tmp.replace(path)
+    except OSError:
+        return "⛔ STOP создан. Не удалось сохранить список для /resume. Перед запуском проверь /status."
+    return ("⛔ <b>STOP создан</b>\nНовые заявки заблокированы. Отправленные ранее могут исполниться. "
+            "Купленные позиции остаются до расчёта.\nСнять STOP можно через /resume.")
 
 
 def cmd_resume(_):
     """Undo /stop: remove STOP and start exactly the units that ran when it was sent. It used to start every unit enabled at
     boot: on 22 Nov a /resume after the live interceptor's day stop started four retired paper bots, and not the interceptor
     (a day stop is not a STOP; a live bot comes back only by /restart; reports/83 section 15)."""
-    removed, cleared = ops.resume_after_stop()
+    if not os.path.exists(ops.KILL_FILE):
+        return "STOP не было. /resume не меняет дневные ограничения и не запускает остановленные службы."
+    units = []
     try:
-        units = [u for u in json.load(open(STOPPED_FILE)) if u in ops.BOT_UNITS + ops.REWARD_UNITS]
+        marker = Path(ops.KILL_FILE).read_text().strip()
+        saved = json.loads(Path(STOPPED_FILE).read_text())
+        # A leftover record from an earlier /stop must never start a retired unit.
+        if (marker and isinstance(saved, dict) and saved.get("stop") == marker
+                and isinstance(saved.get("units"), list)):
+            units = [u for u in ops.BOT_UNITS + ops.REWARD_UNITS if u in saved["units"]]
     except (OSError, ValueError):
-        units = []
+        pass
+    removed, cleared = ops.resume_after_stop()
+    if not removed:
+        return "STOP уже снят. Службы не запускались."
     started = []
     for u in units:
+        if _off_marker(u).exists():
+            continue
+        _, state, mode = ops.bot_paths(u)
+        if mode == "live" and state and ops.risk_state(state).get("kill_hold"):
+            continue
         ok, _ = systemctl("start", "--no-block", u)
         if ok:
             started.append(u)
-    if removed or not units:
-        try:
-            os.remove(STOPPED_FILE)
-        except OSError:
-            pass
-    msg = ("▶️ STOP удалён. " if removed else "STOP не было. ") + \
+    try:
+        os.remove(STOPPED_FILE)
+    except OSError:
+        pass
+    msg = "▶️ STOP удалён. " + \
         (f"kill снят: {', '.join(label(u, False) for u in cleared)}. " if cleared else "")
     msg += f"Запускаю: {', '.join(label(u, False) for u in started) or 'нечего'}.\n"
-    msg += ("/resume отменяет только /stop. Бот, остановленный дневным стопом убытка: бумажный продолжит сам в 00:00 UTC, "
-            "живой — только /restart юнит.")
+    msg += ("/resume отменяет только /stop. После первого дневного стопа активные live-боты ждут 00:00 UTC. "
+            "После двух стоп-дней подряд нужен /restart юнит на следующий день.")
     return msg
+
+
+def _off_marker(unit):
+    return Path(ops.REPO, "data", "state", "off-" + unit)
 
 
 def cmd_off(arg):
     """Stop one unit (it stays stopped until /restart <unit>); /stop is the all-bots emergency stop."""
     if not arg or arg not in ops.ALL_UNITS or arg == "pmbot-tg":
         return f"укажи юнит: /off pmbot-5m-live. Юниты: {', '.join(u for u in ops.ALL_UNITS if u != 'pmbot-tg')}"
+    # systemd checks this marker on boot and on automatic restarts.
+    marker = _off_marker(arg)
+    try:
+        marker.parent.mkdir(parents=True, exist_ok=True)
+        marker.touch()
+    except OSError:
+        ok, out = systemctl("stop", "--no-block", arg)
+        return ("⏹ Остановка запрошена." if ok else "⚠️ Остановить не удалось.") + " Не удалось заблокировать автозапуск."
     ok, out = systemctl("stop", "--no-block", arg)
     return (f"⏹ останавливаю {label(arg)}: снимет заявки и выключится. Вернуть: /restart {arg}" if ok
             else f"не получилось: {esc(out[:500])}")
@@ -155,7 +199,24 @@ def cmd_restart(arg):
     unit = arg or "pmbot-5m"
     if unit not in ops.ALL_UNITS:
         return f"неизвестный юнит {esc(unit)}. Юниты: {', '.join(ops.ALL_UNITS)}"
+    _, state, mode = ops.bot_paths(unit)
+    ack = None
+    if mode == "live" and state and unit.startswith("pmbot-lock-"):
+        rs = ops.risk_state(state)
+        if rs.get("kill_hold") and rs.get("killed_day"):
+            if rs["killed_day"] >= ops.today_utc():
+                return "⛔ Дневной стоп. Повтори /restart после 00:00 UTC."
+            ack = Path(ops.REPO, state + ".restart")
+            ack.write_text(rs["killed_day"])
+    marker = _off_marker(unit)
+    was_off = marker.exists()
+    marker.unlink(missing_ok=True)
     ok, out = systemctl("restart", "--no-block", unit)
+    if not ok:
+        if was_off:
+            marker.touch()
+        if ack:
+            ack.unlink(missing_ok=True)
     return f"♻️ перезапускаю {label(unit)}" if ok else f"не получилось: {esc(out[:500])}"
 
 
@@ -244,11 +305,13 @@ def handle(msg):
 class Watcher:
     """Unit state changes, low disk, hourly digest, daily report."""
 
+    @ops.unit_snapshot(with_age=False)
     def __init__(self):
         self.states = {u: ops.unit_state(u)[0] for u in ops.ALL_UNITS}
         self.last_slot = self.slot()
         self.disk_warned = False
 
+    @ops.unit_snapshot(with_age=False)
     def tick(self):
         for u in ops.ALL_UNITS:
             st = ops.unit_state(u)[0]
@@ -321,7 +384,8 @@ def main():
                 if "message" in u:
                     handle(u["message"])
         except (requests.RequestException, ValueError) as e:
-            log.warning("getUpdates: %s", e)
+            # Request exceptions can contain the URL, including the Telegram token.
+            log.warning("getUpdates failed (%s)", type(e).__name__)
             time.sleep(5)
         if watcher and time.time() >= next_watch:
             try:

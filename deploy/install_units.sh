@@ -8,7 +8,13 @@ USER_NAME="${1:-$(stat -c %U "$REPO")}"
 
 for f in "$REPO"/deploy/*.service "$REPO"/deploy/*.timer; do
   [ -e "$f" ] || continue
-  sed -e "s#__REPO__#$REPO#g" -e "s#__USER__#$USER_NAME#g" "$f" > "/etc/systemd/system/$(basename "$f")"
+  dest="/etc/systemd/system/$(basename "$f")"
+  sed -e "s#__REPO__#$REPO#g" -e "s#__USER__#$USER_NAME#g" "$f" > "$dest"
+  # A Telegram /off survives a reboot even between two installs of the units.
+  if [[ "$f" == *.service ]] && grep -q 'scripts/run_lock.py' "$f"; then
+    name="$(basename "$f" .service)"
+    printf '\n[Unit]\nConditionPathExists=!%s/data/state/off-%s\n' "$REPO" "$name" >> "$dest"
+  fi
 done
 
 # the Telegram bot may start/stop/restart exactly these units and trigger an update -- nothing else
@@ -27,11 +33,16 @@ systemctl daemon-reload
 # day stop started the old makers A and C, L2 and the 5m early bot, still enabled at boot, next to the live bots. A paper unit
 # of this list is also stopped; a live one only disabled, unless it is in STOP_LIVE. Bring one back by hand: /restart <unit>
 # (it stays off at boot).
-RETIRED="pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-early pmbot-lock-fair-fut pmbot-hourly pmbot-hourly-last pmbot-arb pmbot-weather-rec pmbot-rewards pmbot-rewards-live pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-15-fair pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-maker-live pmbot-latprobe"
+RETIRED="pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-early pmbot-lock-fair-fut pmbot-hourly pmbot-hourly-last pmbot-arb pmbot-weather-rec pmbot-rewards pmbot-rewards-live pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-15-fair pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-maker-live"
 # 8 Dec (reports/124, owner: "забери пожалуйста отчеты постоянные по мейкеру так как эта тема получается уже закрыта"): the maker
 # direction is closed. Every paper maker (v2, v2h, v7, v8 were running; the paused ones too) and the live maker test are retired, and
 # so is the exchange latency probe (pmbot-latprobe, reports/119: it measured how fast a MAKER can pull its bids; its sessions of 9 and
 # 10 Dec are not needed any more). Their journals stay on the server. To bring one back: take it out of RETIRED (and STOP_LIVE).
+# 18 Dec (reports/153, owner: "ну давай замеряй мейкер"): pmbot-latprobe is back for ONE more run on the new engine NEX (sessions in
+# config/latprobe.toml, 19 and 21 Dec), started once by START_ONCE "pmbot-latprobe@nex-1219"; it exits after its last session.
+# 19 Dec (reports/155): the probe passed the rule of reports/153 section 7 -> the maker back on the honest paper with the NEX answer
+# times: pmbot-maker-v2n (v2h) and pmbot-maker-v8n (v8), PAPER ONLY, started once by START_ONCE.
+# 19 Dec evening (reports/156): pmbot-maker-v2nx = v2n + Binance futures + the stale guard (maker.stale_c), the paired A/B, PAPER ONLY.
 # Live units of RETIRED that are stopped too (a graceful stop: open windows settle first). reports/86 (23 Nov): the live
 # interceptor lost on the fills it can actually get (33 fills, 6 won where the prices paid implied 8.3). 24 Nov (owner: "выключай
 # перехватчика"): its paper twin pmbot-lock-fair is retired too (reports/87 section 7: no price source beats Binance).
@@ -40,7 +51,7 @@ RETIRED="pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5
 # too: two paper makers + the live one do not fit the 2 vCPU; its paper result and the tape simulation stay in reports/94 and 95).
 # 2 Dec (reports/104): the live maker test was stopped by a3c9832 and is back the same morning on the owner's word ("Живой мейкер на
 # реальных деньгах пусть работает"): not retired, started once more by START_ONCE "pmbot-maker-live@test3" (same rule and limits).
-STOP_LIVE="pmbot-lock-fair-live pmbot-maker-live pmbot-latprobe"
+STOP_LIVE="pmbot-lock-fair-live pmbot-maker-live"
 # PAUSED (26 Nov, owner: "Если сервер перегружен то давай его разгрузим для нормальной работы, можем остановить пока что бумагу на время
 # что бы мейкер нормально работал, а если все ок то просто куплю более мощный сервер"): PAPER units stopped and disabled like the retired
 # ones, for as long as the 2 vCPU are too small for them. Live bots come first: in the live maker's first hour place / cancel took
@@ -114,7 +125,9 @@ done
 # killed_for_good() lets it run). A later day stop or /off sticks: this entry has its marker and never fires again.
 # 14 Dec (reports/139, owner: "запускай все их тогда на реальные деньги и будем смотреть и пробовать"): the LIVE early snipers on the 1h / 4h /
 # 1d markets (REAL MONEY, a measurement: 5 shares, two windows, the first loss ends the day, the shared day fuse) start once.
-START_ONCE="pmbot-feedrec pmbot-lock-99-sigma pmbot-maker-v2 pmbot-lock-15-early-live pmbot-maker-live pmbot-maker-v3 pmbot-maker-live@test2 pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-live@test3 pmbot-maker-v6 pmbot-maker-v2f pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-lock-15-early-alt pmbot-maker-v2h pmbot-maker-v3h pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-lock-15-early-stop pmbot-release-rec pmbot-findaily pmbot-latprobe pmbot-lock-touch pmbot-range pmbot-lock-1h-tier pmbot-lock-15-live@restart-1213 pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live"
+# 23 Dec (reports/160, owner: "нам врятли одобрят чейлинк поэтому нужно подключить pyth"): the PAPER twin of the live 15m Ступени is back
+# (retired since 17 Nov): it runs on the Pyth prices of reports/159 next to the live unit and starts once here.
+START_ONCE="pmbot-feedrec pmbot-lock-99-sigma pmbot-maker-v2 pmbot-lock-15-early-live pmbot-maker-live pmbot-maker-v3 pmbot-maker-live@test2 pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-live@test3 pmbot-maker-v6 pmbot-maker-v2f pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-lock-15-early-alt pmbot-maker-v2h pmbot-maker-v3h pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-lock-15-early-stop pmbot-release-rec pmbot-findaily pmbot-latprobe pmbot-lock-touch pmbot-range pmbot-lock-1h-tier pmbot-lock-15-live@restart-1213 pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live pmbot-latprobe@nex-1219 pmbot-maker-v2n pmbot-maker-v8n pmbot-maker-v2nx pmbot-lock-15-tier@pyth-1223"
 for e in $START_ONCE; do
   u="${e%%@*}"
   [ -e "$REPO/deploy/$u.service" ] || continue
@@ -141,7 +154,7 @@ done
 # back by themselves after a server reboot. A unit of this list that is RUNNING now is enabled at boot; one that is stopped (/off, or a
 # live unit that exited after two stop days in a row and waits for /restart) is disabled, so a reboot never starts what a human or a stop
 # rule switched off. A crash is already covered by Restart=on-failure. Retired and paused units never get here.
-AUTOSTART="pmbot-lock-15-live pmbot-lock-15-early-live pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live pmbot-lock-15-early pmbot-lock-15-early-alt pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-lock-1h-tier pmbot-lock-99-sigma pmbot-above pmbot-lock-touch pmbot-range"
+AUTOSTART="pmbot-lock-15-live pmbot-lock-15-early-live pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live pmbot-lock-15-tier pmbot-lock-15-early pmbot-lock-15-early-alt pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-lock-1h-tier pmbot-lock-99-sigma pmbot-above pmbot-lock-touch pmbot-range"
 sleep 3                                                           # the START_ONCE / RESUME_ONCE starts above do not block
 for u in $AUTOSTART; do
   [ -e "$REPO/deploy/$u.service" ] || continue

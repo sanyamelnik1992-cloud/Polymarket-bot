@@ -181,6 +181,12 @@ def test_status_shows_running_bots_real_money_apart_and_the_shelf(tmp_path, monk
 def test_limits_line_of_the_live_lock_bots_reads_their_real_configs():
     """reports/124: the /status line of a live bot shows what one window can cost, read from its real config: the big size when every
     tier buys it (the small one only right after a Binance alarm), and a coin that keeps a smaller size."""
-    assert notify.limits("pmbot-lock-15-live") == "40 акций (20 сразу после тревоги Binance), XRP 10 · стоп −$36 в день"
-    assert notify.limits("pmbot-lock-15-early-live") == "5 акций · стоп −$3 в день"        # reports/138: every coin 5
-    assert notify.limits("pmbot-lock-99-live") == "15 акций · стоп −$14 в день"
+    assert notify.limits("pmbot-lock-15-live") == (                 # reports/154: the sizes live really asks, per coin
+        "оценка модели от 95% · запрос до 15 акций (5 сразу после тревоги Binance), XRP 5 · одно окно · личный стоп −$16 в день")
+    for duration in ("15", "1h", "4h", "1d"):
+        unit = f"pmbot-lock-{duration}-early-live"
+        n = 5 if duration == "15" else 10                               # reports/154: the slow units 10
+        assert notify.limits(unit) == f"запрос до {n} акций · до 2 окон одновременно · личный стоп −$3 в день"
+        assert "3 окон" not in notify.BOTS[unit][2]
+    assert notify.limits("pmbot-lock-99-live") == (                 # its $14 stop is now below the shared $25 one, so it shows
+        "только из подтверждённой прибыли · запрос до 5 акций · личный стоп −$14 в день")

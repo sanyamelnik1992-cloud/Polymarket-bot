@@ -86,6 +86,13 @@ class AssetPrices:
             for s in sorted(self.cl_by_sec)[:1000]:
                 self.cl_by_sec.pop(s, None)
 
+    def on_pyth(self, sec, value, spot, rx_ms):
+        """reports/159: a Pyth print already on the Chainlink scale (pmbot/pythref.py). value = what the averages use (the price
+        ~0.75 s before `sec`, Chainlink's timing), spot = the print itself: the newest price, where the nowcast starts."""
+        self.on_chainlink(value, sec * 1000, rx_ms)
+        if self.cl_last[1] == sec * 1000:
+            self.cl_last = (spot, sec * 1000, self.cl_last[2])
+
     def cl_vol_5m_bp(self, now_sec, lookback=600):
         """Realized vol of Chainlink 1 s prints over the last `lookback` s, scaled to bp per 5 minutes
         (None if fewer than 80% of the seconds are present). Same estimator as the analysis in reports/40.
@@ -158,14 +165,17 @@ class AssetPrices:
     def bn_mid(self):
         return self.bn_hist[-1][1] if self.bn_hist else None
 
-    def bn_mid_at(self, t_ms):
-        """Binance mid as of local receive time t_ms (last tick at or before t)."""
+    def bn_mid_at(self, t_ms, *, max_age_ms=None):
+        """Last mid received by t_ms. Bounded lookups require a genuine, recent
+        observation at or before t. Unbounded legacy lookups clamp to the first tick."""
         best = None
         for rx, mid in reversed(self.bn_hist):
             if rx <= t_ms:
+                if max_age_ms is not None and t_ms - rx > max_age_ms:
+                    return None
                 return mid
             best = mid
-        return best
+        return best if max_age_ms is None else None
 
     def bn_move_since(self, ms):
         """log-return of Binance mid over the last `ms` milliseconds."""
@@ -181,6 +191,8 @@ class State:
         self.on_tick = None        # optional callback(asset) after every Binance update (fast reaction)
         self.on_book = None        # optional callback(token, price) when a book event adds or grows asks; price = the lowest
                                    # such ask of that token in the event (the fair rule wakes when it is an entry, reports/83 s. 17)
+        self.on_cl = None          # optional callback(asset) after a new Chainlink print (PolyBolt): the close rule decides at once
+                                   # (lock.close_react, reports/157)
         self.assets = list(assets)
         self.prices = {a: AssetPrices(halflife_s) for a in self.assets}
         self.fut_prices = {a: AssetPrices(halflife_s) for a in self.assets}   # Binance USD-M futures mids (fair rule A/B)

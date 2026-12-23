@@ -39,7 +39,7 @@ def feed(bot, now, lag, silent_ms=0):
 # ---------------------------------------------------------------- nothing changes for a unit that does not name the keys
 def test_no_existing_config_names_the_new_keys_and_the_defaults_are_off():
     for f in sorted(glob.glob(os.path.join(ROOT, "config", "*.toml"))):
-        if os.path.basename(f) == "maker_v8.toml":
+        if os.path.basename(f) in ("maker_v8.toml", "maker_v8n.toml"):     # v8 and its twin on the NEX answer times (reports/155)
             continue
         text = open(f).read()
         for k in KEYS:

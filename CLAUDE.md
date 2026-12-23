@@ -1502,6 +1502,124 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     gate_scan.py): from 2.0 0.96 / 1.29 % lost, +$23 / -$8 a month, 16 / 17 losing days; from 2.7 0.25 / 0.58 %, +$31 / +$11, 2 / 3.
     At 5 shares it is about which rule the live journal measures for report 138's size decision (t ~ 2 after ~200 windows at 0.25 %
     lost, ~600 at 0.4 %, ~1 900 at 0.6 %, never at 0.9 %), not money. 1h / 4h / 1d live units untouched (studied on 15m only).
+- **Reports 142-152 (16-18 Dec, a Codex session on the owner's word, REAL MONEY)**: every live unit requests <= 5 shares
+  (`risk.max_request_shares`); a shared budget of the five live units checked BEFORE the order (`pmbot/bot/day_budget.py`): $10.70 a UTC
+  day (`peer_loss_limit`), $10.70 open at once (`peer_open_limit` = two 5-share positions for the whole fleet) and $40 below the best
+  combined UTC day close since `capital_since = "2026-12-18"` (`capital_limit`; NO reset: at -$40 every live unit stops buying until a
+  config change, and nothing is sent to Telegram, only /status "запас" shows it); Ступени `risk.min_signal_p = 0.95`; Ступени
+  `bn_reference_ms = 0` (the Binance reference of the Chainlink nowcast was taken 999 ms after the Chainlink stamp); a recheck of the
+  signal right before the order (b644116d); `/trades` coverage; `quote_trace` (book at +100 / 300 / 800 ms). Its local files:
+  `audit-2026-12-16/` next to the repo (CONTINUE.md, live/RESULT.md).
+- **`reports/153_brother_codex_review_18dec.md` (18 Dec, owner: "зайди везде и прочитай что он там делал ... зарабатывать по 50$ в день";
+  docs + `reports/153_tools`)**: all-time journals: Ступени live 259 windows / 15 lost / -0.47 c a share, early 15m live 489 / 4 / -0.09 c,
+  1h / 4h / 1d paper 336 / 0 / ~+1 c on thin books; $50 a day is not in these markets at the ~$315 wallet. On NEX (since 14 Dec) a FAK on the
+  held 15m / 5m / 1h markets takes as long as before (p50 245 -> 249 ms), a 1d FAK 63-81 ms; the CANCEL of a resting order on NEX was never
+  measured. Owner 18 Dec: "ну давай замеряй мейкер" -> `pmbot-latprobe` (reports/119) runs once more (REAL ORDERS: BTC 5m, 5 shares at
+  0.05-0.10, >= 20 c under the bid, <= $1 resting, stops at 3 fills / $1.50): sessions 19 Dec 14-16 and 21 Dec 14-17 UTC, output
+  `data/latprobe-nex` (the old engine's 7 Dec run stays in `data/latprobe`), START_ONCE `pmbot-latprobe@nex-1219`, out of RETIRED /
+  STOP_LIVE. NEX fixes in `MakerLiveBroker`: open-order reads never by `asset_id` alone (HTTP 400 "asset_id requires market" since
+  14 Dec: `note_market` + asset_id + market, else one unfiltered read counted by token), "could not process order" on a place and
+  "could not cancel order" on a cancel make the token suspect (the order may rest) instead of "refused" / "gone". Rule written before the
+  data (report 153 section 7): median cancel after a >= 2.5 bp spot move <= 100 ms and p90 <= 250 ms -> the maker back on the honest
+  paper with the new tables; >= 200 ms -> the maker is closed for good. Do NOT push to main inside those sessions.
+- **`reports/154_stakes_19dec.md` (19 Dec, REAL MONEY, owner: "брат сделай 2 пункта по красоте и запусти что бы начали зарабатывать
+  уже")**: Ступени (`lock15_live.toml` + twins `lock15_tier`, `lock15_alt`) BTC / ETH / SOL 15 shares on a calm entry, 5 within 3 s of a
+  Binance guard block (`big_shares` 15, `shares` 5), XRP 5 (`asset_shares`; 2 near a guard), `max_request_shares` 15, personal day stop
+  16 (one 15-share loss keeps the day); the live 1h / 4h / 1d early units 10 shares (= paper twins; `LIVE_LONG_SHARES` 5 -> 10, $10 an
+  entry, $20 open, the first loss still ends a unit's day); all six live configs: `peer_loss_limit` 25 and `peer_open_limit` 32 (were
+  10.70), `capital_limit` 40 unchanged. NEW: `LockBot._capital_alert` journals `capital_stop` ONCE for the fleet (marker
+  `data/state/.capital_stop-<since>-<limit>`, the other units `capital_stop_seen`; alerts.py + notify: "🛑 Сработал лимит просадки") when
+  the realized drawdown leaves no room for 5 shares; it never touches a buy. /status shows the sizes live really asks. Evidence: Ступени
+  (p >= 0.95) calm BTC / ETH / SOL 66 / 1 lost / +5.4 c a share, near a guard 32 / 2 / +1.2 c, XRP 19 / 2 / -3.6 c; slow paper 358 windows
+  + live 30, none lost. Reduced orders: a loss of a budget-cut entry is judged at its requested size (two Ступени losses in a day stop the
+  fleet); on the 22 Ступени entries since 14 Dec the new limits give 15 shares to 17, 14 to 1, none to 4 (others held $21-26). Back to 5:
+  Ступени at 2 losses in the next 30 entries; slow at the 2nd loss in 100. Checked and NOT worth doing: chasing missed FAKs (missed windows
+  lose 16.5 % vs 5.8 % entered), the early 15m at 0.99 (451 / 4 / +0.02 c), the 5m Sniper (81 / 1 / +$1.25), the paper stop sale (6 sales,
+  -$3.79 vs holding, exam to 25 Dec). Tools: `reports/154_tools`. The mechanics tests of the 17 Dec numbers pin them explicitly
+  (`tests/test_shared_budget.py` `current(legacy=False)`); the live numbers are in `test_19dec_*` and `test_all_live_peers_use_the_same_scope`.
+  Section 7 (11:40 UTC, REAL MONEY, owner: "если ты уверен в этом и знаешь что так будет лучше то делай брат"): `peer_loss_limit` 25 -> 32
+  (= the open limit) in all six live configs: two 10-share 4h / 1d positions ($21, held up to 2 h) left Ступени no day room in 9 % of
+  the 15m closing minutes (7.5 days of paper: avg 13.4 -> 14.3 shares). BNB / DOGE / HYPE on the live slow units were NOT added: through
+  the live two-window cap they take BTC / ETH slots (paper since 4 Dec +$2.65 in 15 days, the daily lane negative; books ~10 shares).
+- **`reports/155_maker_nex_probe.md` (19 Dec, owner: "че там решилось с мейкером?"; PAPER, no money)**: the first NEX session of
+  `pmbot-latprobe` (19 Dec 14:00-15:58 UTC, a Saturday: 481 places / 320 cancels, 0 refusals / errors) PASSED the rule of reports/153
+  section 7: cancel after a >= 2.5 bp spot move 48 ms median / 63 ms p90 (old engine 7 Dec: 444 / 1459; calm 40 vs 196 ms; place 48 vs
+  331 ms), i.e. faster than the 150 ms taker hold. Done: `paper.HONEST_PLACE_MS_NEX` / `HONEST_CANCEL_MS_NEX` (per bucket the max of its own
+  and the pooled quantiles, `reports/155_tools/nex_tables.py`), `execution.paper_latency` "old" (default) | "nex" (honest paper only),
+  PAPER units `pmbot-maker-v2n` (= maker_v2h, the live-capable v2 rule) and `pmbot-maker-v8n` (= maker_v8, the ladder; paper only),
+  START_ONCE, NOT in `notify.PAPER_MAKERS` (owner 8 Dec: no permanent maker reports). Rebuild the tables after the Monday 21 Dec
+  14-17 UTC session. Verdict (written before the data, report 155 section 4): `reports/116_tools/verdict.py data --units v2n,v8n`, look 1
+  at >= 300 windows with fills and >= 2 UTC days: PASS = mid >= +0.5 c, out >= 0, full >= +1 c at t >= 2.5, no day > 60 % -> propose a live
+  v2 test (5 shares, $20 total loss budget, $10 day stop) on the owner's word; mid < 0 and out < 0 -> the maker is closed for good.
+- **`reports/156_maker_nex_fast.md` (19 Dec evening, owner: "подумай что бы мы заработали ... сделай что бы было как по настоящему, можешь
+  там 2$ использовать на тесты"; PAPER, no money)**: first 71 min of v2n / v8n (15 / 20 fills, markout 5 s -4.8 / -1.7 c, noise). Checked:
+  the exchange's WS timestamps are 12 ms (median) before our receive time, server NTP ~0 (`reports/156_tools/wsclock.py`), so the honest
+  broker may compare exchange trade times with our cancel times; the 150 ms taker hold is still on (our live FAK since 14 Dec: 231 ms
+  median filled, 209 ms unfilled). v2n's late cancels (5 of 16 fills, like 6 of 16 on the old engine) mean takers decide >= ~100 ms
+  before our decision pass (up to 273 ms, it waits for its own calls; the v2 gate 0.5 bp / 3 s and the 4.3 bp pull fire too late).
+  PAPER A/B `pmbot-maker-v2nx` = `config/maker_v2nx.toml` = v2n + `lock.fair_feed = "futures"` + NEW `maker.stale_c = 0.005` (FairMaker
+  only, default 0 = off in every other unit: the urgent guard pulls a bid on the FIRST tick after which the side's fair value is below
+  bid + stale_c, and no bid is placed closer than that; cancel why "stale", report group "gate"); START_ONCE, not in PAPER_MAKERS, same
+  Nice / CPUWeight as v2n; `tests/test_maker_nex_fast.py`. Rule before data (section 3): at v2n's verdict look, on common windows, stale
+  share >= 1/3 lower AND mid +1 c with t >= 2 -> the live test proposal uses v2nx's settings; else v2n stays the candidate. The owner's $2
+  were NOT spent: a 5-share maker window is +-$2.5, a $2 test ends before it shows anything (keep them for the live test after the verdict).
+  Section 5 (evening research, public data): NEX gave nothing to small makers on BTC / ETH / SOL / XRP 5m and 15m (the top-10 grew, the
+  tail lost its edge), the after-end pool is ~$700/day at 0.999 (ours $1-4), mention markets ~$300/week for everyone; own race recording
+  (`reports/156_tools/race_rec.py` + `race_an.py`, 67 moves >= 2 bp): our taker would arrive ~6th (8.3 orders ahead, background 1.4) and
+  the trades at our arrival earned ~0 after fees -> the interceptor stays closed unless the Monday 21 Dec 14-17 UTC repeat (transient
+  timer `race-rec-1221`, /tmp/race-1221) says otherwise.
+- **`reports/157_steps_few_trades_speed.md` (20 Dec, owner: "почему ступени так мало работают?", "почему кто то быстрее нас?", then
+  "если это нам поможет выигрывать а не проигрывать ... если мы улучшим время и нам поможет то давай сделаем"; REAL MONEY, timing only)**:
+  - Few buys = the market: in the closing minute 97 % of windows are decided but the winning side has no ask 60-85 % of that time.
+    Windows the rule wanted: ~12 a day (7-17 Dec), ~8 (18-20 Dec); ~3 a day blocked by `risk.min_signal_p` 0.95, ~1-1.5 FAK misses.
+  - Equal stake since 16 Nov: the p .93-.95 zone is the best tier (98 / 6 lost / +4.27 c, t 2.0; its -$43 came from 158 / 43 / 40-share
+    losses); the 14 signals the floor blocked since 17 Dec all won. Its return at 5 shares is the owner's call, NOT done.
+  - Races (`reports/157_tools`): fill share 47 % / 53 % / 40 % (old engine / NEX / since the 17 Dec reservation + recheck, which take
+    18 ms median, p90 ~44, before the post); the close zone decided on a 50 ms timer; ~10 rival wallets recur.
+  - The windows of the races lost since 16 Nov won 103 of 106 (+4.0 c / +7.0 c a share vs +2.5 c for our first-order fills), so
+    winning more races adds good windows.
+  - DONE: `lock.close_react = true` in `lock15_live.toml` + `lock15_tier`, `lock15_alt`, `lock_1h_tier` (default false; the loader
+    allows only zone close / taker). The close-zone loop wakes at once on a new Binance mid (`_on_tick`), a new Chainlink print
+    (`State.on_cl` from `polybolt_feed`, `_on_cl`) or a new ask at or under `close_wake_cap` (= exactly where `decide()` buys) of a coin
+    whose closing minute can still enter (`_hot`, `_caps`).
+  - Guarantees: passes at most every `CLOSE_MIN_GAP_S` 5 ms, the 50 ms timer stays, the decision is unchanged.
+  - Journal: `wake` in lock_state / lock_entry / lock_miss; `stats.wake_move / wake_cl / wake_book`. Tests:
+    `tests/test_lock_close_react.py`.
+  - Review after >= 30 orders: keep if the fill share >= 47 % and equal-stake losses <= ~6 %; off at < 40 % or 2x `lag_over_100ms`.
+  - Also found: the Binance freshness checks blind XRP / SOL 4-15 % / 2-8 % of the closing minute (Binance silent = unchanged); the
+    server steal ~30 %.
+- **`reports/158_chainlink_key_21dec.md` (21 Dec, owner: "снова проигрыши и проигрыши ... не должно так быть же"; in main since 22 Dec
+  together with report 159)**:
+  - 21 Dec 16:57 UTC: early 15m + 1h (BTC Down, the same millisecond) and 4h (SOL Down) bought 2.5 min before the 17:00 close; crypto
+    rose ~0.5 % in 100 s: -$20.83 (day -$15.23). One bet bought twice: since 3 Dec 11 of 342 live bets shared coin + side + closing
+    second, the second lane earned +$0.74 on the won ones. Early lanes live since 15 Dec 202 / 3 / -$10.67 (~0 edge).
+  - From ~17:00 UTC 21 Dec the WHOLE FLEET IS BLIND: PolyBolt serves Chainlink prices (spot and TWAP) only with the user's own Chainlink
+    API key in the first auth frame (`chainlink_api_key`; error `chainlink_key_required` 4010; SDK 0.16 only times out). Free key:
+    https://institutional.polymarket.com/request-chainlink-api-key (the owner applies); paid Chainlink Data Streams >= $150 a month.
+    The value is the Data Streams Username. Pyth / Binance stay keyless; Gamma `priceToBeat` stays public.
+  - Code: `feeds.chainlink_key` / `install_chainlink_key` / `chainlink_spec` (env `PMBOT_CHAINLINK_API_KEY`; SDK 0.16 has no field, so
+    the key goes into its auth frame; the wire format of 0.16 and 0.24 is otherwise identical), `execution.cl_blind_alert` (only
+    `lock15_live.toml`): `cl_blind` / `cl_back` alerts after `CL_BLIND_S` 120 s (`lock.cl_blind_step`). Tests: `tests/test_chainlink_key.py`.
+  - Plan B measured, not built: Pyth through PolyBolt vs the published strike (recorder `pythcl-rec-1221`, /tmp/pythcl-1221; first window
+    Pyth -0.07..+0.65 bp, Binance ~+10 bp); pre-registered rule in report 158 section 4.
+- **`reports/159_pyth_instead_of_chainlink_22dec.md` (22 Dec, owner: "так что брат может решим вопрос с ботом нашим или нте?", then "ну доавбь
+  pyth и запусти проверим"; code + paper twin in main since 22 Dec, no live decision changes; the REAL MONEY switch of the 15m steps to Pyth at 5
+  shares is a separate commit, only after the check of report 159 section 4 has passed)**:
+  - `execution.cl_feed = "pyth"` | `"auto"` (Chainlink with `PMBOT_CHAINLINK_API_KEY`, else Pyth): keyless Pyth prints of PolyBolt moved onto
+    the Chainlink scale by `pmbot/pythref.py` `PythRef` (offset = median gap of the last 6 five-minute windows to the published strike,
+    0.75 s shift, the measured error as noise in `prob_up` / `early_z` via `basis`). The strike is ONLY the published one, never from
+    Pyth. No offset (first ~15 min of a cold start, Gamma silent 45 min) = no price = no entry. Journal `pyth_gap`, status `stats.pyth`.
+  - `gamma.fetch_strike(slug, n)`: Gamma caches an answer per URL for 5 min; with a new `n` the 5m `priceToBeat` is there 22-27 s after
+    the start. It equals the 15m / 1h / 4h / 1d strike of the same start (208 of 208).
+  - The report-158 rule FAILED on 24 h (XRP clearly); replay of the closing minute on 11 488 windows with Binance as a worse stand-in
+    (`reports/159_tools/replay.py`): p >= 0.95 lost 0.45 %, p >= 0.99 0.09 %. Fresh-data rule: report 159 section 4 (>= 400 windows).
+  - `PythRef.watch`: Pyth repeating one price >= 2 s while Binance moved > 2 bp = frozen, the coin is not traded for 65 s (`why = pyth_frozen`,
+    status `stats.pyth_frozen`). Calm-market pauses of 3-15 s are normal (SOL).
+  - FOUND: a blind bot burned up to 80 % of a core (`bn_reference` walked 20 000 ticks for a day-old print on every pass; load 8 on 4 vCPU,
+    late wake-ups 1 300-2 700 an hour instead of 20-35). `BN_REF_MAX_MS` 60 s ends it; no decision changes.
+  - No key at all (report 159 section 6): Pyth stays; the next fallback is Binance (its replay is the table above; not built). Do NOT read the
+    Chainlink reports that GMX's public API carries: Chainlink's rules want every consumer on its own credentials.
+  - `execution.pyth_max_shares` lowers entries while on Pyth. An inflated error is not "safer": it delays the 15m steps' entries by 1-2 s.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

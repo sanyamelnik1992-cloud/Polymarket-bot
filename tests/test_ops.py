@@ -42,6 +42,7 @@ def test_bot_summary_reads_journal_and_state(tmp_path, monkeypatch):
     assert s["journal"] == "data/j" and s["mode"] == "paper"
     assert s["pnl_today"] == 5.5 and s["pnl_all"] == 4.5
     assert len(s["settles"]) == 1 and len(s["fills"]) == 1 and s["wins"] == 1
+    assert ops.events_since(s["journal"], 0, "settle") == s["settles"]
     assert s["killed"]
     text = ops.format_status()
     assert "pmbot-5m" in text and "+5.50$" in text and "kill switch" in text
@@ -160,7 +161,10 @@ def test_quality_shows_lock_orders_misses_and_latency(tmp_path, monkeypatch):
 
 
 KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbot-tg", "pmbot-lock-15-early-live",
+              "pmbot-latprobe",      # 18 Dec (reports/153, owner: "ну давай замеряй мейкер"): one more run of the probe on NEX
+              "pmbot-maker-v2n", "pmbot-maker-v8n", "pmbot-maker-v2nx",   # 19 Dec (reports/155): the probe passed, honest paper with the NEX times
               "pmbot-lock-15-early", # 3 Dec: back from PAUSED (4 vCPU), the paper twin of the live early 15m sniper
+              "pmbot-lock-15-tier",  # 23 Dec (reports/160): the paper twin of the live 15m Ступени is back, on Pyth prices
               "pmbot-lock-99-sigma", # 3 Dec: back from PAUSED (4 vCPU), the Sniper with the volatility pause, paper (reports/88)
               "pmbot-lock-1h-early", # 2 Dec (reports/108): the early sniper on the hourly markets, 7 coins, paper
               "pmbot-lock-1h-early-live", "pmbot-lock-4h-early-live", "pmbot-lock-1d-early-live",   # 14 Dec (reports/139): REAL MONEY, 5 shares
@@ -177,7 +181,7 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
 # closed. Every maker unit (the live test, v2, v2h, v7, v8 and the paused ones) and the latency probe are retired; nothing is paused.
 MAKER_UNITS = {"pmbot-maker-live", "pmbot-maker-v2", "pmbot-maker-v2f", "pmbot-maker-v2h", "pmbot-maker-v3", "pmbot-maker-v3h",
                "pmbot-maker-v4", "pmbot-maker-v5", "pmbot-maker-v6", "pmbot-maker-v7", "pmbot-maker-v7e", "pmbot-maker-v7f",
-               "pmbot-maker-v8", "pmbot-latprobe"}
+               "pmbot-maker-v8"}
 PAUSED_UNITS = set()
 # the current lineup (24 Nov: the interceptor retired, live 23 Nov and its paper twin 24 Nov, reports/86-87; the two paper
 # makers of reports/89 added); every other unit is retired
@@ -201,7 +205,8 @@ def test_retired_units_are_disabled_and_the_lineup_is_not():
         assert os.path.exists(f"deploy/{u}.service"), u
     stop_live = set(re.search(r'(?m)^STOP_LIVE="([^"]*)"', text).group(1).split())
     assert stop_live <= retired and "pmbot-lock-fair-live" in stop_live          # reports/86: stopped, not only disabled
-    assert MAKER_UNITS <= retired and {"pmbot-maker-live", "pmbot-latprobe"} <= stop_live   # reports/124: the maker is closed
+    assert MAKER_UNITS <= retired and "pmbot-maker-live" in stop_live      # reports/124: the maker is closed
+    assert "pmbot-latprobe" not in retired | stop_live                          # reports/153: one more run of the probe on NEX
     for u in stop_live:
         assert "--live" in open(f"deploy/{u}.service").read(), u
 
@@ -215,6 +220,8 @@ def test_resume_starts_only_what_stop_stopped(tmp_path, monkeypatch):
     spec.loader.exec_module(tg)
     monkeypatch.setattr(tg, "STOPPED_FILE", str(tmp_path / "stopped.json"))
     monkeypatch.setattr(ops, "KILL_FILE", str(tmp_path / "STOP"))
+    monkeypatch.setattr(ops, "REPO", str(tmp_path))
+    monkeypatch.setattr(ops, "_service_states", lambda with_age: {})
     monkeypatch.setattr(ops, "unit_state", lambda u: ("active" if u in ("pmbot-lock-99-live", "pmbot-lock-fair") else "inactive", None))
     monkeypatch.setattr(ops, "resume_after_stop", lambda: (os.path.exists(ops.KILL_FILE), []))
     calls = []

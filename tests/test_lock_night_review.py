@@ -68,9 +68,8 @@ class Exchange:
         return spent / got, got, got * fee_per_share(spent / got)
 
 
-def _make(tmp_path, assets_asks, cfg_path=TWIN, broker="paper", overrides=None, state="s.json", start_shift=0, now_s=None):
-    """A 15m early bot at anchor second 100 (200 s before the end), 60 bp lead on every coin: the rule wants Up.
-    now_s: a restarted bot passes its predecessor's second (a wall-clock second ticking between the two made other windows)."""
+def _make(tmp_path, assets_asks, cfg_path=TWIN, broker="paper", overrides=None, state="s.json", start_shift=0):
+    """A 15m early bot at anchor second 100 (200 s before the end), 60 bp lead on every coin: the rule wants Up."""
     ov = {"risk": {"state_file": str(tmp_path / state), "kill_file": "",
                      "max_open_entries": 3, "max_open_usd": 150.0}, "execution": {"mode": "paper"}}     # the mechanics are tested at three windows / $150 (the configs hold two / $100 since reports/137)
     for k, v in (overrides or {}).items():
@@ -81,7 +80,7 @@ def _make(tmp_path, assets_asks, cfg_path=TWIN, broker="paper", overrides=None, 
     br = PaperTaker(st, exec_ms=0) if broker == "paper" else broker(st)
     bot = LockBot(cfg, j, broker=br)
     bot.st = st
-    now_s = int(time.time()) if now_s is None else now_s
+    now_s = int(time.time())
     start = now_s - 700 - start_shift
     ws = {}
     for asset, asks in assets_asks.items():
@@ -160,11 +159,10 @@ def test_topup_bound_with_exchange_like_dollar_fills(tmp_path):
     assert len(bot2.broker.calls) == 1 and bot2.filled(ws2["btc"].key) > 30.0
 
 
-def test_unclear_topup_blocks_the_window_but_a_restart_unblocks_it(tmp_path):
-    """A top-up whose outcome is unknown (pending / timeout) blocks the window for this process (next_try = inf). The block is
-    NOT in the state file: a restart in the same window sends the missing shares again, so if the unclear order did fill the
-    window can hold up to 20 + 30 + 30 = 80 shares (1.6x full). Same class of hazard as an unclear FIRST entry before the
-    branch (2x full); documented, not changed."""
+def test_unclear_topup_stays_blocked_across_restart(tmp_path, monkeypatch):
+    """An ambiguous 30-share top-up after a 20-share fill cannot turn into 80 shares on restart."""
+    now_s = int(time.time())
+    monkeypatch.setattr(time, "time", lambda: now_s)
     bot, j, ws, now = _make(tmp_path, {"eth": {0.98: 20.0}}, broker=lambda st: Exchange(st, ["book", "raise"]))
     key = ws["eth"].key
     _pass(bot, now)
@@ -177,14 +175,24 @@ def test_unclear_topup_blocks_the_window_but_a_restart_unblocks_it(tmp_path):
     bot2, j2, ws2, _ = _make(tmp_path, {"eth": {0.98: 500.0}}, broker=Exchange)       # same state file: a restart
     assert bot2.filled(key) == pytest.approx(20.0)
     _pass(bot2, now + 40000)
-    assert [c["shares"] for c in bot2.broker.calls] == [30.0]
+    assert bot2.broker.calls == [] and bot2.next_try[key] == float("inf")
+    assert bot2.pending[key] >= 30 * .99
 
 
-def test_restart_mid_window_tops_up_only_what_is_missing(tmp_path):
+def test_restart_mid_window_tops_up_only_what_is_missing(tmp_path, monkeypatch):
+    # The market key is the window's original start, even across a second boundary.
+    now_s = int(time.time())
+    monkeypatch.setattr(time, "time", lambda: now_s)
     bot, j, ws, now = _make(tmp_path, {"sol": {0.99: 20.0}}, broker=Exchange)
     _pass(bot, now)
-    bot2, j2, ws2, _ = _make(tmp_path, {"sol": {0.99: 500.0}}, broker=Exchange, now_s=now // 1000)
-    _pass(bot2, now + 1000)                                   # next_try is not persisted: no 5 s gap after a restart
+    monkeypatch.setattr(time, "time", lambda: now_s + 1)
+    bot2, j2, ws2, _ = _make(tmp_path, {"sol": {0.99: 500.0}}, broker=Exchange, start_shift=1)
+    assert ws2["sol"].key == ws["sol"].key
+    _pass(bot2, now + 1000)
+    _pass(bot2, now + 4999)
+    assert bot2.broker.calls == []
+    monkeypatch.setattr(time, "time", lambda: now_s + 5)
+    _pass(bot2, now + 5000)
     assert [c["shares"] for c in bot2.broker.calls] == [30.0] and bot2.filled(ws["sol"].key) == pytest.approx(50.0)
 
 

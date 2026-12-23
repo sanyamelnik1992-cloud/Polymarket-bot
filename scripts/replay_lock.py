@@ -1,6 +1,8 @@
 """Replay the production TWAP-lock decision (pmbot.bot.lock.decide + config/lock_tables.npz) on a recorder
 extraction: late top of book (PREFIX_tob.csv, from the late-window extractor), Chainlink and Binance as received.
 Entry = FAK matched against the book exec_ms later (2 levels). Outcome = Gamma winner from a markets parquet.
+The local strike is reconstructed from the recorded prints. No published-strike arrival log, peer budgets,
+order queue, venue rounding or daily stops are simulated. This is a signal replay, not a wallet reconstruction.
 
   python scripts/replay_lock.py PREFIX MARKETS.parquet [config/lock.toml] [shares]
 """
@@ -13,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from pmbot.bot.lock import bn_shock_bp, decide, load_lock_config  # noqa: E402
+from pmbot.bot.lock import bn_reference, bn_shock_bp, decide, load_lock_config  # noqa: E402
 from pmbot.config import BINANCE_SYMBOL, CHAINLINK_SYMBOL  # noqa: E402
 from pmbot.fees import fee_per_share  # noqa: E402
 from pmbot.lockmodel import ClSigma, Tables, strike_from_prints  # noqa: E402
@@ -31,6 +33,9 @@ def jl(path):
 def main(prefix, markets, cfg_path="config/lock.toml", shares=10.0, exec_ms=300, step_ms=100):
     cfg = load_lock_config(cfg_path)
     c = cfg.lock
+    floor = cfg.risk.min_signal_p if cfg.execution.mode == "live" else 0.
+    if cfg.execution.mode == "live" and cfg.risk.max_request_shares:
+        shares = min(shares, cfg.risk.max_request_shares)
     tables = Tables(os.path.join(os.path.dirname(__file__), "..", c.tables))
     mk = pd.read_parquet(markets).dropna(subset=["winner"])
     win = {(r.asset, int(r.window_start)): r.winner for r in mk.itertuples()}
@@ -41,20 +46,22 @@ def main(prefix, markets, cfg_path="config/lock.toml", shares=10.0, exec_ms=300,
     tob = tob[~tob.k.str.startswith("GAP-")]
     rows = []
     for asset in c.assets:
-        a_cl = cl[cl.sym == CHAINLINK_SYMBOL[asset]].sort_values("rx")
-        a_bn = bn[bn.sym == BINANCE_SYMBOL[asset]].sort_values("rx")
+        a_cl = cl[cl.sym == CHAINLINK_SYMBOL[asset]].sort_values("rx", kind="stable")
+        a_bn = bn[bn.sym == BINANCE_SYMBOL[asset]].sort_values("rx", kind="stable")
         b_rx, b_mid = a_bn.rx.values.tolist(), a_bn.mid.values.tolist()
 
-        def bn_at(t):
+        def bn_at(t, *, max_age_ms=None):
             i = bisect.bisect_right(b_rx, t) - 1
-            return b_mid[i] if i >= 0 else None
+            if i < 0 or (max_age_ms is not None and t - b_rx[i] > max_age_ms):
+                return None
+            return b_mid[i]
 
         prints = list(zip(a_cl.rx.values.tolist(), (a_cl.ts.values // 1000).tolist(), a_cl.ts.values.tolist(),
                           a_cl.v.values.tolist()))
         cl_by_sec, sig = {}, ClSigma()
         pi = 0
         last = None
-        ta = tob[tob.k.str.startswith(asset + "-")]
+        ta = tob[tob.k.str.startswith(asset + "-")].sort_values("rx", kind="stable")
         books = {k: (g.rx.values, g[["ask", "ask_sz", "ask2", "ask2_sz"]].values) for k, g in ta.groupby("k")}
 
         def ask_at(k, t):
@@ -70,14 +77,15 @@ def main(prefix, markets, cfg_path="config/lock.toml", shares=10.0, exec_ms=300,
         for T in Ts:
             if (asset, T) not in win:
                 continue
-            t = (T + c.rel_lo) * 1000
+            tc = T + c.duration - 300    # strike and token IDs use the start, decisions use the closing five minutes
+            t = (tc + c.rel_lo) * 1000
             entered = False
             next_try = 0
-            while t <= (T + c.rel_hi) * 1000 and not entered:
+            while t <= (tc + c.rel_hi) * 1000 and not entered:
                 while pi < len(prints) and prints[pi][0] <= t:
                     rx, sec, ts, v = prints[pi]
                     cl_by_sec.setdefault(sec, v)
-                    if last is None or ts >= last[1]:
+                    if last is None or ts > last[1]:
                         last = (v, ts, rx)
                     if sig.last_sec is None:
                         sig.on_print(sec, v)
@@ -90,12 +98,14 @@ def main(prefix, markets, cfg_path="config/lock.toml", shares=10.0, exec_ms=300,
                     continue
                 K = strike_from_prints(cl_by_sec, T)
                 au, ad = ask_at(f"{asset}-{T}-U", t), ask_at(f"{asset}-{T}-D", t)
-                s_, ctx = decide(c, tables, asset, T, K, t, cl_by_sec, last,
+                # An offline tape also contains ticks received after this decision.
+                ref = bn_reference(c, bn_at, last, t)
+                s_, ctx = decide(c, tables, asset, tc, K, t, cl_by_sec, last,
                                  sig.sigma() if sig.n >= c.min_sigma_prints else None,
-                                 bn_at(t), bn_at(last[1] + 999) if last else None, bn_at(t - 1000), bn_at(t - 3000),
+                                 bn_at(t, max_age_ms=c.bn_max_age_ms), ref, bn_at(t - 1000), bn_at(t - 3000),
                                  (au[0], au[1]) if au is not None else None, (ad[0], ad[1]) if ad is not None else None,
                                  shock=lambda: bn_shock_bp(bn_at, t, c.shock_s))
-                if s_:
+                if s_ and s_["p"] >= floor:
                     tok = f"{asset}-{T}-{s_['side']}"
                     v = ask_at(tok, t + exec_ms)
                     got = cost = fee = 0.0

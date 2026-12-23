@@ -622,12 +622,15 @@ class _Rej(Exception):
 
 
 class _FakClient:
-    """polymarket AsyncSecureClient stand-in: `script` is a list of responses / exceptions for place_market_order."""
+    """Offline stand-in for the SDK's creation and single POST."""
     def __init__(self, script):
         self.script, self.placed, self.created = list(script), [], []
 
     async def place_market_order(self, **kw):
-        self.placed.append(kw)
+        raise AssertionError("do not use automatic allowance recovery")
+
+    async def post_order(self, signed):
+        self.placed.append(signed)
         r = self.script.pop(0)
         if isinstance(r, Exception):
             raise r
@@ -635,7 +638,7 @@ class _FakClient:
 
     async def create_market_order(self, **kw):
         self.created.append(kw)
-        return object()
+        return kw
 
 
 NO_MATCH = "no orders found to match with FAK order. FAK orders are partially filled or killed if no match is found."
@@ -827,20 +830,21 @@ def test_l3_on_15m_is_the_live_rule_with_another_duration():
     l15 = load_lock_config(os.path.join(ROOT, "config", "lock15_tier.toml"))
     assert l15.execution.mode == "paper" and l15.lock.duration == 900 and l15.lock.entry == "taker"
     a, b = dict(vars(l3.lock)), dict(vars(l15.lock))
-    for k in ("duration", "hedge_p", "hedge_margin", "hedge_slip", "hedge_min_shares",   # the insurance (reports/64, 74) is 5m-only
+    for k in ("duration", "bn_reference_ms", "hedge_p", "hedge_margin", "hedge_slip", "hedge_min_shares",   # the insurance (reports/64, 74) is 5m-only
               "big_shares", "big_shares_p", "shares",               # 10 shares (reports/67), 2 below p 0.97 (reports/70): 15m keeps 5
               "asset_shares",                                       # reports/124: 15m XRP keeps the old size
               "late_tier_rel", "late_tier_p", "big_calm_s",         # reports/71 (weak tier from second 260): 5m-only
               "big_late_rel", "tiers",                              # reports/75: the 15m bottom tier needs p >= 0.93
-              "strike_published"):                                  # reports/113 s. 7: 15m only (Gamma has no 5m priceToBeat in time)
+              "strike_published",                                   # reports/113 s. 7: 15m only (Gamma has no 5m priceToBeat in time)
+              "close_react"):                                       # reports/157: 15m decides on events (the moment, not the rule)
         a.pop(k), b.pop(k)
     assert a == b, "L3-15 must keep the L3 rule"
     # reports/75 (16 Nov): at p 0.90-0.93 the price was the real odds (527 states, 8.0 % lost; every live 15m loss was there)
     assert l15.lock.tiers == [[0.99, 0.98], [0.97, 0.95], [0.95, 0.93], [0.93, 0.91]] and l15.lock.theta == 0.90
     assert l15.risk.max_open_entries == 1 and l3.risk.max_open_entries == 1                            # one entry at a time
     assert (l15.lock.shares, l15.lock.big_shares, l15.lock.big_shares_p, l15.lock.big_late_rel, l15.lock.big_calm_s) == \
-        (20.0, 40.0, 0.93, 0.0, 3.0)                       # reports/124: 40 shares on every tier, 20 right after a guard block
-    assert l15.lock.asset_shares == {"xrp": 10}                       # reports/124: XRP keeps 10 / 5
+        (5.0, 15.0, 0.93, 0.0, 3.0)                        # reports/154: 15 shares on every tier, 5 right after a guard block
+    assert l15.lock.asset_shares == {"xrp": 5}                        # reports/154: XRP 5 (2 right after a guard block)
     assert l15.lock.late_tier_rel == 0.0                               # every 15m tier still enters from second 240
     assert l15.risk.state_file not in ("", l3.risk.state_file) and l15.journal_dir != l3.journal_dir
 
@@ -855,7 +859,7 @@ def test_steps_on_the_hourly_markets_is_the_15m_rule_with_another_duration(tmp_p
     l15 = load_lock_config(os.path.join(ROOT, "config", "lock15_tier.toml"))
     h = load_lock_config(os.path.join(ROOT, "config", "lock_1h_tier.toml"))
     a, b = dict(vars(l15.lock)), dict(vars(h.lock))
-    for k in ("duration", "assets", "shares", "big_shares", "asset_shares"):   # reports/124: the 15m sizes went up on real money,
+    for k in ("duration", "assets", "shares", "big_shares", "asset_shares", "bn_reference_ms"):   # reports/124: the 15m sizes went up on real money,
         a.pop(k), b.pop(k)                                                     # the hourly paper keeps its 10 / 5 on every coin
     assert a == b, "the hourly Ступени must keep the 15m rule"
     assert (h.lock.shares, h.lock.big_shares, h.lock.asset_shares) == (5.0, 10.0, {})
@@ -1148,7 +1152,7 @@ def test_polybolt_events_and_first_arrival_wins():
     from pmbot.bot.feeds import pb_event_print
     from pmbot.bot.state import AssetPrices
     ts = dt.datetime(2026, 11, 10, 12, 0, 5, tzinfo=dt.timezone.utc)
-    ev = types.SimpleNamespace(type="update", topic="prices.crypto", payload=types.SimpleNamespace(symbol="btcusd", value="74000.5", timestamp=ts))
+    ev = types.SimpleNamespace(type="update", topic="prices.crypto", payload=types.SimpleNamespace(symbol="btcusd", source="chainlink", value="74000.5", timestamp=ts))
     assert pb_event_print(ev, ["btc", "eth"]) == ("btc", 74000.5, int(ts.timestamp() * 1000))
     assert pb_event_print(types.SimpleNamespace(type="subscribe", topic="prices.crypto", payload=ev.payload), ["btc"]) is None
     assert pb_event_print(types.SimpleNamespace(type="update", topic="prices.crypto.twap", payload=ev.payload), ["btc"]) is None
@@ -1394,14 +1398,17 @@ def test_l3_15_live_is_its_paper_twin_with_live_limits():
     assert live.lock == paper.lock, "the 15m live rule must stay identical to its paper twin pmbot-lock-15-tier"
     assert live.lock.duration == 900 and live.lock.hedge_p == 0.0
     # reports/73 (owner 15 Nov: "может увеличить деньги"): 10 shares on the strong entries, still one window at a time;
-    # reports/124 (owner 8 Dec: "по максимуму"): 40 / 20, XRP 10 / 5
+    # reports/124 (owner 8 Dec: "по максимуму"): 40 / 20, XRP 10 / 5; reports/154 (owner 19 Dec): 15 / 5, XRP 5 / 2
     assert live.lock.shares <= 20 and live.lock.big_shares <= 40 and live.risk.max_usd_per_entry <= 40.0
     assert live.risk.max_open_usd <= 40.0 and live.risk.max_open_entries == 1
     assert live.risk.daily_loss_limit <= 36.0                                    # reports/124: 36 (was 9, reports/93)
     assert live.risk.resume_next_day is True and live.risk.hold_streak == 2     # reports/134: resumes at 00:00 UTC, not after 2 stop days in a row
     assert live.lock.big_late_rel == 0.0 and min(t[0] for t in live.lock.tiers) >= 0.93         # reports/75
     assert dc.replace(paper.risk, state_file=live.risk.state_file, hold_streak=2, peer_state_files=live.risk.peer_state_files,
-                      peer_loss_limit=live.risk.peer_loss_limit) == live.risk   # reports/134 + 137: only the hold and the shared day fuse differ
+                      peer_loss_limit=live.risk.peer_loss_limit, peer_budget=live.risk.peer_budget, max_request_shares=15,
+                      capital_since="2026-12-18", min_signal_p=.95, daily_loss_limit=16.,
+                      capital_limit=40., peer_open_limit=32.) == live.risk
+    assert live.risk.peer_loss_limit == 32.0                                     # reports/154: the shared day limit (was 10.70, then 25)
     assert len({live.risk.state_file, paper.risk.state_file, l3.risk.state_file, l99.risk.state_file}) == 4
     assert len({live.journal_dir, paper.journal_dir, l3.journal_dir, l99.journal_dir}) == 4
     from pmbot import notify, ops
@@ -1531,7 +1538,8 @@ def test_15m_buys_ten_shares_late_in_the_window_or_when_sure(tmp_path, monkeypat
     """reports/73: lock.big_late_rel buys big_shares from that window second on, as p >= big_shares_p does; within 3 s of a
     Binance guard block the entry stays small (reports/71). reports/75 (16 Nov): no config uses the late half any more (it stood on
     23 / 0; the next 5 such live entries lost one at 10 shares, and late p 0.90-0.93 states lose 8-10 % like the early ones).
-    The sizes of the 15m configs since reports/124 (8 Dec): 40 shares, 20 within 3 s of a guard block (10 / 5 from reports/93)."""
+    The sizes of the 15m configs since reports/154 (19 Dec): 15 shares, 5 within 3 s of a guard block (40 / 20 from reports/124, 10 / 5
+    from reports/93)."""
     import glob
     import time as _t
     import pmbot.bot.lock as lockmod
@@ -1554,15 +1562,15 @@ def test_15m_buys_ten_shares_late_in_the_window_or_when_sure(tmp_path, monkeypat
             return limit, shares, 0.0
 
     # (window second, model p, guard block 1 s before?, big_late_rel, big_shares_p or None = as configured) -> shares
-    cases = ((244.0, 0.94, False, 260.0, 0.99, 20), (259.9, 0.96, False, 260.0, 0.99, 20), (260.0, 0.94, False, 260.0, 0.99, 40),
-             (285.0, 0.955, False, 260.0, 0.99, 40), (244.0, 0.992, False, 260.0, 0.99, 40), (244.0, 0.995, False, 260.0, 0.99, 40),
-             (270.0, 0.94, True, 260.0, 0.99, 20), (244.0, 0.995, True, 260.0, 0.99, 20),
-             (270.0, 0.94, False, 0.0, 0.99, 20), (270.0, 0.975, False, 0.0, 0.99, 20),       # reports/76, 90: big only at p >= 0.99
-             (270.0, 0.992, False, 0.0, 0.99, 40),
-             (244.0, 0.935, False, 0.0, None, 40), (270.0, 0.94, False, 0.0, None, 40),     # the configs as they are (reports/93, 124):
-             (285.0, 0.96, False, 0.0, None, 40), (270.0, 0.975, False, 0.0, None, 40),     # every tier buys 40 ...
-             (270.0, 0.992, False, 0.0, None, 40), (270.0, 0.94, True, 0.0, None, 20),       # ... 20 right after a guard block
-             (244.0, 0.995, True, 0.0, None, 20))
+    cases = ((244.0, 0.94, False, 260.0, 0.99, 5), (259.9, 0.96, False, 260.0, 0.99, 5), (260.0, 0.94, False, 260.0, 0.99, 15),
+             (285.0, 0.955, False, 260.0, 0.99, 15), (244.0, 0.992, False, 260.0, 0.99, 15), (244.0, 0.995, False, 260.0, 0.99, 15),
+             (270.0, 0.94, True, 260.0, 0.99, 5), (244.0, 0.995, True, 260.0, 0.99, 5),
+             (270.0, 0.94, False, 0.0, 0.99, 5), (270.0, 0.975, False, 0.0, 0.99, 5),       # reports/76, 90: big only at p >= 0.99
+             (270.0, 0.992, False, 0.0, 0.99, 15),
+             (244.0, 0.935, False, 0.0, None, 15), (270.0, 0.94, False, 0.0, None, 15),     # the configs as they are (reports/93, 124, 154):
+             (285.0, 0.96, False, 0.0, None, 15), (270.0, 0.975, False, 0.0, None, 15),     # every tier buys 15 ...
+             (270.0, 0.992, False, 0.0, None, 15), (270.0, 0.94, True, 0.0, None, 5),       # ... 5 right after a guard block
+             (244.0, 0.995, True, 0.0, None, 5))
     for i, (rel, p_model, guard, late, bsp, want) in enumerate(cases):
         br = Br()
         lk = {"big_late_rel": late, **({"big_shares_p": bsp} if bsp else {})}
@@ -1705,26 +1713,30 @@ def test_missed_signal_breakdown_in_the_run_report():
         assert f"   1  " in text and name in text, name
 
 
-def test_15m_live_forty_shares_on_the_proven_coins_on_the_owners_word(tmp_path, monkeypatch):
-    """reports/124 (8 Dec, owner: "... лимиты рабочим стратегиям по максимуму"; before it reports/93: 10 / 5): every entry of the 15m
-    live bot buys 40 shares (big_shares_p at the lowest tier's p), 20 within 3 s of a Binance guard block, on BTC / ETH / SOL. XRP
-    keeps 10 / 5 (lock.asset_shares): no edge on 96 days of history with the exchange's strikes (reports/123). A 40-share loss
-    (-$36.4..-39.3) stops a day without wins (the $36 day stop), a 20-share or an XRP one does not. The Sniper is NOT raised."""
+def test_15m_live_fifteen_shares_on_the_proven_coins_on_the_owners_word(tmp_path, monkeypatch):
+    """reports/154 (19 Dec, REAL MONEY, owner: "сделай 2 пункта по красоте и запусти"; before it reports/124: 40 / 20, capped to 5
+    by max_request_shares since 17 Dec): every calm entry of the 15m live bot buys 15 shares on BTC / ETH / SOL (live under today's
+    rules 66 / 1 lost / +5.4 c a share), 5 within 3 s of a Binance guard block (32 / 2 / +1.2 c), XRP 5 and 2 near a guard block (no
+    edge: 19 / 2 / -3.6 c). One 15-share loss (-$13.7..-14.7) keeps the day, the second stops it (the $16 personal stop). The
+    request ceiling is the size itself. The Sniper is NOT raised."""
     import time as _t
     import pmbot.bot.lock as lockmod
+    from pmbot.bot import day_budget
     from pmbot.bot.state import Window
     live = load_lock_config(os.path.join(ROOT, "config", "lock15_live.toml"))
     sniper = load_lock_config(os.path.join(ROOT, "config", "lock_99_live.toml"))
-    c, r = live.lock, live.risk
-    assert c.big_shares == 40 and c.shares == 20 and c.big_calm_s == 3.0 and c.big_late_rel == 0.0
-    assert c.asset_shares == {"xrp": 10} and c.assets == ["btc", "eth", "sol", "xrp"]
+    c, r = live.lock, load_lock_config(os.path.join(ROOT, "config", "lock15_tier.toml")).risk
+    assert live.risk.max_request_shares == 15 == c.big_shares and live.risk.daily_loss_limit == 16
+    assert c.big_shares == 15 and c.shares == 5 and c.big_calm_s == 3.0 and c.big_late_rel == 0.0
+    assert c.asset_shares == {"xrp": 5} and c.assets == ["btc", "eth", "sol", "xrp"]
     assert c.big_shares_p <= min(t[0] for t in c.tiers)                       # every tier is a big tier
     assert r.max_usd_per_entry == 40.0 and r.max_open_usd == 40.0 and r.max_open_entries == 1 and r.daily_loss_limit == 36.0
-    big_loss_min = c.big_shares * min(t[1] for t in c.tiers)                   # the cheapest 40-share entry, 40 x 0.91
-    small_loss_max = c.shares * (max(t[1] for t in c.tiers) + 0.005)            # the dearest 20-share entry + fee
-    xrp_loss_max = c.asset_shares["xrp"] * (max(t[1] for t in c.tiers) + 0.005)
-    assert small_loss_max < r.daily_loss_limit <= big_loss_min and xrp_loss_max < r.daily_loss_limit
-    assert lockmod.fak_budget(c.big_shares, c.a_max) <= r.max_usd_per_entry      # the live FAK budget of a 40-share entry fits
+    big_loss_min = c.big_shares * min(t[1] for t in c.tiers)                   # the cheapest 15-share entry, 15 x 0.91
+    big_loss_max = c.big_shares * (max(t[1] for t in c.tiers) + 0.005)          # the dearest 15-share entry + fee
+    assert big_loss_max < live.risk.daily_loss_limit < 2 * big_loss_min          # one loss keeps the day, the second ends it
+    assert big_loss_max < 0.05 * 315                                             # <= 5 % of the ~$315 wallet (reports/88)
+    assert lockmod.fak_budget(c.big_shares, c.a_max) <= live.risk.max_usd_per_entry   # the live FAK budget of a 15-share entry fits
+    assert live.risk.peer_open_limit >= sum(day_budget.buy_reserve(n, .99) for n in (15, 10, 5))    # Ступени + a slow + an early one
     assert sniper.lock.shares == 15 and sniper.risk.max_open_usd == 15.0          # reports/100 (owner 1 Dec): 10 -> 15, not raised
 
     class Br:
@@ -1738,7 +1750,7 @@ def test_15m_live_forty_shares_on_the_proven_coins_on_the_owners_word(tmp_path, 
             return limit, shares, 0.0
 
     # (coin, a guard block 1 s before?) -> shares bought, on the paper twin (its [lock] = live's)
-    cases = (("btc", False, 40), ("eth", False, 40), ("sol", True, 20), ("btc", True, 20), ("xrp", False, 10), ("xrp", True, 5))
+    cases = (("btc", False, 15), ("eth", False, 15), ("sol", True, 5), ("btc", True, 5), ("xrp", False, 5), ("xrp", True, 2))
     for i, (coin, guard, want) in enumerate(cases):
         br = Br()
         cfg = load_lock_config(os.path.join(ROOT, "config", "lock15_tier.toml"),
@@ -1766,21 +1778,21 @@ def test_15m_live_forty_shares_on_the_proven_coins_on_the_owners_word(tmp_path, 
         asyncio.run(go())
         assert len(br.calls) == 1 and br.calls[0][1] == want, (coin, guard, br.calls)
         entry = [kw for kind, kw in bot.j.ev if kind == "lock_entry"]
-        assert len(entry) == 1 and entry[0].get("asset_cap") == (10 if coin == "xrp" else None), (coin, entry)
+        assert len(entry) == 1 and entry[0].get("asset_cap") == (5 if coin == "xrp" else None), (coin, entry)
 
 
 def test_asset_shares_scales_every_size_and_is_validated():
     """reports/124: lock.asset_shares = {coin: its full size}, for a coin that keeps a smaller size than the rule's. Every size of the
     rule scales by the same fraction, in whole shares (at least one), never above the rule's own; the loader refuses anything else.
-    Carried by the 15m Ступени family (XRP 10) and the 15m early family (BTC 30) only."""
+    Carried by the 15m Ступени family (XRP 5 since reports/154, was 10) and the 15m early family (BTC 30) only."""
     import dataclasses as dc
     import glob
     import pmbot.bot.lock as lockmod
     c = load_lock_config(os.path.join(ROOT, "config", "lock15_tier.toml")).lock
     assert lockmod.asset_size(c, "btc", 40.0) == (40.0, None) and lockmod.asset_size(c, "sol", 20.0) == (20.0, None)
-    assert lockmod.asset_size(c, "xrp", 40.0) == (10.0, 10) and lockmod.asset_size(c, "xrp", 20.0) == (5.0, 10)
-    assert lockmod.asset_size(dc.replace(c, asset_shares={"xrp": 3}), "xrp", 20.0) == (1.0, 3)       # floor(1.5) = 1
-    assert lockmod.asset_size(dc.replace(c, asset_shares={"xrp": 1}), "xrp", 20.0) == (1.0, 1)       # never below one share
+    assert lockmod.asset_size(c, "xrp", 15.0) == (5.0, 5) and lockmod.asset_size(c, "xrp", 5.0) == (1.0, 5)
+    assert lockmod.asset_size(dc.replace(c, asset_shares={"xrp": 3}), "xrp", 7.0) == (1.0, 3)        # floor(1.4) = 1
+    assert lockmod.asset_size(dc.replace(c, asset_shares={"xrp": 1}), "xrp", 5.0) == (1.0, 1)        # never below one share
     assert lockmod.asset_size(dc.replace(c, asset_shares={}), "xrp", 40.0) == (40.0, None)
     early = load_lock_config(os.path.join(ROOT, "config", "lock15_early_live.toml")).lock
     small = {"btc": 5, "eth": 5, "sol": 5, "xrp": 5}       # reports/138: the live early sniper trades 5 shares a coin, its paper twins the full size
@@ -1799,5 +1811,5 @@ def test_asset_shares_scales_every_size_and_is_validated():
     for path in glob.glob(os.path.join(ROOT, "config", "lock*.toml")) + [os.path.join(ROOT, "config", "above.toml"),
                                                                            os.path.join(ROOT, "config", "range.toml")]:
         name = os.path.basename(path)
-        want = {"xrp": 10} if name in steps else small if name == "lock15_early_live.toml" else {"btc": 30} if name in early_family else {}
+        want = {"xrp": 5} if name in steps else small if name == "lock15_early_live.toml" else {"btc": 30} if name in early_family else {}
         assert load_lock_config(path).lock.asset_shares == want, name

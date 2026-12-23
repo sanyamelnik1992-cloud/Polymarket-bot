@@ -4,6 +4,7 @@ Everything here only formats: data comes from pmbot.ops (journals, risk state fi
 not ours (reasons, errors, keys) goes through esc() so it cannot break the HTML.
 """
 import html
+import math
 import os
 import time
 from datetime import datetime, timezone
@@ -60,6 +61,9 @@ BOTS = {
                         "минимум 5 / 7 / 9 ц; честная бумага (paper, отчёт 115)"),
     "pmbot-maker-v8": ("🏦", "Мейкер v8 лесенка: шлюз по разрыву, защита ленты · 5 мин", "лесенка v7, но заявки только там, где справедливая цена и mid стакана расходятся "
                        "не меньше чем на 4 ц; снимает всё, пока лента Binance опаздывает; отмена в своей задаче; честная бумага (paper, отчёт 117)"),
+    "pmbot-maker-v2n": ("🏦", "Мейкер v2 на NEX · 5 мин", "правило живого теста на честной бумаге, но заявки ставятся и снимаются так быстро, как на новом движке NEX (замер 19 декабря: снятие ~50 мс вместо 0,4–1,5 с); paper, отчёт 155"),
+    "pmbot-maker-v8n": ("🏦", "Мейкер v8 лесенка на NEX · 5 мин", "лесенка v8 на честной бумаге со скоростью NEX (замер 19 декабря); paper, отчёт 155"),
+    "pmbot-maker-v2nx": ("🏦", "Мейкер v2 быстрый на NEX · 5 мин", "v2 на NEX, но смотрит фьючерсы Binance и снимает заявку на первом же тике, после которого она дороже честной цены; сравнение с v2n на тех же окнах; paper, отчёт 156"),
     "pmbot-maker-v2h": ("🏦", "Мейкер v2 честный · 5 мин", "правило живого теста на честной бумаге: биржа отвечает так же медленно, как отвечала "
                         "вживую (дольше всего, когда цена двигается), очередь и исполнения как на реальных деньгах; должен повторить минус живого (paper, отчёт 110)"),
     "pmbot-maker-v3h": ("🏦", "Мейкер v3 честный · 5 мин", "широкое правило v3 (заявка не ближе, чем цена проходит за 1.5 секунды) на честной бумаге: "
@@ -69,13 +73,13 @@ BOTS = {
     "pmbot-maker-live": ("🏦", "Мейкер · живой тест", "заявки на обе стороны BTC 5 мин на минимуме биржи: сколько реально "
                          "исполняется и сколько платит биржа мейкеру; тест 2 со стопом −$20 (отчёты 94, 100)"),
     "pmbot-lock-live": ("🪜", "Ступени · L3", "решённая сторона в последнюю минуту, только уверенность от 99% по цене до 0.98 (10 акций; страховка при развороте; стоп −$5/день)"),
-    "pmbot-lock-15-live": ("⏳", "Ступени · 15 мин", "уверенная сторона (от 90%) в последние минуты 15-минутных окон"),
+    "pmbot-lock-15-live": ("⏳", "Ступени · 15 мин", "в последнюю минуту"),
     "pmbot-rewards": ("🎁", "Награды · R", "заявки рядом с ценой на рынках с пулами наград, после исполнения сразу хедж (paper)"),
     "pmbot-weather-rec": ("🌡", "Погода · запись", "данные рынков температуры: сводки METAR, стаканы, прогнозы; без заявок"),
     "pmbot-feedrec": ("📡", "Гонка источников цены", "какой источник показывает движение раньше Binance (отчёт 87); без заявок"),
     "pmbot-release-rec": ("🗞", "Запись ФРС и CPI", "стаканы и сделки рынков Polymarket вокруг решения ФРС 9 дек и CPI 10 дек, когда цифра появляется у источника (отчёт 119); без заявок"),
     "pmbot-findaily": ("🏦", "Финансы · дневные", "бумажный логгер: фаворит 0.85–0.95 за 10 мин до закрытия биржи, покупка по реальным ask (отчёты 118, 119); без заявок"),
-    "pmbot-latprobe": ("⏱", "Замер биржи", "заявки по 5 акций на 20+ ц ниже цены: как быстро биржа снимает заявку в движении (отчёт 119); реальные заявки, риск ≤ $1.5"),
+    "pmbot-latprobe": ("⏱", "Замер биржи", "заявки по 5 акций на 20+ ц ниже цены: как быстро биржа снимает заявку в движении, теперь на новом движке NEX (отчёты 119, 153); реальные заявки, риск ≤ $1.5"),
     "pmbot-rewards-live": ("🧪", "Награды · живой тест", "РЕАЛЬНЫЕ ДЕНЬГИ: один рынок, две заявки ≈$20, один час; читает долю и начисления с биржи"),
     "pmbot-arb": ("⚖️", "ARB", "арбитраж 5m/15m на копейки (только гарантированные комплекты)"),
     "pmbot-hourly": ("⏱", "H", "часовой тейкер"),
@@ -85,9 +89,9 @@ BOTS = {
     "pmbot-lock-1h-early": ("🕰", "Ранний снайпер · 1 час", "часовые рынки, 7 монет: лидер за 15–1 минуту до конца часа, только по 0.985–0.99, отрыв ≥ 4 сигм (paper, отчёты 107–108)"),
     "pmbot-lock-4h-early": ("🕰", "Ранний снайпер · 4 часа", "4-часовые рынки, 7 монет: лидер за последние 2 часа окна, только по 0.985–0.99, отрыв ≥ 4 сигм (paper, отчёт 113)"),
     "pmbot-lock-1d-early": ("🕰", "Ранний снайпер · сутки", "суточные рынки Up/Down (12:00–12:00 по Нью-Йорку), 7 монет: лидер за последние 2 часа, только по 0.985–0.99, отрыв ≥ 4 сигм (paper, отчёт 113)"),
-    "pmbot-lock-1h-early-live": ("🕰", "Ранний снайпер · 1 час", "часовые рынки, BTC/ETH/SOL/XRP: лидер за 15–1 минуту до конца часа, только по 0.985–0.99; замер на 5 акциях, до 2 окон сразу, стоп после первого проигрыша (отчёт 139)"),
-    "pmbot-lock-4h-early-live": ("🕰", "Ранний снайпер · 4 часа", "4-часовые рынки, BTC/ETH/SOL/XRP: лидер за последние 2 часа окна, только по 0.985–0.99; замер на 5 акциях, до 2 окон сразу, стоп после первого проигрыша (отчёт 139)"),
-    "pmbot-lock-1d-early-live": ("🕰", "Ранний снайпер · сутки", "суточные рынки Up/Down, BTC/ETH/SOL/XRP: лидер за последние 2 часа, только по 0.985–0.99; замер на 5 акциях, до 2 окон сразу, стоп после первого проигрыша (отчёт 139)"),
+    "pmbot-lock-1h-early-live": ("🕰", "Ранний снайпер · 1 час", "BTC/ETH/SOL/XRP за 15–1 минуту до конца часа по 0.985–0.99"),
+    "pmbot-lock-4h-early-live": ("🕰", "Ранний снайпер · 4 часа", "BTC/ETH/SOL/XRP в последние 2 часа по 0.985–0.99"),
+    "pmbot-lock-1d-early-live": ("🕰", "Ранний снайпер · сутки", "BTC/ETH/SOL/XRP в последние 2 часа по 0.985–0.99"),
     "pmbot-lock-15-early-alt": ("🌄", "Ранний снайпер 15 мин · BNB DOGE HYPE", "правило живого раннего снайпера на трёх новых монетах (paper, отчёт 109)"),
     "pmbot-lock-15-early-stop": ("🌄", "Ранний снайпер 15 мин · с продажей", "правило живого раннего снайпера, но позиция продаётся, когда рынок развернулся (продают нашу сторону по 0.80 и ниже); сравнение с близнецом, который держит до конца (paper, отчёт 114)"),
     "pmbot-range": ("🎚", "Диапазоны", "дневные диапазоны «цена BTC / ETH в 12:00»: уже решённая корзина за последние 2 часа по 0.95–0.99, отрыв ≥ 2.5 сигмы (paper, отчёт 121)"),
@@ -97,7 +101,7 @@ BOTS = {
     "pmbot-lock-fair-live": ("⚡", "Перехватчик · 5 мин", "сторона, которая в стакане на 15¢+ дешевле цены по Binance (остановлен 23 ноя, отчёт 86)"),
     "pmbot-lock-fair-fut": ("⚡", "Перехватчик 5 мин · фьючерсы", "то же правило, но сигнал по фьючерсам Binance (они обычно двигаются раньше): сравнение с обычным (paper)"),
     "pmbot-lock-15-fair": ("⚡", "Перехватчик 15 мин", "то же на 15-минутках: за 14–1 минуты до конца (paper, отчёт 83)"),
-    "pmbot-lock-15-early-live": ("🌄", "Ранний снайпер · 15 мин", "лидер за 5–2 мин до конца по 0.98–0.99 (BTC только 0.991–0.995), ETH/SOL/XRP докупают в том же окне до полного размера; до 3 окон сразу, стоп после проигрыша (отчёты 92, 109, 114, 124, 126, 127)"),
+    "pmbot-lock-15-early-live": ("🌄", "Ранний снайпер · 15 мин", "за 5–2 мин до конца по 0.98–0.99 (BTC по 0.991–0.995)"),
     "pmbot-hourly-last": ("🕐", "Часовые · последняя минута", "часовые рынки BTC/ETH: вход в последнюю минуту, когда цена Binance далеко от открытия часа (paper)"),
     "pmbot-recorder": ("📼", "REC", "рекордер"),
     "pmbot-tg": ("🤖", "TG", "телеграм-бот"),
@@ -141,34 +145,51 @@ def _shares_word(n):
 
 
 def limits(unit):
-    """What one window of a live unit can cost, from its config: '10 акций · стоп −$9.5 в день', '2 акции (10 при 99%+) · ...',
-    '40 акций (20 сразу после тревоги Binance), XRP 10 · стоп −$36 в день' (every tier big, a coin with its own size)."""
+    """Show configured requests, concurrent windows and the unit's own stop."""
     cfg = ops.unit_config(unit)
     c = ops.load_toml(cfg) if cfg else {}
     lk, rk = c.get("lock") or {}, c.get("risk") or {}
     parts = []
+    if rk.get("min_signal_p"):
+        parts.append(f"оценка модели от {rk['min_signal_p'] * 100:g}%")
+    if rk.get("profit_only"):
+        parts.append("только из подтверждённой прибыли")
     sh = (c.get("maker") or {}).get("shares") or lk.get("shares")       # the maker's bids: [maker] shares
     if sh:
+        cap = rk.get("max_request_shares") or 0                      # reports/154: the sizes as live really asks them
         big, big_p = lk.get("big_shares") or 0, lk.get("big_shares_p") or 0
+
+        def asked(n):
+            return min(n, cap) if cap else n
         tiers = lk.get("tiers") or []
         if big > sh and big_p and tiers and big_p <= min(t[0] for t in tiers) + 1e-9:   # every tier buys big (reports/93, 124)
-            text = f"{big:g} {_shares_word(big)}"
-            if lk.get("big_calm_s"):
-                text += f" ({sh:g} сразу после тревоги Binance)"
+            text = f"{asked(big):g} {_shares_word(asked(big))}"
+            if lk.get("big_calm_s") and asked(sh) < asked(big):
+                text += f" ({asked(sh):g} сразу после тревоги Binance)"
         else:
-            text = f"{sh:g} {_shares_word(sh)}"
-            if big > sh and big_p:
-                text += f" ({big:g} при {big_p * 100:.0f}%+)"
+            text = f"{asked(sh):g} {_shares_word(asked(sh))}"
+            if big > sh and big_p and asked(big) > asked(sh):
+                text += f" ({asked(big):g} при {big_p * 100:.0f}%+)"
         caps = lk.get("asset_shares") or {}                          # reports/124: a coin that keeps a smaller size
         coins = lk.get("assets") or []
         if caps and coins and set(caps) >= set(coins) and len({caps[a] for a in coins}) == 1:   # reports/138: every coin one small size
-            n = caps[coins[0]]
+            n = asked(caps[coins[0]])
             text = f"{n:g} {_shares_word(n)}"
-        elif caps:
-            text += ", " + ", ".join(f"{a.upper()} {n:g}" for a, n in sorted(caps.items()))
-        parts.append(text)
-    if rk.get("daily_loss_limit"):
-        parts.append(f"стоп −${rk['daily_loss_limit']:g} в день")
+        else:
+            small = {a: asked(n) for a, n in caps.items() if asked(n) < asked(max(sh, big))}
+            if small:
+                text += ", " + ", ".join(f"{a.upper()} {n:g}" for a, n in sorted(small.items()))
+        if cap:
+            parts.append(f"запрос до {text}")
+        else:
+            parts.append(("план " if rk.get("peer_budget") == "enforce" else "") + text)
+    n_windows = rk.get("max_open_entries")
+    if n_windows:
+        parts.append("одно окно" if n_windows == 1 else f"до {n_windows:g} окон одновременно")
+    if rk.get("daily_loss_limit") and (not rk.get("max_request_shares") or
+                                       rk["daily_loss_limit"] < rk.get("peer_loss_limit", 0)):
+        prefix = "личный " if rk.get("peer_loss_limit") else ""
+        parts.append(f"{prefix}стоп −${rk['daily_loss_limit']:g} в день")
     return " · ".join(parts)
 
 
@@ -176,6 +197,8 @@ def _state_mark(s):
     """'🟢 ' for a running bot; otherwise what is wrong with it, followed by ' · '."""
     if s.get("killed"):
         return "⛔ стоп на сегодня · "
+    if s.get("peer_stopped"):
+        return "🧯 общая пауза до 00:00 UTC · "
     if s["state"] == "active":
         return "🟢 "
     return ops.STATE_RU.get(s["state"], esc(s["state"])) + " · "
@@ -206,7 +229,11 @@ def _card(s, live):
     if desc:
         out.append(f"   <i>{esc(desc)}</i>")
     if s["killed"] and s.get("kill_reason"):
-        when = " · включится сам в 00:00 UTC" if "daily loss" in str(s["kill_reason"]) else ""   # running after its day stop (reports/134)
+        when = ""
+        if s.get("manual_hold"):
+            when = " · нужен /restart на следующих сутках"
+        elif "daily loss" in str(s["kill_reason"]):
+            when = " · включится сам в 00:00 UTC"
         out.append(f"   ⛔ {esc(_kill_ru(s['kill_reason']))}{when}")
     return out
 
@@ -561,7 +588,31 @@ def window_name(key, length_s=300):
             raise ValueError
     except ValueError:
         return esc(key)
+    if length_s >= 86400:
+        def stamp(t):
+            return datetime.fromtimestamp(t, timezone.utc).strftime("%d.%m %H:%M")
+        return f"{esc(asset.upper())} {stamp(start)}–{stamp(start + length_s)}"
     return f"{esc(asset.upper())} {hhmm(start)}–{hhmm(start + length_s)}"
+
+
+def _window_length(unit, rec):
+    # The event wins for old runs whose configuration has since changed.
+    duration = rec.get("duration")
+    if duration in (300, 900, 3600, 14400, 86400):
+        return int(duration)
+    if unit:
+        path = ops.unit_config(unit)
+        if path:
+            duration = (ops.load_toml(path).get("lock") or {}).get("duration")
+            if duration in (300, 900, 3600, 14400, 86400):
+                return int(duration)
+        if unit.startswith("pmbot-hourly"):
+            return 3600
+    return 300
+
+
+def _quantity(n):
+    return f"{n:.4f}".rstrip("0").rstrip(".")
 
 
 def unit_for_config(config_path):
@@ -575,10 +626,12 @@ def unit_for_config(config_path):
 
 
 # ---------------------------------------------------------------- alerts from the trading bots
-KILL_RU = [("daily loss limit", "достигнут дневной лимит убытка"), ("kill file", "создан файл STOP (/stop)"),
+KILL_RU = [("daily loss guard", "дневной стоп после убытка на уменьшенной заявке"),
+           ("daily loss limit", "достигнут дневной лимит убытка"), ("kill file", "создан файл STOP (/stop)"),
            ("broker: max_orders_hour", "слишком много заявок за час (защита от зацикливания)"),
            ("broker:", "биржа отказала в доступе (401/403)")]
 ERROR_RU = {
+    "budget_error": "не удалось сверить дневной остаток по всем торговым стратегиям",
     "order_rejected": "биржа отклонила заявку",
     "cancel_failed": "не получилось снять заявку",
     "api_error": "ошибка API биржи (пауза в котировании на несколько секунд)",
@@ -616,7 +669,7 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
     """Text for one journal event, or None if this event should not be sent."""
     who = _who(unit, prefix)
     live = mode == "live" or rec.get("mode") == "live"
-    length = 3600 if unit and unit.startswith("pmbot-hourly") else 300
+    length = _window_length(unit, rec) if rec.get("key") else 300
     if kind == "mm_report":
         return maker_report(rec, unit or "pmbot-maker-live")
     if kind == "probe":                       # reports/119: the latency probe's own lines (a session starts / ends, a fill)
@@ -628,13 +681,18 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
         win = rec.get("winner")
         win = {"U": "Up", "D": "Down"}.get(win, win)
         if "up" in rec:
-            pos = f"Up {rec.get('up', 0):.0f} · Down {rec.get('down', 0):.0f}"
+            pos = f"Up {_quantity(rec.get('up', 0))} · Down {_quantity(rec.get('down', 0))}"
         else:
             pos = f"{esc({'U': 'Up', 'D': 'Down'}.get(rec.get('side'), rec.get('side')))} {rec.get('shares', 0):.0f}"
+        detail = ""
+        if live and rec.get("market_pnl") is not None:
+            detail += f"\nПо ставке рынка ≈ {money(rec['market_pnl'], True)}. Выше учёт для стопов."
+        for cut in rec.get("budget_cuts", []):
+            detail += f"\nЛимит уменьшил заявку с {cut['requested']:g} до {cut['sent']:g} акций."
         return (f"{'✅' if pnl > 0 else '❌' if pnl < 0 else '➖'} {label(unit, False) if unit else who} · "
                 f"{window_name(rec.get('key'), length)} → <b>{esc(win)}</b>\n"
                 f"{pos} · вложено {rec.get('cost', 0):.2f}$\n"
-                f"Итог: {money(pnl, True)}" + (" 💰" if live else " (paper)"))
+                f"Итог: {money(pnl, True)}" + (" 💰" if live else " (paper)") + detail)
     if kind == "start":
         cfg = ops.unit_config(unit) if unit else None
         m = rec.get("mode", mode)
@@ -677,7 +735,7 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
         return f"✅ {who}: связь с биржей восстановилась (не проходило {rec.get('after', '?')} heartbeat подряд), котирование продолжается"
     if kind in ERROR_RU:
         details = {k: v for k, v in rec.items() if k not in ("t", "type", "mode", "token")}
-        where = window_name(details.pop("key")) if "key" in details else ""
+        where = window_name(details.pop("key"), length) if "key" in details else ""
         body = ", ".join(f"{k}={v}" for k, v in details.items())[:400]
         return f"⚠️ {who}: {ERROR_RU[kind]}" + (f" ({where})" if where else "") + (f"\n<code>{esc(body)}</code>" if body else "")
     if kind == "lock_hedge":                  # reports/64: the insurance on a reversal of the lock bot
@@ -687,8 +745,31 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
                 f"{rec.get('price', 0):.2f}\nИтог окна теперь {money(rec.get('worst'), True)}"
                 + (f" … {money(rec.get('best'), True)}" if abs((rec.get("best") or 0) - (rec.get("worst") or 0)) > 0.05 else "")
                 + (" 💰" if live else " (paper)"))
+    if kind == "capital_stop":                # reports/154: the shared drawdown limit, once for the whole fleet
+        return (f"🛑 <b>Сработал лимит просадки −{rec.get('limit', 0):g}$</b>\n"
+                f"Живые боты вместе ушли на {rec.get('drawdown', 0):.2f}$ ниже лучшего итога дня (с {esc(rec.get('since', ''))}). "
+                f"Все живые боты больше не покупают: ни в 00:00 UTC, ни после перезапуска. Открытые позиции доживают как обычно.\n"
+                f"Первым это увидел {who}. Включить снова можно только правкой лимита в конфигах — решает владелец.")
+    if kind == "cl_blind" and rec.get("feed") == "pyth":       # reports/159: the bots trade on Pyth prices moved onto Chainlink's scale
+        return (f"🙈 <b>Нет цены для решений</b> уже {rec.get('age_s', '?')} с\n"
+                f"Ступени сейчас работают по ценам Pyth с поправкой (ключа Chainlink ещё нет). Нет либо самих цен Pyth, либо поправки: "
+                f"после холодного старта она набирается ~15 минут. Без цены бот не покупает, открытые позиции доживают как обычно.")
+    if kind == "cl_back" and rec.get("feed") == "pyth":
+        return f"👀 Цены снова идут (не было ~{(rec.get('after_s') or 0) / 60:.0f} мин). Бот работает по ценам Pyth с поправкой."
+    if kind == "cl_blind":                    # reports/158: no Chainlink prints, so no live bot can decide
+        why = ("Ключ Chainlink не задан: с 21 декабря Polymarket отдаёт эти цены только по ключу (reports/158). Нужен ключ в "
+               "PMBOT_CHAINLINK_API_KEY на сервере." if not rec.get("key_set") else
+               "Ключ Chainlink задан: значит, сбой у Polymarket (PolyBolt) или сети.")
+        return (f"🙈 <b>Боты не видят цену Chainlink</b> уже {rec.get('age_s', '?')} с\n"
+                f"Без этой цены боты не видят, кто выигрывает, поэтому ни один живой бот не покупает. Открытые позиции доживают как обычно.\n{why}")
+    if kind == "cl_back":                     # reports/158
+        mins = (rec.get("after_s") or 0) / 60
+        return f"👀 Цены Chainlink снова идут (не было ~{mins:.0f} мин). Боты торгуют по своим правилам."
     if kind == "peer_stop":                   # reports/137: the shared day fuse of the real-money lock units
+        cut = ("После уменьшения заявки сохранили остановку, которая сработала бы при исходном объёме. "
+               if rec.get("budget_cut") else "")
         return (f"🧯 {who}: общий дневной предохранитель\n"
+                f"{cut}"
                 f"Живые боты вместе за сегодня: {money(rec.get('wallet_day'), True)} (лимит −{rec.get('limit', 0):.0f}$). "
                 f"Этот бот новых входов не делает до 00:00 UTC, открытые позиции доживают как обычно. "
                 f"Включится сам, ничего делать не нужно.")
@@ -725,7 +806,7 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
     if kind == "balance":
         return f"💵 {who}: баланс кошелька <b>{rec.get('pusd', 0):.2f}$</b>"
     if kind == "existing_position":
-        return (f"📦 {who}: на кошельке уже есть позиция {window_name(rec.get('key'))} "
+        return (f"📦 {who}: на кошельке уже есть позиция {window_name(rec.get('key'), length)} "
                 f"{esc(rec.get('side'))} {rec.get('shares', 0):.0f} @ {rec.get('avg_price', 0):.2f} — учтена в лимитах")
     return None
 
@@ -763,6 +844,7 @@ def pairs_block(day):
     return "⚖️ <b>Строгий фильтр против контроля</b> (за сегодня)\n" + "\n".join(rows)
 
 
+@ops.unit_snapshot(with_age=False)
 def format_digest(since, hours=6):
     """The 6-hourly digest (reports/88): the period's result of the running bots, real money apart from the tests. A live unit
     stopped during the period is still listed when it closed windows in it (real money is never left out)."""
@@ -1060,19 +1142,22 @@ def rewards_digest_line(unit="pmbot-rewards"):
             f"💸 потерял {money(loss)} · итог {money(total, True)} · 🛡 осторожно {money(cautious)}{honest}{halted} · /r")
 
 
+@ops.unit_snapshot()
 def format_status():
     """/status (reports/88): real money first, then the tests, the data recorders and what is shelved or being built. Only running
     units are listed: a strategy that was dropped or a test that was switched off is not shown. Real money and paper are never
     added together (the owner read a paper +$20 as his own on 10 Nov); the day's real-money total includes a live unit stopped
     during the day."""
     live, paper, day_stopped, stopped_live, live_today = [], [], [], 0.0, 0.0
+    settled_live = []
     for unit in ops.BOT_UNITS:
         s = ops.bot_summary(unit)
         is_live = s["mode"] == "live"
         if is_live:
+            settled_live.extend(s["settles"])
             live_today += s["pnl_today"] or 0.0
         if s["state"] not in RUNNING:
-            if is_live and s["killed"]:
+            if is_live and (s["killed"] or s.get("manual_hold")):
                 day_stopped.append(s)              # its own day stop: the owner must know, and restart it by hand
             elif is_live and s["pnl_today"]:
                 stopped_live += s["pnl_today"]
@@ -1082,11 +1167,23 @@ def format_status():
     w = ops.wallet_line()
     if w:
         lines.append(f"💼 {esc(w)}")
-    lines += [f"💰 сегодня на реальных деньгах: {money(live_today, True)}", "", "💰 <b>НА РЕАЛЬНЫХ ДЕНЬГАХ</b>"]
+    lines += [f"💰 сегодня на реальных деньгах: {money(live_today, True)}"]
+    estimates = [e["market_pnl"] for e in settled_live if e.get("market_pnl") is not None]
+    if estimates:
+        lines.append(f"   По ставкам рынков ≈ {money(sum(estimates), True)} за {len(estimates)} из {len(settled_live)} "
+                     "расчётов сегодня. Выше — учёт для стопов.")
+    budget = ops.shared_budget_line(live + day_stopped)
+    if budget:
+        lines.append(f"🛡 {esc(budget)}")
+    lines += ["", "💰 <b>НА РЕАЛЬНЫХ ДЕНЬГАХ</b>"]
     for s in live:
         lines += _card(s, True)
     for s in day_stopped:
         icon, name, _ = BOTS.get(s["unit"], ("•", s["unit"], ""))
+        if s.get("manual_hold") and not s["killed"]:
+            lines += [f"{icon} <b>{esc(name)}</b>",
+                      f"   ⛔ Два стоп-дня подряд. Для запуска нужен <code>/restart {esc(s['unit'])}</code>"]
+            continue
         lines += [f"{icon} <b>{esc(name)}</b>",
                   f"   ⛔ дневной стоп: сегодня {money(s['pnl_today'], True)} · сам не включится, завтра: "
                   f"<code>/restart {esc(s['unit'])}</code>"]
@@ -1126,25 +1223,79 @@ def format_status():
     return "\n".join(lines)
 
 
+def _live_coverage(closed):
+    """Group confirmed live settlements by underlying market, keeping one fee basis for the period."""
+    def valid(value):
+        return type(value) in (int, float) and math.isfinite(value)
+
+    if not closed:
+        return None
+    market = all(valid(e.get("market_pnl")) for _, e in closed)
+    field = "market_pnl" if market else "pnl"
+    grouped = {}
+    for i, (unit, event) in enumerate(closed):
+        value = event.get(field)
+        if not valid(value):
+            return None  # Never silently remove an unknown amount from the denominator.
+        key = event.get("key")
+        # A 15-minute and an hourly contract can start together. Multiple
+        # strategies trading the very same contract share its economic outcome.
+        group = (key, _window_length(unit, event)) if isinstance(key, str) and key else (None, i)
+        grouped.setdefault(group, []).append(value)
+    totals = [round(math.fsum(values), 6) for values in grouped.values()]
+    wins = [v for v in totals if v > 0]
+    losses = [-v for v in totals if v < 0]
+    plus, minus = math.fsum(wins), math.fsum(losses)
+    return dict(wins=len(wins), losses=len(losses), flat=totals.count(0), plus=plus, minus=minus,
+                net=round(plus - minus, 6), ratio=plus / minus if minus else None, market=market)
+
+
+def _coverage_text(s, period):
+    def amount(value):
+        if 0 < abs(value) < .005:
+            return f"{value:+.6f}".rstrip("0").replace("-", "−") + "$"
+        return money(value)
+
+    basis = "по ставкам рынков" if s["market"] else "по учёту для стопов"
+    flat = f" · в ноль {s['flat']}" if s["flat"] else ""
+    ratio = f"{s['ratio']:.2f}$ на 1$ потерь" if s["ratio"] is not None else "убытков пока нет"
+    return (f"<b>{period}</b> · {basis} ≈ <b>{amount(s['net'])}</b>\n"
+            f"В плюс {s['wins']} ({amount(s['plus'])}) · в минус {s['losses']} ({amount(-s['minus']) if s['minus'] else '0$'})"
+            f"{flat} · {ratio}")
+
+
 def format_trades(n=10):
     rows = []
+    now = time.time()
     for unit in ops.BOT_UNITS:
-        journal = ops.bot_paths(unit)[0]
+        journal, _, mode = ops.bot_paths(unit)
         if not journal:
             continue
-        for e in ops.events_since(journal, time.time() - 3 * 86400):
+        for e in ops.events_since(journal, now - 3 * 86400, "settle"):
             if e["type"] == "settle":
-                rows.append((e["t"], unit, e))
+                rows.append((e["t"], unit, mode, e))
     rows.sort(key=lambda r: r[0])
     if not rows:
         return "сделок пока нет"
-    out = [f"🧾 <b>Последние {min(n, len(rows))} окон</b>", ""]
-    for _, unit, e in rows[-n:]:
+    out = []
+    real = [(t, unit, e) for t, unit, mode, e in rows if mode == "live" and t <= now]
+    if real:
+        out.append("💰 <b>Реальные рынки</b> · по времени подтверждения, UTC")
+        for period, since in (("Сегодня", now - now % 86400), ("За 72 ч", now - 3 * 86400)):
+            batch = [(unit, e) for t, unit, e in real if t >= since]
+            if batch:
+                s = _live_coverage(batch)
+                out.append(_coverage_text(s, period) if s else f"{period} · не все суммы известны")
+        out.append("")
+    out += [f"🧾 <b>Последние {min(n, len(rows))} окон</b> · UTC",
+            "💰 реальные деньги по учёту для стопов · 🧪 тесты", ""]
+    for _, unit, mode, e in rows[-n:]:
         pnl = e.get("pnl", 0) or 0
         win = {"U": "Up", "D": "Down"}.get(e.get("winner"), e.get("winner"))
-        pos = f"U{e.get('up', 0):.0f}/D{e.get('down', 0):.0f}" if "up" in e else esc(e.get("side", ""))
-        length = 3600 if unit.startswith("pmbot-hourly") else 300
-        out.append(f"{dot(pnl)} {label(unit, False)} {window_name(e.get('key'), length)} → {esc(win)} "
+        pos = f"U{_quantity(e.get('up', 0))}/D{_quantity(e.get('down', 0))}" if "up" in e else esc(e.get("side", ""))
+        length = _window_length(unit, e)
+        badge = "💰" if mode == "live" else "🧪"
+        out.append(f"{badge} {dot(pnl)} {label(unit, False)} {window_name(e.get('key'), length)} → {esc(win)} "
                    f"{pos} {money(pnl, True)}")
     return "\n".join(out)
 

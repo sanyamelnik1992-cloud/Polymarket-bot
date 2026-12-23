@@ -4,11 +4,14 @@
 # move, 0.5 s after a spot move, or a random timer (the calm baseline); every place / cancel timed with the moves before it.
 # Only inside the sessions below (hot hours), all orders gone by window second 225 (the 5m Sniper buys from ~238). Stops for good after
 # 3 fills or $1.50 of them. pmbot/latprobe.py checks the caps; unit pmbot-latprobe (--live), started once, exits after the last session.
+# 18 Dec (reports/153, owner: "ну давай замеряй мейкер"): the same measurement once more on the NEW engine (NEX, live since 14 Dec 2026).
+# The old engine's numbers (7 Dec: cancel 196 ms calm, 444 ms after a >= 2.5 bp spot move, p90 834-1459 ms) stay in data/latprobe; this
+# run writes to data/latprobe-nex (fresh counters, its own summary). Rule written before the data (reports/153 section 7): median cancel
+# after a >= 2.5 bp move <= 100 ms and p90 <= 250 ms -> the maker goes back to the honest paper with the new tables; >= 200 ms -> closed.
 mode = "live"
-out_dir = "data/latprobe"
-sessions = [["2026-12-07T14:00:00Z", "2026-12-07T17:00:00Z"],    # Monday: the US open (14:30 UTC) and the first hours
-            ["2026-12-09T18:30:00Z", "2026-12-09T20:00:00Z"],    # the FOMC decision (19:00 UTC) and the press conference
-            ["2026-12-10T13:00:00Z", "2026-12-10T15:00:00Z"]]    # the US CPI (13:30 UTC)
+out_dir = "data/latprobe-nex"
+sessions = [["2026-12-19T14:00:00Z", "2026-12-19T16:00:00Z"],    # Saturday: a first, calmer reading of NEX
+            ["2026-12-21T14:00:00Z", "2026-12-21T17:00:00Z"]]    # Monday: the US open (14:30 UTC), as the old engine's 7 Dec session
 asset = "btc"
 shares = 5
 under = 0.20

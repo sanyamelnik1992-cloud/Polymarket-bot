@@ -51,4 +51,5 @@ resume_next_day = true
 [execution]
 mode = "paper"
 paper_exec_ms = 300
-cl_feed = "both"
+cl_feed = "auto"       # reports/160: Chainlink when PMBOT_CHAINLINK_API_KEY is set, else Pyth moved onto the Chainlink scale (pmbot/pythref.py;
+                       # no Chainlink key needed). Was "both": no Chainlink price reached the bot since 21 Dec 17:00 UTC

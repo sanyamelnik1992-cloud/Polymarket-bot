@@ -17,6 +17,20 @@ def fetch_event(slug: str):
     return d[0] if d else None
 
 
+def fetch_strike(slug: str, n: int = 0):
+    """The published priceToBeat of a window, None while Gamma does not have it. Gamma answers through a cache of 5 minutes per URL:
+    asked a moment too early, the same URL repeats "none" for the whole 5m window (the reason why reports/52 and 108 saw it "only after
+    the end" or "in part of the windows"). n = the attempt, part of the URL; the bots of the fleet ask with the same numbers, so
+    they share the cached answers."""
+    d = get_json(f"{GAMMA}/events", {"slug": slug, "n": n})
+    v = ((d[0] if d else {}).get("eventMetadata") or {}).get("priceToBeat")
+    try:
+        v = float(v) if v and not isinstance(v, bool) else None
+    except (TypeError, ValueError):
+        return None
+    return v if v and v > 0 and v != float("inf") else None
+
+
 def parse_event(e: dict) -> dict:
     """Flatten an Up/Down event into the fields we need."""
     m = e["markets"][0]

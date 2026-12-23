@@ -1,10 +1,10 @@
 # Early sniper on the DAILY Up/Down markets — REAL MONEY, a measurement at the smallest size (reports/139, owner 14 Dec: "запускай все их тогда на
 # реальные деньги и будем смотреть и пробовать"). The frozen rule of the paper unit config/lock_1d_early.toml (which keeps running: its twin) on the
-# four coins real money may trade (BTC / ETH / SOL / XRP), 5 shares a window (a loss -$4.95, a win ~+$0.05), two windows open at most, the
+# four coins real money may trade (BTC / ETH / SOL / XRP), 5 shares a window until 19 Dec, 10 since (reports/154: a loss -$9.9, a win ~+$0.09), two windows open at most, the
 # first loss ends the unit's day (it resumes at 00:00 UTC; after two stop days in a row it waits for /restart), and the shared day fuse of
 # the real-money units (reports/137). Paper 3-14 Dec on these four coins: 1h 99 windows, 4h 63, 1d 16 - none lost; that is NOT a proven
 # plus (0 of 178 cannot tell 0 % from ~1.7 %, break-even ~1 %), and a paper fill is easier than a real one. What the live run answers: how
-# many of the paper's entries real orders get, and the loss rate. The loader keeps a live 1h / 4h / 1d unit at <= 5 shares, one entry a
+# many of the paper's entries real orders get, and the loss rate. The loader keeps a live 1h / 4h / 1d unit at <= 10 shares (LIVE_LONG_SHARES), one entry a
 # window: a bigger size is the owner's decision after the measurement. An open position survives a restart in the state file.
 journal_dir = "data/journal-lock-1d-early-live"
 
@@ -24,24 +24,35 @@ jump_bp = 5.0
 a_min = 0.95
 a_max = 0.99
 ask_lo = 0.985
-shares = 5            # reports/139: the exchange minimum; the loader refuses more on a live 1h / 4h / 1d unit
+shares = 10           # reports/154 (19 Dec, REAL MONEY, owner: "сделай 2 пункта по красоте и запусти"): 10 = the paper twin;
+                      # was 5 (reports/139). The loader refuses more than LIVE_LONG_SHARES (10) on a live 1h / 4h / 1d unit
 max_entries_per_window = 1
 strike_tol_bp = 5.0   # our strike must agree with the published priceToBeat within 5 bp (a gross error only; the lead is hundreds of bp here)
 strike_block = true   # a window past the tolerance is never traded
 strike_published = true   # a window whose strike prints this process missed (a restart) takes the published priceToBeat (reports/113)
 
 [risk]
-max_usd_per_entry = 5.0      # 5 shares at <= 0.99 (fee on top in fak_budget: $4.96)
-max_open_usd = 10.0          # two windows: the coins of one slot move together (reports/137), the worst slot of this unit -$9.9
+max_usd_per_entry = 10.0     # 10 shares at <= 0.99 (fee on top in fak_budget: $9.91); was 5
+max_open_usd = 20.0          # two windows: the coins of one slot move together (reports/137), the worst slot of this unit -$19.8
 max_open_entries = 2
-daily_loss_limit = 3.0       # the FIRST loss (-$4.95) ends the unit's day
+daily_loss_limit = 3.0       # the FIRST loss (-$9.9) ends the unit's day
 state_file = "data/state/lock_1d_early_live.json"
 resume_next_day = true       # after the day stop it trades again from 00:00 UTC by itself (reports/134)
 hold_streak = 2              # ... except after the 2nd stop day in a row: then it exits and waits for /restart
 peer_state_files = ["data/state/lock15_live.json", "data/state/lock15_early_live.json", "data/state/lock_99_live.json", "data/state/lock_1h_early_live.json", "data/state/lock_4h_early_live.json"]
-peer_loss_limit = 30.0       # reports/137: the real-money units TOGETHER at -$30 or worse for the UTC day -> no new entries until 00:00 UTC
+peer_budget = "enforce"     # preflight on all live lock units sharing this wallet, pending orders count before dispatch
+# REAL MONEY, 17 Dec. These limits override the historical signal sizes above. 19 Dec (reports/154, owner: "сделай 2
+# пункта по красоте и запусти"): the shared day limit 25 (32 later the same day), the open limit 32, the -$40 drawdown stop unchanged (it now alerts)
+max_request_shares = 10   # reports/154: 10 (was 5). Cap even on profitable days, before fitting the shared balance
+peer_loss_limit = 32.0    # net loss for the shared UTC settlement day, including reservations (reports/154, 19 Dec: 10.70 -> 25,
+                          # then 32 = the open limit, owner: "если ты уверен ... делай": at 25 two 10-share 4h / 1d positions kept
+                          # Ступени out of 9 % of the 15m closing minutes)
+peer_open_limit = 32.0    # all pending and open costs combined, even at midnight or after a profitable day (reports/154: was
+                          # 10.70; 32 = a 15-share Ступени entry + a 10-share slow one + a 5-share early one)
+capital_since = "2026-12-18"
+capital_limit = 40.0      # total downside from the highest combined UTC close since this date, no daily reset
 
 [execution]
 mode = "live"
-cl_feed = "both"
+cl_feed = "polybolt"   # reports/144: RTDS price topics retired, require Chainlink
 excess_sell = true           # reports/133 (a 5-share order has no sellable excess below 10 shares bought; kept equal to the live fleet)

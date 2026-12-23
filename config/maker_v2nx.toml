@@ -1,0 +1,71 @@
+# reports/156 (19 Dec, PAPER A/B of v2n): the same rule, the same honest paper broker on the NEX answer times, but the maker REACTS
+# as fast as NEX allows. In v2n's first 71 minutes 5 of its 16 fills came while its cancel was already in flight and the worst ones were
+# hit 0.1-0.3 s before Binance SPOT showed the move (decide passes took up to 273 ms; the pull needs 4.3 bp at sigma 1.2; the gate 0.5 bp
+# over 3 s). Two changes, nothing else (a test keeps every other number equal to v2n):
+#   lock.fair_feed = "futures"  fair value, strike, sigma, the gate and the jump pull read Binance USD-M perpetuals (they lead spot in
+#                               jumps; reports/110: ~0.3 s around the old live maker's bad fills)
+#   maker.stale_c = 0.005       the urgent guard pulls a bid on the FIRST tick after which the side's fair value is below bid + 0.5 c,
+#                               and no bid rests closer than that to the fair value
+# PAPER ONLY, no Telegram report (owner 8 Dec). Judge it against v2n on the SAME windows (reports/156 section 3).
+# reports/155 (19 Dec): the NEX latency probe passed the rule written before its data (reports/153 section 7: cancel after a >= 2.5 bp
+# move 48 ms median / 63 ms p90 on NEX, rule <= 100 / <= 250; the old engine 444 / 1459). This is config/maker_v2h.toml to the last number, on the honest
+# paper broker with the NEX answer times (execution.paper_latency = "nex"); a test keeps everything else equal. PAPER ONLY. No hourly
+# Telegram report (owner 8 Dec: no permanent maker reports); the verdict is reports/155 section 4.
+# Мейкер v2h — the rule of v2 (the live maker tests' rule) on the HONEST paper broker (reports/110, 3 Dec; owner: "на бумаге мы тоже
+# зарабатываем, но почему то когда выходим в лайф только теряем ... сделай так что бы мы зарабатывали").
+# Why: on the same 101 windows the live maker lost 2.6 c a share (fair value 30 s after the fill minus the price paid) and its paper twin
+# v2 lost 0.2 c; over all its windows the twin "earned" +1.7 c a share. The plain paper broker assumes what the exchange did not do
+# (pmbot/bot/paper.py, HonestPaperBroker): an answer in 150 / 190 ms always (live: 435 / 807 ms median / p75 for a cancel right after a
+# Binance move of 0.6-1.2 bp, a taker order waits only 250 ms), calls that return at once, a queue that never shortens, fills known at
+# once. This unit is the CHECK of the honest broker: the same [lock] and [maker] as v2 to the last number (a test keeps them equal); it
+# must come out where the live tests did (about -1.5..-2.5 c a share by the 30 s value, about half of its shares filled within a second
+# of an order's answer). A rule goes to real money only after it is positive HERE (reports/110 section 7).
+journal_dir = "data/journal-maker-v2nx"
+
+[lock]
+assets = ["btc"]            # BTC only: ETH / SOL / XRP 5m windows trade $0.5-3k, BTC $26-50k (reports/115)
+zone = "fair"               # the Binance fair value (strike, BlockSigma), not the taker rule: FairMaker decides
+rel_lo = 100.0              # window seconds 100..230 (reports/95: the first 100 s do not pay)
+rel_hi = 230.0
+fair_sigma_s = 3600.0
+fair_min_sigma_s = 1800.0
+fair_react_bp = 0.3         # a 0.3 bp Binance move wakes the quote loop at once
+tick_ms = 200
+fair_feed = "futures"       # reports/156: Binance USD-M perpetuals (v2n: spot)
+
+[maker]
+half_spread = 0.015         # the favourite: bid = min(fair, book mid) - 1.5 c, down to the 0.01 grid
+dog_spread = 0.10           # the underdog (model fair < fav_p): 10 c under the reference, it only catches dislocations
+fav_p = 0.5
+gate_bp = 0.5               # no bid on a side while Binance moved against it by more than 0.5 bp over the last gate_s seconds
+gate_s = 3.0
+ref = "min"
+shares = 5
+max_side_shares = 10        # the live test's caps (paper twin: the same, so that the two see the same fills)
+max_unpaired = 5
+skew_c = 0.01
+requote_c = 0.01
+stale_c = 0.005             # reports/156: pull on the first tick that leaves a bid within 0.5 c of the fair value (v2n: off)
+pull_bp = 1.5               # pull both bids for pause_s after a Binance move of max(1.5 bp, 2.5 sigma * sqrt(2 s)) within 2 s
+pull_sigmas = 2.5
+pull_s = 2.0
+pause_s = 2.0
+p_lo = 0.10
+p_hi = 0.80                 # no bid on a side whose reference is above 0.80 (reports/95: no edge there, a loss costs $3.9 a fill)
+markout_s = [5, 30]
+report_every_s = 3600        # paper: one mm_report an hour; the Telegram bot sends the paper makers in ONE message (reports/96)
+
+[risk]
+max_usd_per_entry = 5.0     # unused by the maker (each bid is `shares` at <= p_hi)
+max_open_usd = 30.0         # worst case of open windows + every resting bid as if filled
+daily_loss_limit = 100000.0  # paper: NO daily stop (reports/115: the -40 stop froze v7 for ~20 h of a test that needs windows)
+state_file = "data/state/maker_v2nx.json"
+resume_next_day = true
+
+[execution]
+mode = "paper"
+paper_place_ms = 150        # a bid is live 150 ms after the decision: the live test measured place 152 ms (p95 668) in its first 44 minutes
+paper_cancel_ms = 190       # and gone 190 ms after its cancel (live: median 187, p95 786 ms): with the old 60 / 50 the paper twin was too kind
+paper_honest = true         # reports/110: the live exchange's timing and fills (paper_place_ms / paper_cancel_ms are not used)
+paper_latency = "nex"       # reports/155: the NEX engine answer times (latency probe of 19 Dec)
+cl_feed = "both"            # Chainlink prints only for the provisional result after each window

@@ -50,4 +50,5 @@ resume_next_day = true
 [execution]
 mode = "paper"
 paper_exec_ms = 300
-cl_feed = "both"             # PolyBolt + the legacy RTDS socket, first arrival wins (as every unit of the fleet)
+cl_feed = "auto"       # reports/160: Chainlink when PMBOT_CHAINLINK_API_KEY is set, else Pyth moved onto the Chainlink scale (pmbot/pythref.py;
+                       # HYPE has no Pyth price there and is not bought). Was "both": no Chainlink price reached the bot since 21 Dec 17:00 UTC

@@ -10,12 +10,14 @@ import re
 import shutil
 import subprocess
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime, timezone
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 BOT_UNITS = ["pmbot-5m", "pmbot-5m-b", "pmbot-5m-c", "pmbot-5m-d", "pmbot-5m-e", "pmbot-5m-f", "pmbot-5m-g", "pmbot-5m-g2", "pmbot-5m-h", "pmbot-5m-live", "pmbot-lock", "pmbot-lock-wide", "pmbot-lock-15", "pmbot-lock-maker", "pmbot-lock-maker2", "pmbot-lock-tier", "pmbot-lock-tier-wide", "pmbot-lock-15-tier", "pmbot-lock-15-alt", "pmbot-lock-maker3", "pmbot-lock-99", "pmbot-lock-99-live", "pmbot-lock-tier-pb", "pmbot-lock-tier-late", "pmbot-lock-live", "pmbot-lock-15-live", "pmbot-hourly", "pmbot-hourly-last",
              "pmbot-lock-early", "pmbot-lock-15-early", "pmbot-lock-15-early-live", "pmbot-lock-15-early-alt", "pmbot-lock-15-early-stop", "pmbot-lock-1h-early", "pmbot-lock-1h-early-live", "pmbot-lock-1h-tier", "pmbot-lock-4h-early", "pmbot-lock-4h-early-live", "pmbot-lock-1d-early", "pmbot-lock-1d-early-live", "pmbot-above", "pmbot-range", "pmbot-lock-touch", "pmbot-lock-fair", "pmbot-lock-fair-live", "pmbot-lock-fair-fut", "pmbot-lock-15-fair",
-             "pmbot-lock-99-sigma", "pmbot-maker", "pmbot-maker-safe", "pmbot-maker-v2", "pmbot-maker-v2f", "pmbot-maker-v2h", "pmbot-maker-v3", "pmbot-maker-v3h", "pmbot-maker-v4", "pmbot-maker-v5", "pmbot-maker-v6", "pmbot-maker-v7", "pmbot-maker-v7e", "pmbot-maker-v7f", "pmbot-maker-v8",
+             "pmbot-lock-99-sigma", "pmbot-maker", "pmbot-maker-safe", "pmbot-maker-v2", "pmbot-maker-v2f", "pmbot-maker-v2h", "pmbot-maker-v3", "pmbot-maker-v3h", "pmbot-maker-v4", "pmbot-maker-v5", "pmbot-maker-v6", "pmbot-maker-v7", "pmbot-maker-v7e", "pmbot-maker-v7f", "pmbot-maker-v8", "pmbot-maker-v2n", "pmbot-maker-v8n", "pmbot-maker-v2nx",
              "pmbot-maker-live"]
 REWARD_UNITS = ["pmbot-rewards"]           # liquidity-rewards farmer (pmbot/rewards, reports/68), its own journal format
 REWARD_LIVE_UNITS = ["pmbot-rewards-live"]  # the live test of the rewards rule: REAL MONEY, one market (pmbot/rewards/live.py)
@@ -24,7 +26,8 @@ WEATHER_UNITS = ["pmbot-weather-rec"]       # weather recorder: public data only
 # logger, public data only, no orders; the latency probe, REAL 5-share bids 20+ c under the price inside a few sessions, <= $1 resting)
 RESEARCH_UNITS = ["pmbot-feedrec", "pmbot-release-rec", "pmbot-findaily", "pmbot-latprobe"]
 STATUS_FILES = {"pmbot-release-rec": "data/release/status.json", "pmbot-findaily": "data/findaily/status.json",
-                "pmbot-latprobe": "data/latprobe/status.json"}   # {"t", "note"}: the one-line /status note the unit writes itself
+                "pmbot-latprobe": "data/latprobe-nex/status.json"}   # {"t", "note"}: the one-line /status note the unit writes itself
+# (the probe writes to data/latprobe-nex since its NEX run of reports/153; the old engine's 7 Dec session stays in data/latprobe)
 ALL_UNITS = BOT_UNITS + REWARD_UNITS + REWARD_LIVE_UNITS + WEATHER_UNITS + RESEARCH_UNITS + ["pmbot-arb", "pmbot-recorder", "pmbot-tg"]
 KILL_FILE = os.path.join(REPO, "STOP")
 WALLET_FILE = "data/state/wallet.json"     # written by scripts/wallet_balance.py (pmbot-wallet.timer), numbers only
@@ -64,8 +67,57 @@ def unit_is_live(unit):
         return False
 
 
+_unit_snapshot = ContextVar("unit_snapshot", default=None)
+
+
+def _service_states(with_age):
+    """Get all loaded pmbot units in one call. Missing units are inactive.
+
+    Do not "show" the entire list of past experiments. That also asks systemd
+    to load their unit files, which is costly on a contended VPS.
+    """
+    if not shutil.which("systemctl"):
+        return {}
+    listing = _run(["systemctl", "list-units", "--all", "--no-pager", "--no-legend",
+                    "--plain", "pmbot-*.service"], timeout=2)
+    loaded = {}
+    for line in listing.splitlines():
+        parts = line.split()
+        if len(parts) >= 4 and parts[0].endswith(".service"):
+            unit = parts[0].removesuffix(".service")
+            if unit in ALL_UNITS:
+                loaded[unit] = parts[2]
+    if not loaded:
+        return {}       # unavailable or unexpected output, retain individual queries
+    since = {}
+    active = [u + ".service" for u, state in loaded.items() if state == "active"]
+    if active and with_age:
+        details = _run(["systemctl", "show", "--no-pager", "--property=Id,ActiveEnterTimestampMonotonic",
+                        *active], timeout=3)
+        boot = time.time() - time.monotonic()
+        for block in details.split("\n\n"):
+            fields = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
+            ts = fields.get("ActiveEnterTimestampMonotonic", "")
+            if ts.isdigit() and int(ts) > 0:
+                since[fields.get("Id", "").removesuffix(".service")] = boot + int(ts) / 1e6
+    return {u: (loaded.get(u, "inactive"), since.get(u)) for u in ALL_UNITS}
+
+
+@contextmanager
+def unit_snapshot(with_age=True):
+    """Scope one read of systemd to a single command or watcher pass."""
+    token = _unit_snapshot.set(_service_states(with_age))
+    try:
+        yield
+    finally:
+        _unit_snapshot.reset(token)
+
+
 def unit_state(unit):
     """('active'|'inactive'|'failed'|..., since_ts or None). 'n/a' when systemd is not available."""
+    snapshot = _unit_snapshot.get()
+    if snapshot and unit in snapshot:
+        return snapshot[unit]
     if not shutil.which("systemctl"):
         return "n/a", None
     state = _run(["systemctl", "is-active", unit]) or "unknown"
@@ -125,19 +177,23 @@ _WANTED = ('"type":"settle"', '"type":"fill"', '"type":"kill"', '"type":"start"'
            '"type":"rlive')            # rlive, rlive_market, rlive_fill, rlive_done, ...: the live rewards test
 
 
-def read_events(run_dir, since_ts=0.0):
+def read_events(run_dir, since_ts=0.0, kind=None):
     """Only the event types we report on (fv/filters/quote lines are skipped without parsing)."""
     out = []
+    needle = f'"type":"{kind}"' if kind else None
     try:
         with open(os.path.join(run_dir, "events.jsonl")) as f:
             for line in f:
-                if not any(w in line for w in _WANTED):
+                if needle:
+                    if needle not in line:
+                        continue
+                elif not any(w in line for w in _WANTED):
                     continue
                 try:
                     e = json.loads(line)
                 except ValueError:
                     continue
-                if e.get("t", 0) >= since_ts:
+                if e.get("t", 0) >= since_ts and (kind is None or e.get("type") == kind):
                     out.append(e)
     except OSError:
         pass
@@ -166,10 +222,10 @@ def last_event(journal_dir, type_, max_bytes=6_000_000):
     return None
 
 
-def events_since(journal_dir, since_ts):
+def events_since(journal_dir, since_ts, kind=None):
     ev = []
     for d in run_dirs(journal_dir, max_age_s=time.time() - since_ts + 3600):
-        ev.extend(read_events(d, since_ts))
+        ev.extend(read_events(d, since_ts, kind))
     ev.sort(key=lambda e: e.get("t", 0))
     return ev
 
@@ -192,9 +248,12 @@ def bot_summary(unit, since_ts=None):
     """Everything /status needs for one bot. PnL of the day comes from the risk state file (survives restarts)."""
     journal, state_file, mode = bot_paths(unit)
     state, since = unit_state(unit)
+    day_only = since_ts is None
     since_ts = since_ts if since_ts is not None else day_start_ts()
     ev = events_since(journal, since_ts) if journal else []
-    settles = [e for e in ev if e["type"] == "settle"]
+    today = today_utc()
+    settles = [e for e in ev if e["type"] == "settle" and
+               (not day_only or e.get("settlement_day", today) == today)]
     fills = [e for e in ev if e["type"] == "fill"]
     rs = risk_state(state_file)
     by_day = rs.get("realized_by_day", {})
@@ -206,12 +265,50 @@ def bot_summary(unit, since_ts=None):
         "unit": unit, "state": state, "since": since, "mode": mode, "live_flag": unit_is_live(unit),
         "config": unit_config(unit), "journal": journal,
         "pnl_today": pnl_today, "pnl_by_day": by_day, "pnl_all": sum(by_day.values()) if by_day else None,
+        "peer_stopped": rs.get("peer_stop_day") == today_utc(),
+        "manual_hold": bool(rs.get("kill_hold") and rs.get("kill_streak", 0) >= 2),
         "killed": rs.get("killed_day") == today_utc(), "kill_reason": rs.get("kill_reason", ""),
         "settles": settles, "fills": fills,
         "wins": sum(1 for e in settles if e.get("pnl", 0) > 0), "losses": sum(1 for e in settles if e.get("pnl", 0) < 0),
         "open_worst": (last_status or {}).get("open_worst"),
         "rejected": sum(1 for e in ev if e["type"] == "order_rejected"),
     }
+
+
+def shared_budget_line(units):
+    """Read the configured live group and report one snapshot of today's buying room."""
+    from .bot import day_budget
+    for s in units:
+        cfg = s.get("config")
+        risk = (load_toml(cfg).get("risk") or {}) if cfg else {}
+        mode = risk.get("peer_budget", "off")
+        if mode not in ("observe", "enforce"):
+            continue
+        try:
+            day = today_utc()
+            limit = float(risk["peer_loss_limit"])
+            peers = [os.path.join(REPO, p) for p in risk["peer_state_files"]]
+            since = risk.get("capital_since", "")
+            capital = risk.get("capital_limit", 0.)
+            exposure = risk.get("peer_open_limit", 0.)
+            b = day_budget.available(risk_state(risk["state_file"]), peers, day, day, limit,
+                                     since=since, capital_limit=capital, open_limit=exposure)
+        except (ValueError, KeyError, IndexError, AttributeError, TypeError, OSError, OverflowError):
+            return "Не удалось проверить общий остаток на сегодня."
+        label = "До покупки" if mode == "enforce" else "Только оценка"
+        action = "общая пауза" if b.stopped else f"остаток {b.room:.2f}$"
+        line = f"{label} · дневной порог −{limit:g}$ · в резерве {b.reserved:.2f}$ · {action}"
+        if since:
+            line += f"\n🛡 С {since} UTC общий порог −{capital or limit:g}$ без сброса · итог {b.capital_realized:+.2f}$"
+            if capital:
+                line += f" · лучший итог на конец дня {b.capital_peak:+.2f}$ · запас {b.capital_room:.2f}$"
+            line += f" · резерв {b.capital_reserved:.2f}$"
+            if exposure:
+                line += f" из {exposure:g}$ на все открытые заявки и позиции"
+            if b.room < day_budget.buy_reserve(5, .93) and not b.stopped:
+                line += " · на 5 акций по 0.93 не хватает"
+        return line
+    return ""
 
 
 def resume_after_stop():
@@ -436,6 +533,7 @@ def format_rewards():
     return "\n".join(out)
 
 
+@unit_snapshot()
 def format_status():
     lines = []
     total = total_live = 0.0
@@ -527,7 +625,11 @@ def wallet_line():
     when = datetime.fromtimestamp(w.get("t", 0), timezone.utc).strftime("%H:%M UTC")
     if "usd" not in w:
         return f"кошелёк: нет данных ({w.get('error', '?')}, {when})"
-    pos = f" + позиции {w['positions_value']:.2f}$" if w.get("positions_value") else ""
+    pos = f" + позиции ≈ {w['positions_value']:.2f}$" if w.get("positions_value") else ""
+    if w.get("redeemable_value"):
+        pos += f", из них к погашению {w['redeemable_value']:.2f}$"
+    if w.get("positions_error"):
+        pos = ", оценка позиций недоступна"
     return f"кошелёк: {w['usd']:.2f}${pos} ({when})"
 
 

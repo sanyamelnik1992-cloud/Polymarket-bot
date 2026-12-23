@@ -22,6 +22,26 @@ def _runner():
     return mod
 
 
+def test_the_nex_run_keeps_the_old_engine_data_apart():
+    """reports/153: the run on the new engine writes to its own folder (fresh counters, its own summary); the old engine's 7 Dec rows stay
+    in data/latprobe for the comparison. The /status note and the hourly export follow the new folder."""
+    from pmbot import ops
+    cfg, _ = P.load_cfg("config/latprobe.toml")
+    assert cfg.out_dir == "data/latprobe-nex" and ops.STATUS_FILES["pmbot-latprobe"] == "data/latprobe-nex/status.json"
+    ss = P.sessions_ts(cfg)
+    assert ss[0][0] >= P.parse_t("2026-12-14T12:00:00Z")                      # every session runs on NEX
+
+
+def test_the_probe_tells_the_broker_the_market_of_each_token(tmp_path, monkeypatch):
+    rl, pr = _probe(tmp_path)
+    noted = []
+    pr.broker.note_market = lambda tok, cid: noted.append((tok, cid))
+    monkeypatch.setattr(rl.gamma, "fetch_event", lambda slug: {"slug": slug})
+    monkeypatch.setattr(rl.gamma, "parse_event", lambda e: {"token_up": "tu", "token_down": "td", "condition_id": "0xc"})
+    assert asyncio.run(pr.tokens(1_900_000_200)) == ("tu", "td")
+    assert noted == [("tu", "0xc"), ("td", "0xc")]
+
+
 def test_config_is_a_small_live_measurement():
     cfg, lc = P.load_cfg("config/latprobe.toml")
     assert cfg.mode == "live" and cfg.asset == "btc" and cfg.shares == 5 and lc.max_shares == 5
@@ -340,10 +360,11 @@ def test_unit_and_registration():
     assert "scripts/run_latprobe.py config/latprobe.toml --live" in svc and "EnvironmentFile=/etc/pmbot/pmbot.env" in svc
     inst = open("deploy/install_units.sh").read()
     assert "pmbot-latprobe" in inst.split('START_ONCE="')[1].split('"')[0]
-    # reports/124 (8 Dec, owner: the maker topic is closed): the probe measured how fast a maker pulls its bids; retired and stopped
-    for lst in ("RETIRED", "STOP_LIVE"):
-        assert "pmbot-latprobe" in inst.split(f'\n{lst}="')[1].split('"')[0].split(), lst
-    assert "pmbot-latprobe" not in inst.split('\nPAUSED="')[1].split('"')[0].split()
+    # reports/124 (8 Dec): retired with the maker; reports/153 (18 Dec, owner: "ну давай замеряй мейкер"): back for ONE run on the
+    # new engine NEX, started once more by its own START_ONCE tag
+    for lst in ("RETIRED", "STOP_LIVE", "PAUSED"):
+        assert "pmbot-latprobe" not in inst.split(f'\n{lst}="')[1].split('"')[0].split(), lst
+    assert "pmbot-latprobe@nex-1219" in inst.split('START_ONCE="')[1].split('"')[0].split()
     from pmbot import notify, ops
     assert "pmbot-latprobe" in ops.RESEARCH_UNITS and "pmbot-latprobe" in notify.BOTS
     assert "pmbot-latprobe" not in ops.BOT_UNITS                              # not a trading bot: no settles, no PnL
@@ -380,5 +401,10 @@ def test_research_export(tmp_path):
     assert not (out / "latprobe" / "events.jsonl").exists()
     assert n == 3
     assert ex.main(str(data), str(out), now=now) == 0                       # nothing changed: nothing written
+    nx = data / "latprobe-nex"                                               # reports/153: the run on NEX, exported apart
+    nx.mkdir()
+    (nx / "summary.txt").write_text("nex")
+    assert ex.main(str(data), str(out), now=now) == 1 and (out / "latprobe-nex" / "summary.txt").read_text() == "nex"
+    assert (out / "latprobe" / "rows.jsonl.gz").exists()                       # the old engine's export is untouched
     (rel / "done.json").write_text("{}")
     assert ex.main(str(data), str(out), now=now) == 1 and (out / "release" / "cpi" / "summary.txt").exists()

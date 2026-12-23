@@ -18,6 +18,7 @@ Safety mechanisms while running:
 The private key is read from the environment only and never logged.
 """
 import asyncio
+import math
 import os
 import time
 
@@ -32,6 +33,14 @@ API_OK_COUNTRIES = {"IE"}
 
 class LiveGateError(RuntimeError):
     pass
+
+
+class OrderNotSent(RuntimeError):
+    """The local guard rejected a prepared order before the only POST."""
+
+
+class BuyPreparationFailed(OrderNotSent):
+    """Local buy construction or validation failed before post_order was called."""
 
 
 def check_geoblock(get=requests.get):
@@ -398,7 +407,34 @@ class TakerLiveBroker:
             return None
         return round((time.perf_counter() - t0) * 1000, 1)
 
-    async def place_fak(self, token, key, side, limit, usd, max_spend=None):
+    async def _post_fak(self, before_post, **params):
+        """Prepare once and submit once, without SDK allowance recovery.
+
+        place_market_order may approve unlimited collateral and submit again
+        after a rejection. Any allowance change belongs to the wallet owner.
+        The SDK may await market metadata before signing. Check the stop and
+        deadline again afterwards, immediately before post_order.
+        """
+        try:
+            signed = await self.client.create_market_order(order_type="FAK", **params)
+        except Exception as exc:
+            # Build/sign may await metadata. Its timeout cannot mask a fill.
+            # Keep post_order outside this try, including its first await.
+            if params["side"] == "BUY" and before_post is not None:
+                raise BuyPreparationFailed("prepare_failed") from exc
+            raise
+        if before_post:
+            try:
+                reason = before_post()
+            except Exception as exc:
+                if params["side"] == "BUY":
+                    raise BuyPreparationFailed("check_failed") from exc
+                raise
+            if reason:
+                raise OrderNotSent(reason)
+        return await self.client.post_order(signed)
+
+    async def place_fak(self, token, key, side, limit, usd, max_spend=None, *, before_post=None):
         """One FAK market BUY of `usd` capped at `limit`. Returns {"price", "size"} for a fill, else None with the
         reason in self.last_reject. "fak_not_filled" = the exchange matched nothing and created nothing (a new order
         is safe); any other reason means the order was refused or is still pending: do not repeat it blindly.
@@ -409,9 +445,11 @@ class TakerLiveBroker:
         self.last_reject = ""
         t0 = time.perf_counter()
         try:
-            resp = await self.client.place_market_order(asset_id=token, side="BUY", amount=f"{usd:.2f}",
-                                                        max_spend=f"{usd if max_spend is None else max_spend:.2f}",
-                                                        max_price=price_str(limit), order_type="FAK")
+            resp = await self._post_fak(before_post, asset_id=token, side="BUY", amount=f"{usd:.2f}",
+                                        max_spend=f"{usd if max_spend is None else max_spend:.2f}",
+                                        max_price=price_str(limit))
+        except OrderNotSent:
+            raise
         except Exception as e:  # noqa: BLE001
             lat = round((time.perf_counter() - t0) * 1000, 1)
             msg = str(e)
@@ -431,6 +469,10 @@ class TakerLiveBroker:
             return None
         spent, shares = float(resp.making_amount), float(resp.taking_amount)
         status = getattr(resp, "status", None)
+        if (not math.isfinite(spent) or not math.isfinite(shares) or min(spent, shares) < 0
+                or (shares > 0 and not 0 < spent <= shares + 1e-6)):
+            self.log("order_failed", key=key, side=side, err="invalid_fill", latency_ms=lat)
+            raise ValueError("invalid buy amounts, outcome unknown")
         if shares <= 0:
             # accepted but not matched yet ("delayed": the market holds takers back). The order is still alive on the
             # exchange and may fill after this answer: it is NOT a miss
@@ -441,7 +483,7 @@ class TakerLiveBroker:
                  latency_ms=lat)
         return {"price": spent / shares, "size": shares}
 
-    async def place_fak_sell(self, token, key, side, floor, shares):
+    async def place_fak_sell(self, token, key, side, floor, shares, *, before_post=None):
         """reports/133: one FAK market SELL of `shares` whole shares at no less than `floor` (the excess of a dollar-budget BUY).
         Returns {"price", "size"} for a fill, else None with the reason in self.last_reject: "fak_not_filled" (no bid >= floor),
         "not_enough_balance" (the shares are not sellable yet: the purchase is still settling on chain), "no_allowance" (the wallet
@@ -454,9 +496,10 @@ class TakerLiveBroker:
         self.last_reject = ""
         t0 = time.perf_counter()
         try:
-            signed = await self.client.create_market_order(asset_id=token, side="SELL", shares=str(int(shares)),
-                                                           min_price=price_str(floor), order_type="FAK")
-            resp = await self.client.post_order(signed)
+            resp = await self._post_fak(before_post, asset_id=token, side="SELL", shares=str(int(shares)),
+                                        min_price=price_str(floor))
+        except OrderNotSent:
+            raise
         except Exception as e:  # noqa: BLE001
             lat = round((time.perf_counter() - t0) * 1000, 1)
             msg = str(e)
@@ -482,6 +525,10 @@ class TakerLiveBroker:
                      message=getattr(resp, "message", "")[:200], latency_ms=lat)
             return None
         sold, usd = float(resp.making_amount), float(resp.taking_amount)
+        if (not math.isfinite(sold) or not math.isfinite(usd) or min(sold, usd) < 0
+                or (sold > 0 and usd == 0)):
+            self.log("sale_failed", key=key, side=side, err="invalid_fill", latency_ms=lat)
+            raise ValueError("invalid sale amounts, outcome unknown")
         swapped = sold > 0 and usd > sold + 1e-9
         if swapped:
             sold, usd = usd, sold

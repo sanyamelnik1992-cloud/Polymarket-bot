@@ -39,6 +39,11 @@ from .live import LiveGateError, check_env, check_geoblock
 
 log = logging.getLogger("pmbot.maker.live")
 
+# NEX engine (14 Dec 2026, docs nex/trading-reference "Error Messages"): two internal errors leave an order's state unknown. A place
+# answered "could not process order" may have created the order; a cancel answered "could not cancel order" may have left it resting.
+UNKNOWN_PLACE = "could not process order"
+STILL_RESTING = "could not cancel"
+
 
 @dataclass
 class MakerLiveCfg:
@@ -122,6 +127,7 @@ class MakerLiveBroker:
         self.orders = {}                  # order id -> LiveOrder, believed resting
         self.known = {}                   # every order id of this run (late fills are attributed through it)
         self.tokens = {}                  # token -> (window key, side, window end s) of every token we quoted
+        self.markets = {}                 # token -> condition id (NEX, 14 Dec 2026: an open-order read by token needs the market too)
         self.placed_t = collections.deque()   # monotonic times of the placements of the last hour
         self.pause = {}                   # token -> monotonic: no new order on it before then (a refusal)
         self.balance_usd = None
@@ -228,13 +234,31 @@ class MakerLiveBroker:
         self.log("mm_sweep", canceled=n, tokens=len(toks), why=why)
         return n
 
+    def note_market(self, token, condition_id):
+        """The market (condition id) of a token we may quote: the open-order read of that token needs it on NEX."""
+        if token and condition_id:
+            self.markets[str(token)] = str(condition_id)
+
     async def open_orders(self, tokens=None):
-        """How many orders of ours rest on the tokens (default: the windows we quote); None = could not ask."""
+        """How many orders of ours rest on the tokens (default: the windows we quote); None = could not ask.
+        Since 14 Dec 2026 (NEX; docs trading/manage-orders) GET /data/orders with asset_id alone is refused with HTTP 400 "asset_id
+        requires market": a token whose market we know is read with asset_id + market, the others by ONE unfiltered read of the key's
+        open orders counted by token (the lock bots' FAK orders never rest, so that list holds only bids of this broker)."""
+        toks = sorted(tokens) if tokens is not None else self._live_tokens()
         n = 0
         try:
-            for tok in (sorted(tokens) if tokens is not None else self._live_tokens()):
-                async for _ in self.client.list_open_orders(asset_id=tok).iter_items():
+            rest = set()
+            for tok in toks:
+                cid = self.markets.get(str(tok))
+                if not cid:
+                    rest.add(str(tok))
+                    continue
+                async for _ in self.client.list_open_orders(asset_id=tok, market=cid).iter_items():
                     n += 1
+            if rest:
+                async for o in self.client.list_open_orders().iter_items():
+                    if str(getattr(o, "asset_id", "") or "") in rest:
+                        n += 1
         except Exception as e:  # noqa: BLE001
             self.log("mm_live_error", where="open_orders", error=str(e)[:200])
             return None
@@ -465,6 +489,12 @@ class MakerLiveBroker:
             resp = await self.client.place_limit_order(asset_id=token, side="BUY", price=f"{price:.2f}",
                                                        size=f"{size:.2f}", post_only=True, expiration=exp)
         except Exception as e:  # noqa: BLE001
+            if getattr(e, "status", None) == 400 and UNKNOWN_PLACE in str(e).lower():
+                # NEX "could not process order": an internal error, the docs say check the order's state before a retry. Not a
+                # refusal: the order may rest. Sweep the token and wait until the exchange shows none of ours there
+                self.suspect.add(token)
+                self.log("mm_live_error", where="place_unknown", error=str(e)[:200], token=token, key=key)
+                return None
             if getattr(e, "status", None) == 400:         # refused, nothing was created
                 msg = str(e)
                 cross = "crosses book" in msg
@@ -538,6 +568,10 @@ class MakerLiveBroker:
         for oid in oids:
             if oid in done:
                 continue
+            if STILL_RESTING in str(nc.get(oid, "")).lower() and oid in self.orders:
+                # NEX "could not cancel order": an internal error, the order may STILL rest. The token is swept before any new
+                # order on it (suspect) and cleared only when the exchange shows none of ours there
+                self.suspect.add(self.orders[oid].token)
             late.add(oid)                                  # matched or gone: ask the exchange what it filled
             self.stats["cancel_late"] += 1
             self.orders.pop(oid, None)

@@ -11,7 +11,8 @@ WorkingDirectory=__REPO__
 EnvironmentFile=/etc/pmbot/pmbot.env
 # REAL orders (a measurement, not a strategy: <= $1 resting, stops for good after 3 fills or $1.50 of them). Not enabled at boot. Started
 # ONCE by install_units.sh (START_ONCE) on the owner's word of 5 Dec ("Делай все эти пункты" = «замер разрешаю»); it sleeps between the
-# sessions of its config and exits after the last one (done.json: a restart exits at once).
+# sessions of its config and exits after the last one (done.json: a restart exits at once). 18 Dec (reports/153, owner: "ну давай
+# замеряй мейкер"): started once more for the run on the new engine NEX (START_ONCE "pmbot-latprobe@nex-1219", data/latprobe-nex).
 ExecStart=__REPO__/.venv/bin/python scripts/run_latprobe.py config/latprobe.toml --live
 # its own loop's delay is part of the measurement; the live lock bots (500) still come first
 CPUWeight=300
