@@ -1590,6 +1590,8 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     Pyth; 15 shares again only on the owner's word, to be proposed after 30 trades with <= 1 lost. The early snipers stay on Chainlink (wait for the key).
   - Telegram: `notify.price_feed` (the bot's choice of the price: "pyth", "chainlink", "" = waits for the key) feeds /status and the start message;
     `lock.PYTH_WARM_S`: the first ~16 min of a cold start on Pyth are not an outage for `cl_blind`.
+  - FOUND at the switch: after two blind days the whole move came back as a one-second return (ClSigma 11.6 bp instead of ~0.6). `lock.SIGMA_GAP_S`
+    300 s: a longer hole in the prints starts ClSigma over (then 15 min without entries); a saved sigma without `gap_s` is not restored.
   - `PythRef.watch`: Pyth repeating one price >= 2 s while Binance moved > 2 bp = frozen, the coin is not traded for 65 s (`why = pyth_frozen`,
     status `stats.pyth_frozen`). Calm-market pauses of 3-15 s are normal (SOL).
   - FOUND: a blind bot burned up to 80 % of a core (`bn_reference` walked 20 000 ticks for a day-old print on every pass; load 8 on 4 vCPU,
