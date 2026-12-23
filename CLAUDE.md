@@ -1583,6 +1583,9 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     the start. It equals the 15m / 1h / 4h / 1d strike of the same start (208 of 208).
   - The report-158 rule FAILED on 24 h (XRP clearly); replay of the closing minute on 11 488 windows with Binance as a worse stand-in
     (`reports/159_tools/replay.py`): p >= 0.95 lost 0.45 %, p >= 0.99 0.09 %. Fresh-data rule: report 159 section 4 (>= 400 windows).
+  - CHECK of 23 Dec 12:34 UTC (816 windows, one look): FAILED on one point of four. p >= 0.99 lost 3 of 758 = 0.40 % (limit 0.3 %): one market-wide jump
+    of 19-32 bp in 3 s (11:54:06 UTC) on BTC / ETH / XRP at once, not an error of Pyth. p >= 0.95 6 of 794 = 0.76 %, error > 3 claimed 0.49 %, twin
+    100 % / 268 of 268 strikes. Pyth's own close named the wrong winner in 5 of 816 windows, all closer than 0.5 bp (report 159 section 7).
   - `PythRef.watch`: Pyth repeating one price >= 2 s while Binance moved > 2 bp = frozen, the coin is not traded for 65 s (`why = pyth_frozen`,
     status `stats.pyth_frozen`). Calm-market pauses of 3-15 s are normal (SOL).
   - FOUND: a blind bot burned up to 80 % of a core (`bn_reference` walked 20 000 ticks for a day-old print on every pass; load 8 on 4 vCPU,
