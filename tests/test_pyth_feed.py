@@ -589,3 +589,36 @@ def test_the_warm_up_of_a_cold_start_is_not_an_outage(tmp_path, monkeypatch):
 def test_the_alarm_of_the_chainlink_feed_is_unchanged(tmp_path, monkeypatch):
     bot = make_bot(tmp_path, cl_feed="polybolt", cl_blind_alert=True)
     assert not bot._cl_cold and [k for k, _ in alarm_at(bot, monkeypatch, [130])] == ["cl_blind"]
+
+
+# ---------------------------------------------------------------- volatility after an outage (23 Dec)
+def feed_sigma(bot, t0, n, v0):
+    """n prints from t0 on that move by half a bp every second."""
+    for s in range(t0, t0 + n):
+        bot.ref.on_print("btc", s, v0 * (1 + 5e-5 * (s % 2)))
+        bot._update_sigma()                                                # the bot does it on every pass
+    return bot.sig["btc"]
+
+
+def test_volatility_starts_over_after_a_long_hole_in_the_prints(tmp_path):
+    bot = make_bot(tmp_path)
+    calm = feed_sigma(bot, T0, 1000, CL).sigma()
+    assert calm * 1e4 == pytest.approx(0.5, abs=0.01)
+    o = feed_sigma(bot, T0 + 1060, 30, CL * 1.0005)                       # a minute without prints: one return, as the tables count it
+    assert o.n == 1089 and o.sigma() > calm
+    o = feed_sigma(bot, T0 + 1090 + 2 * 86400, 200, CL * 1.03)            # two days later and 3 % higher: a new estimate
+    assert o.n < bot.cfg.lock.min_sigma_prints                             # no entry before 15 minutes of new prints
+    o = feed_sigma(bot, T0 + 1290 + 2 * 86400, 800, CL * 1.03)
+    assert o.n >= bot.cfg.lock.min_sigma_prints and o.sigma() * 1e4 == pytest.approx(0.5, abs=0.01)
+
+
+def test_volatility_survives_a_restart_but_not_the_state_of_the_old_code(tmp_path):
+    bot = make_bot(tmp_path)
+    o = feed_sigma(bot, int(time.time()) - 1000, 1000, CL)
+    bot._save_state()
+    again = make_bot(tmp_path).sig["btc"]
+    assert (again.n, again.last_sec) == (o.n, o.last_sec) and again.sigma() == pytest.approx(o.sigma())
+    d = json.loads((tmp_path / "s.json").read_text())
+    del d["sigma"]["btc"]["gap_s"]                                         # what the bots wrote until now: it may hold a two-day jump
+    (tmp_path / "s.json").write_text(json.dumps(d))
+    assert make_bot(tmp_path).sig["btc"].n == 0

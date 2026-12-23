@@ -106,6 +106,9 @@ CL_BLIND_S = 120         # reports/158: a unit with execution.cl_blind_alert tel
                          # long (cl_blind: the fleet cannot trade, e.g. 21 Dec 2026 from ~17:00 UTC, when PolyBolt began to want a Chainlink
                          # API key) and once when prints are back (cl_back)
 
+SIGMA_GAP_S = 300        # reports/159: a longer hole in the prints starts the one-second volatility over (then min_sigma_prints, 15 min, without an
+                         # entry), like HourSigma after an hour: the move of a whole outage is not a return of one second. 23 Dec: two blind
+                         # days came back as one jump, sigma 11.6 bp instead of ~0.6, the model would have been too unsure to buy for 2-3 h
 PYTH_WARM_S = 960        # reports/159: a cold start on Pyth has no offset, so no price, until three 5-minute strikes are published (13-16 min): by
                          # design, not an outage. cl_blind waits this much longer then
 
@@ -1267,8 +1270,8 @@ class LockBot:
                         self.next_try[k] = math.ceil((last + self.cfg.lock.fair_gap_s) * 1000)
         sg = d.get("sigma") or {}
         for a, s in sg.items():
-            if a in self.sig and time.time() - s.get("saved", 0) < 300:
-                o = self.sig[a]
+            if a in self.sig and time.time() - s.get("saved", 0) < 300 and s.get("gap_s"):      # no gap_s = saved by the code before 23 Dec:
+                o = self.sig[a]                                                                # it may hold such a jump (SIGMA_GAP_S)
                 o.num, o.den, o.n, o.last_sec, o.last_v = s["num"], s["den"], s["n"], s["last_sec"], s["last_v"]
         if self.ref is not None:                           # reports/159: the offsets of the last 45 min survive a restart
             self.ref.load(d.get("pyth"), time.time())
@@ -1297,7 +1300,7 @@ class LockBot:
             return
         d = self._risk_snapshot()
         d["sigma"] = {a: {"num": o.num, "den": o.den, "n": o.n, "last_sec": o.last_sec, "last_v": o.last_v,
-                          "saved": time.time()} for a, o in self.sig.items() if o.last_sec is not None}
+                          "saved": time.time(), "gap_s": SIGMA_GAP_S} for a, o in self.sig.items() if o.last_sec is not None}
         if self.ref is not None:
             d["pyth"] = self.ref.to_dict()
         if self.early:
@@ -1890,6 +1893,8 @@ class LockBot:
             else:
                 continue
             o = self.sig[a]
+            if o.last_sec is not None and last - o.last_sec > SIGMA_GAP_S:
+                o = self.sig[a] = ClSigma()
             if o.last_sec is None:
                 o.on_print(last, first)
             else:
