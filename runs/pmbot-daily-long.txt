@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-daily-long/20261224-080509
-mode: paper  duration: 536.2 min  events: {'start': 1, 'gc_freeze': 2, 'day_event': 16, 'status': 1072, 'lock_state': 14735, 'fill': 3, 'lock_entry': 3, 'provisional': 3}
+mode: paper  duration: 597.7 min  events: {'start': 1, 'gc_freeze': 2, 'day_event': 16, 'status': 1195, 'lock_state': 14735, 'fill': 3, 'lock_entry': 3, 'provisional': 3, 'settle': 3}
 
 lock orders: sent 3  filled 3  ask gone 0  errors 0
   signal -> exchange answer, ms: median 302  p90 305  max 305
@@ -8,15 +8,15 @@ lock orders: sent 3  filled 3  ask gone 0  errors 0
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
 
 fair entries by edge, c: orders / filled / settled / won (expected at the paid prices) / pnl
-        >=35:    3 /    3 (100 %) /    0 /    0 (   0.0) /    +0.00
+        >=35:    3 /    3 (100 %) /    3 /    3 (   3.0) /    +0.31
 
 fair entries by ask size, shares: orders / filled / settled / won (expected at the paid prices) / pnl
-       10-50:    1 /    1 (100 %) /    0 /    0 (   0.0) /    +0.00
-      50-200:    1 /    1 (100 %) /    0 /    0 (   0.0) /    +0.00
-       >=200:    1 /    1 (100 %) /    0 /    0 (   0.0) /    +0.00
+       10-50:    1 /    1 (100 %) /    1 /    1 (   1.0) /    +0.09
+      50-200:    1 /    1 (100 %) /    1 /    1 (   1.0) /    +0.10
+       >=200:    1 /    1 (100 %) /    1 /    1 (   1.0) /    +0.11
 
 fair entries by signal age, ms: orders / filled / settled / won (expected at the paid prices) / pnl
-           ?:    3 /    3 (100 %) /    0 /    0 (   0.0) /    +0.00
+           ?:    3 /    3 (100 %) /    3 /    3 (   3.0) /    +0.31
 
 окна, где модель была уверена (p >= 0.99): вход 3; без входа:
     73  фильтр Binance (движение против нас / скачок / пауза)
@@ -27,4 +27,13 @@ asset
 btc#44000_46000      1    10.0      9.89      0.989  66952.647
 eth#1700_1800        1    10.0      9.90      0.990  59214.780
 eth@1500             1    10.0      9.88      0.988  72089.597
-no settled windows yet
+
+settled windows:
+                 windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                                       
+btc#44000_46000        1  9.891  0.109          0.109     0.0       1.0  0.109  0.109  0.011
+eth#1700_1800          1  9.901  0.099          0.099     0.0       1.0  0.099  0.099  0.010
+eth@1500               1  9.881  0.119          0.119     0.0       1.0  0.119  0.119  0.012
+
+TOTAL pnl $+0.33 (ex-rebate $+0.33) on cost $29.67 -> ROI +1.10%; windows 3, t-stat +19.05
+max drawdown $0.00; hedged windows (both sides filled): 0

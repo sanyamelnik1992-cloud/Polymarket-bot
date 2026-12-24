@@ -1,24 +1,24 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-early/20261224-080534
-mode: paper  duration: 535.7 min  events: {'start': 1, 'gc_freeze': 2, 'pyth_gap': 432, 'strike_published': 4, 'status': 1071, 'strike': 144, 'lock_state': 1963, 'fill': 3, 'lock_entry': 3, 'provisional': 3, 'settle': 3}
+mode: paper  duration: 597.2 min  events: {'start': 1, 'gc_freeze': 2, 'pyth_gap': 480, 'strike_published': 4, 'status': 1194, 'strike': 160, 'lock_state': 2172, 'fill': 4, 'lock_entry': 4, 'provisional': 4, 'settle': 4}
 
-lock orders: sent 3  filled 3  ask gone 0  errors 0
+lock orders: sent 4  filled 4  ask gone 0  errors 0
   signal -> exchange answer, ms: median 346  p90 371  max 371
   decision -> order sent, ms: median 14  p90 243  max 243
-  GC pause per 30 s, ms: median 1  p90 19  max 199
-  fill price minus the ask we saw, cents: mean +0.00  worst +0.1
+  GC pause per 30 s, ms: median 1  p90 20  max 199
+  fill price minus the ask we saw, cents: mean +0.05  worst +0.2
 
-окна, где модель была уверена (p >= 0.99): вход 2; без входа:
-    23  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 3; без входа:
+    25  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 3  shares: 66  notional: $65.52
+fills: 4  shares: 96  notional: $95.31
        fills  shares  notional  avg_price  med_rel
 asset                                             
-btc        3    66.0     65.52      0.993   604.45
+btc        4    96.0     95.31      0.993  603.545
 
 settled windows:
        windows    cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                              
-btc          3  65.553  0.447          0.447     0.0       1.0  0.028  0.279  0.007
+btc          4  95.358  0.642          0.642     0.0       1.0  0.028  0.279  0.007
 
-TOTAL pnl $+0.45 (ex-rebate $+0.45) on cost $65.55 -> ROI +0.68%; windows 3, t-stat +2.05
+TOTAL pnl $+0.64 (ex-rebate $+0.64) on cost $95.36 -> ROI +0.67%; windows 4, t-stat +3.05
 max drawdown $0.00; hedged windows (both sides filled): 0
