@@ -35,8 +35,9 @@ import numpy as np
 
 from ..fees import fee_per_share
 from ..gamma import fetch_event
-from .above import (AboveBot, DAY, EVENT_REFRESH_S, FEE_RATE, GAMMA_POLL_S, SETTLE_GIVE_UP_S, above_key, above_slug,
-                    fetch_minute_closes, fetch_resolution_close, minute_sigma, parse_above_event, parse_key)
+from ..http import get_json
+from .above import (AboveBot, BINANCE_REST, BINANCE_SYMBOL, DAY, EVENT_REFRESH_S, FEE_RATE, GAMMA_POLL_S, SETTLE_GIVE_UP_S, SLOW_MAX_AGE_S,
+                    above_key, above_slug, fetch_minute_closes, fetch_resolution_close, minute_sigma, parse_above_event, parse_key)
 from .buckets import decide_range, in_bucket, parse_range_event, parse_range_key, range_key, range_slug
 from .lock import LiveTaker, LockBot, fine_tick_ok, tick_floor, updown_start
 from .state import Window, now_ms
@@ -93,6 +94,7 @@ class DayTable:
     def __init__(self, path):
         with np.load(path) as d:
             self.x, self.mids, self.rows = d["x"].astype(float), d["mids"].astype(float), d["cdf"].astype(float)
+            self.sigma_kind = str(d["sigma"][0]) if "sigma" in d else ""         # which sigma the moves were divided by (lock.day_sigma)
         if self.rows.shape != (len(self.mids), len(self.x)) or (np.diff(self.rows, axis=1) < 0).any() or \
                 (np.diff(self.x) <= 0).any() or not (0 <= self.rows).all() or not (self.rows <= 1).all():
             raise ValueError(f"damaged probability table: {path}")
@@ -115,6 +117,34 @@ def table_sigma(closes):
     361 minute closes (oldest first). None without enough of them."""
     s6, s1 = minute_sigma(closes), minute_sigma(closes[-61:], min_returns=50)
     return max(s6, LAST_HOUR_K * s1) if s6 and s1 else None
+
+
+GEO_MIN = (60, 360, 1440, 10080)          # minutes: 1 h, 6 h, 24 h, 7 days
+
+
+def geo_sigma(closes):
+    """reports/166: the per-second sigma of config/daily_long_tables.npz, the geometric mean of the 60 s returns of the last 1 h, 6 h, 24 h and 7 days;
+    closes = {open of the minute (unix s): close}, a missing minute is left out. None when a tenth of a window is missing."""
+    last, out = max(closes, default=None), 1.0
+    for n in GEO_MIN if closes else ():
+        r = [math.log(closes[t] / closes[t - 60]) for t in range(last - 60 * (n - 1), last + 1, 60) if t in closes and t - 60 in closes]
+        if len(r) < 0.9 * n:
+            return None
+        out *= sum(x * x for x in r) / len(r) / 60.0
+    return out ** 0.125 if closes and out > 0 else None
+
+
+def fetch_minutes(asset, since, now):
+    """The CLOSED 1-minute Binance closes from the minute `since` (unix s) on: {open: close}, 1000 a request."""
+    out, t = {}, int(since)
+    while t + 60 <= now:
+        rows = get_json(f"{BINANCE_REST}/klines", {"symbol": BINANCE_SYMBOL[asset], "interval": "1m", "startTime": t * 1000, "limit": 1000}, 2, 10)
+        rows = [r for r in rows or [] if int(r[6]) < now * 1000]
+        if not rows:
+            break
+        out.update({int(r[0]) // 1000: float(r[4]) for r in rows})
+        t = int(rows[-1][0]) // 1000 + 60
+    return out
 
 
 def price_cap(fair, edge, a_min, a_max, rate=FEE_RATE):
@@ -243,21 +273,44 @@ class DailyBot(AboveBot):
             broker = DailyLiveTaker(cfg.risk.max_usd_per_entry, journal)
         super().__init__(cfg, journal, broker=broker)          # paper (broker None): AboveBot takes AbovePaperTaker, fee 0.01
         self.table = DayTable(cfg.lock.day_table)
+        if self.table.sigma_kind != cfg.lock.day_sigma:
+            raise ValueError(f"{cfg.lock.day_table} was built with sigma '{self.table.sigma_kind}', the config says '{cfg.lock.day_sigma}'")
         self.rules = {m: replace(cfg.lock, z_min=float(z)) for m, z in cfg.lock.day_z.items()}
+        self.minutes = {}          # day_sigma "geo": asset -> {open of a minute: close}, the last 7 days
         self.flying = {}           # window key -> the levels of an order in flight or of one whose answer is unknown
 
     # ---------------------------------------------------------------- sigma
     async def slow_sigma_loop(self):
-        """The sigma of the table: max(60 s returns of 6 h, 0.87 x those of the last hour). AboveBot.sigma adds the bot's own 1 s returns."""
+        """The sigma of the table: max(60 s returns of 6 h, 0.87 x those of the last hour). AboveBot.sigma adds the bot's own 1 s returns.
+        day_sigma "geo": the geometric mean over 1 h .. 7 days instead, from the minutes kept in self.minutes."""
         while self.alive():
             for a in self.cfg.lock.assets:
                 try:
-                    s = table_sigma(await asyncio.to_thread(fetch_minute_closes, a, 361))
+                    if self.cfg.lock.day_sigma:
+                        s = await asyncio.to_thread(self._geo_now, a)
+                    else:
+                        s = table_sigma(await asyncio.to_thread(fetch_minute_closes, a, 361))
                     if s:
                         self.slow[a] = (s, time.time())
                 except Exception as e:  # noqa: BLE001
                     log.warning("minute klines %s: %s", a, e)
             await asyncio.sleep(60)
+
+    def _geo_now(self, a):
+        """In a thread: the missing closed minutes, then the sigma. None when the newest closed minute is more than 4 minutes old."""
+        h, now = self.minutes.setdefault(a, {}), time.time()
+        first = int(now) // 60 * 60 - 60 * (GEO_MIN[-1] + 2)
+        h.update(fetch_minutes(a, max(max(h) + 60, first) if h else first, now))
+        for t in [t for t in h if t < first]:
+            del h[t]
+        return geo_sigma(h) if h and now - max(h) <= 300 else None
+
+    def sigma(self, asset, now=None):
+        """day_sigma "geo": exactly the table's sigma, without the 1 s returns of the last hour (they are not in the table)."""
+        if not self.cfg.lock.day_sigma:
+            return super().sigma(asset, now)
+        s = self.slow.get(asset)
+        return s[0] if s and (now or time.time()) - s[1] <= SLOW_MAX_AGE_S else None
 
     # ---------------------------------------------------------------- state
     def _save_state(self):
@@ -343,16 +396,17 @@ class DailyBot(AboveBot):
             await asyncio.sleep(5)
 
     def _sync_windows(self, now):
-        """Books only from a minute before the zone to the end."""
+        """Books only from a minute before the zone to the end (of the zone, when that comes long before the end of the market)."""
         c = self.cfg.lock
+        until = min(305, c.rel_hi + 120)
         for key, m in list(self.meta.items()):
             rel = now - (m["end"] - 300)
-            if c.rel_lo - 60 <= rel < 305 and key not in self.st.windows:
+            if c.rel_lo - 60 <= rel < until and key not in self.st.windows:
                 asset = parse_day_key(key)[1]
                 self.st.add_window(DayWindow(asset=asset, start=m["end"] - DAY, slug=m["slug"], condition_id=m["condition_id"],
                                              token_up=m["token_yes"], token_down=m["token_no"], end=m["end"], tick=m["tick"],
                                              min_size=m["min_size"], market=m["market"], lo=m["lo"], hi=m["hi"]))
-            if rel >= 305 and key in self.st.windows:
+            if rel >= until and key in self.st.windows:
                 self.st.drop_window(key)
             if rel > 900 and key not in self.entries and key not in self._unconfirmed:
                 self.meta.pop(key, None)

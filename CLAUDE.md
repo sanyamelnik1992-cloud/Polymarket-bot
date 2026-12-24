@@ -1666,6 +1666,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Perps orders are not allowed from the US, Canada, Cuba, Iran, North Korea, Syria, Crimea, Donetsk, Luhansk (docs, 24 Dec).
   - Dead: price lag behind Binance, basis against Hyperliquid, funding of BTC / ETH, night / weekend moves. Quoting rewards really pay small accounts, but need >= $1 500 (three GPU markets, central guess
     +$80 a day, -$60..+$200, shrinking): free check of the payout of 25 Dec first. That is not the closed 5m maker (reports/155).
+- **`reports/166_daily_markets_earlier.md` (24 Dec; PAPER, NOT in main)**: the daily rule (chance by history >= 99.5 %, asks 0.95-0.99, 0.5 c margin, one bet a level) in the hours 8-2 before the end:
+  `pmbot-daily-long` = `config/daily_long.toml` (`lock.day_sigma = "geo"`, its own `config/daily_long_tables.npz`; the bot refuses a table built with another sigma; live refuses "geo"). Production code on 201
+  days with minute-old prices: 654 bets / 3 lost / +$57.6 at 10 shares, as much again as the last two hours. Two of the losses fell on one day (19 Aug), and a later start (6 h) would not have avoided
+  them. For money it needs a second ~$40 in the market. Exam: 100 paper bets, 0-1 lost and a plus -> may be proposed, 3 lost -> closed.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
