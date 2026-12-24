@@ -533,6 +533,8 @@ def test_running_paper_units_get_a_price_without_a_chainlink_key(monkeypatch):
     on = []
     for u in auto:
         unit = open(f"deploy/{u}.service").read()
+        if "run_lock.py" not in unit:                                      # reports/165: the GPU paper log is no lock bot
+            continue
         cfg = lock.load_lock_config(re.search(r"--config (\S+)", unit).group(1))
         if "--live" in unit or cfg.lock.zone in ("above", "range", "touch", "daily", "hour"):       # these resolve by Binance and read nothing else
             continue

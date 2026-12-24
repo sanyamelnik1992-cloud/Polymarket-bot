@@ -1654,6 +1654,16 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   takers held 150 ms (`itode`; the daily ladders have no hold). Asks 0.20-0.79 at least 3 c under the chance by history earned +5.3 c (t 6.9) / +3.5 c (t 3.9) a share, but half of those offers live < 0.44 s and the
   first taker empties them (five wallets take 70-77 %). `pmbot-hour-above` = `config/hour_above.toml` = `pmbot/bot/hours.py` (`lock.zone = "hour"`, live refused) measures how many we get. Exam: after 14 days
   < 1/3 of the orders filled -> close; after 100 entries < +1 c a share -> close; money not before 300 entries. Rejected: resting bids, 0.79-0.95, 0.95-0.99 (zero since October), mismatches between strikes.
+- **`reports/165_gpu_index_and_perps.md` (24 Dec; research + PAPER, NOT in main, no money)**: Polymarket Perps (api.perpetuals.polymarket.com, public data without keys).
+  - The one candidate: the GPU rental perpetuals (H100, B300, B200; H200 since 18 Dec) follow an index that is the mean of 24 hourly prints, so its drift is partly known and the price follows late. Rule
+    frozen 24 Dec 01:43 UTC: at hh:04 UTC index against 3 h ago, +-0.2 % -> long / short, else keep; 1x, a third each. 1-24 Dec after spread, fee and funding +20.6 % (t 4.2, worst day -0.7 %, 1-2 h later
+    orders +17-18 %), checked with own code. One month, found among ~100 variants, open interest $30-50k a market: honest guess half or zero.
+  - `pmbot-gpu-index` = `config/gpu_index.toml` + `scripts/run_gpu_index.py` + `pmbot/gpuidx.py` (`ops.RESEARCH_UNITS`): hourly paper log, $100 a market. Exam: after 14 complete days the three together plus,
+    >= 9 days plus, H100 plus; else closed. Money = a new order path and a deposit into a Perps account: the owner's word. The index is Ornn's (reports/121: never touch their site); we read only the
+    exchange's own public ticker and do not export the series to server-reports.
+  - Perps orders are not allowed from the US, Canada, Cuba, Iran, North Korea, Syria, Crimea, Donetsk, Luhansk (docs, 24 Dec).
+  - Dead: price lag behind Binance, basis against Hyperliquid, funding of BTC / ETH, night / weekend moves. Quoting rewards really pay small accounts, but need >= $1 500 (three GPU markets, central guess
+    +$80 a day, -$60..+$200, shrinking): free check of the payout of 25 Dec first. That is not the closed 5m maker (reports/155).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

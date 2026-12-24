@@ -9,6 +9,8 @@ server report (branch server-reports, deploy/push_reports.sh), so they can be an
                                                           days that are over
   DATA_DIR/latprobe/         -> OUT_DIR/latprobe/         summary.txt, summary.json, rows.jsonl as rows.jsonl.gz (old engine, 7 Dec)
   DATA_DIR/latprobe-nex/     -> OUT_DIR/latprobe-nex/     the same for the run on the NEX engine (reports/153)
+  DATA_DIR/gpuidx/           -> OUT_DIR/gpuidx/           summary.txt and trades.csv (the paper trades at the exchange's prices); the index
+                                                          series itself (rows.csv, state.json) stays on the server (reports/165)
 
 A file is written only when its content changed (gzip with mtime 0), so an unchanged hour adds no commit. Nothing here holds a wallet
 address or a key: the release trades carry a short hash of the wallet (pmbot/release.py wallet_tag), the probe's rows its own timings,
@@ -110,10 +112,14 @@ def export_latprobe(src, out):
     return n
 
 
+def export_gpuidx(src, out):
+    return sum(copy(os.path.join(src, f), os.path.join(out, f)) for f in ("summary.txt", "trades.csv"))
+
+
 def main(data_dir, out_dir, now=None):
     n = 0
     for name, fn in (("release", export_release), ("findaily", export_findaily), ("latprobe", export_latprobe),
-                     ("latprobe-nex", export_latprobe)):
+                     ("latprobe-nex", export_latprobe), ("gpuidx", export_gpuidx)):
         src = os.path.join(data_dir, name)
         if not os.path.isdir(src):
             continue

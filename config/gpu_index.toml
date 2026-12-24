@@ -1,0 +1,15 @@
+# reports/165: PAPER log of the "slow index" rule on the GPU rental perpetuals of Polymarket Perps (pmbot/gpuidx.py). No orders, no keys: public tickers, books and
+# funding of the exchange itself, about 15 requests an hour. Unit pmbot-gpu-index, started once. The rule was frozen on 24 Dec 2026 01:43 UTC: do not tune it during the exam.
+out_dir = "data/gpuidx"
+look_h = 3
+thr = 0.002
+usd = 100
+fee = 0.00025
+minute = 4
+exam = ["H100", "B300", "B200"]
+
+[chips]
+H100 = 99
+B300 = 100
+B200 = 101
+H200 = 111
