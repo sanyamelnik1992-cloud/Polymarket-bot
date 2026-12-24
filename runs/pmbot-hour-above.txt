@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-hour-above/20261224-080509
-mode: paper  duration: 297.1 min  events: {'start': 1, 'gc_freeze': 2, 'hour_event': 12, 'lock_state': 664, 'fill': 14, 'lock_entry': 14, 'quote_trace': 31, 'status': 594, 'hour_mark': 50, 'lock_miss': 17, 'provisional': 10, 'settle': 9}
+mode: paper  duration: 356.1 min  events: {'start': 1, 'gc_freeze': 2, 'hour_event': 14, 'lock_state': 714, 'fill': 14, 'lock_entry': 14, 'quote_trace': 31, 'status': 712, 'hour_mark': 56, 'lock_miss': 17, 'provisional': 13, 'settle': 10}
 
 lock orders: sent 31  filled 14  ask gone 17  errors 0
   signal -> exchange answer, ms: median 301  p90 338  max 451
@@ -10,19 +10,19 @@ lock orders: sent 31  filled 14  ask gone 17  errors 0
 
 fair entries by edge, c: orders / filled / settled / won (expected at the paid prices) / pnl
        15-20:    1 /    0 (  0 %) /    0 /    0 (   0.0) /    +0.00
-        >=35:   30 /   14 ( 47 %) /   10 /    8 (   5.4) /   +29.49
+        >=35:   30 /   14 ( 47 %) /   11 /    9 (   5.8) /   +34.71
 
 fair entries by ask size, shares: orders / filled / settled / won (expected at the paid prices) / pnl
         0-10:   10 /    1 ( 10 %) /    1 /    0 (   0.7) /    -3.48
-       10-50:    9 /    6 ( 67 %) /    4 /    3 (   1.8) /   +12.84
+       10-50:    9 /    6 ( 67 %) /    5 /    4 (   2.2) /   +18.07
       50-200:   12 /    7 ( 58 %) /    5 /    5 (   2.9) /   +20.12
 
 fair entries by signal age, ms: orders / filled / settled / won (expected at the paid prices) / pnl
-           ?:   31 /   14 ( 45 %) /   10 /    8 (   5.4) /   +29.49
+           ?:   31 /   14 ( 45 %) /   11 /    9 (   5.8) /   +34.71
 
 fair entries by what woke the decision (section 17): orders / filled / settled / won (expected at the paid prices) / pnl
         book:    9 /    4 ( 44 %) /    3 /    2 (   1.8) /    +2.81
-       timer:   22 /   10 ( 45 %) /    7 /    6 (   3.6) /   +26.68
+       timer:   22 /   10 ( 45 %) /    8 /    7 (   4.0) /   +31.91
 
 окна, где модель была уверена (p >= 0.99): вход 6; без входа:
      2  заявка ушла, продажи уже не было
@@ -41,11 +41,11 @@ eth@1570       3    30.0     17.24      0.575    61.310
 settled windows:
            windows    cost     pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
 asset                                                                                   
-btc@48000        1   3.723   6.277          6.277     0.0       1.0  6.277  6.277  1.686
-btc@48200        3  18.566  11.434         11.434     0.0       1.0  2.083  4.975  0.616
-btc@48400        2  12.488  -2.488         -2.488     0.0       0.5 -4.670  2.183 -0.199
-eth@1560         1   3.824   6.176          6.176     0.0       1.0  6.176  6.176  1.615
-eth@1570         2  10.779   9.222          9.222     0.0       1.0  2.242  6.979  0.856
+btc@48000        1   3.723   6.277          6.277     0.0     1.000  6.277  6.277  1.686
+btc@48200        3  18.566  11.434         11.434     0.0     1.000  2.083  4.975  0.616
+btc@48400        3  17.112   2.888          2.888     0.0     0.667 -4.670  5.375  0.169
+eth@1560         1   3.824   6.176          6.176     0.0     1.000  6.176  6.176  1.615
+eth@1570         2  10.779   9.222          9.222     0.0     1.000  2.242  6.979  0.856
 
-TOTAL pnl $+30.62 (ex-rebate $+30.62) on cost $49.38 -> ROI +62.01%; windows 9, t-stat +2.86
+TOTAL pnl $+36.00 (ex-rebate $+36.00) on cost $54.00 -> ROI +66.65%; windows 10, t-stat +3.33
 max drawdown $-4.67; hedged windows (both sides filled): 0
