@@ -1,5 +1,5 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-tier/20261223-193505
-mode: paper  duration: 326.6 min  events: {'start': 1, 'gc_freeze': 2, 'pyth_gap': 264, 'strike_published': 4, 'pyth_prints': 1312, 'status': 653, 'strike': 88, 'lock_reference': 3, 'lock_state': 1591, 'fill': 2, 'lock_entry': 2, 'settle': 2, 'lock_miss': 2, 'provisional': 1}
+mode: paper  duration: 386.1 min  events: {'start': 1, 'gc_freeze': 2, 'pyth_gap': 312, 'strike_published': 4, 'pyth_prints': 1552, 'status': 772, 'strike': 104, 'lock_reference': 3, 'lock_state': 1851, 'fill': 2, 'lock_entry': 2, 'settle': 2, 'lock_miss': 2, 'provisional': 1}
 
 lock orders: sent 4  filled 2  ask gone 2  errors 0
   signal -> exchange answer, ms: median 315  p90 321  max 321
@@ -14,8 +14,8 @@ entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled 
 
 окна, где модель была уверена (p >= 0.9): вход 1; без входа:
      1  заявка ушла, продажи уже не было
-    75  фильтр Binance (движение против нас / скачок / пауза)
-     6  модель уверена, но продавца по нашей цене нет
+    87  фильтр Binance (движение против нас / скачок / пауза)
+     9  модель уверена, но продавца по нашей цене нет
 
 fills: 2  shares: 30  notional: $27.13
        fills  shares  notional  avg_price  med_rel
