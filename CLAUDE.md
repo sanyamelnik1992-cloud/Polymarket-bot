@@ -1710,6 +1710,17 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     bn_agree_na, listed in the hourly report). A coin without a tick for some seconds is not an outage while another coin of the connection ticks.
   - ON since 24 Dec: `min_signal_p` 0.93 (live) + `big_shares_p` 0.95 (5 shares on 0.93-0.95) + `bn_agree` 0.90 in `lock15_live.toml`, its twins and `lock_1h_tier.toml`. On the buys since 16 Nov at 5 shares: 135 / 3
     lost / +$1.02 a day against 119 / 5 / +$0.46 of today's rule (fitted; expect about half of the gain). Back to 0.95 at 2 losses in the first 20 buys of the tier.
+- **`reports/168_almost_decided_games.md` (24 Dec; PAPER, in the branch: main only on the owner's word, wanted on the server before 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
+  basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at
+  0.95-0.995 with >= 0.5 c; the chance from score, time left and the price before the tip-off (models fitted on 2023-24 and 2024-25 only), for the winner's market the lower of ours and ESPN's.
+  - Public trades, the score 60 s old, one bet a game and kind: winner men 1 456 / 11 lost / +1.3 c and 213 / 2 / +1.9 (seasons 2025-26, 2026-27 to 23 Dec), women 2 217 / 3 / +2.0 and 171 / 0 / +2.3,
+    spreads + totals (men) 2 015 / 11 / +2.1 and 186 / 2 / +1.7. One wallet of $300 at 5 % a bet: +$11.3 / +$2.9 a day if every such trade were ours, +$3.5 / +$0.8 counting only what a second buyer still
+    got. An upper bound: only real books show what we can buy.
+  - `pmbot-hoops` = `config/hoops.toml` + `scripts/run_hoops.py` + `pmbot/hoops.py` (`ops.RESEARCH_UNITS`, no keys, no orders): Gamma, ESPN's scoreboard every 7 s, the exchange's books; a virtual order takes
+    what is in the book 1.3 s later (sports markets hold a taker 1 s). Spreads and totals: the number comes from the QUESTION (the field `line` had the wrong sign in Nov 2025), their books are heard from a
+    97 % chance on (`subscribe` / `unsubscribe` on an open connection). ESPN refuses client names like "pmbot-research/1.0"; its score rows stay on the server, the public branch gets our orders and results.
+  - Exam, apart for the winner's market and for the lines: of the first 100 bets >= 4 lost -> closed; <= 1 lost and >= $2 a day for a $300 wallet -> passed; else to 200 bets with <= 4 lost.
+  - FAILED the same rule: NBA, WNBA, NHL, NFL, college football, cricket (20 overs, Jun - Dec 2026: 95 / 6 lost). Do not re-test them with this rule.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
