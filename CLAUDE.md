@@ -1701,6 +1701,19 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     group "book" (an ask in the band without anybody's trade, mostly abandoned books) is recorded outside the exam.
   - Exam: first 100 closed: >= 13 lost -> closed, <= 8 lost and >= +3 c a share -> passed; else 200 with <= 20 lost. Break-even is ~15 of 100. Do not tune it before that.
   - Dead next to it: "nothing happens" at 0.97-0.995 before the date (+0.1 c), nearly certain events at 0.95-0.995 (-3.5 c), decided questions after the date (-1.9 c).
+- **`reports/170_stocks_last_day.md` (24 Dec; PAPER, in the branch: main only on the owner's word, wanted on the server before Monday 28 Dec 14:30 UTC)**: "Акции США". Markets decided by today's close of a US
+  stock (Up or Down, above K, the week's range) or by a touch in the rest of the day, 17 stocks and funds + the S&P 500: buy a side with a chance >= 99.5 % at an ask of 0.95-0.99, >= 0.5 c margin after the
+  fee, once a market, 7 min after the open to 1 min before the close, held to the payout; no Fed decision days, no short sessions. The chance = distance / (the stock's usual rest of the day x how lively
+  today is), read from a table of history, never Phi.
+  - Public trades, price of another venue 60 s old, own code: 1 May - 31 Aug 3 603 / 7 lost / +0.99 c a share, 1 Sep - 23 Dec 2 579 / 4 / +1.04 c (break-even ~1.2 % lost); 5 min old the same = not a race; one
+    bet a stock, day and direction 1 313 / 1 and 1 100 / 1. The bot's own code (`reports/170_tools/replay.py`) gives the same. $300 at 5 % a bet, <= half on one direction: +$2.2..+3.4 a day if every trade were
+    ours, +$1.2..+1.8 as second buyer; worst day -$33. Bets of one day and direction lose together (9 Apr 2025: 36 %; > 10 % on 10 of 775 days): keep that cap, stricter with money.
+  - `pmbot-stocks` = `config/stocks.toml` + `scripts/run_stocks.py` + `pmbot/stocks.py` (`ops.RESEARCH_UNITS`, no keys, no orders). Prices: the index price of the exchange's perpetuals and Hyperliquid's oracle, both
+    public; > 10 bp apart = no trade. The usual day of each stock starts from `config/stocks_model.npz` and is kept up to date in `data/stocks/curves.npz`. The calendar in `pmbot/stocks.py` ends 31 Dec 2027.
+    Apart, outside the exam: best asks 0.50-0.95 ("cheap", 85 / 0 and 79 / 2 on the tape) and the month-end families. The S&P fund stops on `spy_until` (dividend of 19 Mar 2027: set a new `spy_ratio`).
+  - Exam: 500 closed bets on >= 15 days with <= 2 lost and a plus -> passed; 5 lost -> closed at once; 3-4 -> on to 1 000 with <= 6. Do not tune it before that.
+  - Section 6: 837 small steady wallets. The one new effect ("dip": a side >= 20 c under its value of an hour ago in a slow market, sold a day later: +7.7 / +4.3 c on the tape, every second bet loses, spreads
+    ~15 c) is the same as reports/169; weather at the end of the local day and Netflix weekly charts ~$1 a day each; "No" at 0.50-0.70, favourites 0.85-0.99, tennis / esports by price, tweets, copying: dead.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
