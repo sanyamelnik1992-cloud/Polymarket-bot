@@ -1,0 +1,23 @@
+[Unit]
+Description=pmbot "Дневные рынки · заранее" paper (config/daily_long.toml: the daily rule 8-2 h before the end, with its own table and sigma)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# PAPER (reports/166): are the same bets there for us in the hours before the last two?
+ExecStart=__REPO__/.venv/bin/python scripts/run_lock.py --config config/daily_long.toml
+# CPU priority: paper bots yield to the live bots
+Nice=10
+CPUWeight=20
+Restart=on-failure
+RestartSec=30
+KillSignal=SIGINT
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

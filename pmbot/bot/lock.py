@@ -299,6 +299,9 @@ class LockCfg:
     day_fav_min: float = 0.0             # > 0, zone "daily", PAPER only (reports/163): also buy favourites offered in [day_fav_min, ask_lo) when
     day_fav_edge: float = 0.08           # ... the ask is at least this much below the chance by history after the fee (no z rule there)
     day_table: str = "config/daily_tables.npz"         # zone "daily": P(move until 12:00 ET <= z) by minutes left (reports/162_tools/build_table.py)
+    day_sigma: str = ""                  # zone "daily": the sigma day_table was built with. "" = the larger of the 6 h and 0.87 x the 1 h minute
+                                         # returns (the last 2 h); "geo", PAPER only (reports/166) = the geometric mean of 1 h, 6 h, 24 h and 7 days,
+                                         # for the bets 2-8 h before the end (config/daily_long_tables.npz)
     slow_sigma_h: float = 6.0            # zone "above" (reports/109): sigma = max(the 60 s Binance returns of the last slow_sigma_h hours,
                                          # the 1 s ones of sigma_window_s); the daily markets look up to 2 h ahead, 1 s returns understate that
     stop_price: float = 0.0              # > 0, zone "early", PAPER only (reports/114 section 8, owner 4 Dec: "Делай"): sell a held position
@@ -409,8 +412,11 @@ def _check_daily(c, r, e):
     """lock.zone = "daily" (pmbot/bot/daily.py DailyBot, reports/161-162): the 12:00 ET "above K" and range markets priced by history."""
     if c.duration != 86400:
         raise ValueError("lock.zone = 'daily': lock.duration must be 86400 (one window per market and day)")
-    if not -6900 <= c.rel_lo < c.rel_hi <= 240:
-        raise ValueError("lock.zone = 'daily': -6900 <= rel_lo < rel_hi <= 240 (the table covers the last 2 h, the replays left out the last minute)")
+    if c.day_sigma not in ("", "geo") or (c.day_sigma and (e.mode != "paper" or c.day_fav_min)):
+        raise ValueError("lock.zone = 'daily': day_sigma is \"\" or \"geo\" (paper only, without day_fav_min; reports/166)")
+    first, last = (-28500, -6900) if c.day_sigma else (-6900, 240)
+    if not first <= c.rel_lo < c.rel_hi <= last:
+        raise ValueError(f"lock.zone = 'daily': {first} <= rel_lo < rel_hi <= {last} (the hours its table covers; the replays left out the last minute)")
     if not isinstance(c.day_z, dict) or not c.day_z or any(
             m not in ("above", "range") or isinstance(z, bool) or not isinstance(z, (int, float)) or not 2 <= z <= 10
             for m, z in c.day_z.items()):

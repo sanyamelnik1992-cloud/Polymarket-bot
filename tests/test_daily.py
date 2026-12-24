@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
+import numpy as np
 import pytest
 
 from pmbot import notify, ops
@@ -691,3 +692,97 @@ def test_the_check_runs_at_the_live_start(tmp_path, clock, monkeypatch):
     assert asyncio.run(bot.broker.start()) is True and bot.broker.nr_ok is False
     paper = make(tmp_path / "p", clock)
     assert getattr(paper.broker, "nr_ok", True)
+
+
+# ------------------------------------------------------------------------------------------------ 2-8 h before the end (reports/166, paper)
+def minutes(n, sig, start=1_700_000_000 // 60 * 60, p=100.0):
+    """n + 1 minute closes that move by +-sig * sqrt(60) every minute"""
+    out = {start: p}
+    for k in range(n):
+        p *= math.exp(sig * math.sqrt(60.0) * (1 if k % 2 else -1))
+        out[start + 60 * (k + 1)] = p
+    return out
+
+
+def test_geo_sigma_is_the_mean_of_four_windows():
+    c = minutes(10_081, 2e-4)
+    assert D.geo_sigma(c) == pytest.approx(2e-4)
+    last = max(c)
+    for t in range(last - 59 * 60, last + 1, 60):              # the last hour is four times as wild
+        c[t] = c[t - 60] * math.exp(8e-4 * math.sqrt(60.0) * (1 if t // 60 % 2 else -1))
+    w = [math.sqrt((60 * 16 + (n - 60)) / n) for n in D.GEO_MIN]
+    assert D.geo_sigma(c) == pytest.approx(2e-4 * math.prod(w) ** 0.25)
+    for t in [last - 60 * k for k in (5, 6, 7)]:
+        del c[t]
+    assert D.geo_sigma(c) is not None                          # a few missing minutes are left out
+    for k in range(8, 20):
+        c.pop(last - 60 * k, None)
+    assert D.geo_sigma(c) is None and D.geo_sigma({}) is None  # a tenth of the hour is missing
+
+
+def test_the_long_table_goes_with_its_own_sigma_and_hours(tmp_path):
+    t = D.DayTable(ROOT / "config" / "daily_long_tables.npz")
+    assert t.sigma_kind == "geo" and table().sigma_kind == ""
+    assert (np.diff(t.mids) > 0).all() and t.mids[0] <= 120 - 480 and t.mids[-1] >= 0          # covers 480 .. 120 minutes left
+    far, near = (1 - t.p_yes(0.0, 100 * math.exp(4 * 1e-4 * math.sqrt(h * 3600)), 100.0, 1e-4, h * 3600) for h in (7.9, 2.1))
+    assert 0.002 < far < near < 0.02                            # 4 sigma away: 0.5-1 % lost, never the 0.003 % of a normal distribution
+    with pytest.raises(ValueError):                             # a table with the wrong sigma is refused at the start
+        D.DailyBot(lock.load_lock_config(str(ROOT / "config/daily.toml"), {"lock": {"day_table": str(ROOT / "config/daily_long_tables.npz")}}), J(),
+                   broker=AbovePaperTaker(None))
+
+
+def test_the_long_config_is_the_daily_rule_earlier_and_paper_only():
+    a, b = lock_dict("config/daily.toml"), lock_dict("config/daily_long.toml")
+    assert {k for k in {**a, **b} if a.get(k) != b.get(k)} == {"rel_lo", "rel_hi", "day_table", "day_sigma"}
+    assert (b["rel_lo"], b["rel_hi"], b["day_sigma"]) == (-28500.0, -6900.0, "geo")
+    path = str(ROOT / "config/daily_long.toml")
+    c = lock.load_lock_config(path)
+    assert c.risk.max_open_usd == 100 and c.execution.mode == "paper" and c.risk.state_file == "data/state/daily_long.json"
+    for bad in ({"execution": {"mode": "live"}}, {"lock": {"rel_hi": 0.0}}, {"lock": {"rel_lo": -40000.0}}, {"lock": {"day_sigma": "x"}},
+                {"lock": {"day_fav_min": 0.7}}, {"lock": {"day_sigma": ""}}):
+        with pytest.raises(ValueError):
+            lock.load_lock_config(path, overrides=bad)
+    svc = (ROOT / "deploy" / "pmbot-daily-long.service").read_text()
+    assert "config/daily_long.toml" in svc and "--live" not in svc
+    inst = (ROOT / "deploy" / "install_units.sh").read_text()
+    for name in ("START_ONCE", "AUTOSTART"):
+        assert "pmbot-daily-long" in re.search(rf'(?m)^{name}="([^"]*)"', inst).group(1).split()
+    assert "pmbot-daily-long" in ops.BOT_UNITS and "pmbot-daily-long" in notify.BOTS
+
+
+def test_the_long_bot_buys_hours_before_and_drops_its_books_after(tmp_path, clock, monkeypatch):
+    cfg = lock.load_lock_config(str(ROOT / "config/daily_long.toml"), overrides={"risk": {"state_file": str(tmp_path / "s.json"), "kill_file": ""}})
+    j = J()
+    bot = D.DailyBot(cfg, j, broker=AbovePaperTaker(None, exec_ms=0))
+    bot.broker.st = bot.st
+    clock[0] = float(END - 5 * 3600)
+    rows = minutes(10_090, 1e-4, start=int(clock[0]) // 60 * 60 - 10_091 * 60)
+    asked = []
+
+    def get_json(url, params, tries, timeout):
+        asked.append(params["startTime"] // 1000)
+        ts = [t for t in sorted(rows) if t >= params["startTime"] // 1000][: params["limit"]]
+        return [[t * 1000, 0, 0, 0, str(rows[t]), 0, t * 1000 + 59_999] for t in ts]
+    monkeypatch.setattr(D, "get_json", get_json)
+    s = bot._geo_now("btc")
+    assert s == pytest.approx(1e-4, rel=1e-6) and len(asked) == 11                    # a week at 1000 minutes a request
+    rows[max(rows) + 60] = rows[max(rows)]
+    clock[0] += 60
+    assert bot._geo_now("btc") is not None and len(asked) == 12                       # then only the new minutes
+    bot.slow["btc"] = (s, clock[0])
+    bot.hsig["btc"] = SimpleNamespace(sigma=lambda n: 9.0, last_sec=None)             # the 1 s sigma does not count here
+    assert bot.sigma("btc", clock[0]) == s and bot.sigma("btc", clock[0] + 601) is None
+    S = 100_000.0
+    price(bot, clock, S)
+    bot.slow["btc"] = (s, clock[0])
+    K = S * math.exp(-7 * s * math.sqrt(END - clock[0]))
+    w = market(bot, "above", K, math.inf, yes=0.98)
+    sig, ctx = bot._signal(w, clock[0] * 1000)
+    assert sig and sig["side"] == "U" and ctx["fair"] >= 0.995
+    clock[0] = float(END - 3600)                                                      # the last two hours belong to the other bot
+    price(bot, clock, S)
+    bot.slow["btc"] = (s, clock[0])
+    assert bot._signal(w, clock[0] * 1000)[1]["why"] == "time"
+    bot.meta[w.key] = dict(end=END, slug="s", condition_id="c", token_yes="y", token_no="n", tick=0.001, min_size=5, market="above", lo=K, hi=math.inf)
+    bot._sync_windows(clock[0])
+    assert w.key not in bot.st.windows and w.key in bot.meta                          # no books any more, still known for the settlement
