@@ -1721,6 +1721,16 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     97 % chance on (`subscribe` / `unsubscribe` on an open connection). ESPN refuses client names like "pmbot-research/1.0"; its score rows stay on the server, the public branch gets our orders and results.
   - Exam, apart for the winner's market and for the lines: of the first 100 bets >= 4 lost -> closed; <= 1 lost and >= $2 a day for a $300 wallet -> passed; else to 200 bets with <= 4 lost.
   - FAILED the same rule: NBA, WNBA, NHL, NFL, college football, cricket (20 overs, Jun - Dec 2026: 95 / 6 lost). Do not re-test them with this rule.
+- **`reports/169_questions_with_a_date.md` (24 Dec; PAPER, in the branch: main only on the owner's word)**: "Вопросы с датой". Yes / No questions "will X happen by <date>?" (no prices, counts, mentions,
+  elections, games), 3-75 days before the date: when the side "nothing happens" (S) was at >= 0.90 a day ago and somebody buys it at 0.65-0.85 now, buy it from the book 1 min - 6 h later, once a question,
+  rest a sale at 0.93, else hold to the payout. Rule frozen 24 Dec 12:00 UTC.
+  - Own re-computation, one minute after the first buyer at a cautious price: fitted Oct 2024 - Apr 2026 974 / 67 lost / +7.5 c a share, May - Sep 2026 456 / 27 / +8.2; new Oct - 23 Dec 142 / 12 / +5.2 (t 2.3),
+    dates after 23 Dec 222 / 16 / +7.1 (t 4.7); before Oct 2024 31 / 8 / -10.8. The helper's own strict test on Oct - Dec had t 1.6 (< 2): hence paper. Not a race (10 min or 1 h later the same).
+  - ~2.7 signals a day, 4-8 days each; $300 at 5 % a purchase, one open position a theme: +$1.3..+3.2 a day, deepest fall -$51; $1 000 +$3.9..+8.3.
+  - `pmbot-dates` = `config/dates.toml` + `scripts/run_dates.py` + `pmbot/dates.py` (`ops.RESEARCH_UNITS`, no keys, no orders). The resting sale counts only when S trades above 0.93 or is bid at it. The
+    group "book" (an ask in the band without anybody's trade, mostly abandoned books) is recorded outside the exam.
+  - Exam: first 100 closed: >= 13 lost -> closed, <= 8 lost and >= +3 c a share -> passed; else 200 with <= 20 lost. Break-even is ~15 of 100. Do not tune it before that.
+  - Dead next to it: "nothing happens" at 0.97-0.995 before the date (+0.1 c), nearly certain events at 0.95-0.995 (-3.5 c), decided questions after the date (-1.9 c).
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
