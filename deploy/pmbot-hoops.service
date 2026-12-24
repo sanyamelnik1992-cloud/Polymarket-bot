@@ -1,0 +1,20 @@
+[Unit]
+Description=pmbot almost decided college basketball games, PAPER log (no orders, no keys; reports/168)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+# No orders and no keys: public data only (Gamma, the exchange's public book and score sockets, ESPN's public scoreboard every 7 s while games run).
+# Started once by install_units.sh; restarts keep its state (data/hoops/state.json).
+ExecStart=__REPO__/.venv/bin/python scripts/run_hoops.py config/hoops.toml
+Nice=10
+CPUWeight=20
+Restart=on-failure
+RestartSec=60
+KillSignal=SIGINT
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

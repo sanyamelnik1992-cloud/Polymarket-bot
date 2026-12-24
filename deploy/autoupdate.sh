@@ -80,6 +80,11 @@ if grep -qE '^(pmbot/release.py|scripts/record_release.py|config/release_rec.tom
    && systemctl is-active -q pmbot-release-rec; then
   systemctl restart --no-block pmbot-release-rec; RESTARTED+=("pmbot-release-rec")
 fi
+# reports/168: so does the basketball paper log (after a restart a running game needs ten new score updates before it may be bought)
+if grep -qE '^(pmbot/hoops.py|scripts/run_hoops.py|config/hoops.toml|config/hoops_model.npz|deploy/pmbot-hoops.service)$' <<< "$CHANGED" \
+   && systemctl is-active -q pmbot-hoops; then
+  systemctl restart --no-block pmbot-hoops; RESTARTED+=("pmbot-hoops")
+fi
 if grep -qE '^(pmbot/latprobe.py|scripts/run_latprobe.py|config/latprobe.toml|pmbot/bot/maker_live.py|deploy/pmbot-latprobe.service)$' <<< "$CHANGED" \
    && systemctl is-active -q pmbot-latprobe; then
   systemctl restart --no-block pmbot-latprobe; RESTARTED+=("pmbot-latprobe")

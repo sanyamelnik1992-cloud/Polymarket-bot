@@ -173,6 +173,7 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
               "pmbot-lock-1h-tier",  # 5 Dec (reports/121): "Ступени · 1 час", the live 15m Ступени rule on the hourly markets, paper
               "pmbot-lock-15-early-stop",  # 4 Dec (reports/114 section 8): the twin of the live early 15m rule + the sale on a reversal, paper
               "pmbot-release-rec",   # 5 Dec (reports/119): recording of the FOMC / CPI releases, no orders
+              "pmbot-hoops",         # 24 Dec (reports/168): the almost decided college basketball games, paper log, no orders, no keys
               "pmbot-gpu-index",     # 24 Dec (reports/165): the GPU rental perpetuals and their slow index, paper log, no orders, no keys
               }
 # 8 Dec (reports/124, owner: "забери пожалуйста отчеты постоянные по мейкеру так как эта тема получается уже закрыта"): the maker is
