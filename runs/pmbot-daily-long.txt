@@ -1,10 +1,10 @@
 run: /home/pmbot/Polymarket-bot/data/journal-daily-long/20261224-080509
-mode: paper  duration: 356.1 min  events: {'start': 1, 'gc_freeze': 2, 'day_event': 16, 'status': 712, 'lock_state': 7165, 'fill': 3, 'lock_entry': 3}
+mode: paper  duration: 417.1 min  events: {'start': 1, 'gc_freeze': 2, 'day_event': 16, 'status': 834, 'lock_state': 14735, 'fill': 3, 'lock_entry': 3}
 
 lock orders: sent 3  filled 3  ask gone 0  errors 0
   signal -> exchange answer, ms: median 302  p90 305  max 305
   decision -> order sent, ms: median 9  p90 195  max 195
-  GC pause per 30 s, ms: median 0  p90 6  max 114
+  GC pause per 30 s, ms: median 0  p90 9  max 122
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
 
 fair entries by edge, c: orders / filled / settled / won (expected at the paid prices) / pnl
@@ -19,7 +19,7 @@ fair entries by signal age, ms: orders / filled / settled / won (expected at the
            ?:    3 /    3 (100 %) /    0 /    0 (   0.0) /    +0.00
 
 окна, где модель была уверена (p >= 0.99): вход 3; без входа:
-    72  фильтр Binance (движение против нас / скачок / пауза)
+    73  фильтр Binance (движение против нас / скачок / пауза)
 
 fills: 3  shares: 30  notional: $29.67
                  fills  shares  notional  avg_price    med_rel

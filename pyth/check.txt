@@ -1,37 +1,37 @@
-How exact are the Pyth prices, 24 Dec 2026 14:01 UTC (scripts/pyth_check.py)
+How exact are the Pyth prices, 24 Dec 2026 15:03 UTC (scripts/pyth_check.py)
 Limits of reports/159 section 4: p >= 0.95 lost <= 1.0 %; p >= 0.99 lost <= 0.3 %; errors above 3 claimed ones <= 1 %; the twin's offset
 known >= 95 % of the time. Only to watch: the one look was on 23 Dec 12:34 UTC (816 windows: p >= 0.99 lost 3 of 758 = 0.40 %, the
 other points passed), then the owner switched the live 15m steps on at 5 shares
 Found: 1 recording(s) with Pyth prints, 3 journal(s) of 15m Ступени on Pyth
 
 === live journal 1 (8 run(s) on Pyth)
-journal 25.2 h; runs 8; first full offset after 14.0 min
-  btc: offset known 100.0% of 2986 status lines, claimed error now 0.23 bp, frozen 0 lines
-  eth: offset known 100.0% of 2986 status lines, claimed error now 0.2 bp, frozen 2 lines
-  sol: offset known 100.0% of 2986 status lines, claimed error now 0.27 bp, frozen 6 lines
-  xrp: offset known 100.0% of 2986 status lines, claimed error now 0.5 bp, frozen 6 lines
-  age of the newest price: median 649 ms, older than 2.6 s in 0.0%
-strikes: 400 windows closed since the first full one, known before the closing minute in 400; missing: []
-closing-minute states by reason: {'no_ask': 2133, 'binance_against': 1325, 'shock': 735, 'bn_stale': 604, 'ask_too_high': 594, 'no_binance': 368, 'p': 212, 'agree': 60, 'binance_jump': 49, 'spot_side': 46, 'ask_too_low': 17, 'no_strike': 15}
+journal 26.2 h; runs 8; first full offset after 14.0 min
+  btc: offset known 100.0% of 3109 status lines, claimed error now 0.23 bp, frozen 0 lines
+  eth: offset known 100.0% of 3109 status lines, claimed error now 0.2 bp, frozen 2 lines
+  sol: offset known 100.0% of 3109 status lines, claimed error now 0.26 bp, frozen 6 lines
+  xrp: offset known 100.0% of 3109 status lines, claimed error now 0.5 bp, frozen 6 lines
+  age of the newest price: median 656 ms, older than 2.6 s in 0.0%
+strikes: 416 windows closed since the first full one, known before the closing minute in 416; missing: []
+closing-minute states by reason: {'no_ask': 2296, 'binance_against': 1467, 'shock': 788, 'ask_too_high': 615, 'bn_stale': 604, 'no_binance': 368, 'p': 216, 'agree': 61, 'binance_jump': 57, 'spot_side': 46, 'ask_too_low': 18, 'no_strike': 15}
 orders 2, bought 0, settled 0, lost 0, result +0.00 $
-errors of the offset: 1198, above 1 / 2 / 3 claimed errors: 19% / 2.3% / 0.4%
-[0 s]
+errors of the offset: 1246, above 1 / 2 / 3 claimed errors: 19% / 2.2% / 0.4%
+[1 s]
 orders:
   23 Dec 15:44:16 miss  sol-1798039800 D p 0.996031 ask 0.962 price None shares None rel 251.78 dist 15.62 bp basis 0.26 -> 
   23 Dec 20:59:35 miss  eth-1798058700 D p 0.970133 ask 0.95 price None shares None rel 274.93 dist 2.026 bp basis 0.32 -> 
 
 === paper journal 2 (3 run(s) on Pyth)
-journal 18.6 h; runs 3; first full offset after 12.4 min
-  btc: offset known 100.0% of 2212 status lines, claimed error now 0.23 bp, frozen 0 lines
-  eth: offset known 100.0% of 2212 status lines, claimed error now 0.2 bp, frozen 2 lines
-  sol: offset known 100.0% of 2212 status lines, claimed error now 0.27 bp, frozen 2 lines
-  xrp: offset known 100.0% of 2212 status lines, claimed error now 0.5 bp, frozen 2 lines
-  age of the newest price: median 689 ms, older than 2.6 s in 0.0%
-strikes: 296 windows closed since the first full one, known before the closing minute in 296; missing: []
-closing-minute states by reason: {'no_ask': 1500, 'binance_against': 840, 'shock': 548, 'bn_stale': 528, 'ask_too_high': 379, 'no_binance': 337, 'p': 143, 'agree': 41, 'binance_jump': 36, 'spot_side': 31, 'no_strike': 10, 'dist': 9}
+journal 19.7 h; runs 3; first full offset after 12.4 min
+  btc: offset known 100.0% of 2335 status lines, claimed error now 0.23 bp, frozen 0 lines
+  eth: offset known 100.0% of 2335 status lines, claimed error now 0.2 bp, frozen 2 lines
+  sol: offset known 100.0% of 2335 status lines, claimed error now 0.26 bp, frozen 2 lines
+  xrp: offset known 100.0% of 2335 status lines, claimed error now 0.5 bp, frozen 2 lines
+  age of the newest price: median 693 ms, older than 2.6 s in 0.0%
+strikes: 312 windows closed since the first full one, known before the closing minute in 312; missing: []
+closing-minute states by reason: {'no_ask': 1662, 'binance_against': 985, 'shock': 617, 'bn_stale': 528, 'ask_too_high': 410, 'no_binance': 337, 'p': 147, 'binance_jump': 44, 'agree': 42, 'spot_side': 32, 'no_strike': 10, 'dist': 9}
 orders 8, bought 6, settled 6, lost 1, result -8.31 $
-errors of the offset: 884, above 1 / 2 / 3 claimed errors: 18% / 2.1% / 0.5%
-[0 s]
+errors of the offset: 932, above 1 / 2 / 3 claimed errors: 18% / 2.0% / 0.4%
+[1 s]
 orders:
   23 Dec 19:44:00 entry btc-1798054200 U p 0.950016 ask 0.922 price 0.929 shares 15.0 rel 240.06 dist 5.902 bp basis 1.25 -> +1.00
   23 Dec 20:59:33 miss  eth-1798058700 D p 0.936646 ask 0.908 price None shares None rel 272.72 dist 1.62 bp basis 0.32 -> 
@@ -43,16 +43,16 @@ orders:
   24 Dec 12:14:12 entry eth-1798113600 U p 0.950491 ask 0.93 price 0.93 shares 15.0 rel 252.43 dist 4.113 bp basis 0.2 -> +0.98
 
 === paper journal 3 (3 run(s) on Pyth)
-journal 42.5 h; runs 3; first full offset after 12.9 min
-  btc: offset known 100.0% of 5070 status lines, claimed error now 0.23 bp, frozen 5 lines
-  eth: offset known 100.0% of 5070 status lines, claimed error now 0.2 bp, frozen 2 lines
-  sol: offset known 100.0% of 5070 status lines, claimed error now 0.27 bp, frozen 6 lines
-  xrp: offset known 100.0% of 5070 status lines, claimed error now 0.5 bp, frozen 7 lines
-  age of the newest price: median 688 ms, older than 2.6 s in 0.0%
-strikes: 676 windows closed since the first full one, known before the closing minute in 676; missing: []
-closing-minute states by reason: {'no_ask': 4285, 'binance_against': 3068, 'shock': 1449, 'bn_stale': 833, 'ask_too_high': 814, 'no_binance': 508, 'p': 296, 'binance_jump': 228, 'agree': 98, 'spot_side': 96, 'ask_too_low': 27, 'no_strike': 17}
+journal 43.5 h; runs 3; first full offset after 12.9 min
+  btc: offset known 100.0% of 5193 status lines, claimed error now 0.23 bp, frozen 5 lines
+  eth: offset known 100.0% of 5193 status lines, claimed error now 0.2 bp, frozen 2 lines
+  sol: offset known 100.0% of 5193 status lines, claimed error now 0.26 bp, frozen 6 lines
+  xrp: offset known 100.0% of 5193 status lines, claimed error now 0.5 bp, frozen 7 lines
+  age of the newest price: median 686 ms, older than 2.6 s in 0.0%
+strikes: 692 windows closed since the first full one, known before the closing minute in 692; missing: []
+closing-minute states by reason: {'no_ask': 4447, 'binance_against': 3211, 'shock': 1517, 'ask_too_high': 843, 'bn_stale': 833, 'no_binance': 508, 'p': 300, 'binance_jump': 236, 'agree': 99, 'spot_side': 96, 'ask_too_low': 28, 'no_strike': 17}
 orders 11, bought 8, settled 8, lost 0, result +8.28 $
-errors of the offset: 2028, above 1 / 2 / 3 claimed errors: 21% / 2.7% / 0.4%
+errors of the offset: 2076, above 1 / 2 / 3 claimed errors: 21% / 2.6% / 0.4%
 [1 s]
 orders:
   23 Dec 03:59:40 entry btc-1797997500 D p 0.941197 ask 0.9 price 0.78 shares 15.0 rel 280.49 dist 0.938 bp basis 0.263 -> +3.12
@@ -67,60 +67,60 @@ orders:
   24 Dec 04:14:02 entry sol-1798084800 D p 0.946297 ask 0.909 price 0.831 shares 5.0 rel 242.57 dist 4.569 bp basis 0.318 -> +0.80
   24 Dec 07:59:21 entry btc-1798098300 U p 0.94009 ask 0.91 price 0.91 shares 5.0 rel 261.59 dist 2.221 bp basis 0.23 -> +0.42
 
-=== recording 1: 22 Dec 19:11 - 24 Dec 14:01 UTC (42.8 h); 5m windows with a published strike: 2060; seconds with a print: bnb 100.0%, btc 100.0%, doge 100.0%, eth 100.0%, sol 100.0%, xrp 100.0%
-== the model KNOWS the error of the source; windows 2040
-  btc: |error| p50 0.12 p95 0.46 max 0.89 bp; error / claimed noise: > 1 19.1%, > 2 3.1%, > 3 0.39%
-  eth: |error| p50 0.13 p95 0.46 max 1.81 bp; error / claimed noise: > 1 25.3%, > 2 3.7%, > 3 0.79%
-  sol: |error| p50 0.15 p95 0.50 max 1.05 bp; error / claimed noise: > 1 27.3%, > 2 2.6%, > 3 0.39%
-  xrp: |error| p50 0.20 p95 0.75 max 1.65 bp; error / claimed noise: > 1 13.4%, > 2 1.4%, > 3 0.20%
-  all: 2036 measurements; error / claimed noise: > 1 21.3%, > 2 2.7%, > 3 0.44%
-  all  p >= 0.93: windows   1993 (98%) lost   20 = 1.00% | first time inside the band:    731 lost   13 = 1.78%, the model promises 6.25%
-  all  p >= 0.95: windows   1980 (97%) lost   14 = 0.71% | first time inside the band:    915 lost    8 = 0.87%, the model promises 4.31%
-  all  p >= 0.97: windows   1959 (96%) lost   11 = 0.56% | first time inside the band:   1224 lost    8 = 0.65%, the model promises 2.40%
-  all  p >= 0.99: windows   1899 (93%) lost    7 = 0.37% | first time inside the band:   1899 lost    7 = 0.37%, the model promises 0.66%
-  btc  p >= 0.93: windows    503 (99%) lost    2 = 0.40% | first time inside the band:    176 lost    1 = 0.57%, the model promises 6.26%
-  btc  p >= 0.95: windows    502 (98%) lost    1 = 0.20% | first time inside the band:    230 lost    0 = 0.00%, the model promises 4.36%
-  btc  p >= 0.97: windows    499 (98%) lost    1 = 0.20% | first time inside the band:    322 lost    1 = 0.31%, the model promises 2.41%
-  btc  p >= 0.99: windows    483 (95%) lost    1 = 0.21% | first time inside the band:    483 lost    1 = 0.21%, the model promises 0.69%
-  eth  p >= 0.93: windows    493 (97%) lost    8 = 1.62% | first time inside the band:    181 lost    6 = 3.31%, the model promises 6.21%
-  eth  p >= 0.95: windows    489 (96%) lost    6 = 1.23% | first time inside the band:    231 lost    5 = 2.16%, the model promises 4.19%
-  eth  p >= 0.97: windows    485 (95%) lost    4 = 0.82% | first time inside the band:    295 lost    3 = 1.02%, the model promises 2.40%
-  eth  p >= 0.99: windows    476 (93%) lost    2 = 0.42% | first time inside the band:    476 lost    2 = 0.42%, the model promises 0.66%
-  sol  p >= 0.93: windows    501 (98%) lost    4 = 0.80% | first time inside the band:    192 lost    4 = 2.08%, the model promises 6.24%
-  sol  p >= 0.95: windows    497 (97%) lost    1 = 0.20% | first time inside the band:    226 lost    1 = 0.44%, the model promises 4.32%
-  sol  p >= 0.97: windows    494 (97%) lost    1 = 0.20% | first time inside the band:    313 lost    1 = 0.32%, the model promises 2.41%
-  sol  p >= 0.99: windows    477 (94%) lost    0 = 0.00% | first time inside the band:    477 lost    0 = 0.00%, the model promises 0.63%
-  xrp  p >= 0.93: windows    496 (97%) lost    6 = 1.21% | first time inside the band:    182 lost    2 = 1.10%, the model promises 6.32%
-  xrp  p >= 0.95: windows    492 (96%) lost    6 = 1.22% | first time inside the band:    228 lost    2 = 0.88%, the model promises 4.35%
-  xrp  p >= 0.97: windows    481 (94%) lost    5 = 1.04% | first time inside the band:    294 lost    3 = 1.02%, the model promises 2.38%
-  xrp  p >= 0.99: windows    463 (91%) lost    4 = 0.86% | first time inside the band:    463 lost    4 = 0.86%, the model promises 0.65%
-[16 s]
+=== recording 1: 22 Dec 19:11 - 24 Dec 15:03 UTC (43.9 h); 5m windows with a published strike: 2108; seconds with a print: bnb 100.0%, btc 100.0%, doge 100.0%, eth 100.0%, sol 100.0%, xrp 100.0%
+== the model KNOWS the error of the source; windows 2088
+  btc: |error| p50 0.12 p95 0.45 max 0.89 bp; error / claimed noise: > 1 19.0%, > 2 3.1%, > 3 0.38%
+  eth: |error| p50 0.13 p95 0.44 max 1.81 bp; error / claimed noise: > 1 25.3%, > 2 3.6%, > 3 0.77%
+  sol: |error| p50 0.15 p95 0.49 max 1.05 bp; error / claimed noise: > 1 27.3%, > 2 2.5%, > 3 0.38%
+  xrp: |error| p50 0.20 p95 0.72 max 1.65 bp; error / claimed noise: > 1 13.1%, > 2 1.3%, > 3 0.19%
+  all: 2084 measurements; error / claimed noise: > 1 21.2%, > 2 2.6%, > 3 0.43%
+  all  p >= 0.93: windows   2041 (98%) lost   20 = 0.98% | first time inside the band:    743 lost   13 = 1.75%, the model promises 6.25%
+  all  p >= 0.95: windows   2028 (97%) lost   14 = 0.69% | first time inside the band:    930 lost    8 = 0.86%, the model promises 4.31%
+  all  p >= 0.97: windows   2007 (96%) lost   11 = 0.55% | first time inside the band:   1248 lost    8 = 0.64%, the model promises 2.40%
+  all  p >= 0.99: windows   1947 (93%) lost    7 = 0.36% | first time inside the band:   1947 lost    7 = 0.36%, the model promises 0.65%
+  btc  p >= 0.93: windows    515 (99%) lost    2 = 0.39% | first time inside the band:    177 lost    1 = 0.56%, the model promises 6.25%
+  btc  p >= 0.95: windows    514 (98%) lost    1 = 0.19% | first time inside the band:    232 lost    0 = 0.00%, the model promises 4.36%
+  btc  p >= 0.97: windows    511 (98%) lost    1 = 0.20% | first time inside the band:    325 lost    1 = 0.31%, the model promises 2.41%
+  btc  p >= 0.99: windows    495 (95%) lost    1 = 0.20% | first time inside the band:    495 lost    1 = 0.20%, the model promises 0.68%
+  eth  p >= 0.93: windows    505 (97%) lost    8 = 1.58% | first time inside the band:    185 lost    6 = 3.24%, the model promises 6.20%
+  eth  p >= 0.95: windows    501 (96%) lost    6 = 1.20% | first time inside the band:    235 lost    5 = 2.13%, the model promises 4.21%
+  eth  p >= 0.97: windows    497 (95%) lost    4 = 0.80% | first time inside the band:    301 lost    3 = 1.00%, the model promises 2.41%
+  eth  p >= 0.99: windows    488 (93%) lost    2 = 0.41% | first time inside the band:    488 lost    2 = 0.41%, the model promises 0.65%
+  sol  p >= 0.93: windows    513 (98%) lost    4 = 0.78% | first time inside the band:    196 lost    4 = 2.04%, the model promises 6.25%
+  sol  p >= 0.95: windows    509 (98%) lost    1 = 0.20% | first time inside the band:    230 lost    1 = 0.43%, the model promises 4.32%
+  sol  p >= 0.97: windows    506 (97%) lost    1 = 0.20% | first time inside the band:    321 lost    1 = 0.31%, the model promises 2.41%
+  sol  p >= 0.99: windows    489 (94%) lost    0 = 0.00% | first time inside the band:    489 lost    0 = 0.00%, the model promises 0.63%
+  xrp  p >= 0.93: windows    508 (97%) lost    6 = 1.18% | first time inside the band:    185 lost    2 = 1.08%, the model promises 6.31%
+  xrp  p >= 0.95: windows    504 (97%) lost    6 = 1.19% | first time inside the band:    233 lost    2 = 0.86%, the model promises 4.35%
+  xrp  p >= 0.97: windows    493 (94%) lost    5 = 1.01% | first time inside the band:    301 lost    3 = 1.00%, the model promises 2.38%
+  xrp  p >= 0.99: windows    475 (91%) lost    4 = 0.84% | first time inside the band:    475 lost    4 = 0.84%, the model promises 0.65%
+[39 s]
 
-=== the twin's own prints: 23 Dec 19:21 - 24 Dec 14:01 UTC (18.7 h); 5m windows with a published strike: 896; seconds with a print: btc 100.0%, eth 100.0%, sol 100.0%, xrp 100.0%
-== the model KNOWS the error of the source; windows 884
-  btc: |error| p50 0.11 p95 0.38 max 0.82 bp; error / claimed noise: > 1 15.5%, > 2 2.7%, > 3 0.45%
-  eth: |error| p50 0.12 p95 0.44 max 1.81 bp; error / claimed noise: > 1 24.5%, > 2 3.2%, > 3 0.91%
-  sol: |error| p50 0.15 p95 0.45 max 0.81 bp; error / claimed noise: > 1 28.6%, > 2 2.3%, > 3 0.45%
-  xrp: |error| p50 0.16 p95 0.51 max 1.05 bp; error / claimed noise: > 1 4.5%, > 2 0.5%, > 3 0.00%
-  all: 880 measurements; error / claimed noise: > 1 18.3%, > 2 2.2%, > 3 0.45%
-  all  p >= 0.93: windows    862 (98%) lost    6 = 0.70% | first time inside the band:    303 lost    4 = 1.32%, the model promises 6.29%
-  all  p >= 0.95: windows    856 (97%) lost    4 = 0.47% | first time inside the band:    393 lost    2 = 0.51%, the model promises 4.29%
-  all  p >= 0.97: windows    846 (96%) lost    3 = 0.35% | first time inside the band:    521 lost    3 = 0.58%, the model promises 2.43%
-  all  p >= 0.99: windows    821 (93%) lost    3 = 0.37% | first time inside the band:    821 lost    3 = 0.37%, the model promises 0.66%
-  btc  p >= 0.93: windows    217 (98%) lost    1 = 0.46% | first time inside the band:     75 lost    1 = 1.33%, the model promises 6.26%
-  btc  p >= 0.95: windows    216 (98%) lost    0 = 0.00% | first time inside the band:     99 lost    0 = 0.00%, the model promises 4.31%
-  btc  p >= 0.97: windows    216 (98%) lost    0 = 0.00% | first time inside the band:    133 lost    0 = 0.00%, the model promises 2.44%
-  btc  p >= 0.99: windows    210 (95%) lost    0 = 0.00% | first time inside the band:    210 lost    0 = 0.00%, the model promises 0.67%
-  eth  p >= 0.93: windows    213 (96%) lost    2 = 0.94% | first time inside the band:     73 lost    2 = 2.74%, the model promises 6.25%
-  eth  p >= 0.95: windows    212 (96%) lost    2 = 0.94% | first time inside the band:     98 lost    2 = 2.04%, the model promises 4.21%
-  eth  p >= 0.97: windows    210 (95%) lost    1 = 0.48% | first time inside the band:    127 lost    1 = 0.79%, the model promises 2.40%
-  eth  p >= 0.99: windows    204 (92%) lost    1 = 0.49% | first time inside the band:    204 lost    1 = 0.49%, the model promises 0.66%
-  sol  p >= 0.93: windows    217 (98%) lost    1 = 0.46% | first time inside the band:     82 lost    1 = 1.22%, the model promises 6.24%
-  sol  p >= 0.95: windows    216 (98%) lost    0 = 0.00% | first time inside the band:    103 lost    0 = 0.00%, the model promises 4.35%
-  sol  p >= 0.97: windows    214 (97%) lost    0 = 0.00% | first time inside the band:    136 lost    0 = 0.00%, the model promises 2.47%
-  sol  p >= 0.99: windows    209 (95%) lost    0 = 0.00% | first time inside the band:    209 lost    0 = 0.00%, the model promises 0.64%
-  xrp  p >= 0.93: windows    215 (97%) lost    2 = 0.93% | first time inside the band:     73 lost    0 = 0.00%, the model promises 6.41%
-  xrp  p >= 0.95: windows    212 (96%) lost    2 = 0.94% | first time inside the band:     93 lost    0 = 0.00%, the model promises 4.28%
-  xrp  p >= 0.97: windows    206 (93%) lost    2 = 0.97% | first time inside the band:    125 lost    2 = 1.60%, the model promises 2.39%
-  xrp  p >= 0.99: windows    198 (90%) lost    2 = 1.01% | first time inside the band:    198 lost    2 = 1.01%, the model promises 0.65%
-[4 s]
+=== the twin's own prints: 23 Dec 19:21 - 24 Dec 15:03 UTC (19.7 h); 5m windows with a published strike: 944; seconds with a print: btc 100.0%, eth 100.0%, sol 100.0%, xrp 100.0%
+== the model KNOWS the error of the source; windows 932
+  btc: |error| p50 0.11 p95 0.38 max 0.82 bp; error / claimed noise: > 1 15.5%, > 2 2.6%, > 3 0.43%
+  eth: |error| p50 0.12 p95 0.44 max 1.81 bp; error / claimed noise: > 1 24.6%, > 2 3.0%, > 3 0.86%
+  sol: |error| p50 0.15 p95 0.45 max 0.81 bp; error / claimed noise: > 1 28.4%, > 2 2.2%, > 3 0.43%
+  xrp: |error| p50 0.16 p95 0.51 max 1.05 bp; error / claimed noise: > 1 4.3%, > 2 0.4%, > 3 0.00%
+  all: 928 measurements; error / claimed noise: > 1 18.2%, > 2 2.0%, > 3 0.43%
+  all  p >= 0.93: windows    910 (98%) lost    6 = 0.66% | first time inside the band:    316 lost    4 = 1.27%, the model promises 6.28%
+  all  p >= 0.95: windows    904 (97%) lost    4 = 0.44% | first time inside the band:    409 lost    2 = 0.49%, the model promises 4.29%
+  all  p >= 0.97: windows    893 (96%) lost    3 = 0.34% | first time inside the band:    545 lost    3 = 0.55%, the model promises 2.42%
+  all  p >= 0.99: windows    868 (93%) lost    3 = 0.35% | first time inside the band:    868 lost    3 = 0.35%, the model promises 0.65%
+  btc  p >= 0.93: windows    229 (98%) lost    1 = 0.44% | first time inside the band:     76 lost    1 = 1.32%, the model promises 6.25%
+  btc  p >= 0.95: windows    228 (98%) lost    0 = 0.00% | first time inside the band:    101 lost    0 = 0.00%, the model promises 4.31%
+  btc  p >= 0.97: windows    228 (98%) lost    0 = 0.00% | first time inside the band:    136 lost    0 = 0.00%, the model promises 2.43%
+  btc  p >= 0.99: windows    222 (95%) lost    0 = 0.00% | first time inside the band:    222 lost    0 = 0.00%, the model promises 0.66%
+  eth  p >= 0.93: windows    225 (97%) lost    2 = 0.89% | first time inside the band:     77 lost    2 = 2.60%, the model promises 6.24%
+  eth  p >= 0.95: windows    224 (96%) lost    2 = 0.89% | first time inside the band:    102 lost    2 = 1.96%, the model promises 4.24%
+  eth  p >= 0.97: windows    222 (95%) lost    1 = 0.45% | first time inside the band:    133 lost    1 = 0.75%, the model promises 2.41%
+  eth  p >= 0.99: windows    216 (93%) lost    1 = 0.46% | first time inside the band:    216 lost    1 = 0.46%, the model promises 0.65%
+  sol  p >= 0.93: windows    229 (98%) lost    1 = 0.44% | first time inside the band:     86 lost    1 = 1.16%, the model promises 6.26%
+  sol  p >= 0.95: windows    228 (98%) lost    0 = 0.00% | first time inside the band:    107 lost    0 = 0.00%, the model promises 4.35%
+  sol  p >= 0.97: windows    225 (97%) lost    0 = 0.00% | first time inside the band:    143 lost    0 = 0.00%, the model promises 2.46%
+  sol  p >= 0.99: windows    220 (94%) lost    0 = 0.00% | first time inside the band:    220 lost    0 = 0.00%, the model promises 0.64%
+  xrp  p >= 0.93: windows    227 (97%) lost    2 = 0.88% | first time inside the band:     77 lost    0 = 0.00%, the model promises 6.39%
+  xrp  p >= 0.95: windows    224 (96%) lost    2 = 0.89% | first time inside the band:     99 lost    0 = 0.00%, the model promises 4.27%
+  xrp  p >= 0.97: windows    218 (94%) lost    2 = 0.92% | first time inside the band:    133 lost    2 = 1.50%, the model promises 2.39%
+  xrp  p >= 0.99: windows    210 (90%) lost    2 = 0.95% | first time inside the band:    210 lost    2 = 0.95%, the model promises 0.65%
+[11 s]
