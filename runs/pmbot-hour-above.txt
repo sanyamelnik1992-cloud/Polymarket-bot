@@ -1,30 +1,30 @@
 run: /home/pmbot/Polymarket-bot/data/journal-hour-above/20261224-080509
-mode: paper  duration: 477.1 min  events: {'start': 1, 'gc_freeze': 2, 'hour_event': 18, 'lock_state': 899, 'fill': 21, 'lock_entry': 21, 'quote_trace': 43, 'status': 954, 'hour_mark': 84, 'lock_miss': 22, 'provisional': 20, 'settle': 14}
+mode: paper  duration: 536.2 min  events: {'start': 1, 'gc_freeze': 2, 'hour_event': 20, 'lock_state': 938, 'fill': 27, 'lock_entry': 27, 'quote_trace': 53, 'status': 1072, 'hour_mark': 106, 'lock_miss': 26, 'provisional': 24, 'settle': 20}
 
-lock orders: sent 43  filled 21  ask gone 22  errors 0
-  signal -> exchange answer, ms: median 301  p90 329  max 451
-  decision -> order sent, ms: median 2  p90 10  max 23
-  GC pause per 30 s, ms: median 0  p90 2  max 108
-  fill price minus the ask we saw, cents: mean +0.05  worst +1.0
+lock orders: sent 53  filled 27  ask gone 26  errors 0
+  signal -> exchange answer, ms: median 301  p90 338  max 518
+  decision -> order sent, ms: median 2  p90 10  max 28
+  GC pause per 30 s, ms: median 0  p90 3  max 146
+  fill price minus the ask we saw, cents: mean +0.04  worst +1.0
   misses came 539-3595 s before the end; model p 0.000-0.000
 
 fair entries by edge, c: orders / filled / settled / won (expected at the paid prices) / pnl
        15-20:    1 /    0 (  0 %) /    0 /    0 (   0.0) /    +0.00
-        >=35:   42 /   21 ( 50 %) /   15 /   11 (   8.3) /   +29.33
+        >=35:   52 /   27 ( 52 %) /   21 /   15 (  12.5) /   +24.97
 
 fair entries by ask size, shares: orders / filled / settled / won (expected at the paid prices) / pnl
-        0-10:   12 /    2 ( 17 %) /    1 /    0 (   0.7) /    -3.48
-       10-50:   10 /    7 ( 70 %) /    7 /    6 (   3.7) /   +22.90
-      50-200:   21 /   12 ( 57 %) /    7 /    5 (   3.9) /    +9.91
+        0-10:   16 /    3 ( 19 %) /    2 /    1 (   1.3) /    -1.06
+       10-50:   13 /    9 ( 69 %) /    7 /    6 (   3.7) /   +22.90
+      50-200:   24 /   15 ( 62 %) /   12 /    8 (   7.5) /    +3.13
 
 fair entries by signal age, ms: orders / filled / settled / won (expected at the paid prices) / pnl
-           ?:   43 /   21 ( 49 %) /   15 /   11 (   8.3) /   +29.33
+           ?:   53 /   27 ( 51 %) /   21 /   15 (  12.5) /   +24.97
 
 fair entries by what woke the decision (section 17): orders / filled / settled / won (expected at the paid prices) / pnl
-        book:   15 /    9 ( 60 %) /    4 /    2 (   2.5) /    -3.85
-       timer:   28 /   12 ( 43 %) /   11 /    9 (   5.9) /   +33.19
+        book:   20 /   13 ( 65 %) /    9 /    6 (   6.0) /    -1.36
+       timer:   33 /   14 ( 42 %) /   12 /    9 (   6.5) /   +26.33
 
-окна, где модель была уверена (p >= 0.99): вход 9; без входа:
+окна, где модель была уверена (p >= 0.99): вход 12; без входа:
      6  сигнал был, но уже открыт вход (одно окно за раз)
      3  заявка ушла, продажи уже не было
     max_open: btc@49800-1798124400 D p None ask 0.69
@@ -34,21 +34,24 @@ fair entries by what woke the decision (section 17): orders / filled / settled /
     max_open: btc@50200-1798124400 D p None ask 0.77
     max_open: eth@1610-1798124400 D p None ask 0.79
 
-fills: 21  shares: 196  notional: $118.17
+fills: 27  shares: 235  notional: $147.51
            fills  shares  notional  avg_price   med_rel
 asset                                                  
-btc@48000      1    10.0      3.70      0.370   336.283
-btc@48200      3    30.0     18.50      0.617  1014.985
-btc@48400      4    30.0     17.05      0.542  2339.373
-btc@48600      1    10.0      3.40      0.340    29.969
-btc@48800      1    10.0      7.10      0.710    73.410
-btc@49000      1     6.0      3.48      0.580    30.405
-btc@49400      1    10.0      6.70      0.670   645.848
-btc@49600      1    10.0      7.90      0.790   245.733
-eth@1560       2    20.0     11.60      0.580  1059.766
-eth@1570       4    40.0     25.14      0.629   148.905
-eth@1580       1    10.0      5.80      0.580   235.170
-eth@1590       1    10.0      7.80      0.780    41.732
+btc@48000      1   10.00     3.700      0.370   336.283
+btc@48200      3   30.00    18.500      0.617  1014.985
+btc@48400      4   30.00    17.050      0.542  2339.373
+btc@48600      1   10.00     3.400      0.340    29.969
+btc@48800      1   10.00     7.100      0.710    73.410
+btc@49000      1    6.00     3.480      0.580    30.405
+btc@49400      1   10.00     6.700      0.670   645.848
+btc@49600      2   20.00    15.200      0.760   653.839
+btc@49800      2   10.00     6.900      0.690  2144.839
+btc@50000      2    9.44     7.337      0.750  1212.761
+btc@50200      1   10.00     7.800      0.780  1144.118
+eth@1560       2   20.00    11.600      0.580  1059.766
+eth@1570       4   40.00    25.140      0.629   148.905
+eth@1580       1   10.00     5.800      0.580   235.170
+eth@1590       1   10.00     7.800      0.780    41.732
 
 settled windows:
            windows    cost     pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
@@ -58,8 +61,13 @@ btc@48200        3  18.566  11.434         11.434     0.0     1.000  2.083  4.97
 btc@48400        3  17.112   2.888          2.888     0.0     0.667 -4.670  5.375  0.169
 btc@48600        1   3.422  -3.422         -3.422     0.0     0.000 -3.422 -3.422 -1.000
 btc@48800        1   7.121   2.879          2.879     0.0     1.000  2.879  2.879  0.404
+btc@49000        1   3.495   2.505          2.505     0.0     1.000  2.505  2.505  0.717
+btc@49400        1   6.722  -6.722         -6.722     0.0     0.000 -6.722 -6.722 -1.000
+btc@49600        1   7.917   2.083          2.083     0.0     1.000  2.083  2.083  0.263
 eth@1560         2  11.641   8.359          8.359     0.0     1.000  2.183  6.176  0.718
-eth@1570         3  17.301   2.699          2.699     0.0     0.667 -6.523  6.979  0.156
+eth@1570         4  25.218   4.782          4.782     0.0     0.750 -6.523  6.979  0.190
+eth@1580         1   5.824  -5.824         -5.824     0.0     0.000 -5.824 -5.824 -1.000
+eth@1590         1   7.817   2.183          2.183     0.0     1.000  2.183  2.183  0.279
 
-TOTAL pnl $+31.11 (ex-rebate $+31.11) on cost $78.89 -> ROI +39.44%; windows 14, t-stat +1.96
-max drawdown $-9.95; hedged windows (both sides filled): 0
+TOTAL pnl $+27.42 (ex-rebate $+27.42) on cost $118.58 -> ROI +23.13%; windows 20, t-stat +1.40
+max drawdown $-10.66; hedged windows (both sides filled): 0
