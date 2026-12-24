@@ -1700,6 +1700,15 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   `pmbot-daily-long` = `config/daily_long.toml` (`lock.day_sigma = "geo"`, its own `config/daily_long_tables.npz`; the bot refuses a table built with another sigma; live refuses "geo"). Production code on 201
   days with minute-old prices: 654 bets / 3 lost / +$57.6 at 10 shares, as much again as the last two hours. Two of the losses fell on one day (19 Aug), and a later start (6 h) would not have avoided
   them. For money it needs a second ~$40 in the market. Exam: 100 paper bets, 0-1 lost and a plus -> may be proposed, 3 lost -> closed.
+- **`reports/167_second_price.md` (24 Dec; code in the branch, OFF everywhere, NOT in main, NOT on money)**: the 15m steps, two findings.
+  - The tier p 0.93-0.95 (off real money since 17 Dec by `risk.min_signal_p` 0.95) is on live buys as good as 0.95-0.97, not better: 92 / 6 lost / +4.0 c against 68 / 3 / +3.7 c at an equal stake
+    (`167_tools/tiers_real.py`); 5 of its last 24 buys before the floor lost. The month replay on public trades reproduces our own buys badly: do not judge this rule by it.
+  - THE SECOND PRICE: the same closing model fed by Binance alone (its own mids against its own mean of the opening minute, `lockmodel.second_opinion`, journal `p_bn`). Real 15m buys 11 Nov - 21 Dec:
+    p_bn >= 0.90 156 / 4 lost / +5.7 c a share, below 105 / 11 / -0.4 c. The test written before the data passed on 11-23 Nov and FAILED on the old 5m bot's buys (193, no difference): promising, not proven.
+  - `lock.bn_agree` (0 = off in every config; zone close, taker): a signal is bought only with p_bn >= it, checked again right before the order; no Binance strike or sigma = no entry (`why` bn_agree /
+    bn_agree_na, listed in the hourly report). A coin without a tick for some seconds is not an outage while another coin of the connection ticks.
+  - PREPARED, only on the owner's word: `min_signal_p` 0.93 + `big_shares_p` 0.95 (5 shares on 0.93-0.95) + `bn_agree` 0.90 in `lock15_live.toml` and its twins. On the buys since 16 Nov at 5 shares: 135 / 3
+    lost / +$1.02 a day against 119 / 5 / +$0.46 of today's rule (fitted; expect about half of the gain). Back to 0.95 at 2 losses in the first 20 buys of the tier.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

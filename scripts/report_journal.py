@@ -214,6 +214,7 @@ def excess_report(ev):
 
 MISS_ORDER = (("max_open", "сигнал был, но уже открыт вход (одно окно за раз)"),
               ("fak_miss", "заявка ушла, продажи уже не было"),
+              ("bn_agree", "вторая цена (Binance) не подтвердила"),
               ("guard", "фильтр Binance (движение против нас / скачок / пауза)"),
               ("no_seller", "модель уверена, но продавца по нашей цене нет"),
               ("day_stop", "дневной стоп / файл STOP"))
@@ -246,6 +247,8 @@ def missed_report(ev):
             blocked.append((key, b.get("side"), b.get("p"), b.get("ask")))
         elif key in fak:
             cls["fak_miss"] += 1
+        elif any(w.startswith("bn_agree") for w in ws):
+            cls["bn_agree"] += 1
         elif any(w in ("binance_against", "binance_jump", "shock") for w in ws):
             cls["guard"] += 1
         elif any(w == "ask_too_high" and (e.get("p") or 0) >= theta - 1e-9 for w, e in zip(ws, es)):
@@ -260,6 +263,28 @@ def missed_report(ev):
             print(f"  {cls[k]:4d}  {name}")
     for key, side, p_, ask in blocked[-10:]:
         print(f"    max_open: {key} {side} p {p_} ask {ask}")
+
+
+def second_opinion_report(ev):
+    """reports/167: entries by what Binance alone said (`p_bn`), and the signals lock.bn_agree blocked, for a check against the winners."""
+    ent = [e for e in ev if e["type"] == "lock_entry" and "p_bn" in e]
+    won = {e["key"]: e for e in ev if e["type"] == "settle"}
+    if ent:
+        print("\nвторая цена (Binance) при покупке: входов / закрыто / проиграно / результат")
+        for name, sel in ((">= 0.90", lambda x: x is not None and x >= .9), ("< 0.90", lambda x: x is not None and x < .9),
+                          ("неизвестна", lambda x: x is None)):
+            es = [e for e in ent if sel(e["p_bn"])]
+            done = [won[e["key"]].get("pnl", 0.0) for e in es if e["key"] in won]
+            if es:
+                print(f"  {name:11s} {len(es):4d} / {len(done):4d} / {sum(1 for x in done if x < 0):3d} / {sum(done):+8.2f}")
+    seen = {}
+    for e in ev:
+        if e["type"] == "lock_state" and str(e.get("why")).startswith("bn_agree"):
+            seen.setdefault(e["key"], e)
+    if seen:
+        print(f"сигналы, которые вторая цена не пустила: {len(seen)} (окно, сторона, p, продажа, p по Binance, секунда)")
+        for k, e in list(seen.items())[-25:]:
+            print(f"    bn_agree: {k} {e.get('side')} p {e.get('p')} ask {e.get('ask')} p_bn {e.get('p_bn')} rel {e.get('rel')}")
 
 
 def maker_report(ev):
@@ -422,6 +447,7 @@ def main(d):
     race_report(ev)
     shock_breakdown(ev)
     missed_report(ev)
+    second_opinion_report(ev)
     stop_report(ev)
     excess_report(ev)
     maker_report(ev)

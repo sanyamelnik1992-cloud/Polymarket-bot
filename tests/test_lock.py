@@ -841,7 +841,8 @@ def test_l3_on_15m_is_the_live_rule_with_another_duration():
               "late_tier_rel", "late_tier_p", "big_calm_s",         # reports/71 (weak tier from second 260): 5m-only
               "big_late_rel", "tiers",                              # reports/75: the 15m bottom tier needs p >= 0.93
               "strike_published",                                   # reports/113 s. 7: 15m only (Gamma has no 5m priceToBeat in time)
-              "close_react"):                                       # reports/157: 15m decides on events (the moment, not the rule)
+              "close_react",                                        # reports/157: 15m decides on events (the moment, not the rule)
+              "bn_agree"):                                          # reports/167: the second price is a 15m condition
         a.pop(k), b.pop(k)
     assert a == b, "L3-15 must keep the L3 rule"
     # reports/75 (16 Nov): at p 0.90-0.93 the price was the real odds (527 states, 8.0 % lost; every live 15m loss was there)
@@ -1592,7 +1593,7 @@ def test_15m_buys_ten_shares_late_in_the_window_or_when_sure(tmp_path, monkeypat
              (244.0, 0.995, True, 0.0, None, 5))
     for i, (rel, p_model, guard, late, bsp, want) in enumerate(cases):
         br = Br()
-        lk = {"big_late_rel": late, **({"big_shares_p": bsp} if bsp else {})}
+        lk = {"big_late_rel": late, "bn_agree": 0.0, **({"big_shares_p": bsp} if bsp else {})}       # (the second price: reports/167, its own tests)
         cfg = load_lock_config(os.path.join(ROOT, "config", "lock15_tier.toml"),
                                overrides={"lock": lk, "risk": {"state_file": str(tmp_path / f"s{i}.json"), "kill_file": ""}})
         bot = LockBot(cfg, _J(), broker=br, tables=_Tab())
@@ -1773,7 +1774,7 @@ def test_15m_live_fifteen_shares_on_the_proven_coins_on_the_owners_word(tmp_path
     for i, (coin, guard, want) in enumerate(cases):
         br = Br()
         cfg = load_lock_config(os.path.join(ROOT, "config", "lock15_tier.toml"),
-                               overrides={"risk": {"state_file": str(tmp_path / f"a{i}.json"), "kill_file": ""}})
+                               overrides={"lock": {"bn_agree": 0.0}, "risk": {"state_file": str(tmp_path / f"a{i}.json"), "kill_file": ""}})
         bot = LockBot(cfg, _J(), broker=br, tables=_Tab())
         now = int(_t.time() * 1000)
         bot.st.add_window(Window(asset=coin, start=now // 1000 - 600 - 270, slug=coin, condition_id=coin, token_up=coin + "u",

@@ -153,7 +153,7 @@ def test_retired_rtds_price_channel_does_not_loop(monkeypatch):
 
 
 def test_paper_records_legacy_only_opportunity_once_without_mutating_primary(tmp_path, monkeypatch):
-    cfg = lock.load_lock_config("config/lock15_tier.toml", overrides={
+    cfg = lock.load_lock_config("config/lock15_tier.toml", overrides={"lock": {"bn_agree": 0.0},
         "risk": {"state_file": str(tmp_path / "paper.json")}, "execution": {"cl_feed": "polybolt"}})
     events = []
     journal = SimpleNamespace(log=lambda name, **kw: events.append((name, kw)))
