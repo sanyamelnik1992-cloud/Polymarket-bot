@@ -1,28 +1,30 @@
 run: /home/pmbot/Polymarket-bot/data/journal-daily-long/20261224-080509
-mode: paper  duration: 237.7 min  events: {'start': 1, 'gc_freeze': 2, 'day_event': 16, 'status': 475, 'lock_state': 4359, 'fill': 2, 'lock_entry': 2}
+mode: paper  duration: 297.2 min  events: {'start': 1, 'gc_freeze': 2, 'day_event': 16, 'status': 594, 'lock_state': 6044, 'fill': 3, 'lock_entry': 3}
 
-lock orders: sent 2  filled 2  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 302  p90 302  max 302
-  decision -> order sent, ms: median 195  p90 195  max 195
-  GC pause per 30 s, ms: median 0  p90 6  max 114
+lock orders: sent 3  filled 3  ask gone 0  errors 0
+  signal -> exchange answer, ms: median 302  p90 305  max 305
+  decision -> order sent, ms: median 9  p90 195  max 195
+  GC pause per 30 s, ms: median 0  p90 5  max 114
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
 
 fair entries by edge, c: orders / filled / settled / won (expected at the paid prices) / pnl
-        >=35:    2 /    2 (100 %) /    0 /    0 (   0.0) /    +0.00
+        >=35:    3 /    3 (100 %) /    0 /    0 (   0.0) /    +0.00
 
 fair entries by ask size, shares: orders / filled / settled / won (expected at the paid prices) / pnl
        10-50:    1 /    1 (100 %) /    0 /    0 (   0.0) /    +0.00
       50-200:    1 /    1 (100 %) /    0 /    0 (   0.0) /    +0.00
+       >=200:    1 /    1 (100 %) /    0 /    0 (   0.0) /    +0.00
 
 fair entries by signal age, ms: orders / filled / settled / won (expected at the paid prices) / pnl
-           ?:    2 /    2 (100 %) /    0 /    0 (   0.0) /    +0.00
+           ?:    3 /    3 (100 %) /    0 /    0 (   0.0) /    +0.00
 
-окна, где модель была уверена (p >= 0.99): вход 2; без входа:
-    73  фильтр Binance (движение против нас / скачок / пауза)
+окна, где модель была уверена (p >= 0.99): вход 3; без входа:
+    72  фильтр Binance (движение против нас / скачок / пауза)
 
-fills: 2  shares: 20  notional: $19.79
+fills: 3  shares: 30  notional: $29.67
                  fills  shares  notional  avg_price    med_rel
 asset                                                         
 btc#44000_46000      1    10.0      9.89      0.989  66952.647
 eth#1700_1800        1    10.0      9.90      0.990  59214.780
+eth@1500             1    10.0      9.88      0.988  72089.597
 no settled windows yet
