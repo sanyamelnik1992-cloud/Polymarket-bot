@@ -24,11 +24,11 @@ REWARD_LIVE_UNITS = ["pmbot-rewards-live"]  # the live test of the rewards rule:
 WEATHER_UNITS = ["pmbot-weather-rec"]       # weather recorder: public data only, no orders (reports/78)
 # recorders and measurements (reports/87: price sources; reports/119: the FOMC / CPI release recorder and the finance daily paper
 # logger, public data only, no orders; the latency probe, REAL 5-share bids 20+ c under the price inside a few sessions, <= $1 resting)
-RESEARCH_UNITS = ["pmbot-feedrec", "pmbot-release-rec", "pmbot-findaily", "pmbot-latprobe", "pmbot-gpu-index", "pmbot-hoops", "pmbot-dates"]
+RESEARCH_UNITS = ["pmbot-feedrec", "pmbot-release-rec", "pmbot-findaily", "pmbot-latprobe", "pmbot-gpu-index", "pmbot-hoops", "pmbot-dates", "pmbot-stocks"]
 STATUS_FILES = {"pmbot-release-rec": "data/release/status.json", "pmbot-findaily": "data/findaily/status.json",
                 "pmbot-latprobe": "data/latprobe-nex/status.json",
                 "pmbot-gpu-index": "data/gpuidx/status.json", "pmbot-hoops": "data/hoops/status.json",
-                "pmbot-dates": "data/dates/status.json"}   # {"t", "note"}: the one-line /status note the unit writes itself
+                "pmbot-dates": "data/dates/status.json", "pmbot-stocks": "data/stocks/status.json"}   # {"t", "note"}: the one-line /status note the unit writes itself
 # (the probe writes to data/latprobe-nex since its NEX run of reports/153; the old engine's 7 Dec session stays in data/latprobe)
 ALL_UNITS = BOT_UNITS + REWARD_UNITS + REWARD_LIVE_UNITS + WEATHER_UNITS + RESEARCH_UNITS + ["pmbot-arb", "pmbot-recorder", "pmbot-tg"]
 KILL_FILE = os.path.join(REPO, "STOP")

@@ -1,0 +1,15 @@
+# reports/170: PAPER bot of the US stocks on the last session of their market (pmbot/stocks.py): the almost decided side that is still sold below its chance. No orders, no keys.
+# Unit pmbot-stocks, started once. The rule was frozen on 24 Dec 2026: do not tune it during the exam.
+out_dir = "data/stocks"
+model = "config/stocks_model.npz"     # built by reports/170_tools/build_model.py
+chance = 0.995
+ask_lo = 0.95
+ask_hi = 0.99
+cheap_lo = 0.50               # the group "cheap" (best ask 0.50 to under 0.95) is recorded apart, outside the exam
+edge = 0.005                  # chance - ask - fee at least
+shares = 20
+min_shares = 5
+first_s = 420                 # from 7 minutes after the open
+last_s = 60                   # to a minute before the close
+gap_bp = 10                   # the two sources of the price disagree by more: no trade
+poll_s = 10

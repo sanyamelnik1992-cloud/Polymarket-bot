@@ -1,0 +1,20 @@
+[Unit]
+Description=pmbot US stocks on the last session of their market, PAPER bot (no orders, no keys; reports/170)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+# No orders and no keys: public data only (Gamma, the exchange's public prices and books, its perpetuals' index prices, Hyperliquid's public prices), every 10 s
+# of the regular US session. Started once by install_units.sh; restarts keep its state (data/stocks/state.json, curves.npz).
+ExecStart=__REPO__/.venv/bin/python scripts/run_stocks.py config/stocks.toml
+Nice=10
+CPUWeight=20
+Restart=on-failure
+RestartSec=60
+KillSignal=SIGINT
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target
