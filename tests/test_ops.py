@@ -176,6 +176,7 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
               "pmbot-hoops",         # 24 Dec (reports/168): the almost decided college basketball games, paper log, no orders, no keys
               "pmbot-dates",         # 24 Dec (reports/169): the questions with a date, paper bot, no orders, no keys
               "pmbot-stocks",        # 24 Dec (reports/170): US stocks on the last session of their market, paper bot, no orders, no keys
+              "pmbot-dips",          # 24 Dec (reports/171): the sudden dips in quiet markets, paper bot, no orders, no keys
               "pmbot-gpu-index",     # 24 Dec (reports/165): the GPU rental perpetuals and their slow index, paper log, no orders, no keys
               }
 # 8 Dec (reports/124, owner: "забери пожалуйста отчеты постоянные по мейкеру так как эта тема получается уже закрыта"): the maker is

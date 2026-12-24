@@ -1,0 +1,20 @@
+[Unit]
+Description=pmbot sudden dips in quiet markets, PAPER bot (no orders, no keys; reports/171)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+# No orders and no keys: public data only (Gamma, the exchange's public trades and books), a round every 45 s.
+# Started once by install_units.sh; restarts keep its state (data/dips/state.json).
+ExecStart=__REPO__/.venv/bin/python scripts/run_dips.py config/dips.toml
+Nice=10
+CPUWeight=20
+Restart=on-failure
+RestartSec=60
+KillSignal=SIGINT
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

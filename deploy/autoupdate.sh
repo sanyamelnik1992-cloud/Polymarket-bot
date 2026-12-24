@@ -94,6 +94,11 @@ if grep -qE '^(pmbot/stocks.py|scripts/run_stocks.py|config/stocks.toml|config/s
    && systemctl is-active -q pmbot-stocks; then
   systemctl restart --no-block pmbot-stocks; RESTARTED+=("pmbot-stocks")
 fi
+# reports/171: built on the runner of pmbot-dates
+if grep -qE '^(pmbot/dips.py|pmbot/dates.py|scripts/run_dips.py|scripts/run_dates.py|config/dips.toml|deploy/pmbot-dips.service)$' <<< "$CHANGED" \
+   && systemctl is-active -q pmbot-dips; then
+  systemctl restart --no-block pmbot-dips; RESTARTED+=("pmbot-dips")
+fi
 if grep -qE '^(pmbot/latprobe.py|scripts/run_latprobe.py|config/latprobe.toml|pmbot/bot/maker_live.py|deploy/pmbot-latprobe.service)$' <<< "$CHANGED" \
    && systemctl is-active -q pmbot-latprobe; then
   systemctl restart --no-block pmbot-latprobe; RESTARTED+=("pmbot-latprobe")

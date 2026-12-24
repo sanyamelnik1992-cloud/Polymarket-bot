@@ -302,17 +302,20 @@ class Bot:
                 log.exception("%s failed", name)
             await self._sleep((300 if ok is False else s) - (time.time() - t))
 
+    def loops(self, client):
+        c = self.cfg
+        return ("list", c.list_s, lambda: self.listing(client)), ("poll", c.poll_s, lambda: self.poll(client)), ("slow", c.slow_s, lambda: self.slow(client))
+
     async def run(self, seconds=None):
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM):
             loop.add_signal_handler(sig, self.stop.set)
         if seconds:
             loop.call_later(seconds, self.stop.set)
-        c = self.cfg
         async with httpx.AsyncClient(headers={"User-Agent": UA}, limits=httpx.Limits(max_connections=6, max_keepalive_connections=4), follow_redirects=True) as client:
             async def save():
                 self.save()
-            ts = [asyncio.create_task(self.every(*x)) for x in (("list", c.list_s, lambda: self.listing(client)), ("poll", c.poll_s, lambda: self.poll(client)), ("slow", c.slow_s, lambda: self.slow(client)), ("save", 60, save))]
+            ts = [asyncio.create_task(self.every(*x)) for x in (*self.loops(client), ("save", 60, save))]
             await self.stop.wait()
             for t in ts:
                 t.cancel()

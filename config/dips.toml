@@ -1,0 +1,17 @@
+# reports/171: PAPER bot of the sudden dips in quiet markets (pmbot/dips.py). No orders, no keys.
+# Unit pmbot-dips, started once. The rule was frozen on 24 Dec 2026: do not tune it during the exam.
+out_dir = "data/dips"
+drop = 0.20                   # an ask at least 20 cents under the value of an hour ago
+lo = 0.05
+hi = 0.95
+quiet = 10                    # fewer trades than this in the last hour; with more the purchase goes to the group "loud", outside the exam
+end_h = 24                    # hours to the scheduled end at least
+wait_s = 60
+expire_s = 3600               # buy 1 to 60 minutes after somebody else's purchase
+min_shares = 5
+shares = 50
+per_event = 2
+back = 0.03                   # our resting ask: 3 cents under the old value
+exit_h = 24                   # then to the bids, once the spread is <= 0.10
+spread = 0.10
+last_h = 72                   # at any spread
