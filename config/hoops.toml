@@ -1,10 +1,12 @@
 # reports/168: PAPER logger of the almost decided college basketball games (pmbot/hoops.py). No orders, no keys: Gamma, ESPN's public scoreboard, the
 # exchange's public books and scores. Unit pmbot-hoops, started once. The rule was frozen on 24 Dec 2026: do not tune it during the exam.
+# Markets of a game: its winner; of the men's games also the spreads and totals (lines = true), at most one bet a game and kind of market.
 out_dir = "data/hoops"
 model = "config/hoops_model.npz"
+lines_model = "config/hoops_lines.npz"
 rules = [[0.98, 0.01, 0.90, 0.985], [0.99, 0.005, 0.95, 0.995]]      # chance, cents left after the fee, ask from, to
 shares = 100
-max_open_usd = 1500
+max_open_usd = 10000                                                 # paper: every bet of the rule should be seen; the summary works out small wallets
 exec_ms = 1300
 espn_agree = true
 
@@ -14,6 +16,7 @@ espn = "basketball/mens-college-basketball"
 groups = "50"
 periods = 2
 period_s = 1200
+lines = true
 
 [leagues.cwbb]
 series = 10471

@@ -38,18 +38,39 @@ WS_SPORTS = "wss://sports-api.polymarket.com/ws"
 NY = ZoneInfo("America/New_York")
 RACE_S = (0.0, 0.3, 1.0, 2.0, 5.0, 15.0, 60.0, 300.0)          # what is left of an offer this long after we saw it; the last one marks the position
 CHUNK = 200                                                    # tokens a book connection
+PUB = tuple(f'"k":"{k}"'.encode() for k in ("o", "f", "r", "e", "m", "l"))
 
 
 def iso(t):
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
 
 
-class Live:
-    """What we know of one running game (rebuilt after a restart; positions and the price before the tip-off are in the state file)."""
+class Leg:
+    """One market of a game: its moneyline ("game"), a spread or a total, with the books of both outcomes."""
 
-    def __init__(self):
+    def __init__(self, slug, m, kind="game"):
+        self.slug, self.kind, self.cid, self.toks, self.outs, self.fee, self.vol = slug, kind, m["cid"], m["toks"], m["outs"], m["fee"], m["vol"]
+        self.m, self.line = m, m.get("line")
+        self.key = slug if kind == "game" else f"{slug}|{kind}"       # of its position: one bet a game and kind
+        self.tag = {} if kind == "game" else {"c": m["cid"][:12]}     # in the rows of the journal
         self.books = [{"b": {}, "a": {}}, {"b": {}, "a": {}}]
-        self.rx = 0.0                # last message of its book
+        self.eaten = [{}, {}]
+        self.last_order = 0.0
+        self.last_row = None
+        self.last_row_t = 0.0
+        self.p = None                # a line: (lowest, highest) chance of its outcome 0 in the present state of the game
+        self.hot = None              # a line: the outcome whose book we listen to
+        self.noted = False
+
+
+class Live:
+    """What we know of a game while it is watched."""
+
+    def __init__(self, ml):
+        self.ml = ml                 # its moneyline
+        self.legs = {}               # its spreads and totals: {condition id: Leg}
+        self.busy = set()            # positions with a virtual order on its way
+        self.rx = 0.0                # last message of a book
         self.espn = None             # (espn id, which of our outcomes plays at home)
         self.st = None               # last score state: dict of hoops.espn_games
         self.st_t = 0.0              # when ESPN last answered with this game in it
@@ -57,11 +78,6 @@ class Live:
         self.changes = 0
         self.changed_t = 0.0
         self.final_t = None
-        self.eaten = [{}, {}]
-        self.last_order = 0.0
-        self.busy = False
-        self.last_row = None
-        self.last_row_t = 0.0
         self.x = None
 
 
@@ -70,6 +86,8 @@ class Bot:
         self.cfg = cfg
         self.lg = {x.name: x for x in cfg.leagues}
         self.model = H.Model(cfg.model)
+        self.lines_on = any(x.lines for x in cfg.leagues)
+        self.lmodel = H.LineModel(cfg.lines_model) if self.lines_on else None
         self.dir = cfg.out_dir
         os.makedirs(os.path.join(self.dir, "games"), exist_ok=True)
         self.path = os.path.join(self.dir, "state.json")
@@ -80,7 +98,10 @@ class Bot:
         self.games = st.get("games", {})
         self.pos = st.get("pos", {})
         self.live = {}
-        self.tok = {}
+        self.lines = {}                                           # slug -> its spreads and totals (not kept on disk: Gamma has them)
+        self.tok = {}                                             # token of a moneyline -> (Leg, outcome)
+        self.ltok = {}                                            # ... of a hot line
+        self.lchange = asyncio.Event()
         self.stop = asyncio.Event()
         self.dirty = True
         self.saved = 0.0
@@ -110,7 +131,7 @@ class Bot:
 
     def pack(self):
         """Gzip the files of the days that are over (in a thread: a full day is ~100 MB of text): <date>.jsonl.gz with everything, which stays on the
-        server, and <date>.pub.jsonl.gz without ESPN's score rows for the public report branch (the exchange's books and trades, our paper orders)."""
+        server, and <date>.pub.jsonl.gz with our paper orders, their results and the matching of the games only: that one goes to the public report branch."""
         d = os.path.join(self.dir, "games")
         today = time.strftime("%Y-%m-%d", time.gmtime())
         for f in sorted(os.listdir(d)):
@@ -120,7 +141,7 @@ class Bot:
             with open(src, "rb") as i, gzip.open(outs[0] + ".tmp", "wb", compresslevel=6) as full, gzip.open(outs[1] + ".tmp", "wb", compresslevel=6) as pub:
                 for x in i:
                     full.write(x)
-                    if b'"k":"s"' not in x:
+                    if any(k in x for k in PUB):
                         pub.write(x)
             for dst in outs:
                 if os.path.exists(dst):                       # the day was packed before (a restart around midnight): keep both parts
@@ -142,7 +163,7 @@ class Bot:
             with open(os.path.join(self.dir, name + ".tmp"), "w") as f:
                 f.write(body)
             os.replace(os.path.join(self.dir, name + ".tmp"), os.path.join(self.dir, name))
-        cols = ("slug", "lg", "day", "t", "phase", "side", "team", "n", "cost", "chance", "lead", "left", "strength", "vol", "orders", "filled", "mark", "pay", "closed_t")
+        cols = ("slug", "lg", "kind", "line", "day", "t", "phase", "side", "team", "n", "cost", "chance", "lead", "left", "strength", "vol", "orders", "filled", "mark", "pay", "closed_t")
         with open(os.path.join(self.dir, "positions.csv.tmp"), "w", newline="") as f:
             w = csv.writer(f)
             w.writerow(cols)
@@ -150,7 +171,7 @@ class Bot:
                 w.writerow([p.get(c) for c in cols])
         os.replace(os.path.join(self.dir, "positions.csv.tmp"), os.path.join(self.dir, "positions.csv"))
         a = s.get("all")
-        note = f"матчей с покупкой {s['games'] + s['open']}, идёт {s['live']}" + (f"; итог {a['pnl']:+.2f}$, проиграно {a['lost']} из {a['games']}" if a else "")
+        note = f"ставок {s['games'] + s['open']}, матчей идёт {s['live']}" + (f"; итог {a['pnl']:+.2f}$, проиграно {a['lost']} из {a['games']}" if a else "")
         json.dump({"t": round(now), "note": note, "err": self.n["espn_err"]}, open(os.path.join(self.dir, "status.json"), "w"), ensure_ascii=False)
         self.dirty = False
 
@@ -171,6 +192,8 @@ class Bot:
                     g = H.game_of(e, lg)
                     if not g:
                         continue
+                    if lg.lines:
+                        self.lines[g["slug"]] = H.lines_of(e, g)
                     old = self.games.get(g["slug"])
                     if old is None:
                         self.games[g["slug"]] = g
@@ -180,31 +203,35 @@ class Bot:
                 if not isinstance(evs, list) or len(evs) < 50:
                     break
                 off += 50
-        for s in [s for s, g in self.games.items() if g["start"] < now - self.cfg.keep_days * 86400 and not (self.pos.get(s, {}).get("n") and self.pos[s].get("pay") is None)]:
+        waits = {p["slug"] for p in self.pos.values() if p.get("n") and p.get("pay") is None}
+        for s in [s for s, g in self.games.items() if g["start"] < now - self.cfg.keep_days * 86400 and s not in waits]:
             self.games.pop(s, None)
-            self.live.pop(s, None)
+        for s in [s for s in self.lines if s not in self.games or self.games[s]["start"] < now - 12 * 3600]:
+            self.lines.pop(s)
         if new:
             log.info("%d new games, %d watched", new, len(self.games))
             self.dirty = True
 
     async def settle(self, client):
-        for slug, p in list(self.pos.items()):
-            if not p.get("n") or p.get("pay") is not None or time.time() < self.games.get(slug, {}).get("start", 0) + 3600:
-                continue
+        now, due = time.time(), {}
+        for p in self.pos.values():
+            if p.get("n") and p.get("pay") is None and now >= self.games.get(p["slug"], {}).get("start", 0) + 3600:
+                due.setdefault(p["slug"], []).append(p)
+        for slug, ps in due.items():
             try:
                 r = await client.get(f"{GAMMA}/events", params={"slug": slug}, timeout=30)
                 ev = r.json()[0] if r.status_code == 200 and r.json() else None
             except (httpx.HTTPError, ValueError, KeyError):
                 continue
-            for m in (ev or {}).get("markets") or ():
-                if m.get("conditionId") != p["cid"] or not m.get("closed"):
-                    continue
-                pay = H.payout(H._list(m.get("outcomePrices")), p["side"])
+            by = {m.get("conditionId"): m for m in (ev or {}).get("markets") or ()}
+            for p in ps:
+                m = by.get(p["cid"])
+                pay = H.payout(H._list(m.get("outcomePrices")), p["side"]) if m and m.get("closed") else None
                 if pay is None:
                     continue
-                p.update(pay=pay, closed_t=H.parse_t(m.get("closedTime")), score=(ev or {}).get("score"))
-                self.row(slug, "e", pay=pay, pnl=round(p["n"] * pay - p["cost"], 3), score=p["score"])
-                log.info("%s: %s, %+.2f$ on %d shares", slug, "won" if pay == 1 else "LOST" if pay == 0 else "split", p["n"] * pay - p["cost"], p["n"])
+                p.update(pay=pay, closed_t=H.parse_t(m.get("closedTime")), score=ev.get("score"))
+                self.row(slug, "e", what=p.get("kind", "game"), pay=pay, pnl=round(p["n"] * pay - p["cost"], 3), score=p["score"])
+                log.info("%s %s %s: %s, %+.2f$ on %d shares", slug, p.get("kind", "game"), p.get("line") or "", "won" if pay == 1 else "LOST" if pay == 0 else "split", p["n"] * pay - p["cost"], p["n"])
                 self.dirty = True
             await asyncio.sleep(0.2)
 
@@ -220,8 +247,9 @@ class Bot:
                 next_s = now + self.cfg.settle_every_s
                 await self.settle(client)
             self.watch()
-            for s in list(self.live):
-                self.book_row(s, self.live[s])                    # the last change of a book that went quiet
+            for L in list(self.live.values()):
+                for leg in [L.ml, *(g for g in L.legs.values() if g.hot is not None)]:
+                    self.book_row(leg)                            # the last change of a book that went quiet
             if self.to_pack:
                 self.to_pack = False
                 await asyncio.to_thread(self.pack)
@@ -243,18 +271,48 @@ class Bot:
             L = self.live.get(s)
             on = g["start"] - self.cfg.before_s <= now <= g["start"] + 6 * 3600 and not (L and L.final_t and now - L.final_t > self.cfg.final_s)
             if on and L is None:
-                self.live[s] = Live()
+                L = self.live[s] = Live(Leg(s, g))
                 for i, t in enumerate(g["toks"]):
-                    self.tok[t] = (s, i)
+                    self.tok[t] = (L.ml, i)
                 ch = True
             elif not on and L is not None:
                 self.live.pop(s)
                 for t in g["toks"]:
                     self.tok.pop(t, None)
+                for leg in L.legs.values():
+                    self.listen(leg, None)
                 ch = True
+            if on:
+                for m in self.lines.get(s, ()):
+                    if m["cid"] not in L.legs:
+                        L.legs[m["cid"]] = Leg(s, m, m["kind"])
+                    else:
+                        L.legs[m["cid"]].vol = m["vol"]
+        for s in [s for s in self.live if s not in self.games]:
+            L = self.live.pop(s)
+            for t in L.ml.toks:
+                self.tok.pop(t, None)
+            for leg in L.legs.values():
+                self.listen(leg, None)
+            ch = True
         if ch:
             log.info("watching %d games", len(self.live))
             self.resub.set()
+
+    def listen(self, leg, side):
+        """Which outcome's book of a line we want to hear (None = none of them)."""
+        if side == leg.hot:
+            return
+        if leg.hot is not None:
+            self.ltok.pop(leg.toks[leg.hot], None)
+            leg.books[leg.hot] = {"b": {}, "a": {}}                # a book we no longer hear is no book
+        leg.hot = side
+        if side is not None:
+            self.ltok[leg.toks[side]] = (leg, side)
+            if not leg.noted:
+                leg.noted = True
+                self.row(leg.slug, "l", c=leg.cid[:12], what=leg.kind, line=leg.line, of=leg.outs[0], vol=leg.vol)
+        self.lchange.set()
 
     # ------------------------------------------------------------------------------------------------------------------ ESPN
     async def espn_loop(self, client, lg):
@@ -309,7 +367,12 @@ class Bot:
             self.row(s, "s", st=e["st"], per=e["per"], clock=e["clock"], home=e["home"], away=e["away"], p=e["p"], brk=e["name"])
         if e["done"] and L.final_t is None:
             L.final_t = now
-        self.decide(s, L)
+        self.decide(L.ml)
+        if L.legs:
+            self.aim(s, L)
+            for leg in L.legs.values():
+                if leg.hot is not None:
+                    self.decide(leg)
 
     # ------------------------------------------------------------------------------------------------------------------ the exchange's score socket (recorded)
     async def sports_loop(self):
@@ -329,7 +392,7 @@ class Bot:
                         if L is None:
                             continue
                         self.n["x_msgs"] += 1
-                        v = {k: j.get(k) for k in ("score", "period", "elapsed", "live", "ended", "status", "last_update", "turn") if j.get(k) not in (None, "")}
+                        v = {k: j.get(k) for k in ("score", "period", "elapsed", "live", "ended", "status", "last_update", "turn", "liveState", "finishedTimestamp") if j.get(k) not in (None, "")}
                         if v != L.x:
                             L.x = v
                             self.row(j["slug"], "x", **v)
@@ -356,13 +419,23 @@ class Bot:
                 t.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
 
-    async def one_book(self, toks):
+    async def one_book(self, toks=None):
+        """One connection to the order books: the given tokens, or (None) the hot lines, which come and go while it stays open."""
         while not self.stop.is_set():
-            ping = None
+            have, helpers = set(self.ltok if toks is None else toks), []
+            if not have:
+                self.lchange.clear()
+                try:
+                    await asyncio.wait_for(self.lchange.wait(), 30)
+                except asyncio.TimeoutError:
+                    pass
+                continue
             try:
                 async with websockets.connect(WS_CLOB_MARKET, open_timeout=15, max_size=2 ** 24, ping_interval=None, max_queue=None, compression=None) as ws:
-                    await ws.send(json.dumps({"assets_ids": toks, "type": "market"}))
-                    ping = asyncio.create_task(self._ping(ws))
+                    await ws.send(json.dumps({"assets_ids": sorted(have), "type": "market"}))
+                    helpers.append(asyncio.create_task(self._ping(ws)))
+                    if toks is None:
+                        helpers.append(asyncio.create_task(self._follow(ws, have)))
                     while not self.stop.is_set():
                         m = await asyncio.wait_for(ws.recv(), 30)
                         if m == "PONG":
@@ -374,15 +447,14 @@ class Bot:
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # noqa: BLE001
-                log.warning("books: %s %s", type(e).__name__, str(e)[:80])
+                log.warning("books%s: %s %s", " of the lines" if toks is None else "", type(e).__name__, str(e)[:80])
             finally:
-                if ping:
-                    ping.cancel()
-                for t in toks:                                    # a book we no longer hear is no book
-                    v = self.tok.get(t)
-                    L = self.live.get(v[0]) if v else None
-                    if L:
-                        L.books[v[1]] = {"b": {}, "a": {}}
+                for h in helpers:
+                    h.cancel()
+                for t in have:                                    # a book we no longer hear is no book
+                    leg, i = self.leg_of(t)
+                    if leg:
+                        leg.books[i] = {"b": {}, "a": {}}
             await self._sleep(2)
 
     @staticmethod
@@ -391,87 +463,132 @@ class Bot:
             await asyncio.sleep(10)
             await ws.send("PING")
 
+    async def _follow(self, ws, have):
+        """Tell the exchange which lines became hot and which cooled down (a token asked for again comes with a fresh full book: checked 24 Dec)."""
+        while True:
+            await self.lchange.wait()
+            self.lchange.clear()
+            want = set(self.ltok)
+            for op, toks in (("subscribe", want - have), ("unsubscribe", have - want)):
+                if toks:
+                    await ws.send(json.dumps({"assets_ids": sorted(toks), "operation": op}))
+            have.clear()
+            have.update(want)
+            await asyncio.sleep(0.2)
+
+    def leg_of(self, token):
+        return self.tok.get(token) or self.ltok.get(token) or (None, 0)
+
     def on_book(self, ev):
-        k, touched = ev.get("event_type"), set()
+        k, touched = ev.get("event_type"), []
         if k == "book":
-            v = self.tok.get(ev.get("asset_id"))
-            L = self.live.get(v[0]) if v else None
-            if L:
-                L.books[v[1]] = {"b": {float(x["price"]): float(x["size"]) for x in ev.get("bids") or () if float(x["size"]) > 0},
-                                 "a": {float(x["price"]): float(x["size"]) for x in ev.get("asks") or () if float(x["size"]) > 0}}
-                touched.add(v[0])
+            leg, i = self.leg_of(ev.get("asset_id"))
+            if leg:
+                leg.books[i] = {"b": {float(x["price"]): float(x["size"]) for x in ev.get("bids") or () if float(x["size"]) > 0},
+                                "a": {float(x["price"]): float(x["size"]) for x in ev.get("asks") or () if float(x["size"]) > 0}}
+                touched.append(leg)
         elif k == "price_change":
             for c in ev.get("price_changes") or ():
-                v = self.tok.get(c.get("asset_id"))
-                L = self.live.get(v[0]) if v else None
-                if not L:
+                leg, i = self.leg_of(c.get("asset_id"))
+                if not leg:
                     continue
-                side = L.books[v[1]]["b" if c["side"] == "BUY" else "a"]
-                p, s = float(c["price"]), float(c["size"])
-                if s <= 0:
+                side = leg.books[i]["b" if c["side"] == "BUY" else "a"]
+                p, z = float(c["price"]), float(c["size"])
+                if z <= 0:
                     side.pop(p, None)
                 else:
-                    side[p] = s
-                touched.add(v[0])
+                    side[p] = z
+                if leg not in touched:
+                    touched.append(leg)
         elif k == "last_trade_price":
-            v = self.tok.get(ev.get("asset_id"))
-            if v and v[0] in self.live:
-                self.row(v[0], "t", o=v[1], sd=ev.get("side"), p=float(ev["price"]), s=float(ev["size"]), ts=int(ev.get("timestamp") or 0))
-        for s in touched:
-            L = self.live[s]
+            leg, i = self.leg_of(ev.get("asset_id"))
+            if leg:
+                self.row(leg.slug, "t", **leg.tag, o=i, sd=ev.get("side"), p=float(ev["price"]), s=float(ev["size"]), ts=int(ev.get("timestamp") or 0))
+        for leg in touched:
+            L = self.live.get(leg.slug)
+            if L is None:
+                continue
             L.rx = time.time()
-            self.pre_price(s, L)
-            self.book_row(s, L)
-            self.decide(s, L)
+            if leg.kind == "game":
+                self.pre_price(leg.slug, L)
+            self.book_row(leg)
+            self.decide(leg)
 
-    def book_row(self, s, L):
-        now = time.time()
-        b = L.books[0]
+    def book_row(self, leg):
+        """The first five levels of the first outcome's book, of a line the ones of the side we listen to; once a second at most."""
+        now, i = time.time(), leg.hot or 0
+        b = leg.books[i]
         v = [sorted(((p, round(z, 2)) for p, z in b["b"].items()), reverse=True)[:5], sorted((p, round(z, 2)) for p, z in b["a"].items())[:5]]
-        if v != L.last_row and now - L.last_row_t >= 1.0:
-            L.last_row, L.last_row_t = v, now
-            self.row(s, "b", b=v[0], a=v[1])
+        if v != leg.last_row and now - leg.last_row_t >= 1.0:
+            leg.last_row, leg.last_row_t = v, now
+            self.row(leg.slug, "b", **leg.tag, **({"o": i} if leg.tag else {}), b=v[0], a=v[1])
 
     def pre_price(self, s, L):
         """The middle of the first outcome's book before the tip-off, from a book at most pre_spread wide: the strength of the sides."""
         g = self.games[s]
         if (L.st and L.st["st"] != "pre") or time.time() > g["start"] + (0 if L.st is None else 1800):
             return
-        b = L.books[0]
+        b = L.ml.books[0]
         if b["b"] and b["a"]:
             x, y = max(b["b"]), min(b["a"])
             if 0 < y - x <= self.cfg.pre_spread:
                 g["p0"] = round((x + y) / 2, 4)
 
     # ------------------------------------------------------------------------------------------------------------------ the rule
-    def chance(self, s, L):
-        """(side, chance, extra) of the side the score favours now, or (None, 0, why)."""
-        g, e, c, now = self.games[s], L.st, self.cfg, time.time()
+    def state(self, L):
+        """May this score be used now: ("play" / "final", "") or (None, why)."""
+        e, c, now = L.st, self.cfg, time.time()
         if e is None or L.espn is None or now - L.st_t > c.fetch_age_s:
-            return None, 0.0, "no score"
+            return None, "no score"
+        if e["done"] or e["st"] == "post":
+            return (None, "over") if not e["done"] or L.final_t is None or now - L.final_t > c.final_s else ("final", "")
+        if e["st"] != "in" or e["per"] < 1:
+            return None, "not started"
+        if L.changes < c.min_changes:
+            return None, "few updates"
+        brk = "HALFTIME" in e["name"] or "END_PERIOD" in e["name"]
+        if now - L.changed_t > (1800 if brk else c.stale_s):
+            return None, "stale"
+        return "play", ""
+
+    def strength(self, s, L):
+        """Probit of the home side's chance before the tip-off, None when there was no price."""
+        p0 = self.games[s].get("p0")
+        return None if p0 is None else H.probit(min(0.997, max(0.003, p0 if L.espn[1] == 0 else 1 - p0)))
+
+    def chance(self, leg, L):
+        """(side, chance, extra) of the outcome the score favours now, or (None, 0, why)."""
+        s, e, c = leg.slug, L.st, self.cfg
+        phase, why = self.state(L)
+        if leg.kind != "game":
+            if phase is None:
+                return None, 0.0, why
+            over = H.line_lead(leg.m, L.espn[1], e["home"], e["away"])
+            if phase == "final":
+                return (0 if over > 0 else 1), c.final_chance, {"lead": abs(over), "left": 0, "phase": "final", "strength": None}
+            if leg.p is None:
+                return None, 0.0, "no chance yet"
+            lo, hi = leg.p
+            side, ch = (0, lo) if lo >= 1 - hi else (1, 1 - hi)
+            sh = self.strength(s, L)
+            return side, ch, {"lead": over if side == 0 else -over, "left": round(H.seconds_left(self.lg[self.games[s]["lg"]], e["per"], e["clock"])), "phase": "play",
+                              "strength": None if sh is None else round(sh, 3)}
+        if why == "no score":
+            return None, 0.0, why
         lead_h = e["home"] - e["away"]
         if lead_h == 0:
             return None, 0.0, "tie"
+        if phase is None:
+            return None, 0.0, why
         home = L.espn[1]
         side = home if lead_h > 0 else 1 - home
-        x = {"lead": abs(lead_h), "phase": "play"}
-        if e["done"] or e["st"] == "post":
-            if not e["done"] or L.final_t is None or now - L.final_t > c.final_s:
-                return None, 0.0, "over"
-            return side, c.final_chance, {**x, "left": 0, "phase": "final", "strength": None}
-        if e["st"] != "in" or e["per"] < 1:
-            return None, 0.0, "not started"
-        if L.changes < c.min_changes:
-            return None, 0.0, "few updates"
-        brk = "HALFTIME" in e["name"] or "END_PERIOD" in e["name"]
-        if now - L.changed_t > (1800 if brk else c.stale_s):
-            return None, 0.0, "stale"
-        left = H.seconds_left(self.lg[g["lg"]], e["per"], e["clock"])
-        p0 = g.get("p0")
-        if p0 is None:
+        x = {"lead": abs(lead_h), "phase": phase}
+        if phase == "final":
+            return side, c.final_chance, {**x, "left": 0, "strength": None}
+        left = H.seconds_left(self.lg[self.games[s]["lg"]], e["per"], e["clock"])
+        sh = self.strength(s, L)
+        if sh is None:
             sh = -math.copysign(c.weak_s, lead_h)
-        else:
-            sh = H.probit(min(0.997, max(0.003, p0 if home == 0 else 1 - p0)))
         ph = self.model.home(lead_h, left, sh)
         own = ph if lead_h > 0 else 1 - ph
         ch = own
@@ -482,45 +599,69 @@ class Bot:
                 ch = min(own, pe)
         return side, ch, {**x, "left": round(left), "own": round(own, 5), "strength": round(sh if lead_h > 0 else -sh, 3)}
 
-    def decide(self, s, L):
-        if L.busy or time.time() - L.last_order < self.cfg.retry_s:
+    def aim(self, s, L):
+        """After a new score: the chances of the game's lines, and which of their books we want to hear (one side of a line, from `hot` on)."""
+        c, e, lg = self.cfg, L.st, self.lg[self.games[s]["lg"]]
+        phase, _ = self.state(L)
+        if phase == "play":
+            left, sh = H.seconds_left(lg, e["per"], e["clock"]), self.strength(s, L)
+            ps = H.line_chances(self.lmodel, [g.m for g in L.legs.values()], L.espn[1], e["home"], e["away"], left, int(e["per"] > lg.periods),
+                                (-c.weak_s, c.weak_s) if sh is None else (sh,), H.elapsed(lg, e["per"], left))
+        for leg in L.legs.values():
+            leg.p, side = None, None
+            if phase == "play":
+                leg.p = lo, hi = ps[leg.cid]
+                side = 0 if lo >= c.hot else 1 if 1 - hi >= c.hot else None
+                if side is None and leg.hot is not None and (lo if leg.hot == 0 else 1 - hi) >= c.hot - 0.02:
+                    side = leg.hot                                # no coming and going around the limit
+            elif phase == "final":
+                side = 0 if H.line_lead(leg.m, L.espn[1], e["home"], e["away"]) > 0 else 1
+            p = self.pos.get(leg.key) or {}
+            if p.get("n") and p["cid"] == leg.cid:
+                side = p["side"]                                  # what we hold is followed to the end
+            self.listen(leg, side)
+
+    def decide(self, leg):
+        L, now = self.live.get(leg.slug), time.time()
+        if L is None or leg.key in L.busy or now - leg.last_order < self.cfg.retry_s:
             return
-        side, ch, x = self.chance(s, L)
+        side, ch, x = self.chance(leg, L)
         if side is None:
             return
-        g = self.games[s]
-        band = H.allowed(ch, self.cfg.rules, g["fee"])
-        asks = L.books[side]["a"]
-        if band is None or not asks or not L.books[side]["b"] and min(asks) < 0.5:
+        band = H.allowed(ch, self.cfg.rules, leg.fee)
+        bids, asks = leg.books[side]["b"], leg.books[side]["a"]
+        if band is None or not asks or not bids and min(asks) < 0.5:
             return
         best = min(asks)
         if not band[0] - 1e-9 <= best <= band[1] + 1e-9:
             return
-        p = self.pos.get(s) or {}
-        if p.get("side") is not None and p["side"] != side and p.get("n"):
-            return                                               # one side a game
+        p = self.pos.get(leg.key) or {}
+        if p.get("n") and (p["side"] != side or p["cid"] != leg.cid):
+            return                                               # one bet a game and kind of market
         want = self.cfg.shares - (p.get("n") or 0)
         open_usd = sum(q["cost"] for q in self.pos.values() if q.get("n") and q.get("pay") is None)
         want = min(want, math.floor((self.cfg.max_open_usd - open_usd) / band[1]))
         if want < 1:
             return
-        got = H.take(asks, band[1], want, dict(L.eaten[side]))    # (a copy: only to see whether there is anything new to buy)
+        got = H.take(asks, band[1], want, dict(leg.eaten[side]))  # (a copy: only to see whether there is anything new to buy)
         if sum(n * q for q, n in got) < self.cfg.min_usd:
             return
         seen = sum(z for q, z in asks.items() if q <= band[1] + 1e-9)
-        L.busy = True
-        asyncio.create_task(self.order(s, L, side, ch, x, band[1], best, seen, want))
+        L.busy.add(leg.key)
+        asyncio.create_task(self.order(leg, L, side, ch, x, band[1], best, seen, want))
 
-    async def order(self, s, L, side, ch, x, limit, best, seen, want):
+    async def order(self, leg, L, side, ch, x, limit, best, seen, want):
         """A virtual FAK order: what is in the book exec_ms later, at our limit or better. Then the race record: [seconds, bid, ask, shares at our
         limit] of our side, and the middle of the book at the end of it as the mark of the position."""
-        t0, g = time.time(), self.games[s]
+        t0, s = time.time(), leg.slug
+        g = self.games[s]
         race, got = [], 0
         try:
-            p = self.pos.setdefault(s, {"slug": s, "lg": g["lg"], "cid": g["cid"], "day": time.strftime("%Y-%m-%d", time.gmtime(g["start"])), "n": 0, "cost": 0.0, "orders": 0, "filled": 0})
+            p = self.pos.setdefault(leg.key, {"slug": s, "lg": g["lg"], "kind": leg.kind, "cid": leg.cid, "day": time.strftime("%Y-%m-%d", time.gmtime(g["start"])), "n": 0, "cost": 0.0,
+                                              "orders": 0, "filled": 0})
             p["orders"] += 1
             first = p["orders"] == 1
-            self.row(s, "o", o=side, ch=round(ch, 5), lim=limit, ask=best, seen=round(seen, 1), want=want, held=p["n"], vol=g["vol"], **x)
+            self.row(s, "o", **leg.tag, o=side, ch=round(ch, 5), lim=limit, ask=best, seen=round(seen, 1), want=want, held=p["n"], vol=leg.vol, **x)
             steps = sorted([(q, 0) for q in (RACE_S if first else RACE_S[:6])] + [(self.cfg.exec_ms / 1000, 1)])
             for q, act in steps:
                 w = t0 + q - time.time()
@@ -528,38 +669,38 @@ class Bot:
                     await asyncio.sleep(w)
                 if s not in self.live:
                     break
-                b, asks = L.books[side]["b"], L.books[side]["a"]
+                b, asks = leg.books[side]["b"], leg.books[side]["a"]
                 if act:
-                    got = self.fill(s, L, side, ch, x, limit, asks, want, t0, p)
-                    L.last_order = time.time()
-                    L.busy = False
+                    got = self.fill(leg, side, ch, x, limit, asks, want, t0, p)
+                    leg.last_order = time.time()
+                    L.busy.discard(leg.key)
                 else:
                     race.append([q, max(b) if b else None, min(asks) if asks else None, round(sum(z for r, z in asks.items() if r <= limit + 1e-9), 1)])
-                    if q == RACE_S[-1] and p["n"] and (b or asks):
+                    if q == RACE_S[-1] and p["n"] and p["cid"] == leg.cid and (b or asks):
                         p["mark"] = round(((max(b) if b else 0.0) + (min(asks) if asks else 1.0)) / 2, 4)
                         self.dirty = True
         finally:
-            L.busy = False
-            self.row(s, "r", o=side, lim=limit, n=got, race=race)
+            L.busy.discard(leg.key)
+            self.row(s, "r", **leg.tag, o=side, lim=limit, n=got, race=race)
 
-    def fill(self, s, L, side, ch, x, limit, asks, want, t0, p):
-        fee = self.games[s]["fee"]
-        got = H.take(asks, limit, want, L.eaten[side])
+    def fill(self, leg, side, ch, x, limit, asks, want, t0, p):
+        got = H.take(asks, limit, want, leg.eaten[side])
         n = sum(k for _, k in got)
         if n and sum(k * q for q, k in got) < self.cfg.min_usd:
             n, got = 0, []
-        c = H.cost_of(got, fee)
-        self.row(s, "f", o=side, n=n, cost=round(c, 4), px=got, ms=round(1000 * (time.time() - t0)))
+        c = H.cost_of(got, leg.fee)
+        self.row(leg.slug, "f", **leg.tag, o=side, n=n, cost=round(c, 4), px=got, ms=round(1000 * (time.time() - t0)))
         if not n:
             return 0
         if not p["n"]:
-            p.update(t=round(t0, 1), side=side, team=self.games[s]["outs"][side], chance=round(ch, 5), phase=x["phase"], lead=x["lead"], left=x["left"], strength=x.get("strength"),
-                     vol=self.games[s]["vol"])
+            line = None if leg.line is None else -leg.line if leg.kind == "spread" and side == 1 else leg.line      # as our side sees it
+            p.update(cid=leg.cid, t=round(t0, 1), side=side, team=leg.outs[side], line=line, chance=round(ch, 5), phase=x["phase"], lead=x["lead"], left=x["left"],
+                     strength=x.get("strength"), vol=leg.vol)
         p["n"] += n
         p["cost"] = round(p["cost"] + c, 5)
         p["filled"] += 1
         self.dirty = True
-        log.info("%s: %d x %s at %.3f (chance %.4f, lead %g, %s s left)", s, n, self.games[s]["outs"][side], c / n, ch, x["lead"], x["left"])
+        log.info("%s: %d x %s %s at %.3f (chance %.4f, lead %g, %s s left)", leg.slug, n, leg.outs[side], "" if p.get("line") is None else p["line"], c / n, ch, x["lead"], x["left"])
         return n
 
     # ------------------------------------------------------------------------------------------------------------------
@@ -585,8 +726,8 @@ class Bot:
         async with httpx.AsyncClient(headers={"User-Agent": H.UA}, limits=lim, follow_redirects=True) as client:
             await self.discover(client)
             self.watch()
-            loops = [("gamma", lambda: self.gamma_loop(client)), ("books", self.books_loop), ("scores", self.sports_loop)]
-            loops += [("espn " + lg.name, lambda lg=lg: self.espn_loop(client, lg)) for lg in self.cfg.leagues]
+            loops = [("gamma", lambda: self.gamma_loop(client)), ("books", self.books_loop), ("scores", self.sports_loop)] + ([("lines", self.one_book)] if self.lines_on else [])
+            loops += [("espn " + lg.name, lambda lg=lg: self.espn_loop(client, lg)) for lg in self.cfg.leagues if lg.espn]
             ts = [asyncio.create_task(self.keep(n, f)) for n, f in loops]
             await self.stop.wait()
             self.resub.set()
