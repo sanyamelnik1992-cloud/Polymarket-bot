@@ -1,0 +1,36 @@
+# "Часовой порог" — PAPER experiment (reports/164), no money: the hourly "Bitcoin / Ethereum above K at <hour> New York time" markets priced by three
+# years of Binance history (pmbot/bot/hours.py). Buys the side whose ask stands at least 3 c after the fee below its chance, asks 0.20-0.79, up to 10
+# shares a market, $40 in the market at once, held to the full hour. On the public trades of 19 Mar - 23 Dec: +3.5 .. +5.3 c a share, +$10-11 a day at
+# this size if every such ask could be bought. The question of this unit: how many of them still stand when our order comes.
+journal_dir = "data/journal-hour-above"
+
+[lock]
+assets = ["btc", "eth"]
+zone = "hour"
+duration = 3600
+rel_lo = -3300               # seconds after (end - 300): the whole last hour ...
+rel_hi = 180                 # ... until 2 min before the end
+a_min = 0.20                 # asks of this zone only
+a_max = 0.79
+fair_edge = 0.03             # the ask at least this much below the chance by history, after the fee
+day_table = "config/hourly_tables.npz"
+slow_sigma_h = 6
+shares = 10
+max_entries_per_window = 3   # a thin ask: the rest of the 10 shares on a later one
+fair_gap_s = 10
+tick_ms = 200                # the loop also wakes at once when an ask at or under our price appears
+retry_ms = 1000
+bn_max_age_ms = 3000
+book_max_age_ms = 6000
+
+[risk]
+max_usd_per_entry = 8
+max_open_usd = 40
+daily_loss_limit = 200       # paper: a stop would only cost data
+resume_next_day = true
+state_file = "data/state/hour_above.json"
+kill_file = "STOP"
+
+[execution]
+mode = "paper"
+paper_exec_ms = 300

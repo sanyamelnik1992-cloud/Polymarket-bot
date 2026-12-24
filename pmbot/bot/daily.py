@@ -108,6 +108,13 @@ class DayTable:
         return min(1.0, max(0.0, self.cdf(b, tau) - self.cdf(a, tau)))
 
 
+def table_sigma(closes):
+    """The per-second sigma both history tables were built with: the larger of the 60 s returns of 6 h and 0.87 x those of the last hour, from the last
+    361 minute closes (oldest first). None without enough of them."""
+    s6, s1 = minute_sigma(closes), minute_sigma(closes[-61:], min_returns=50)
+    return max(s6, LAST_HOUR_K * s1) if s6 and s1 else None
+
+
 def price_cap(fair, edge, a_min, a_max, rate=FEE_RATE):
     """The highest price on the 0.001 grid in [a_min, a_max] at which a share still costs `edge` less than its chance after the fee; 0 = none."""
     for k in range(int(round(a_max * 1000)), int(round(a_min * 1000)) - 1, -1):
@@ -216,10 +223,9 @@ class DailyBot(AboveBot):
         while self.alive():
             for a in self.cfg.lock.assets:
                 try:
-                    closes = await asyncio.to_thread(fetch_minute_closes, a, 361)
-                    s6, s1 = minute_sigma(closes), minute_sigma(closes[-61:], min_returns=50)
-                    if s6 and s1:
-                        self.slow[a] = (max(s6, LAST_HOUR_K * s1), time.time())
+                    s = table_sigma(await asyncio.to_thread(fetch_minute_closes, a, 361))
+                    if s:
+                        self.slow[a] = (s, time.time())
                 except Exception as e:  # noqa: BLE001
                     log.warning("minute klines %s: %s", a, e)
             await asyncio.sleep(60)

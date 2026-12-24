@@ -214,6 +214,7 @@ def test_units_wire_the_configs():
                             ("pmbot-daily", "config/daily.toml", False),                  # reports/162, the paper twin
                             ("pmbot-daily-live", "config/daily_live.toml", True),
                             ("pmbot-daily-wide", "config/daily_wide.toml", False),        # reports/163, paper only
+                            ("pmbot-hour-above", "config/hour_above.toml", False),        # reports/164, paper only
                             ("pmbot-lock-15-early-alt", "config/lock15_early_alt.toml", False),   # reports/109, paper
                             ("pmbot-lock-15-early-stop", "config/lock15_early_stop.toml", False),   # reports/114 s. 8, paper
                             ("pmbot-lock-fair", "config/lock_fair.toml", False),            # reports/83

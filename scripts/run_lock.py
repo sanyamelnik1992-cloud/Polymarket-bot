@@ -44,6 +44,9 @@ def main():
     elif cfg.lock.zone == "daily":               # both families of the 12:00 ET candle, priced by history (reports/162, paper and live)
         from pmbot.bot.daily import DailyBot
         bot = DailyBot(cfg, journal)
+    elif cfg.lock.zone == "hour":                # the hourly "above K" ladders priced by history (reports/164, paper only)
+        from pmbot.bot.hours import HourBot
+        bot = HourBot(cfg, journal)
     elif cfg.lock.zone == "touch":               # the "What price will <coin> hit" ladders (reports/120, paper only)
         from pmbot.bot.touch import TouchBot
         bot = TouchBot(cfg, journal)
