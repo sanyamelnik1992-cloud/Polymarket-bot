@@ -171,9 +171,9 @@ def test_price_cap_keeps_the_margin_after_the_fee():
     assert D.price_cap(0.94, 0.005, 0.95, 0.99) == 0.0 and D.price_cap(1.0, 0.005, 0.95, 0.99) == 0.99
 
 
-def decide_with(ask_yes=None, ask_no=None, S=100.0, lo=0.0, hi=math.inf, tick=0.001, z=2.5, tau=3600, adv=0.0):
+def decide_with(ask_yes=None, ask_no=None, S=100.0, lo=0.0, hi=math.inf, tick=0.001, z=2.5, tau=3600, adv=0.0, config="daily.toml"):
     from dataclasses import replace
-    c = replace(lock.load_lock_config(str(ROOT / "config" / "daily.toml")).lock, z_min=z)
+    c = replace(lock.load_lock_config(str(ROOT / "config" / config)).lock, z_min=z)
     return D.decide_day(c, table(), END, lo, hi, (END - tau) * 1000, S, SIG, S * (1 + adv), S * (1 + adv), ask_yes and (ask_yes, 100.0),
                         ask_no and (ask_no, 100.0), tick)
 
@@ -205,10 +205,62 @@ def test_the_cap_follows_the_tick_of_the_book():
     assert decide_with(ask_yes=0.98, S=S, lo=100.0, tick=0.01)[1]["why"] == "edge"
 
 
+def test_the_wide_paper_rule_also_buys_cheap_favourites():
+    """reports/163: asks from 0.70 that are 5 c below the chance by history; everything the narrow rule buys stays the same."""
+    def wide(**kw):
+        return decide_with(config="daily_wide.toml", **kw)
+    t, S = table(), 100 * lead(1.6)
+    fair = t.p_yes(100.0, math.inf, S, SIG, 3600)
+    assert 0.90 < fair < 0.95
+    ask = round(fair - 0.07, 2)
+    sig, ctx = wide(ask_yes=ask, S=S, lo=100.0)
+    assert sig and sig["side"] == "U" and ctx["fav"] and "why" not in ctx and ctx["edge"] >= 0.05 and sig["levels"] == [[100.0, -1]]
+    assert ask <= sig["send"] <= sig["limit"] < 0.95 and round(sig["send"] * 100) == pytest.approx(sig["send"] * 100)     # the 0.01 grid
+    assert fair - sig["limit"] - 0.01 * sig["limit"] * (1 - sig["limit"]) >= 0.05 - 1e-9
+    assert decide_with(ask_yes=ask, S=S, lo=100.0)[1]["why"] == "z"                       # the narrow rule leaves it
+    assert wide(ask_yes=round(fair - 0.03, 2), S=S, lo=100.0)[1]["why"] == "z"            # too little below its chance
+    assert wide(ask_yes=0.69, S=S, lo=100.0)[0] is None                                   # not a favourite for the market
+    assert wide(ask_yes=ask, S=S, lo=100.0, adv=0.0008)[0] is None                        # Binance runs towards the level
+    assert wide(ask_yes=ask, S=S, lo=100.0, adv=0.002)[0] is None                         # ... or jumps
+    # the other side of the book: far below the level "No" is the favourite; the underdog is never bought
+    S = 100 * lead(-1.6)
+    ask = round(1 - t.p_yes(100.0, math.inf, S, SIG, 3600) - 0.07, 2)
+    sig, _ = wide(ask_no=ask, ask_yes=0.02, S=S, lo=100.0)
+    assert sig and sig["side"] == "D" and sig["levels"] == [[100.0, 1]]
+    # "No" on a narrow bucket the price stands in: both edges count as used in both directions
+    S, lo, hi = 100.0, 100 * lead(-0.15), 100 * lead(0.15)
+    ask = round(1 - t.p_yes(lo, hi, S, SIG, 3600) - 0.07, 2)
+    sig, _ = wide(ask_no=ask, S=S, lo=lo, hi=hi)
+    assert 0.70 <= ask < 0.90 and sig["side"] == "D" and sorted(sig["levels"]) == sorted(D.all_levels(lo, hi))
+    # what the narrow rule buys is bought the same way
+    a, b = (f(ask_yes=0.97, S=100 * lead(3.05), lo=100.0, z=3.0) for f in (decide_with, wide))
+    assert a == b
+
+
+def test_the_direction_that_hurts_a_side_first():
+    assert D.bad_way(100.0, math.inf, "U", 101.0) == -1 and D.bad_way(100.0, math.inf, "D", 99.0) == 1
+    assert D.bad_way(90.0, 100.0, "U", 91.0) == -1 and D.bad_way(90.0, 100.0, "U", 99.0) == 1
+    assert D.bad_way(90.0, 100.0, "D", 91.0) == 1 and D.bad_way(90.0, 100.0, "D", 99.0) == -1       # inside: "No" needs a way out
+    assert D.bad_way(90.0, 100.0, "D", 89.0) == 1 and D.bad_way(90.0, 100.0, "D", 101.0) == -1      # outside: back towards the bucket
+
+
 # ------------------------------------------------------------------------------------------------ config
 def lock_dict(path):
     from dataclasses import asdict
     return asdict(lock.load_lock_config(str(ROOT / path)).lock)
+
+
+def test_the_wide_paper_config_differs_only_in_its_favourites():
+    a, b = lock_dict("config/daily.toml"), lock_dict("config/daily_wide.toml")
+    assert {k: (a[k], b[k]) for k in a if a[k] != b[k]} == {"day_fav_min": (0.0, 0.70)} and b["day_fav_edge"] == 0.05
+    x, y = (lock.load_lock_config(str(ROOT / "config" / f)) for f in ("daily.toml", "daily_wide.toml"))
+    assert (x.risk.max_open_usd, x.risk.max_usd_per_entry) == (y.risk.max_open_usd, y.risk.max_usd_per_entry) == (40, 10)
+    assert x.risk.state_file != y.risk.state_file and x.journal_dir != y.journal_dir and y.execution.mode == "paper"
+    with pytest.raises(ValueError, match="paper only"):
+        lock.load_lock_config(str(ROOT / LIVE), overrides={"lock": {"day_fav_min": 0.70}})
+    for bad in ({"day_fav_min": 0.4}, {"day_fav_min": 0.95}, {"day_fav_min": 0.7, "day_fav_edge": 0.0}):
+        with pytest.raises(ValueError):
+            lock.load_lock_config(str(ROOT / "config" / "daily.toml"), overrides={"lock": bad})
 
 
 def test_live_config_is_the_checked_rule_with_its_own_small_budget():
