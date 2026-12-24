@@ -1,0 +1,17 @@
+RULE "status-quo dip", frozen 24 Dec 2026 12:00 UTC (see the time stamp at the end), before anything about the period from 1 Oct 2026 was looked at (fitted on T = Oct 2024 - Sep 2026)
+Universe  : Polymarket Yes/No questions with a date in the text (by / before / in / through / between), classes "event" and "sport" of fam.py (no prices, counts, mentions, elections, games).
+Side S    : the status quo = "nothing happens" (No; Yes for "through"/"not ..." questions).
+Signal    : 3..75 days before the deadline of the question an offer (ask) of S of >= 5 shares stands at 0.65 <= p < 0.85 while the last trade at least 24 h older was at S >= 0.90.
+Entry     : the first such offer at least 60 s (and at most 6 h) after the first sight, as a taker, once per market.
+Exit A    : (primary) a resting ask at 0.93, counted as filled only by a later print ABOVE 0.93 of >= 5 shares; otherwise held to the payout.
+Exit B    : (secondary) held to the payout.
+Test      : entries from 1 Oct 2026 on, deadlines up to 23 Dec 2026.  PASS = mean return per trade (exit A) >= +4 % with cluster t (theme x month) >= 2 AND exit B > 0 cents a share.
+Robustness (reported, not used to choose): lag 0 / 10 min / 1 h, arming on any print, bands 0.50-0.65 and 0.85-0.90, offers >= 50 shares, one position per theme, wallet simulation $300 / $1000 at 5 % a bet.
+Thu Dec 24 12:00:36 UTC 2026
+Thu Dec 24 12:01:48 UTC 2026
+C test done: primary n 86, +5.91 % a trade, t 1.63 -> the t >= 2 condition is NOT met; hold +1.97 c, t 0.46
+ADDITIONAL TESTS decided after the C result and before any look at these data (the rule is NOT changed):
+  Z  = the same rule on deadlines up to 30 Sep 2024 (older than everything used for the fit).
+  C2 = the same rule on entries from 1 Oct 2026 in markets whose deadline is after 23 Dec 2026 (open or closed); a position still open is valued at the last price at which somebody hit an S bid (or the bid in today's book).
+  Read together with C: pooled Z + C + C2 mean return per trade (exit .93) with cluster t.
+Thu Dec 24 12:04:10 UTC 2026

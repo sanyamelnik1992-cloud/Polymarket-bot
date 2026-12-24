@@ -12,6 +12,8 @@ server report (branch server-reports, deploy/push_reports.sh), so they can be an
   DATA_DIR/hoops/            -> OUT_DIR/hoops/            summary.txt, summary.json, positions.csv; games/<UTC date>.pub.jsonl.gz of the days
                                                           that are over (the exchange's public books and trades and our paper orders; no
                                                           wallets; the score rows of ESPN stay on the server) (reports/168)
+  DATA_DIR/dates/            -> OUT_DIR/dates/            summary.txt, summary.json, positions.csv; rows/<UTC date>.jsonl.gz of the days that
+                                                          are over (public books, our paper purchases; no wallets) (reports/169)
   DATA_DIR/gpuidx/           -> OUT_DIR/gpuidx/           summary.txt and trades.csv (the paper trades at the exchange's prices); the index
                                                           series itself (rows.csv, state.json) stays on the server (reports/165)
 
@@ -132,10 +134,19 @@ def export_hoops(src, out, now=None):
     return n
 
 
+def export_dates(src, out):
+    n = sum(copy(os.path.join(src, f), os.path.join(out, f)) for f in ("summary.txt", "summary.json", "positions.csv"))
+    try:
+        rows = sorted(os.listdir(os.path.join(src, "rows")))
+    except OSError:
+        rows = []
+    return n + sum(copy(os.path.join(src, "rows", f), os.path.join(out, "rows", f)) for f in rows if f.endswith(".jsonl.gz"))   # packed by the bot when the day is over
+
+
 def main(data_dir, out_dir, now=None):
     n = 0
     for name, fn in (("release", export_release), ("findaily", export_findaily), ("latprobe", export_latprobe),
-                     ("latprobe-nex", export_latprobe), ("gpuidx", export_gpuidx), ("hoops", export_hoops)):
+                     ("latprobe-nex", export_latprobe), ("gpuidx", export_gpuidx), ("hoops", export_hoops), ("dates", export_dates)):
         src = os.path.join(data_dir, name)
         if not os.path.isdir(src):
             continue

@@ -1,0 +1,13 @@
+# reports/169: PAPER bot of the questions with a date (pmbot/dates.py): "nothing happens" bought when it suddenly falls from >= 0.90 to 0.65-0.85. No orders, no keys.
+# Unit pmbot-dates, started once. The rule was frozen on 24 Dec 2026: do not tune it during the exam.
+out_dir = "data/dates"
+lo = 0.65
+hi = 0.85                     # asks from 0.65 to under 0.85
+before = 0.90                 # the last trade at least 24 h ago
+days_from = 3
+days_to = 75                  # days left until the date of the question
+wait_s = 60
+expire_s = 21600              # buy 1 min to 6 h after somebody else's purchase in the band
+min_shares = 5
+target = 0.93                 # our resting ask; without a sale: hold to the payout
+shares = 50

@@ -1,0 +1,20 @@
+[Unit]
+Description=pmbot questions with a date, PAPER bot (no orders, no keys; reports/169)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+# No orders and no keys: public data only (Gamma, the exchange's public prices, books and trades, once a minute).
+# Started once by install_units.sh; restarts keep its state (data/dates/state.json).
+ExecStart=__REPO__/.venv/bin/python scripts/run_dates.py config/dates.toml
+Nice=10
+CPUWeight=20
+Restart=on-failure
+RestartSec=60
+KillSignal=SIGINT
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

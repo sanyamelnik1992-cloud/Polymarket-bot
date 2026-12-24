@@ -85,6 +85,10 @@ if grep -qE '^(pmbot/hoops.py|scripts/run_hoops.py|config/hoops.toml|config/hoop
    && systemctl is-active -q pmbot-hoops; then
   systemctl restart --no-block pmbot-hoops; RESTARTED+=("pmbot-hoops")
 fi
+if grep -qE '^(pmbot/dates.py|scripts/run_dates.py|config/dates.toml|deploy/pmbot-dates.service)$' <<< "$CHANGED" \
+   && systemctl is-active -q pmbot-dates; then
+  systemctl restart --no-block pmbot-dates; RESTARTED+=("pmbot-dates")
+fi
 if grep -qE '^(pmbot/latprobe.py|scripts/run_latprobe.py|config/latprobe.toml|pmbot/bot/maker_live.py|deploy/pmbot-latprobe.service)$' <<< "$CHANGED" \
    && systemctl is-active -q pmbot-latprobe; then
   systemctl restart --no-block pmbot-latprobe; RESTARTED+=("pmbot-latprobe")
