@@ -1,4 +1,4 @@
-# "Дневные рынки" — REAL MONEY, NOT STARTED: only on the owner's word (reports/161-163; asked on 23 Dec). pmbot/bot/daily.py: the 12:00 New York markets
+# "Дневные рынки" — REAL MONEY since 24 Dec on the owner's word ("Да, запускай"; reports/161-163). pmbot/bot/daily.py: the 12:00 New York markets
 # decided by one Binance candle, both families ("<coin> above K on <date>" and the range buckets "price on <date>"), without any Chainlink price. In the
 # last 2 h (to 60 s before the end) buy the nearly decided side: price at least day_z sigma sqrt(time left) away from the edges, ask 0.95-0.99, at least
 # 0.5 c after the fee below its chance by four years of Binance history (config/daily_tables.npz), and that chance at least 99.5 %. One bet a price level

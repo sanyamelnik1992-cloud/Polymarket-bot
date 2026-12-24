@@ -58,7 +58,7 @@ def test_second_opinion_is_the_closing_model_on_binances_own_numbers():
     assert TW_HI - TW_LO == 59
 
 
-def test_the_loader_takes_it_only_where_it_was_measured_and_every_config_has_it_off():
+def test_the_loader_takes_it_only_where_it_was_measured():
     assert load_lock_config(TWIN, overrides={"lock": {"bn_agree": 0.9}}).lock.bn_agree == 0.9
     for bad in (0.5, 1.0, -0.1, 1.2):
         with pytest.raises(ValueError):
@@ -66,8 +66,9 @@ def test_the_loader_takes_it_only_where_it_was_measured_and_every_config_has_it_
     for name in ("lock15_early.toml", "lock_fair.toml", "lock_maker.toml"):      # another zone, a resting bid
         with pytest.raises(ValueError):
             load_lock_config(os.path.join(ROOT, "config", name), overrides={"lock": {"bn_agree": 0.9}})
-    for path in glob.glob(os.path.join(ROOT, "config", "lock*.toml")):            # real money: only on the owner's word
-        assert load_lock_config(path).lock.bn_agree == 0.0, path
+    on = {"lock15_live.toml", "lock15_tier.toml", "lock15_alt.toml", "lock_1h_tier.toml"}     # reports/167, on the owner's word
+    for path in glob.glob(os.path.join(ROOT, "config", "lock*.toml")):
+        assert load_lock_config(path).lock.bn_agree == (0.9 if os.path.basename(path) in on else 0.0), path
 
 
 def make(tmp_path, monkeypatch, agree=0.9, lead_bp=3.0, opening=True, side="U", name="s", now=None, model_p=0.96):

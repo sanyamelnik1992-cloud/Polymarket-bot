@@ -137,8 +137,8 @@ GROUPS = [("live", "💰 <b>РЕАЛЬНЫЕ ДЕНЬГИ</b>"), ("twin", "📄 
 RUNNING = ("active", "activating", "deactivating", "failed")
 # Strategies that are shelved or being built (not running): the end of /status, one line each. Keep it short and current.
 SHELF = [
-    ("🛠", "Больше входов для «почти решённых»", "на бумаге: часовые (7 монет), 15 мин на BNB/DOGE/HYPE, «Дневной порог», "
-                                                   "4-часовые и суточные Up/Down; следующее: Снайпер на нескольких монетах (отчёты 107, 109, 113)"),
+    ("🛠", "Больше входов для «почти решённых»", "на бумаге: часовые, 4-часовые и суточные Up/Down (7 монет), «Дневные рынки · заранее» и «· шире», "
+                                                   "«Часовой порог» (отчёты 107, 113, 163, 164, 166)"),
 ]
 
 

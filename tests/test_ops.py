@@ -168,17 +168,13 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
               "pmbot-lock-1h-early", # 2 Dec (reports/108): the early sniper on the hourly markets, 7 coins, paper
               "pmbot-lock-1h-early-live", "pmbot-lock-4h-early-live", "pmbot-lock-1d-early-live",   # 14 Dec (reports/139): REAL MONEY, 5 shares
               "pmbot-lock-4h-early", "pmbot-lock-1d-early",   # 3 Dec (reports/113): the same rule on the 4h / daily Up/Down markets, paper
-              "pmbot-above",         # 3 Dec (reports/109): the daily "above K" markets, BTC + ETH, paper
-              "pmbot-lock-touch",    # 5 Dec (reports/120): "Касание", the touch ladders, YES right after a Binance touch, paper
               "pmbot-daily", "pmbot-daily-live", "pmbot-daily-wide", "pmbot-daily-long",   # 24 Dec (reports/162): both 12:00 ET families priced by history, paper twin + REAL MONEY unit
               "pmbot-hour-above",    # 24 Dec (reports/164): "Часовой порог", the hourly BTC / ETH ladders priced by history, paper
-              "pmbot-range",         # 5 Dec (reports/121): "Диапазоны", the 12:00 ET range buckets, paper
               "pmbot-lock-1h-tier",  # 5 Dec (reports/121): "Ступени · 1 час", the live 15m Ступени rule on the hourly markets, paper
-              "pmbot-lock-15-early-alt",   # 3 Dec (reports/109): the live early 15m rule on BNB / DOGE / HYPE, paper
               "pmbot-lock-15-early-stop",  # 4 Dec (reports/114 section 8): the twin of the live early 15m rule + the sale on a reversal, paper
               "pmbot-release-rec",   # 5 Dec (reports/119): recording of the FOMC / CPI releases, no orders
               "pmbot-gpu-index",     # 24 Dec (reports/165): the GPU rental perpetuals and their slow index, paper log, no orders, no keys
-              "pmbot-findaily"}      # 5 Dec (reports/119): finance daily markets, paper logger, no orders
+              }
 # 8 Dec (reports/124, owner: "забери пожалуйста отчеты постоянные по мейкеру так как эта тема получается уже закрыта"): the maker is
 # closed. Every maker unit (the live test, v2, v2h, v7, v8 and the paused ones) and the latency probe are retired; nothing is paused.
 MAKER_UNITS = {"pmbot-maker-live", "pmbot-maker-v2", "pmbot-maker-v2f", "pmbot-maker-v2h", "pmbot-maker-v3", "pmbot-maker-v3h",

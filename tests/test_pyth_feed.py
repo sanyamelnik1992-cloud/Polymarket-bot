@@ -541,7 +541,7 @@ def test_running_paper_units_get_a_price_without_a_chainlink_key(monkeypatch):
         assert lock.resolve_cl_feed(cfg.execution.cl_feed, os.environ) == "pyth", u
         assert set(cfg.lock.assets) & set(PYTH_COINS), u
         on.append(u)
-    assert len(on) == 9
+    assert len(on) == 8                                                      # without pmbot-lock-15-early-alt, retired
 
 
 @pytest.mark.parametrize("name,dur", [("lock_1h_early", 3600), ("lock_4h_early", 14400), ("lock_1d_early", 86400)])
@@ -613,10 +613,10 @@ def steps_config(tmp_path, monkeypatch, feed):
 def test_status_line_shows_the_size_and_the_price_the_bot_really_uses(tmp_path, monkeypatch):
     steps_config(tmp_path, monkeypatch, "auto")
     monkeypatch.delenv(feeds.CHAINLINK_KEY_ENV, raising=False)
-    assert notify.limits("pmbot-lock-15-live") == "оценка модели от 95% · запрос до 5 акций · цены Pyth · одно окно · личный стоп −$16 в день"
+    assert notify.limits("pmbot-lock-15-live") == "оценка модели от 93% · запрос до 5 акций · цены Pyth · одно окно · личный стоп −$16 в день"
     monkeypatch.setenv(feeds.CHAINLINK_KEY_ENV, "k")              # with the key the full sizes are back by themselves
     full = notify.limits("pmbot-lock-15-live")
-    assert "запрос до 15 акций" in full and "Pyth" not in full
+    assert "15 при 95%+" in full and "Pyth" not in full
 
 
 def test_status_card_says_that_a_live_bot_waits_for_the_key(tmp_path, monkeypatch):

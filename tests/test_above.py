@@ -274,7 +274,7 @@ def test_unit_is_wired_and_started_once():
         assert " pmbot-above " in open(os.path.join(ROOT, "deploy", f)).read(), f
     inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
     assert "pmbot-above" in re.search(r'(?m)^START_ONCE="([^"]*)"', inst).group(1).split()
-    assert "pmbot-above" not in re.search(r'(?m)^RETIRED="([^"]*)"', inst).group(1).split()
+    assert "pmbot-above" in re.search(r'(?m)^RETIRED="([^"]*)"', inst).group(1).split()      # its rule is live in "Дневные рынки" (reports/162-163)
     from pmbot.ops import bot_paths
     p = bot_paths("pmbot-above")
     assert p and "journal-above" in str(p)
