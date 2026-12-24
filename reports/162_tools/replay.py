@@ -59,6 +59,8 @@ def main():
     ap.add_argument("klines"), ap.add_argument("k1s"), ap.add_argument("fair")
     ap.add_argument("--live", action="store_true"), ap.add_argument("--sigma1s", action="store_true")
     ap.add_argument("--shares", type=int), ap.add_argument("--open", type=float), ap.add_argument("--config", default="daily.toml")
+    ap.add_argument("--set", action="append", default=[], help="[lock] key=value for a what-if run, e.g. day_p_min=0.995")
+    ap.add_argument("--since", default="2026-11-05", help="capital_since of a --live run: the first day of the tape")
     a = ap.parse_args()
     logging.disable(logging.CRITICAL)
     hist.dl = a.klines
@@ -71,9 +73,12 @@ def main():
     tmp = tempfile.mkdtemp()
     over = {"risk": {"state_file": os.path.join(tmp, "own", "risk.json"), "kill_file": ""}, "lock": {}}
     if a.live:
-        over["risk"]["capital_since"] = "2026-11-05"
+        over["risk"]["capital_since"] = a.since
     if a.shares:
         over["lock"]["shares"] = a.shares
+    for kv in a.set:
+        k, v = kv.split("=")
+        over["lock"][k] = json.loads(v)
     if a.open:
         over["risk"]["max_open_usd"] = a.open
         if a.live:

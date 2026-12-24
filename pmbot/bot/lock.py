@@ -280,8 +280,9 @@ class LockCfg:
     day_z: dict = field(default_factory=dict)          # zone "daily" (reports/162, pmbot/bot/daily.py): market family ("above" / "range") -> z_min;
                                          # a family that is not listed is not traded
     day_edge: float = 0.005              # zone "daily": the ask must be this much below the chance by history, after the fee
+    day_p_min: float = 0.0               # zone "daily": and the chance by history itself must be at least this (reports/163), 0 = off
     day_fav_min: float = 0.0             # > 0, zone "daily", PAPER only (reports/163): also buy favourites offered in [day_fav_min, ask_lo) when
-    day_fav_edge: float = 0.05           # ... the ask is at least this much below the chance by history after the fee (no z rule there)
+    day_fav_edge: float = 0.08           # ... the ask is at least this much below the chance by history after the fee (no z rule there)
     day_table: str = "config/daily_tables.npz"         # zone "daily": P(move until 12:00 ET <= z) by minutes left (reports/162_tools/build_table.py)
     slow_sigma_h: float = 6.0            # zone "above" (reports/109): sigma = max(the 60 s Binance returns of the last slow_sigma_h hours,
                                          # the 1 s ones of sigma_window_s); the daily markets look up to 2 h ahead, 1 s returns understate that
@@ -401,6 +402,8 @@ def _check_daily(c, r, e):
         raise ValueError("lock.zone = 'daily': day_z = {above = z, range = z}, 2 <= z <= 10, at least one family")
     if not (0.9 <= c.a_min <= c.ask_lo <= c.a_max <= 0.99 and 0 <= c.day_edge <= 0.05 and c.day_table):
         raise ValueError("lock.zone = 'daily': 0.9 <= a_min <= ask_lo <= a_max <= 0.99, 0 <= day_edge <= 0.05 and a day_table")
+    if not 0 <= c.day_p_min <= 0.999:
+        raise ValueError("lock.zone = 'daily': 0 <= day_p_min <= 0.999")
     if c.day_fav_min and (e.mode != "paper" or not (0.5 <= c.day_fav_min < c.ask_lo and 0.01 <= c.day_fav_edge <= 0.2)):
         raise ValueError("lock.day_fav_min (the cheaper favourites, reports/163) is paper only: 0.5 <= day_fav_min < ask_lo, 0.01 <= day_fav_edge <= 0.2")
     if not (600 <= c.sigma_window_s <= 7200 and 60 <= c.min_sigma_s <= c.sigma_window_s and c.slow_sigma_h == 6):
@@ -416,10 +419,10 @@ def _check_daily(c, r, e):
     if e.mode != "live":
         return
     if not (c.shares <= DAILY_LIVE_SHARES and r.max_request_shares and r.max_request_shares <= DAILY_LIVE_SHARES
-            and r.max_usd_per_entry <= DAILY_LIVE_SHARES and r.max_open_usd <= DAILY_LIVE_OPEN and c.day_edge >= 0.005
+            and r.max_usd_per_entry <= DAILY_LIVE_SHARES and r.max_open_usd <= DAILY_LIVE_OPEN and c.day_edge >= 0.005 and c.day_p_min >= 0.99
             and all(z >= 2.5 for z in c.day_z.values()) and c.a_min >= 0.95):
         raise ValueError(f"lock.zone = 'daily' live: <= {DAILY_LIVE_SHARES} shares (max_request_shares too), max_usd_per_entry <= "
-                         f"{DAILY_LIVE_SHARES}, max_open_usd <= {DAILY_LIVE_OPEN:g}, day_z >= 2.5, day_edge >= 0.005, asks >= 0.95 (reports/162)")
+                         f"{DAILY_LIVE_SHARES}, max_open_usd <= {DAILY_LIVE_OPEN:g}, day_z >= 2.5, day_edge >= 0.005, day_p_min >= 0.99, asks >= 0.95 (reports/162, 163)")
     if not (r.peer_budget == "enforce" and not r.peer_state_files and r.capital_since and 0 < r.capital_limit <= DAILY_LIVE_LOSS
             and 0 < r.peer_open_limit <= DAILY_LIVE_OPEN and 0 < r.peer_loss_limit <= DAILY_LIVE_LOSS
             and r.daily_loss_limit <= DAILY_LIVE_LOSS):

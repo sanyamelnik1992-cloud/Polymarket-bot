@@ -1,7 +1,8 @@
 # "Дневные рынки · шире" — PAPER experiment (reports/163): the rule of config/daily.toml plus the cheaper favourites, asks from 0.70 to 0.95 that stand at
-# least 5 c (after the fee) below the chance by four years of Binance history. By history about twice the money of the narrow rule with the same $40 in
-# the market (+$23 against +$9 a month at 10 shares, 3.7 lost trades a month); on the 48 recorded days 84 markets, 11 lost, +6.6 c a share.
-# A test keeps everything but the two day_fav_* lines and the file names equal to config/daily.toml. Live refuses day_fav_min.
+# least 8 c (after the fee) below the chance by four years of Binance history. On the production replay of 200 days of public trades: 571 trades, 13 lost,
+# +$152 at 10 shares with $40 in the market (the narrow rule alone 531 / 1 / +$59). Not proven: the extra money is 97 trades, and with a Binance price
+# 30-60 s old it disappears, so it depends on being quick after a move. A test keeps everything but the two day_fav_* lines and the file names equal to
+# config/daily.toml. Live refuses day_fav_min.
 journal_dir = "data/journal-daily-wide"
 
 [lock]
@@ -12,8 +13,9 @@ rel_lo = -6900.0             # 2 h before the end (rel is measured from end - 30
 rel_hi = 240.0               # 60 s before the end
 day_z = { above = 3.0, range = 2.5 }     # the paper rules of "Дневной порог" and "Диапазоны"
 day_edge = 0.005
+day_p_min = 0.995            # and the chance itself (reports/163): on 201 days of trades 1 first offer in 1 105 lost from here on, 30 in 1 256 below
 day_fav_min = 0.70           # the cheaper favourites: asks in [0.70, 0.95) ...
-day_fav_edge = 0.05          # ... at least this much below the chance by history
+day_fav_edge = 0.08          # ... at least this much below the chance by history (5 c was not stable: +3.4 / +4.4 c a share, 8 c: +6.5 / +7.2 c, reports/163)
 day_table = "config/daily_tables.npz"
 sigma_window_s = 3600.0
 min_sigma_s = 1800.0

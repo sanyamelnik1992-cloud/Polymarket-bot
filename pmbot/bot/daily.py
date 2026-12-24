@@ -8,17 +8,19 @@ needed. In the last 2 hours (until 60 s before the end) the bot buys the side th
      Binance guards of decide_range;
   2. AND the ask is at least day_edge (0.5 c) after the fee below the chance that history gives: config/daily_tables.npz, the empirical
      distribution of the move to 12:00 ET in units of sigma * sqrt(time) by minutes left (every day of 2023-01 .. 2026-10, 4 coins,
-     reports/162_tools/build_table.py). Never a normal distribution: it promises 0.13 % at z 3 where history lost 0.6-1.5 %.
+     reports/162_tools/build_table.py). Never a normal distribution: it promises 0.13 % at z 3 where history lost 0.6-1.5 %;
+  3. AND that chance itself is at least day_p_min (99.5 %, reports/163): on 201 days of public trades the first offers from there on lost 1 in 1 105
+     (+1.3 c a share), those below it 30 in 1 256: little more money for eight times the losses.
 One bet a price level: the same level with the same losing direction is bought once a day over both families (18 Dec: ETH closed at 1,500.xx and
 the "above 1,500" and the "1,500-1,600" market lost together). One entry a market, held to resolution.
 
-Paper experiment (reports/163, lock.day_fav_min, refused in live): the cheaper favourites too, asks from 0.70 at least 5 c below the chance by history.
+Paper experiment (reports/163, lock.day_fav_min, refused in live): the cheaper favourites too, asks from 0.70 at least 8 c below the chance by history.
 
 Money (live): its own budget, apart from the six 5m-1d lock units: risk.peer_state_files = [] with peer_budget = "enforce", at most
 peer_open_limit in the market at once and never more than capital_limit below the best day close since capital_since (day_budget.py). The state
 file lives in its own directory: the reservation lock of day_budget is per directory, and this bot must never make a 15m bot wait in its
-closing minute. Expected (reports/161-162, 10 shares, $40 in the market): ~95 trades and ~0.7 losses a month, about +$10 a month on average,
-a loss ~-$9.7, a win ~+$0.18: a test of the method on real fills, not a source of income at this size.
+closing minute. Expected (reports/163, 10 shares, $40 in the market): ~80 trades a month and a loss every 3-7 months, about +$8 a month,
+a loss ~-$9.8, a win ~+$0.13: a test of the method on real fills, not a source of income at this size.
 
 Keys: "btc@95000-<start>" (above K) and "btc#94000_96000-<start>" (range), start = end - 86400; U = Yes, D = No."""
 import asyncio
@@ -189,6 +191,8 @@ def decide_day(c, table, end, lo, hi, now_ms_, S, sigma, bn_1s, bn_3s, ask_yes, 
     cap = price_cap(fair, c.day_edge, c.a_min, c.a_max)
     send = round(tick_floor(cap, 0.001 if fine_tick_ok(ask, tick) else 0.01), 3) if cap else 0.0
     ctx.update(fair=round(fair, 5), limit=cap, edge=round(fair - ask - FEE_RATE * ask * (1 - ask), 5))
+    if fair < c.day_p_min:
+        return None, {**ctx, "why": "p_min"}
     if ask > send + 1e-9:
         return None, {**ctx, "why": "edge"}
     return {**sig, "p": round(fair, 6), "limit": cap, "send": send, "fine": True, "levels": levels_of(lo, hi, sig["side"], S)}, ctx

@@ -74,6 +74,7 @@ def table():
 def make(tmp_path, clock, live=False, client=None, **over):
     lk, history = over.pop("lock", {}), over.pop("history", True)
     risk = {"state_file": str(tmp_path / "own" / "risk.json"), "kill_file": str(tmp_path / "STOP"), **over}
+    lk = {"day_p_min": 0.99 if live else 0.0, **lk}    # the orders and the money limits; the floor has its own test
     if live:
         risk.setdefault("capital_since", time.strftime("%Y-%m-%d", time.gmtime(clock[0])))
     cfg = lock.load_lock_config(str(ROOT / (LIVE if live else "config/daily.toml")), overrides={"risk": risk, "lock": lk})
@@ -171,9 +172,12 @@ def test_price_cap_keeps_the_margin_after_the_fee():
     assert D.price_cap(0.94, 0.005, 0.95, 0.99) == 0.0 and D.price_cap(1.0, 0.005, 0.95, 0.99) == 0.99
 
 
-def decide_with(ask_yes=None, ask_no=None, S=100.0, lo=0.0, hi=math.inf, tick=0.001, z=2.5, tau=3600, adv=0.0, config="daily.toml"):
+def decide_with(ask_yes=None, ask_no=None, S=100.0, lo=0.0, hi=math.inf, tick=0.001, z=2.5, tau=3600, adv=0.0, config="daily.toml", p_min=0.0):
+    """The mechanics without the floor on the chance (p_min=None: the config's own)."""
     from dataclasses import replace
     c = replace(lock.load_lock_config(str(ROOT / "config" / config)).lock, z_min=z)
+    if p_min is not None:
+        c = replace(c, day_p_min=p_min)
     return D.decide_day(c, table(), END, lo, hi, (END - tau) * 1000, S, SIG, S * (1 + adv), S * (1 + adv), ask_yes and (ask_yes, 100.0),
                         ask_no and (ask_no, 100.0), tick)
 
@@ -194,6 +198,16 @@ def test_decide_day_buys_only_below_the_chance_by_history():
     assert decide_with(ask_yes=0.94, S=100 * lead(4), lo=100.0)[1]["why"] == "ask_too_low"
 
 
+def test_the_chance_itself_has_a_floor():
+    """reports/163: the configs buy nothing that history gives less than 99.5 %, however cheap it looks."""
+    S = 100 * lead(3.05)                                                                  # ~99 % by history
+    assert decide_with(ask_yes=0.96, S=S, lo=100.0, z=3.0)[0]
+    sig, ctx = decide_with(ask_yes=0.96, S=S, lo=100.0, z=3.0, p_min=None)
+    assert sig is None and ctx["why"] == "p_min" and 0.985 < ctx["fair"] < 0.995 and ctx["edge"] > 0.02
+    sig, ctx = decide_with(ask_yes=0.985, S=100 * lead(5), lo=100.0, z=3.0, p_min=None)
+    assert sig and sig["p"] >= 0.995 and sig == decide_with(ask_yes=0.985, S=100 * lead(5), lo=100.0, z=3.0)[0]
+
+
 def test_the_cap_follows_the_tick_of_the_book():
     """The exchange has 0.001 steps only above 0.96: below it the cap goes down to the 0.01 grid, and the margin is judged by that cap."""
     S = 100 * lead(2.6)
@@ -206,30 +220,30 @@ def test_the_cap_follows_the_tick_of_the_book():
 
 
 def test_the_wide_paper_rule_also_buys_cheap_favourites():
-    """reports/163: asks from 0.70 that are 5 c below the chance by history; everything the narrow rule buys stays the same."""
+    """reports/163: asks from 0.70 that are 8 c below the chance by history; everything the narrow rule buys stays the same."""
     def wide(**kw):
         return decide_with(config="daily_wide.toml", **kw)
     t, S = table(), 100 * lead(1.6)
     fair = t.p_yes(100.0, math.inf, S, SIG, 3600)
     assert 0.90 < fair < 0.95
-    ask = round(fair - 0.07, 2)
+    ask = round(fair - 0.10, 2)
     sig, ctx = wide(ask_yes=ask, S=S, lo=100.0)
-    assert sig and sig["side"] == "U" and ctx["fav"] and "why" not in ctx and ctx["edge"] >= 0.05 and sig["levels"] == [[100.0, -1]]
+    assert sig and sig["side"] == "U" and ctx["fav"] and "why" not in ctx and ctx["edge"] >= 0.08 and sig["levels"] == [[100.0, -1]]
     assert ask <= sig["send"] <= sig["limit"] < 0.95 and round(sig["send"] * 100) == pytest.approx(sig["send"] * 100)     # the 0.01 grid
-    assert fair - sig["limit"] - 0.01 * sig["limit"] * (1 - sig["limit"]) >= 0.05 - 1e-9
+    assert fair - sig["limit"] - 0.01 * sig["limit"] * (1 - sig["limit"]) >= 0.08 - 1e-9
     assert decide_with(ask_yes=ask, S=S, lo=100.0)[1]["why"] == "z"                       # the narrow rule leaves it
-    assert wide(ask_yes=round(fair - 0.03, 2), S=S, lo=100.0)[1]["why"] == "z"            # too little below its chance
+    assert wide(ask_yes=round(fair - 0.06, 2), S=S, lo=100.0)[1]["why"] == "z"            # too little below its chance
     assert wide(ask_yes=0.69, S=S, lo=100.0)[0] is None                                   # not a favourite for the market
     assert wide(ask_yes=ask, S=S, lo=100.0, adv=0.0008)[0] is None                        # Binance runs towards the level
     assert wide(ask_yes=ask, S=S, lo=100.0, adv=0.002)[0] is None                         # ... or jumps
     # the other side of the book: far below the level "No" is the favourite; the underdog is never bought
     S = 100 * lead(-1.6)
-    ask = round(1 - t.p_yes(100.0, math.inf, S, SIG, 3600) - 0.07, 2)
+    ask = round(1 - t.p_yes(100.0, math.inf, S, SIG, 3600) - 0.10, 2)
     sig, _ = wide(ask_no=ask, ask_yes=0.02, S=S, lo=100.0)
     assert sig and sig["side"] == "D" and sig["levels"] == [[100.0, 1]]
     # "No" on a narrow bucket the price stands in: both edges count as used in both directions
     S, lo, hi = 100.0, 100 * lead(-0.15), 100 * lead(0.15)
-    ask = round(1 - t.p_yes(lo, hi, S, SIG, 3600) - 0.07, 2)
+    ask = round(1 - t.p_yes(lo, hi, S, SIG, 3600) - 0.10, 2)
     sig, _ = wide(ask_no=ask, S=S, lo=lo, hi=hi)
     assert 0.70 <= ask < 0.90 and sig["side"] == "D" and sorted(sig["levels"]) == sorted(D.all_levels(lo, hi))
     # what the narrow rule buys is bought the same way
@@ -252,7 +266,7 @@ def lock_dict(path):
 
 def test_the_wide_paper_config_differs_only_in_its_favourites():
     a, b = lock_dict("config/daily.toml"), lock_dict("config/daily_wide.toml")
-    assert {k: (a[k], b[k]) for k in a if a[k] != b[k]} == {"day_fav_min": (0.0, 0.70)} and b["day_fav_edge"] == 0.05
+    assert {k: (a[k], b[k]) for k in a if a[k] != b[k]} == {"day_fav_min": (0.0, 0.70)} and b["day_fav_edge"] == 0.08
     x, y = (lock.load_lock_config(str(ROOT / "config" / f)) for f in ("daily.toml", "daily_wide.toml"))
     assert (x.risk.max_open_usd, x.risk.max_usd_per_entry) == (y.risk.max_open_usd, y.risk.max_usd_per_entry) == (40, 10)
     assert x.risk.state_file != y.risk.state_file and x.journal_dir != y.journal_dir and y.execution.mode == "paper"
@@ -266,7 +280,7 @@ def test_the_wide_paper_config_differs_only_in_its_favourites():
 def test_live_config_is_the_checked_rule_with_its_own_small_budget():
     c = lock.load_lock_config(str(ROOT / LIVE))
     k, r = c.lock, c.risk
-    assert c.execution.mode == "live" and k.day_z == {"above": 3.0, "range": 2.5} and k.day_edge == 0.005 and (k.rel_lo, k.rel_hi) == (-6900, 240)
+    assert c.execution.mode == "live" and k.day_z == {"above": 3.0, "range": 2.5} and k.day_edge == 0.005 and k.day_p_min == 0.995 and (k.rel_lo, k.rel_hi) == (-6900, 240)
     assert (k.a_min, k.ask_lo, k.a_max, k.shares, k.max_entries_per_window) == (0.95, 0.95, 0.99, 10, 1)
     assert r.peer_state_files == [] and r.peer_budget == "enforce" and r.capital_limit == r.peer_open_limit == r.max_open_usd == 40
     assert r.max_request_shares == 10 and r.max_usd_per_entry == 10 and r.hold_streak == 1 and not c.execution.excess_sell
@@ -281,7 +295,7 @@ def test_live_config_is_the_checked_rule_with_its_own_small_budget():
     {"lock": {"duration": 3600}}, {"lock": {"rel_hi": 250.0}}, {"lock": {"rel_lo": -7000.0}}, {"lock": {"day_z": {}}},
     {"lock": {"day_z": {"above": 1.5}}}, {"lock": {"day_z": {"touch": 3.0}}}, {"lock": {"day_z": {"range": True}}}, {"lock": {"day_z": 3.0}},
     {"lock": {"a_max": 0.995}}, {"lock": {"day_edge": -0.01}}, {"lock": {"slow_sigma_h": 3.0}}, {"lock": {"shares": 4}}, {"lock": {"shares": 7.5}},
-    {"lock": {"max_entries_per_window": 2}}, {"lock": {"assets": ["btc", "hype"]}}, {"lock": {"stop_price": 0.8}},
+    {"lock": {"max_entries_per_window": 2}}, {"lock": {"day_p_min": 1.0}}, {"lock": {"day_p_min": -0.1}}, {"lock": {"assets": ["btc", "hype"]}}, {"lock": {"stop_price": 0.8}},
     {"lock": {"asset_shares": {"btc": 5}}}, {"execution": {"excess_sell": True}}])
 def test_daily_validation(over):
     with pytest.raises(ValueError):
@@ -293,7 +307,7 @@ def test_daily_validation(over):
 
 @pytest.mark.parametrize("over", [
     {"lock": {"shares": 11}, "risk": {"max_usd_per_entry": 11.0}}, {"risk": {"max_usd_per_entry": 11.0}}, {"risk": {"max_open_usd": 61.0}},
-    {"risk": {"max_request_shares": 0}}, {"risk": {"max_request_shares": 11}}, {"lock": {"day_edge": 0.0}}, {"lock": {"day_z": {"range": 2.0}}},
+    {"risk": {"max_request_shares": 0}}, {"risk": {"max_request_shares": 11}}, {"lock": {"day_edge": 0.0}}, {"lock": {"day_z": {"range": 2.0}}}, {"lock": {"day_p_min": 0.98}},
     {"lock": {"a_min": 0.94, "ask_lo": 0.94}}, {"risk": {"peer_budget": "off", "max_request_shares": 10}}, {"risk": {"capital_since": ""}},
     {"risk": {"capital_limit": 0.0}}, {"risk": {"capital_limit": 41.0}}, {"risk": {"peer_open_limit": 0.0}}, {"risk": {"peer_open_limit": 61.0}},
     {"risk": {"peer_loss_limit": 41.0}}, {"risk": {"daily_loss_limit": 41.0}}, {"risk": {"hold_streak": 0}},

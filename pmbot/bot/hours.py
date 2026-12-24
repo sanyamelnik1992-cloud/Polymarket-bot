@@ -1,9 +1,10 @@
 """The hourly ladders "Bitcoin / Ethereum above K at <hour> New York time" priced by history ("Часовой порог", reports/164): PAPER only.
 lock.zone = "hour", scripts/run_lock.py -> HourBot.
 
-Every hour Polymarket opens, per coin, 16-20 markets "Bitcoin above 48,800 on December 23, 3PM ET?" (BTC strikes $200 apart, ETH $10; listed 80 min
+Every hour Polymarket opens, per coin, 16-20 markets "Bitcoin above 48,800 on December 23, 3PM ET?" (BTC strikes $200 apart, ETH $10; listed 110 min
 before the end): Yes iff the Binance candle that closes at that full hour closes ABOVE K (73 080 of 73 080 markets of 29 Sep - 22 Dec agree with the
-last Binance price before the end). Fee rate 0.01, not neg-risk, at least 5 shares, no taker delay. No Chainlink price is needed.
+last Binance price before the end). Fee rate 0.01, not neg-risk, at least 5 shares. A taker order is held 150 ms (`itode`, as on the 5m / 15m
+markets, where our live orders took ~230 ms: paper_exec_ms 300). No Chainlink price is needed.
 
 Rule: the chance of "Yes" by three years of Binance history (config/hourly_tables.npz, reports/164_tools/build_hour_table.py: the distribution of the
 move until the full hour in units of sigma * sqrt(seconds left), by minutes left and by kind of hour). Buy the side whose ask stands at least
