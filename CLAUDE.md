@@ -1742,8 +1742,18 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     public; > 10 bp apart = no trade. The usual day of each stock starts from `config/stocks_model.npz` and is kept up to date in `data/stocks/curves.npz`. The calendar in `pmbot/stocks.py` ends 31 Dec 2027.
     Apart, outside the exam: best asks 0.50-0.95 ("cheap", 85 / 0 and 79 / 2 on the tape) and the month-end families. The S&P fund stops on `spy_until` (dividend of 19 Mar 2027: set a new `spy_ratio`).
   - Exam: 500 closed bets on >= 15 days with <= 2 lost and a plus -> passed; 5 lost -> closed at once; 3-4 -> on to 1 000 with <= 6. Do not tune it before that.
-  - Section 6: 837 small steady wallets. The one new effect ("dip": a side >= 20 c under its value of an hour ago in a slow market, sold a day later: +7.7 / +4.3 c on the tape, every second bet loses, spreads
-    ~15 c) is the same as reports/169; weather at the end of the local day and Netflix weekly charts ~$1 a day each; "No" at 0.50-0.70, favourites 0.85-0.99, tennis / esports by price, tweets, copying: dead.
+  - Section 6: 837 small steady wallets. Weather at the end of the local day and Netflix weekly charts ~$1 a day each; "No" at 0.50-0.70, favourites 0.85-0.99, tennis / esports by price, tweets, copying: dead. The one
+    new effect became reports/171.
+- **`reports/171_sudden_dips.md` (24 Dec; PAPER, in the branch: main only on the owner's word)**: "Резкий провал". In every market but games, crypto, prices, weather and up-or-down: somebody buys a side >= 20 c under its
+  value of an hour ago (middle of the last ask and bid trades >= 1 h old) while the market is QUIET (< 10 trades in the last hour); buy it 1-60 min later if the book still offers it that cheaply, rest a sale 3 c under the
+  old value, after 24 h sell to the bids at a spread <= 10 c, after 72 h at any. Two open purchases an event at most.
+  - Own code on the taker trades of closed markets, bought at the next buyer's price: fitted May - Sep 2026 2 938 / +11.4 c a share (t 28, 29 % in the red), Oct - 23 Dec 1 010 / +9.5 (t 10.9), ended before May 2026
+    1 821 / +8.1 (t 14.2); every month since Nov 2024 and every family positive. 10-20 trades in the hour +3..+5.5 c, more than 20 -2..+4 (news). Not a race: 30 min later +10.7 / +7.2 / +7.1; the first later offer
+    taken by another +11.2 / +8.2 / +7.5. The quiet condition was chosen with all three samples in view.
+  - $300 at 3 % a purchase: +$7..+19 a day if every offer were ours, +$4..+7 if the first always goes to another, deepest fall -$54; $1 000 +$11..+33 / +$7..+13. An upper bound: real books after a dip are thin and wide.
+  - `pmbot-dips` = `config/dips.toml` + `scripts/run_dips.py` (on the runner of pmbot-dates) + `pmbot/dips.py` (`ops.RESEARCH_UNITS`, no keys, no orders): every 45 s all new trades of the exchange (`/v2/trades` without a
+    market: newest first, 2-3 s behind; one address is cached for 5 min, so `limit` changes every round), purchases from the real book. "loud" dips and "never sold to a bid" are recorded beside the exam.
+  - Exam: 100 closed quiet purchases <= 0 -> closed; 200 on >= 14 days with >= +3 c a share and t >= 2.5 (by event and by day) -> passed, <= +1 c -> closed; else 400. Do not tune it before that.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
