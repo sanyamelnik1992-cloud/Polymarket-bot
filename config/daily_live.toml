@@ -1,0 +1,54 @@
+# "Дневные рынки" — REAL MONEY, NOT STARTED: only on the owner's word (reports/161, reports/162; asked on 23 Dec). pmbot/bot/daily.py: the 12:00
+# New York markets decided by one Binance candle, both families ("<coin> above K on <date>" and the range buckets "price on <date>"), without any
+# Chainlink price. In the last 2 h (to 60 s before the end) buy the nearly decided side: price at least day_z sigma sqrt(time left) away from the
+# edges, ask 0.95-0.99, AND at least 0.5 c after the fee below its chance by four years of Binance history (config/daily_tables.npz). One bet a
+# price level over both families, one entry a market, held to the end.
+# What to expect (reports/161-162: the real purchase lists of 48 days replayed on every day of 2023 .. Oct 2026; 10 shares, $40 in the market):
+# ~95 trades and ~0.7 losses a month, about +$10 a month on average, one month in five negative, the worst day of four years -$39; a win
+# is ~+$0.18, a loss ~-$9.7. It is a test of the method on real fills. Stop rule by hand: 3 losses in the first 100 markets.
+# Its paper twin is config/daily.toml (a test keeps [lock] equal).
+journal_dir = "data/journal-daily-live"
+
+[lock]
+duration = 86400
+zone = "daily"
+assets = ["btc", "eth", "sol", "xrp"]
+rel_lo = -6900.0             # 2 h before the end (rel is measured from end - 300)
+rel_hi = 240.0               # 60 s before the end
+day_z = { above = 3.0, range = 2.5 }     # the paper rules of "Дневной порог" and "Диапазоны"
+day_edge = 0.005
+day_table = "config/daily_tables.npz"
+sigma_window_s = 3600.0
+min_sigma_s = 1800.0
+slow_sigma_h = 6.0
+adv1_bp = 5.0
+adv3_bp = 10.0
+jump_bp = 15.0
+a_min = 0.95
+ask_lo = 0.95
+a_max = 0.99
+shares = 10
+max_entries_per_window = 1
+tick_ms = 500
+retry_ms = 5000
+bn_max_age_ms = 3000
+book_max_age_ms = 6000
+
+[risk]
+max_usd_per_entry = 10.0
+max_open_usd = 40.0
+max_open_entries = 0
+daily_loss_limit = 40.0
+state_file = "data/state/daily_live/risk.json"       # its own directory: never shares the reservation lock with the 15m bots
+resume_next_day = true
+hold_streak = 1              # a day that loses the whole limit ends the test: a human starts it again
+peer_state_files = []        # its own budget, apart from the $32 of the six lock units
+peer_budget = "enforce"
+peer_loss_limit = 40.0
+peer_open_limit = 40.0       # the most money in the market at once
+capital_since = "2026-12-24"
+capital_limit = 40.0         # the whole test never loses more than this below its best day
+max_request_shares = 10
+
+[execution]
+mode = "live"

@@ -1657,6 +1657,18 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   paper rule + a margin >= 0.5 c against the table = 116 trades and 0.8 losses a month, +$12-13 on average, a bad month -$9, the worst day of four years -$39.
   Money for it only on the owner's word (asked 23 Dec evening): own budget apart from the $32 of the other live units (positions stay open up to 2 h), total test
   loss limit $40, stop at 3 losses in the first 100 markets; range markets are neg-risk (another exchange contract: check the wallet's allowance and payouts first).
+- **`reports/162_daily_markets_bot.md` (24 Dec, owner 23 Dec: "возьми ночью подумай ... как улучшить или добавить стратегии для наших ботов"; built, NOT in main, NOT on
+  money: the owner's "да" to the question of 23 Dec evening is still open)**: `lock.zone = "daily"` = `pmbot/bot/daily.py` `DailyBot(AboveBot)`: both 12:00 ET families
+  ("above K" z >= 3, range buckets z >= 2.5, `lock.day_z`) in the last 2 h, asks 0.95-0.99, AND the ask >= `lock.day_edge` 0.5 c after the fee below the chance by
+  history (`config/daily_tables.npz`, `reports/162_tools/build_table.py`; never Phi). One bet a price level over both families (`used_levels`), best margin first, one
+  entry a market, a re-check on the newest prices right before the post (`_recheck_buy`).
+  - Units: `pmbot-daily` = `config/daily.toml` (paper twin, START_ONCE) and `pmbot-daily-live` = `config/daily_live.toml` (REAL MONEY: only installed; on the owner's word
+    add `pmbot-daily-live@...` to START_ONCE, set `capital_since` to that day, and retire the old paper `pmbot-above` / `pmbot-range` for the CPU). A test keeps `[lock]` equal.
+  - Its OWN budget: no `peer_state_files`, `peer_budget = "enforce"`, $40 in the market, `capital_limit` 40 without reset, state in its own directory
+    (`day_budget.reservation_lock` is per directory: it must never make a 15m bot wait); a lost state file refuses to start (`.born` marker). The loader
+    (`_check_daily`) allows live only with <= 10 shares, <= $60 open, z >= 2.5, edge >= 0.5 c, limit <= $40: growing it is the owner's decision.
+  - Replay of the production code on 48 tape days: 153 / 1 lost / +$18.05 (live order path with a fake exchange 148 / 1 / +$16.36); history: ~+$9.5 a month at 10
+    shares, one month in five negative, worst day of four years -$39. Stop rule before the data: 3 losses in the first 100 markets.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

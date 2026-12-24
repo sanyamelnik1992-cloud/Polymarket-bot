@@ -1,0 +1,23 @@
+[Unit]
+Description=pmbot "Дневные рынки" paper twin (config/daily.toml: the 12:00 ET markets priced by Binance history, the rule of the live unit, no money)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# PAPER (reports/162): both daily families with the probability table and the same limits as the live unit.
+ExecStart=__REPO__/.venv/bin/python scripts/run_lock.py --config config/daily.toml
+# CPU priority: paper bots yield to the live bots
+Nice=10
+CPUWeight=20
+Restart=on-failure
+RestartSec=30
+KillSignal=SIGINT
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target
