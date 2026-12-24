@@ -535,6 +535,21 @@ def test_the_hot_lines_come_and_go_on_an_open_connection(tmp_path, monkeypatch):
     asyncio.run(go())
 
 
+def test_many_books_are_asked_for_in_parts():
+    mod = runner()
+    sent = []
+
+    class WS:
+        async def send(self, m):
+            sent.append(json.loads(m))
+    toks = [str(i) for i in range(450)]
+    asyncio.run(mod.Bot._ask(WS(), toks, None))
+    asyncio.run(mod.Bot._ask(WS(), toks[:3], "unsubscribe"))
+    asyncio.run(mod.Bot._ask(WS(), [], "subscribe"))
+    assert [(len(m["assets_ids"]), m.get("type"), m.get("operation")) for m in sent] == [(200, "market", None), (200, None, "subscribe"), (50, None, "subscribe"), (3, None, "unsubscribe")]
+    assert [t for m in sent[:3] for t in m["assets_ids"]] == toks
+
+
 def test_a_book_connection_that_breaks_leaves_no_old_prices(tmp_path, monkeypatch):
     mod = runner()
     c = cfg(tmp_path)

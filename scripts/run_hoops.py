@@ -37,7 +37,7 @@ ESPN = "https://site.api.espn.com/apis/site/v2/sports"
 WS_SPORTS = "wss://sports-api.polymarket.com/ws"
 NY = ZoneInfo("America/New_York")
 RACE_S = (0.0, 0.3, 1.0, 2.0, 5.0, 15.0, 60.0, 300.0)          # what is left of an offer this long after we saw it; the last one marks the position
-CHUNK = 200                                                    # tokens a book connection
+CHUNK = 200                                                    # tokens a message to the exchange (24 Dec: 600 in one are answered, 800 get no books and no error)
 PUB = tuple(f'"k":"{k}"'.encode() for k in ("o", "f", "r", "e", "m", "l"))
 
 
@@ -432,7 +432,7 @@ class Bot:
                 continue
             try:
                 async with websockets.connect(WS_CLOB_MARKET, open_timeout=15, max_size=2 ** 24, ping_interval=None, max_queue=None, compression=None) as ws:
-                    await ws.send(json.dumps({"assets_ids": sorted(have), "type": "market"}))
+                    await self._ask(ws, sorted(have), None)
                     helpers.append(asyncio.create_task(self._ping(ws)))
                     if toks is None:
                         helpers.append(asyncio.create_task(self._follow(ws, have)))
@@ -458,6 +458,12 @@ class Bot:
             await self._sleep(2)
 
     @staticmethod
+    async def _ask(ws, toks, op):
+        """(Un)subscribe in parts; op None = the first message of a connection, which has to come before any other."""
+        for i in range(0, len(toks), CHUNK):
+            await ws.send(json.dumps({"assets_ids": toks[i:i + CHUNK], **({"type": "market"} if op is None and i == 0 else {"operation": op or "subscribe"})}))
+
+    @staticmethod
     async def _ping(ws):
         while True:
             await asyncio.sleep(10)
@@ -470,8 +476,7 @@ class Bot:
             self.lchange.clear()
             want = set(self.ltok)
             for op, toks in (("subscribe", want - have), ("unsubscribe", have - want)):
-                if toks:
-                    await ws.send(json.dumps({"assets_ids": sorted(toks), "operation": op}))
+                await self._ask(ws, sorted(toks), op)
             have.clear()
             have.update(want)
             await asyncio.sleep(0.2)
