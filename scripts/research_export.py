@@ -9,6 +9,9 @@ server report (branch server-reports, deploy/push_reports.sh), so they can be an
                                                           days that are over
   DATA_DIR/latprobe/         -> OUT_DIR/latprobe/         summary.txt, summary.json, rows.jsonl as rows.jsonl.gz (old engine, 7 Dec)
   DATA_DIR/latprobe-nex/     -> OUT_DIR/latprobe-nex/     the same for the run on the NEX engine (reports/153)
+  DATA_DIR/hoops/            -> OUT_DIR/hoops/            summary.txt, summary.json, positions.csv; games/<UTC date>.pub.jsonl.gz of the days
+                                                          that are over (the exchange's public books and trades and our paper orders; no
+                                                          wallets; the score rows of ESPN stay on the server) (reports/168)
   DATA_DIR/gpuidx/           -> OUT_DIR/gpuidx/           summary.txt and trades.csv (the paper trades at the exchange's prices); the index
                                                           series itself (rows.csv, state.json) stays on the server (reports/165)
 
@@ -116,15 +119,28 @@ def export_gpuidx(src, out):
     return sum(copy(os.path.join(src, f), os.path.join(out, f)) for f in ("summary.txt", "trades.csv"))
 
 
+def export_hoops(src, out, now=None):
+    n = sum(copy(os.path.join(src, f), os.path.join(out, f)) for f in ("summary.txt", "summary.json", "positions.csv"))
+    today = time.strftime("%Y-%m-%d", time.gmtime(now if now is not None else time.time()))
+    try:
+        games = sorted(os.listdir(os.path.join(src, "games")))
+    except OSError:
+        games = []
+    for f in games:
+        if f.endswith(".pub.jsonl.gz") and f[:10] < today:        # packed by the logger when the day is over
+            n += copy(os.path.join(src, "games", f), os.path.join(out, "games", f))
+    return n
+
+
 def main(data_dir, out_dir, now=None):
     n = 0
     for name, fn in (("release", export_release), ("findaily", export_findaily), ("latprobe", export_latprobe),
-                     ("latprobe-nex", export_latprobe), ("gpuidx", export_gpuidx)):
+                     ("latprobe-nex", export_latprobe), ("gpuidx", export_gpuidx), ("hoops", export_hoops)):
         src = os.path.join(data_dir, name)
         if not os.path.isdir(src):
             continue
         try:
-            n += fn(src, os.path.join(out_dir, name), now) if fn is export_findaily else fn(src, os.path.join(out_dir, name))
+            n += fn(src, os.path.join(out_dir, name), now) if fn in (export_findaily, export_hoops) else fn(src, os.path.join(out_dir, name))
         except Exception as e:  # noqa: BLE001  (the hourly report must go out whatever happens here)
             print(f"{name}: {type(e).__name__}: {e}", file=sys.stderr)
     return n
