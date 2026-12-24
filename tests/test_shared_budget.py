@@ -39,7 +39,8 @@ def account(tmp_path, monkeypatch):
     monkeypatch.setattr(time, "time", lambda: now[0])
     peer = tmp_path / "peer.json"
     peer.write_text(json.dumps(EMPTY))
-    cfg = lock.load_lock_config("config/lock15_live.toml", overrides={"execution": {"cl_feed": "polybolt"}, "risk": {
+    # bn_agree 0: these tests are about the order path; the second price (reports/167) has its own in tests/test_lock_second_price.py
+    cfg = lock.load_lock_config("config/lock15_live.toml", overrides={"lock": {"bn_agree": 0.0}, "execution": {"cl_feed": "polybolt"}, "risk": {
         "kill_file": str(tmp_path / "STOP"), "state_file": str(tmp_path / "own.json"),
         "peer_state_files": [str(peer)], "peer_budget": "enforce",
         "max_request_shares": 0, "peer_loss_limit": 30.0, "capital_since": "", "min_signal_p": 0.0,

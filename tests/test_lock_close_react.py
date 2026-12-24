@@ -89,7 +89,7 @@ def test_on_in_the_steps_family_only_and_refused_elsewhere():
         with pytest.raises(ValueError, match="close_react"):
             load_lock_config(os.path.join(CFG, name), overrides={"lock": {"close_react": True, **over}})
     with pytest.raises(ValueError, match="close_react"):
-        load_lock_config(os.path.join(CFG, "lock15_live.toml"), overrides={"lock": {"entry": "maker"}})
+        load_lock_config(os.path.join(CFG, "lock15_live.toml"), overrides={"lock": {"entry": "maker", "bn_agree": 0.0}})
 
 
 def test_the_wake_hooks_exist_only_with_close_react(tmp_path):
