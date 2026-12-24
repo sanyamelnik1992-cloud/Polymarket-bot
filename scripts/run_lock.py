@@ -41,6 +41,9 @@ def main():
     elif cfg.lock.zone == "range":               # the 12:00 ET range buckets (reports/121, paper only)
         from pmbot.bot.buckets import RangeBot
         bot = RangeBot(cfg, journal)
+    elif cfg.lock.zone == "daily":               # both families of the 12:00 ET candle, priced by history (reports/162, paper and live)
+        from pmbot.bot.daily import DailyBot
+        bot = DailyBot(cfg, journal)
     elif cfg.lock.zone == "touch":               # the "What price will <coin> hit" ladders (reports/120, paper only)
         from pmbot.bot.touch import TouchBot
         bot = TouchBot(cfg, journal)

@@ -95,6 +95,8 @@ BOTS = {
     "pmbot-lock-15-early-alt": ("🌄", "Ранний снайпер 15 мин · BNB DOGE HYPE", "правило живого раннего снайпера на трёх новых монетах (paper, отчёт 109)"),
     "pmbot-lock-15-early-stop": ("🌄", "Ранний снайпер 15 мин · с продажей", "правило живого раннего снайпера, но позиция продаётся, когда рынок развернулся (продают нашу сторону по 0.80 и ниже); сравнение с близнецом, который держит до конца (paper, отчёт 114)"),
     "pmbot-range": ("🎚", "Диапазоны", "дневные диапазоны «цена BTC / ETH в 12:00»: уже решённая корзина за последние 2 часа по 0.95–0.99, отрыв ≥ 2.5 сигмы (paper, отчёт 121)"),
+    "pmbot-daily-live": ("📅", "Дневные рынки", "«цена в 12:00 по Нью-Йорку»: решённая сторона за последние 2 часа по 0.95–0.99, когда она дешевле своего шанса по истории"),
+    "pmbot-daily": ("📅", "Дневные рынки", "то же правило без денег (бумажный близнец, отчёт 162)"),
     "pmbot-lock-touch": ("📍", "Касание", "рынки «достигнет ли цена X»: сразу после касания уровня на Binance покупка «ДА» ниже 0.99, гонка за секунды (paper, отчёт 120)"),
     "pmbot-above": ("🎯", "Дневной порог", "дневные рынки «BTC / ETH выше X»: уже решённая сторона за последние 2 часа по 0.95–0.99, отрыв ≥ 3 сигм (paper, отчёт 109)"),
     "pmbot-lock-fair": ("⚡", "Перехватчик · 5 мин", "закрыт 24 ноя: дешёвые цены забирают быстрее нас (отчёты 86, 87)"),
@@ -112,6 +114,7 @@ TWINS = {"pmbot-lock-tier": "pmbot-lock-live", "pmbot-lock-99": "pmbot-lock-99-l
          "pmbot-lock-15-early": "pmbot-lock-15-early-live",
          "pmbot-lock-1h-early": "pmbot-lock-1h-early-live", "pmbot-lock-4h-early": "pmbot-lock-4h-early-live",
          "pmbot-lock-1d-early": "pmbot-lock-1d-early-live",
+         "pmbot-daily": "pmbot-daily-live",
          "pmbot-lock-fair": "pmbot-lock-fair-live",
          "pmbot-maker-v2": "pmbot-maker-live",
          "pmbot-5m-e": "pmbot-5m-live"}
@@ -152,6 +155,10 @@ def price_feed(conf):
     if feed == "pyth" or (feed == "auto" and not key):
         return "pyth"
     return "chainlink" if key else ""
+
+
+# These zones resolve by the Binance candle: they never wait for a Chainlink key (reports/109, 120, 121, 162)
+BINANCE_ZONES = ("above", "range", "touch", "daily")
 
 
 def limits(unit):
@@ -198,6 +205,8 @@ def limits(unit):
             parts.append(("план " if rk.get("peer_budget") == "enforce" else "") + text)
         if pyth:
             parts.append("цены Pyth")
+    if lk.get("zone") == "daily" and rk.get("peer_open_limit"):       # reports/162: its own test money
+        parts += [f"в рынке до {rk['peer_open_limit']:g}$", f"тест остановится при −{rk.get('capital_limit') or 0:g}$"]
     n_windows = rk.get("max_open_entries")
     if n_windows:
         parts.append("одно окно" if n_windows == 1 else f"до {n_windows:g} окон одновременно")
@@ -245,8 +254,12 @@ def _card(s, live):
         out.append(f"   <i>{esc(desc)}</i>")
     if live:
         conf = ops.load_toml(ops.unit_config(unit)) if ops.unit_config(unit) else {}
-        if conf.get("lock") and not conf.get("maker") and not price_feed(conf):       # reports/159: running, but it cannot see a price
+        if (conf.get("lock") and conf["lock"].get("zone") not in BINANCE_ZONES and not conf.get("maker")
+                and not price_feed(conf)):                                            # reports/159: running, but it cannot see a price
             out.append("   🙈 ждёт ключ Chainlink, пока не торгует")
+        own = ops.own_budget_line(s)
+        if own:
+            out.append(f"   🛡 {esc(own)}")
     if s["killed"] and s.get("kill_reason"):
         when = ""
         if s.get("manual_hold"):
@@ -598,6 +611,39 @@ def hhmm(ts):
     return datetime.fromtimestamp(ts, timezone.utc).strftime("%H:%M")
 
 
+def _level(x):
+    v = float(x)
+    return f"{v:,.0f}".replace(",", " ") if v >= 1000 and v == int(v) else f"{v:g}"
+
+
+def is_yes_no(key):
+    """The daily 12:00 New York markets: 'btc@95000-<start>' (above K) and 'btc#94000_96000-<start>' (range): the sides are Yes / No."""
+    return "@" in str(key) or "#" in str(key)
+
+
+def side_name(key, side):
+    """U / D or Up / Down of the journal as the market calls its outcomes."""
+    up = {"U": "Up", "D": "Down"}.get(side, side)
+    return {"Up": "Да", "Down": "Нет"}.get(up, up) if is_yes_no(key) else up
+
+
+def _day_market_name(asset, end):
+    """'btc@95000' -> 'BTC выше 95 000 · 24.12 17:00' (the time of the close that decides it)."""
+    when = datetime.fromtimestamp(end, timezone.utc).strftime("%d.%m %H:%M")
+    if "@" in asset:
+        a, k = asset.split("@", 1)
+        return f"{esc(a.upper())} выше {_level(k)} · {when}"
+    a, span = asset.split("#", 1)
+    lo, hi = span.split("_", 1)
+    if float(lo) <= 0:
+        text = f"ниже {_level(hi)}"
+    elif hi == "inf":
+        text = f"от {_level(lo)}"
+    else:
+        text = f"{_level(lo)}–{_level(hi)}"
+    return f"{esc(a.upper())} {text} · {when}"
+
+
 def window_name(key, length_s=300):
     """'btc-1793988600' -> 'BTC 18:10–18:15'."""
     try:
@@ -607,6 +653,11 @@ def window_name(key, length_s=300):
             raise ValueError
     except ValueError:
         return esc(key)
+    if is_yes_no(asset):
+        try:
+            return _day_market_name(asset, start + 86400)
+        except ValueError:
+            return esc(key)
     if length_s >= 86400:
         def stamp(t):
             return datetime.fromtimestamp(t, timezone.utc).strftime("%d.%m %H:%M")
@@ -697,9 +748,10 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
         if not (live or per_window):
             return None                       # paper windows go into the hourly digest instead of 30 messages/hour
         pnl = rec.get("pnl", 0) or 0
-        win = rec.get("winner")
-        win = {"U": "Up", "D": "Down"}.get(win, win)
-        if "up" in rec:
+        win = side_name(rec.get("key"), rec.get("winner"))
+        if is_yes_no(rec.get("key")) and "up" in rec:                 # one side per market: name the one that was bought
+            pos = " · ".join(f"{n} {_quantity(rec.get(k, 0))}" for n, k in (("Да", "up"), ("Нет", "down")) if rec.get(k)) or "—"
+        elif "up" in rec:
             pos = f"Up {_quantity(rec.get('up', 0))} · Down {_quantity(rec.get('down', 0))}"
         else:
             pos = f"{esc({'U': 'Up', 'D': 'Down'}.get(rec.get('side'), rec.get('side')))} {rec.get('shares', 0):.0f}"
@@ -772,6 +824,11 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
                 f"{rec.get('price', 0):.2f}\nИтог окна теперь {money(rec.get('worst'), True)}"
                 + (f" … {money(rec.get('best'), True)}" if abs((rec.get("best") or 0) - (rec.get("worst") or 0)) > 0.05 else "")
                 + (" 💰" if live else " (paper)"))
+    if kind == "capital_stop" and unit == "pmbot-daily-live":        # reports/162: the test money of this one unit is spent
+        return (f"🛑 {who}: <b>деньги теста закончились</b>\n"
+                f"Бот ушёл на {rec.get('drawdown', 0):.2f}$ ниже своего лучшего итога дня (лимит −{rec.get('limit', 0):g}$, "
+                f"с {esc(rec.get('since', ''))}) и больше не покупает: ни в 00:00 UTC, ни после перезапуска. Открытые позиции доживают "
+                f"как обычно. Остальных ботов это не касается. Продолжать или нет — решает владелец.")
     if kind == "capital_stop":                # reports/154: the shared drawdown limit, once for the whole fleet
         return (f"🛑 <b>Сработал лимит просадки −{rec.get('limit', 0):g}$</b>\n"
                 f"Живые боты вместе ушли на {rec.get('drawdown', 0):.2f}$ ниже лучшего итога дня (с {esc(rec.get('since', ''))}). "
@@ -795,6 +852,10 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
     if kind == "cl_back":                     # reports/158
         mins = (rec.get("after_s") or 0) / 60
         return f"👀 Цены Chainlink снова идут (не было ~{mins:.0f} мин). Боты торгуют по своим правилам."
+    if kind == "peer_stop" and unit == "pmbot-daily-live":           # reports/162: its own day limit, no peers
+        return (f"🧯 {who}: дневной предохранитель теста\n"
+                f"За сегодня {money(rec.get('wallet_day'), True)} (лимит −{rec.get('limit', 0):.0f}$). Новых входов нет до 00:00 UTC, "
+                f"открытые позиции доживают как обычно. Остальных ботов это не касается.")
     if kind == "peer_stop":                   # reports/137: the shared day fuse of the real-money lock units
         cut = ("После уменьшения заявки сохранили остановку, которая сработала бы при исходном объёме. "
                if rec.get("budget_cut") else "")
@@ -1321,8 +1382,11 @@ def format_trades(n=10):
             "💰 реальные деньги по учёту для стопов · 🧪 тесты", ""]
     for _, unit, mode, e in rows[-n:]:
         pnl = e.get("pnl", 0) or 0
-        win = {"U": "Up", "D": "Down"}.get(e.get("winner"), e.get("winner"))
-        pos = f"U{_quantity(e.get('up', 0))}/D{_quantity(e.get('down', 0))}" if "up" in e else esc(e.get("side", ""))
+        win = side_name(e.get("key"), e.get("winner"))
+        if is_yes_no(e.get("key")) and "up" in e:
+            pos = " ".join(f"{n} {_quantity(e.get(k, 0))}" for n, k in (("Да", "up"), ("Нет", "down")) if e.get(k))
+        else:
+            pos = f"U{_quantity(e.get('up', 0))}/D{_quantity(e.get('down', 0))}" if "up" in e else esc(e.get("side", ""))
         length = _window_length(unit, e)
         badge = "💰" if mode == "live" else "🧪"
         out.append(f"{badge} {dot(pnl)} {label(unit, False)} {window_name(e.get('key'), length)} → {esc(win)} "

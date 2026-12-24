@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 BOT_UNITS = ["pmbot-5m", "pmbot-5m-b", "pmbot-5m-c", "pmbot-5m-d", "pmbot-5m-e", "pmbot-5m-f", "pmbot-5m-g", "pmbot-5m-g2", "pmbot-5m-h", "pmbot-5m-live", "pmbot-lock", "pmbot-lock-wide", "pmbot-lock-15", "pmbot-lock-maker", "pmbot-lock-maker2", "pmbot-lock-tier", "pmbot-lock-tier-wide", "pmbot-lock-15-tier", "pmbot-lock-15-alt", "pmbot-lock-maker3", "pmbot-lock-99", "pmbot-lock-99-live", "pmbot-lock-tier-pb", "pmbot-lock-tier-late", "pmbot-lock-live", "pmbot-lock-15-live", "pmbot-hourly", "pmbot-hourly-last",
-             "pmbot-lock-early", "pmbot-lock-15-early", "pmbot-lock-15-early-live", "pmbot-lock-15-early-alt", "pmbot-lock-15-early-stop", "pmbot-lock-1h-early", "pmbot-lock-1h-early-live", "pmbot-lock-1h-tier", "pmbot-lock-4h-early", "pmbot-lock-4h-early-live", "pmbot-lock-1d-early", "pmbot-lock-1d-early-live", "pmbot-above", "pmbot-range", "pmbot-lock-touch", "pmbot-lock-fair", "pmbot-lock-fair-live", "pmbot-lock-fair-fut", "pmbot-lock-15-fair",
+             "pmbot-lock-early", "pmbot-lock-15-early", "pmbot-lock-15-early-live", "pmbot-lock-15-early-alt", "pmbot-lock-15-early-stop", "pmbot-lock-1h-early", "pmbot-lock-1h-early-live", "pmbot-lock-1h-tier", "pmbot-lock-4h-early", "pmbot-lock-4h-early-live", "pmbot-lock-1d-early", "pmbot-lock-1d-early-live", "pmbot-above", "pmbot-range", "pmbot-daily", "pmbot-daily-live", "pmbot-lock-touch", "pmbot-lock-fair", "pmbot-lock-fair-live", "pmbot-lock-fair-fut", "pmbot-lock-15-fair",
              "pmbot-lock-99-sigma", "pmbot-maker", "pmbot-maker-safe", "pmbot-maker-v2", "pmbot-maker-v2f", "pmbot-maker-v2h", "pmbot-maker-v3", "pmbot-maker-v3h", "pmbot-maker-v4", "pmbot-maker-v5", "pmbot-maker-v6", "pmbot-maker-v7", "pmbot-maker-v7e", "pmbot-maker-v7f", "pmbot-maker-v8", "pmbot-maker-v2n", "pmbot-maker-v8n", "pmbot-maker-v2nx",
              "pmbot-maker-live"]
 REWARD_UNITS = ["pmbot-rewards"]           # liquidity-rewards farmer (pmbot/rewards, reports/68), its own journal format
@@ -275,14 +275,39 @@ def bot_summary(unit, since_ts=None):
     }
 
 
+def _own_budget(conf):
+    """reports/162: a live unit that spends its own test money (no peers), not the fleet's: pmbot-daily-live."""
+    return (conf.get("lock") or {}).get("zone") == "daily" and (conf.get("risk") or {}).get("peer_budget") == "enforce"
+
+
+def own_budget_line(s):
+    """reports/162: one line for a unit with its own budget: what the test earned, what is in the market, how far its loss limit is. "" = none."""
+    from .bot import day_budget
+    cfg = s.get("config")
+    conf = load_toml(cfg) if cfg else {}
+    risk = conf.get("risk") or {}
+    if not _own_budget(conf):
+        return ""
+    try:
+        day, cap = today_utc(), float(risk["capital_limit"])
+        b = day_budget.available(risk_state(risk["state_file"]), [], day, day, float(risk["peer_loss_limit"]), since=risk["capital_since"],
+                                 capital_limit=cap, open_limit=float(risk["peer_open_limit"]))
+    except (ValueError, KeyError, IndexError, AttributeError, TypeError, OSError, OverflowError):
+        return "не удалось проверить деньги теста"
+    room = cap + b.capital_realized - b.capital_peak
+    line = f"свои деньги теста, итог {b.capital_realized:+.2f}$ · в рынке {b.capital_reserved:.2f}$ из {risk['peer_open_limit']:g}$"
+    return line + (" · тест остановлен по потерям" if room < day_budget.buy_reserve(5, .95) else f" · до остановки теста {room:.2f}$")
+
+
 def shared_budget_line(units):
     """Read the configured live group and report one snapshot of today's buying room."""
     from .bot import day_budget
     for s in units:
         cfg = s.get("config")
-        risk = (load_toml(cfg).get("risk") or {}) if cfg else {}
+        conf = load_toml(cfg) if cfg else {}
+        risk = conf.get("risk") or {}
         mode = risk.get("peer_budget", "off")
-        if mode not in ("observe", "enforce"):
+        if mode not in ("observe", "enforce") or _own_budget(conf):      # own_budget_line: its own test money
             continue
         try:
             day = today_utc()

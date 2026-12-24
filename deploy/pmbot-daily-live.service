@@ -1,0 +1,23 @@
+[Unit]
+Description=pmbot "Дневные рынки" LIVE (config/daily_live.toml: the 12:00 ET markets priced by Binance history, REAL MONEY, 10 shares, $40 of its own test money)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# REAL MONEY. Not started by the installer: only the owner's word starts it (reports/161, reports/162).
+ExecStart=__REPO__/.venv/bin/python scripts/run_lock.py --config config/daily_live.toml --live
+# It decides twice a second on prices that stay for a minute: more than a paper bot, but the 15m bots come first (they have 500)
+CPUWeight=200
+Restart=on-failure
+RestartSec=30
+KillSignal=SIGINT
+# open entries stay in the state file and are settled after the next start (a daily market resolves up to 2 hours later)
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

@@ -277,6 +277,10 @@ class LockCfg:
                                          # seconds between the entries of one strike (60 in the replay of reports/109). Zone "early"
                                          # (reports/126, top-ups): the seconds after a fill before the next entry of the window, which
                                          # asks only what is missing to the coin's full size (96 days: 2nd entries 2 lost of 941)
+    day_z: dict = field(default_factory=dict)          # zone "daily" (reports/162, pmbot/bot/daily.py): market family ("above" / "range") -> z_min;
+                                         # a family that is not listed is not traded
+    day_edge: float = 0.005              # zone "daily": the ask must be this much below the chance by history, after the fee
+    day_table: str = "config/daily_tables.npz"         # zone "daily": P(move until 12:00 ET <= z) by minutes left (reports/162_tools/build_table.py)
     slow_sigma_h: float = 6.0            # zone "above" (reports/109): sigma = max(the 60 s Binance returns of the last slow_sigma_h hours,
                                          # the 1 s ones of sigma_window_s); the daily markets look up to 2 h ahead, 1 s returns understate that
     stop_price: float = 0.0              # > 0, zone "early", PAPER only (reports/114 section 8, owner 4 Dec: "Делай"): sell a held position
@@ -378,6 +382,50 @@ def _apply(obj, data, path=""):
             setattr(obj, k, v)
 
 
+DAILY_LIVE_SHARES = 10      # reports/162: the live daily bot is a test of the method on real fills; anything bigger is the owner's decision
+DAILY_LIVE_OPEN = 60.0       # ... at most this much in the market at once (the simulated stage was $40)
+DAILY_LIVE_LOSS = 40.0       # ... and never more than this below the best day close since risk.capital_since
+
+
+def _check_daily(c, r, e):
+    """lock.zone = "daily" (pmbot/bot/daily.py DailyBot, reports/161-162): the 12:00 ET "above K" and range markets priced by history."""
+    if c.duration != 86400:
+        raise ValueError("lock.zone = 'daily': lock.duration must be 86400 (one window per market and day)")
+    if not -6900 <= c.rel_lo < c.rel_hi <= 240:
+        raise ValueError("lock.zone = 'daily': -6900 <= rel_lo < rel_hi <= 240 (the table covers the last 2 h, the replays left out the last minute)")
+    if not isinstance(c.day_z, dict) or not c.day_z or any(
+            m not in ("above", "range") or isinstance(z, bool) or not isinstance(z, (int, float)) or not 2 <= z <= 10
+            for m, z in c.day_z.items()):
+        raise ValueError("lock.zone = 'daily': day_z = {above = z, range = z}, 2 <= z <= 10, at least one family")
+    if not (0.9 <= c.a_min <= c.ask_lo <= c.a_max <= 0.99 and 0 <= c.day_edge <= 0.05 and c.day_table):
+        raise ValueError("lock.zone = 'daily': 0.9 <= a_min <= ask_lo <= a_max <= 0.99, 0 <= day_edge <= 0.05 and a day_table")
+    if not (600 <= c.sigma_window_s <= 7200 and 60 <= c.min_sigma_s <= c.sigma_window_s and c.slow_sigma_h == 6):
+        raise ValueError("lock.zone = 'daily': 600 <= sigma_window_s <= 7200, 60 <= min_sigma_s <= sigma_window_s, slow_sigma_h = 6 "
+                         "(the sigma the table was built with)")
+    if c.tiers or c.hedge_p or c.big_shares or c.asset_shares or c.entry != "taker" or c.max_entries_per_window != 1 or c.stop_price \
+            or e.excess_sell:
+        raise ValueError("lock.zone = 'daily': one taker entry a market, held to the end: no tiers / insurance / big_shares / asset_shares / sales")
+    if any(a not in ABOVE_ASSETS for a in c.assets):
+        raise ValueError(f"lock.zone = 'daily': assets must be in {list(ABOVE_ASSETS)}")
+    if c.shares < 5 or not float(c.shares).is_integer():
+        raise ValueError("lock.zone = 'daily': whole shares, at least the exchange's minimum of 5")
+    if e.mode != "live":
+        return
+    if not (c.shares <= DAILY_LIVE_SHARES and r.max_request_shares and r.max_request_shares <= DAILY_LIVE_SHARES
+            and r.max_usd_per_entry <= DAILY_LIVE_SHARES and r.max_open_usd <= DAILY_LIVE_OPEN and c.day_edge >= 0.005
+            and all(z >= 2.5 for z in c.day_z.values()) and c.a_min >= 0.95):
+        raise ValueError(f"lock.zone = 'daily' live: <= {DAILY_LIVE_SHARES} shares (max_request_shares too), max_usd_per_entry <= "
+                         f"{DAILY_LIVE_SHARES}, max_open_usd <= {DAILY_LIVE_OPEN:g}, day_z >= 2.5, day_edge >= 0.005, asks >= 0.95 (reports/162)")
+    if not (r.peer_budget == "enforce" and not r.peer_state_files and r.capital_since and 0 < r.capital_limit <= DAILY_LIVE_LOSS
+            and 0 < r.peer_open_limit <= DAILY_LIVE_OPEN and 0 < r.peer_loss_limit <= DAILY_LIVE_LOSS
+            and r.daily_loss_limit <= DAILY_LIVE_LOSS):
+        raise ValueError("lock.zone = 'daily' live: its own enforced budget: peer_budget = 'enforce', no peer_state_files, capital_since, "
+                         f"capital_limit / peer_loss_limit / daily_loss_limit <= {DAILY_LIVE_LOSS:g}, 0 < peer_open_limit <= {DAILY_LIVE_OPEN:g}")
+    if os.path.dirname(os.path.normpath(r.state_file)) in ("", ".", os.path.join("data", "state")):
+        raise ValueError("lock.zone = 'daily' live: risk.state_file needs its own directory (day_budget locks per directory: this bot must "
+                         "never make the 15m bots wait)")
+
+
 def load_lock_config(path=None, overrides=None):
     cfg = LockConfig()
     if path:
@@ -402,8 +450,10 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("lock: 0.5 < agree <= theta < 1")
     if not 0 < c.a_min < c.a_max < 1:
         raise ValueError("lock: 0 < a_min < a_max < 1")
-    if c.zone not in ("close", "early", "fair", "above", "range", "touch"):
-        raise ValueError("lock.zone must be 'close', 'early', 'fair', 'above', 'range' or 'touch'")
+    if c.zone not in ("close", "early", "fair", "above", "range", "touch", "daily"):
+        raise ValueError("lock.zone must be 'close', 'early', 'fair', 'above', 'range', 'touch' or 'daily'")
+    if c.day_z and c.zone != "daily":
+        raise ValueError("lock.day_z is for lock.zone = 'daily'")
     if c.zone == "touch":
         # reports/120: the touch ladders (pmbot/bot/touch.py TouchBot, scripts/run_lock.py), PAPER only
         if e.mode != "paper":
@@ -438,6 +488,8 @@ def load_lock_config(path=None, overrides=None):
             raise ValueError("lock.zone = 'above': 0 <= fair_gap_s <= 3600, and >= 5 when max_entries_per_window > 1")
         if any(a not in ABOVE_ASSETS for a in c.assets):
             raise ValueError(f"lock.zone = 'above': assets must be in {list(ABOVE_ASSETS)}")
+    elif c.zone == "daily":
+        _check_daily(c, r, e)
     elif c.duration == 86400 and c.zone != "early":
         raise ValueError("lock.duration = 86400 is for the daily 'above' markets (lock.zone = 'above') or the daily Up/Down markets "
                          "(lock.zone = 'early', paper, reports/113)")
@@ -511,7 +563,7 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("lock.shares must be >= 1")
     if c.duration not in DURATIONS:
         raise ValueError(f"lock.duration must be one of {sorted(DURATIONS)}")
-    if e.mode == "live" and c.duration not in LIVE_DURATIONS:
+    if e.mode == "live" and c.duration not in LIVE_DURATIONS and c.zone != "daily":     # zone "daily" has its own live caps (_check_daily)
         # reports/107-108, 113: the 1h / 4h / 1d markets were measured on paper first. reports/139 (owner 14 Dec: "запускай все их тогда
         # на реальные деньги"): real money trades them as a MEASUREMENT - the early rule only, one entry a window, at most
         # LIVE_LONG_SHARES shares and two open windows (10 since reports/154). Anything bigger is the owner's decision
@@ -578,7 +630,8 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("live: risk.state_file is required")
     if r.hold_streak < 0:
         raise ValueError("risk.hold_streak must be >= 0")
-    if not math.isfinite(r.peer_loss_limit) or r.peer_loss_limit < 0 or (r.peer_loss_limit > 0 and not r.peer_state_files):
+    if not math.isfinite(r.peer_loss_limit) or r.peer_loss_limit < 0 or (
+            r.peer_loss_limit > 0 and not r.peer_state_files and c.zone != "daily"):       # zone "daily": its own budget, no peers (reports/162)
         raise ValueError("risk.peer_loss_limit must be >= 0 and needs risk.peer_state_files")
     if r.peer_budget not in ("off", "observe", "enforce"):
         raise ValueError("risk.peer_budget must be off, observe or enforce")
