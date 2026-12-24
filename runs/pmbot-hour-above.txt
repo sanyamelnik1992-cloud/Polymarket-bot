@@ -1,0 +1,35 @@
+run: /home/pmbot/Polymarket-bot/data/journal-hour-above/20261224-080509
+mode: paper  duration: 57.0 min  events: {'start': 1, 'gc_freeze': 2, 'hour_event': 4, 'lock_state': 330, 'fill': 5, 'lock_entry': 5, 'quote_trace': 6, 'status': 114, 'hour_mark': 18, 'lock_miss': 1, 'provisional': 4}
+
+lock orders: sent 6  filled 5  ask gone 1  errors 0
+  signal -> exchange answer, ms: median 303  p90 355  max 355
+  decision -> order sent, ms: median 9  p90 23  max 23
+  GC pause per 30 s, ms: median 0  p90 1  max 48
+  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+  misses came 3230-3230 s before the end; model p 0.000-0.000
+
+fair entries by edge, c: orders / filled / settled / won (expected at the paid prices) / pnl
+        >=35:    6 /    5 ( 83 %) /    0 /    0 (   0.0) /    +0.00
+
+fair entries by ask size, shares: orders / filled / settled / won (expected at the paid prices) / pnl
+        0-10:    1 /    0 (  0 %) /    0 /    0 (   0.0) /    +0.00
+       10-50:    3 /    3 (100 %) /    0 /    0 (   0.0) /    +0.00
+      50-200:    2 /    2 (100 %) /    0 /    0 (   0.0) /    +0.00
+
+fair entries by signal age, ms: orders / filled / settled / won (expected at the paid prices) / pnl
+           ?:    6 /    5 ( 83 %) /    0 /    0 (   0.0) /    +0.00
+
+fair entries by what woke the decision (section 17): orders / filled / settled / won (expected at the paid prices) / pnl
+        book:    3 /    2 ( 67 %) /    0 /    0 (   0.0) /    +0.00
+       timer:    3 /    3 (100 %) /    0 /    0 (   0.0) /    +0.00
+
+окна, где модель была уверена (p >= 0.99): вход 4; без входа:
+
+fills: 5  shares: 50  notional: $26.14
+           fills  shares  notional  avg_price   med_rel
+asset                                                  
+btc@48000      1    10.0      3.70      0.370   336.283
+btc@48200      1    10.0      7.90      0.790  1320.060
+eth@1560       1    10.0      3.80      0.380   336.852
+eth@1570       2    20.0     10.74      0.537   194.400
+no settled windows yet
