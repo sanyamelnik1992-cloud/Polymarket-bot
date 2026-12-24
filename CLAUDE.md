@@ -1668,8 +1668,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     (`day_budget.reservation_lock` is per directory: it must never make a 15m bot wait); a lost state file refuses to start (`.born` marker). The loader
     (`_check_daily`) allows live only with <= 10 shares, <= $60 open, z >= 2.5, edge >= 0.5 c, limit <= $40: growing it is the owner's decision.
   - Replay of the production code on 48 tape days: 153 / 1 lost / +$18.05 (live order path with a fake exchange 148 / 1 / +$16.36); history: ~+$9.5 a month at 10
-    shares, one month in five negative, worst day of four years -$39. Stop rule before the data: 3 losses in the first 100 markets.
+    shares, one month in five negative, worst day of four years -$39 (superseded by report 163, stop rule: 2 losses in the first 100 markets).
   - Since report 163 the rule has one more condition, `lock.day_p_min = 0.995` (the chance by history itself; live refuses less than 0.99), and the expectations above are replaced by those of report 163.
+  - Winners of both families are paid out without a click (22 Dec: 91 of 102 within half a minute). The range family settles on the exchange's second (neg-risk) contract: `DailyLiveTaker.neg_risk_allowed`
+    reads the wallet's approval once at the start (read-only); a zero leaves the range family out (journal `nr_allowance`, `nr_off`, Telegram). Giving an approval is the owner's.
 - **`reports/163_daily_rule_older_months.md` (24 Dec, owner 23 Dec: "возьми ночью подумай новые идеи заработка и как улучшить или добавить стратегии"; NOT in main, no money)**: the daily rule of
   report 162 on five months it had not seen (1 Jun - 4 Nov, outcome by Binance right in 13 484 of 13 490 markets): 463 trades / 7 lost / +$11.52 = almost nothing. With the floor 0.995: 414 / 1 / +$44.25 there
   and 117 / 0 / +$14.52 on 5 Nov - 22 Dec (live order path 393 / 1 / +$41.06 and 109 / 0 / +$13.44). First offers from 0.995 on lost 1 in 1 105 (+1.3 c a share), below it 30 in 1 256.

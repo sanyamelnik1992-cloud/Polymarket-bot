@@ -642,3 +642,52 @@ def test_status_card_shows_the_test_money_and_no_chainlink_warning(tmp_path, clo
     bot.risk["realized_by_day"] = {"2026-12-01": -5.0, time.strftime("%Y-%m-%d", time.gmtime(clock[0])): -36.0}
     bot._save_state()
     assert "тест остановлен по потерям" in ops.own_budget_line(s)
+
+
+# ------------------------------------------------------------------------------------------------ the second contract of the exchange
+@pytest.mark.parametrize("amount,state,on", [(10**30, "ok", True), (0, "none", False), (None, "unknown", True), ("boom", "unknown", True)])
+def test_range_markets_are_left_out_without_the_wallets_approval(tmp_path, clock, amount, state, on):
+    """Read-only at the start: a refused range order would keep its $10 of the budget reserved to the end of the day (an unknown answer)."""
+    from polymarket.environments import PRODUCTION
+    from pmbot import notify
+    from pmbot.bot import alerts
+    bot = make(tmp_path, clock, live=True)
+    asked = []
+
+    async def allowance(**kw):
+        asked.append(kw)
+        if amount == "boom":
+            raise TimeoutError
+        have = {PRODUCTION._config.standard_exchange: 5}
+        if amount is not None:
+            have[PRODUCTION._config.neg_risk_exchange.lower()] = amount
+        return SimpleNamespace(balance=300_000_000, allowances=have)
+    bot.broker.b.client.get_balance_allowance = allowance
+    bot.broker.b.journal = bot.j
+    bot.broker.nr_ok = asyncio.run(bot.broker.neg_risk_allowed())
+    assert bot.broker.nr_ok is on and asked == [{"asset_type": "COLLATERAL"}]
+    log = bot.j.all("nr_allowance")
+    assert len(log) == 1 and log[0]["state"] == state and "0x" not in str(log)
+    assert len(bot.j.all("nr_off")) == (0 if on else 1)
+    m = dict(closed=False, accepting=True, end=END, fee_rate=0.01, lo=94000.0, hi=96000.0, slug="s", condition_id="c", token_yes="y", token_no="n",
+             tick=0.001, min_size=5)
+    bot._add_markets("btc", [m], "range")
+    bot._add_markets("btc", [{**m, "hi": float("inf")}], "above")
+    assert sorted(v["market"] for v in bot.meta.values()) == (["above", "range"] if on else ["above"])
+    assert "nr_off" in alerts.ALERT_TYPES and "nr_off" in alerts.LIVE_ONLY
+    assert "только" in notify.event_message("nr_off", {}, unit="pmbot-daily-live", mode="live")
+
+
+def test_the_check_runs_at_the_live_start(tmp_path, clock, monkeypatch):
+    bot = make(tmp_path, clock, live=True)
+
+    async def start(self):
+        return True
+
+    async def allowed(self):
+        return False
+    monkeypatch.setattr(lock.LiveTaker, "start", start)
+    monkeypatch.setattr(D.DailyLiveTaker, "neg_risk_allowed", allowed)
+    assert asyncio.run(bot.broker.start()) is True and bot.broker.nr_ok is False
+    paper = make(tmp_path / "p", clock)
+    assert getattr(paper.broker, "nr_ok", True)

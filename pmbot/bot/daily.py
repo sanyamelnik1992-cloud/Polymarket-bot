@@ -202,6 +202,31 @@ def decide_day(c, table, end, lo, hi, now_ms_, S, sigma, bn_1s, bn_3s, ask_yes, 
 class DailyLiveTaker(LiveTaker):
     """The live FAK taker with the fee of these markets (rate 0.01, not the 0.07 of the 5m / 15m ones). The SDK picks the neg-risk contract of a
     range market by itself."""
+    nr_ok = True                                 # False: the range family is off (start)
+
+    async def start(self):
+        ok = await super().start()
+        self.nr_ok = await self.neg_risk_allowed()
+        return ok
+
+    async def neg_risk_allowed(self):
+        """Read-only, once at the start. The range markets are paid through the exchange's second (neg-risk) contract, "above K" through the first, the
+        one every other live bot uses. If the wallet never let the second one take its dollars, each range order would be refused and each refusal, an
+        unknown answer, would keep its $10 of the budget reserved to the end of the day: the family is left out then. False only when the exchange
+        itself reports a zero for that contract; giving the approval belongs to the wallet owner."""
+        try:
+            from polymarket.environments import PRODUCTION
+            bal = await self.b.client.get_balance_allowance(asset_type="COLLATERAL")
+            have = {str(k).lower(): int(v) for k, v in (bal.allowances or {}).items()}
+            got = have.get(PRODUCTION._config.neg_risk_exchange.lower())
+        except Exception as e:  # noqa: BLE001
+            self.b.log("nr_allowance", state="unknown", err=type(e).__name__)
+            return True
+        state = "unknown" if got is None else "ok" if got > 0 else "none"
+        self.b.log("nr_allowance", state=state, contracts=len(have))
+        if state == "none":
+            self.b.log("nr_off")
+        return state != "none"
 
     async def buy(self, token, key, side, limit, shares, *, before_post=None):
         px, got, _ = await super().buy(token, key, side, limit, shares, before_post=before_post)
@@ -277,6 +302,8 @@ class DailyBot(AboveBot):
         return fee_ok and updown_start(m["end"], DAY) == m["end"]
 
     def _add_markets(self, asset, markets, market="range"):
+        if market == "range" and not getattr(self.broker, "nr_ok", True):
+            return
         for m in markets:
             if m["closed"] or not m["accepting"] or not m["end"] or not self._tradable(m):
                 continue

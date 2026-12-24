@@ -832,6 +832,9 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
                 f"Бот ушёл на {rec.get('drawdown', 0):.2f}$ ниже своего лучшего итога дня (лимит −{rec.get('limit', 0):g}$, "
                 f"с {esc(rec.get('since', ''))}) и больше не покупает: ни в 00:00 UTC, ни после перезапуска. Открытые позиции доживают "
                 f"как обычно. Остальных ботов это не касается. Продолжать или нет — решает владелец.")
+    if kind == "nr_off":                      # reports/162: the wallet never let the exchange's second contract take its dollars
+        return (f"⚠️ {who}: рынки «цена в диапазоне» выключены\nКошелёк ещё не разрешал бирже этот вид рынков, поэтому бот торгует только "
+                f"«цена выше порога». Денег это не стоит, просто сделок будет меньше. Разрешение даётся один раз на сайте Polymarket.")
     if kind == "capital_stop":                # reports/154: the shared drawdown limit, once for the whole fleet
         return (f"🛑 <b>Сработал лимит просадки −{rec.get('limit', 0):g}$</b>\n"
                 f"Живые боты вместе ушли на {rec.get('drawdown', 0):.2f}$ ниже лучшего итога дня (с {esc(rec.get('since', ''))}). "
