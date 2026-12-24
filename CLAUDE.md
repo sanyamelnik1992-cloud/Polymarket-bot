@@ -1657,13 +1657,14 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   paper rule + a margin >= 0.5 c against the table = 116 trades and 0.8 losses a month, +$12-13 on average, a bad month -$9, the worst day of four years -$39.
   Money for it only on the owner's word (asked 23 Dec evening): own budget apart from the $32 of the other live units (positions stay open up to 2 h), total test
   loss limit $40, stop at 3 losses in the first 100 markets; range markets are neg-risk (another exchange contract: check the wallet's allowance and payouts first).
-- **`reports/162_daily_markets_bot.md` (24 Dec, owner 23 Dec: "возьми ночью подумай ... как улучшить или добавить стратегии для наших ботов"; built, NOT in main, NOT on
-  money: the owner's "да" to the question of 23 Dec evening is still open)**: `lock.zone = "daily"` = `pmbot/bot/daily.py` `DailyBot(AboveBot)`: both 12:00 ET families
+- **`reports/162_daily_markets_bot.md` (24 Dec, owner 23 Dec: "возьми ночью подумай ... как улучшить или добавить стратегии для наших ботов"; REAL MONEY since
+  24 Dec on the owner's "Да, запускай": 10 shares, <= $40 in the market, the whole test stops at -$40)**: `lock.zone = "daily"` = `pmbot/bot/daily.py` `DailyBot(AboveBot)`: both 12:00 ET families
   ("above K" z >= 3, range buckets z >= 2.5, `lock.day_z`) in the last 2 h, asks 0.95-0.99, AND the ask >= `lock.day_edge` 0.5 c after the fee below the chance by
   history (`config/daily_tables.npz`, `reports/162_tools/build_table.py`; never Phi). One bet a price level over both families (`used_levels`), best margin first, one
   entry a market, a re-check on the newest prices right before the post (`_recheck_buy`).
-  - Units: `pmbot-daily` = `config/daily.toml` (paper twin, START_ONCE) and `pmbot-daily-live` = `config/daily_live.toml` (REAL MONEY: only installed; on the owner's word
-    add `pmbot-daily-live@...` to START_ONCE, set `capital_since` to that day, and retire the old paper `pmbot-above` / `pmbot-range` for the CPU). A test keeps `[lock]` equal.
+  - Units: `pmbot-daily` = `config/daily.toml` (paper twin, START_ONCE) and `pmbot-daily-live` = `config/daily_live.toml` (REAL MONEY, started once by
+    START_ONCE `@owner-1224`, `capital_since` 2026-12-24). A test keeps `[lock]` equal. RETIRED the same day: the paper `pmbot-above` / `pmbot-range` (this rule came out of them) and three
+    paper bots that failed: `pmbot-findaily` (62 of 135 lost), `pmbot-lock-touch` (one purchase in 20 days), `pmbot-lock-15-early-alt` (5 lost of 261 = twice the break-even).
   - Its OWN budget: no `peer_state_files`, `peer_budget = "enforce"`, $40 in the market, `capital_limit` 40 without reset, state in its own directory
     (`day_budget.reservation_lock` is per directory: it must never make a 15m bot wait); a lost state file refuses to start (`.born` marker). The loader
     (`_check_daily`) allows live only with <= 10 shares, <= $60 open, z >= 2.5, edge >= 0.5 c, limit <= $40: growing it is the owner's decision.
@@ -1672,7 +1673,7 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Since report 163 the rule has one more condition, `lock.day_p_min = 0.995` (the chance by history itself; live refuses less than 0.99), and the expectations above are replaced by those of report 163.
   - Winners of both families are paid out without a click (22 Dec: 91 of 102 within half a minute). The range family settles on the exchange's second (neg-risk) contract: `DailyLiveTaker.neg_risk_allowed`
     reads the wallet's approval once at the start (read-only); a zero leaves the range family out (journal `nr_allowance`, `nr_off`, Telegram). Giving an approval is the owner's.
-- **`reports/163_daily_rule_older_months.md` (24 Dec, owner 23 Dec: "возьми ночью подумай новые идеи заработка и как улучшить или добавить стратегии"; NOT in main, no money)**: the daily rule of
+- **`reports/163_daily_rule_older_months.md` (24 Dec, owner 23 Dec: "возьми ночью подумай новые идеи заработка и как улучшить или добавить стратегии"; the live rule of report 162)**: the daily rule of
   report 162 on five months it had not seen (1 Jun - 4 Nov, outcome by Binance right in 13 484 of 13 490 markets): 463 trades / 7 lost / +$11.52 = almost nothing. With the floor 0.995: 414 / 1 / +$44.25 there
   and 117 / 0 / +$14.52 on 5 Nov - 22 Dec (live order path 393 / 1 / +$41.06 and 109 / 0 / +$13.44). First offers from 0.995 on lost 1 in 1 105 (+1.3 c a share), below it 30 in 1 256.
   - Laid on every day since 2023 (`163_tools/boot.py`): a loss in ~280 trades; a month +$8 at 10 shares / $40, +$28 at 30 / $150, +$93 at 100 / $500, 7-8 % of the months negative, worst day -$40 / -$118 / -$395.
@@ -1681,12 +1682,12 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - 2-8 h before the end the same zone is as good (876 / 4 lost / +0.9 c) with the geometric mean of the 1 h, 6 h, 24 h and 7 d sigma; 8-24 h before it loses. Next paper step.
   - PAPER `pmbot-daily-wide` = `config/daily_wide.toml` (`day_fav_min` 0.70, `day_fav_edge` 0.08; live refuses it): favourites 8 c under history, 97 trades / 13 lost / +$93 on 200 days, but with a price 30-60 s
     old the edge is gone: a race. Close it if fewer than half of its first 20 cheap orders fill or the mid 60 s later is below the price paid.
-  - `pmbot-findaily` failed its own rule (38 lost of the first 100, limit 9; 135 entries / -40.9 % a dollar): switch it off on the owner's word.
-- **`reports/164_hourly_above_paper.md` (24 Dec; PAPER, NOT in main)**: hourly "<coin> above K" ladders of BTC (20 strikes, $200) and ETH (16, $10), decided by one Binance minute close (73 080 of 73 080 right),
+  - `pmbot-findaily` failed its own rule (38 lost of the first 100, limit 9; 135 entries / -40.9 % a dollar): retired 24 Dec.
+- **`reports/164_hourly_above_paper.md` (24 Dec; PAPER)**: hourly "<coin> above K" ladders of BTC (20 strikes, $200) and ETH (16, $10), decided by one Binance minute close (73 080 of 73 080 right),
   takers held 150 ms (`itode`; the daily ladders have no hold). Asks 0.20-0.79 at least 3 c under the chance by history earned +5.3 c (t 6.9) / +3.5 c (t 3.9) a share, but half of those offers live < 0.44 s and the
   first taker empties them (five wallets take 70-77 %). `pmbot-hour-above` = `config/hour_above.toml` = `pmbot/bot/hours.py` (`lock.zone = "hour"`, live refused) measures how many we get. Exam: after 14 days
   < 1/3 of the orders filled -> close; after 100 entries < +1 c a share -> close; money not before 300 entries. Rejected: resting bids, 0.79-0.95, 0.95-0.99 (zero since October), mismatches between strikes.
-- **`reports/165_gpu_index_and_perps.md` (24 Dec; research + PAPER, NOT in main, no money)**: Polymarket Perps (api.perpetuals.polymarket.com, public data without keys).
+- **`reports/165_gpu_index_and_perps.md` (24 Dec; research + PAPER, no money)**: Polymarket Perps (api.perpetuals.polymarket.com, public data without keys).
   - The one candidate: the GPU rental perpetuals (H100, B300, B200; H200 since 18 Dec) follow an index that is the mean of 24 hourly prints, so its drift is partly known and the price follows late. Rule
     frozen 24 Dec 01:43 UTC: at hh:04 UTC index against 3 h ago, +-0.2 % -> long / short, else keep; 1x, a third each. 1-24 Dec after spread, fee and funding +20.6 % (t 4.2, worst day -0.7 %, 1-2 h later
     orders +17-18 %), checked with own code. One month, found among ~100 variants, open interest $30-50k a market: honest guess half or zero.
@@ -1696,18 +1697,18 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Perps orders are not allowed from the US, Canada, Cuba, Iran, North Korea, Syria, Crimea, Donetsk, Luhansk (docs, 24 Dec).
   - Dead: price lag behind Binance, basis against Hyperliquid, funding of BTC / ETH, night / weekend moves. Quoting rewards really pay small accounts, but need >= $1 500 (three GPU markets, central guess
     +$80 a day, -$60..+$200, shrinking): free check of the payout of 25 Dec first. That is not the closed 5m maker (reports/155).
-- **`reports/166_daily_markets_earlier.md` (24 Dec; PAPER, NOT in main)**: the daily rule (chance by history >= 99.5 %, asks 0.95-0.99, 0.5 c margin, one bet a level) in the hours 8-2 before the end:
+- **`reports/166_daily_markets_earlier.md` (24 Dec; PAPER)**: the daily rule (chance by history >= 99.5 %, asks 0.95-0.99, 0.5 c margin, one bet a level) in the hours 8-2 before the end:
   `pmbot-daily-long` = `config/daily_long.toml` (`lock.day_sigma = "geo"`, its own `config/daily_long_tables.npz`; the bot refuses a table built with another sigma; live refuses "geo"). Production code on 201
   days with minute-old prices: 654 bets / 3 lost / +$57.6 at 10 shares, as much again as the last two hours. Two of the losses fell on one day (19 Aug), and a later start (6 h) would not have avoided
   them. For money it needs a second ~$40 in the market. Exam: 100 paper bets, 0-1 lost and a plus -> may be proposed, 3 lost -> closed.
-- **`reports/167_second_price.md` (24 Dec; code in the branch, OFF everywhere, NOT in main, NOT on money)**: the 15m steps, two findings.
+- **`reports/167_second_price.md` (24 Dec; REAL MONEY since 24 Dec on the owner's "Да, запускай")**: the 15m steps, two findings.
   - The tier p 0.93-0.95 (off real money since 17 Dec by `risk.min_signal_p` 0.95) is on live buys as good as 0.95-0.97, not better: 92 / 6 lost / +4.0 c against 68 / 3 / +3.7 c at an equal stake
     (`167_tools/tiers_real.py`); 5 of its last 24 buys before the floor lost. The month replay on public trades reproduces our own buys badly: do not judge this rule by it.
   - THE SECOND PRICE: the same closing model fed by Binance alone (its own mids against its own mean of the opening minute, `lockmodel.second_opinion`, journal `p_bn`). Real 15m buys 11 Nov - 21 Dec:
     p_bn >= 0.90 156 / 4 lost / +5.7 c a share, below 105 / 11 / -0.4 c. The test written before the data passed on 11-23 Nov and FAILED on the old 5m bot's buys (193, no difference): promising, not proven.
-  - `lock.bn_agree` (0 = off in every config; zone close, taker): a signal is bought only with p_bn >= it, checked again right before the order; no Binance strike or sigma = no entry (`why` bn_agree /
+  - `lock.bn_agree` (default 0 = off; zone close, taker; after a cold start ~15 min without entries while Binance's sigma warms up): a signal is bought only with p_bn >= it, checked again right before the order; no Binance strike or sigma = no entry (`why` bn_agree /
     bn_agree_na, listed in the hourly report). A coin without a tick for some seconds is not an outage while another coin of the connection ticks.
-  - PREPARED, only on the owner's word: `min_signal_p` 0.93 + `big_shares_p` 0.95 (5 shares on 0.93-0.95) + `bn_agree` 0.90 in `lock15_live.toml` and its twins. On the buys since 16 Nov at 5 shares: 135 / 3
+  - ON since 24 Dec: `min_signal_p` 0.93 (live) + `big_shares_p` 0.95 (5 shares on 0.93-0.95) + `bn_agree` 0.90 in `lock15_live.toml`, its twins and `lock_1h_tier.toml`. On the buys since 16 Nov at 5 shares: 135 / 3
     lost / +$1.02 a day against 119 / 5 / +$0.46 of today's rule (fitted; expect about half of the gain). Back to 0.95 at 2 losses in the first 20 buys of the tier.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport

@@ -24,7 +24,7 @@ def bot(tmp_path, monkeypatch):
     cfg = lock.load_lock_config("config/lock15_live.toml", overrides={"lock": {"bn_agree": 0.0}, "execution": {"cl_feed": "polybolt"}, "risk": {
         "state_file": str(tmp_path / "state.json"), "peer_state_files": [str(tmp_path / "peer.json")],
         "kill_file": str(tmp_path / "STOP"), "capital_since": "", "capital_limit": 0., "peer_open_limit": 0.,
-        "peer_loss_limit": 5., "daily_loss_limit": 36.}})
+        "peer_loss_limit": 5., "daily_loss_limit": 36., "min_signal_p": .95}})
     (tmp_path / "peer.json").write_text(json.dumps({"realized_by_day": {}, "open": {}}))
     j = SimpleNamespace(events=[])
     j.log = lambda kind, **kw: j.events.append((kind, kw))

@@ -71,7 +71,7 @@ def test_alignment_can_both_reject_and_admit_a_signal(lead, mid_at_ts, was, alig
                                   px.bn_mid(), ref, px.bn_mid_at(now-1000), px.bn_mid_at(now-3000),
                                   (.90, 50), (.06, 50))
         assert signal and signal["side"] == "U" and ctx["p_cl"] >= c.agree
-        assert bool(signal["p"] >= cfg.risk.min_signal_p) is expected
+        assert bool(signal["p"] >= .95) is expected
 
 
 @pytest.mark.parametrize("ts_age,rx_age,stale", [(3600, 2600, False), (3650, 1, True),
@@ -208,7 +208,7 @@ def test_recorder_replay_uses_actual_window_end_and_received_ticks(tmp_path, mon
     seen = []
     def decision(c, tables, asset, tc, k, now, by_sec, last, sigma, mid, ref, *args, **kwargs):
         seen.append((tc, now, last[2], mid, ref))
-        return {"side": "U", "limit": .91, "p": .94 if now == t else .96}, {}
+        return {"side": "U", "limit": .91, "p": .92 if now == t else .96}, {}
     monkeypatch.setattr(replay_lock, "decide", decision)
     result = replay_lock.main(prefix, markets, "config/lock15_live.toml", shares=40.0)
     assert seen == [(t0+600, t, t-20, 101., 100.), (t0+600, t+100, t-20, 102., 100.)]

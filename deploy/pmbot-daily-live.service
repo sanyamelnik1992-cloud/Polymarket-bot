@@ -9,7 +9,7 @@ StartLimitBurst=5
 User=__USER__
 WorkingDirectory=__REPO__
 EnvironmentFile=/etc/pmbot/pmbot.env
-# REAL MONEY. Not started by the installer: only the owner's word starts it (reports/161, reports/162).
+# REAL MONEY since 24 Dec on the owner's word ("Да, запускай"; reports/161-163): the installer started it once, a later stop or /off sticks.
 ExecStart=__REPO__/.venv/bin/python scripts/run_lock.py --config config/daily_live.toml --live
 # It decides twice a second on prices that stay for a minute: more than a paper bot, but the 15m bots come first (they have 500)
 CPUWeight=200

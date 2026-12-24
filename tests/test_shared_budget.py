@@ -309,7 +309,7 @@ def test_all_live_peers_use_the_same_scope():
         assert r.capital_since == "2026-12-18"
         primary = Path(r.state_file).name == "lock15_live.json"
         assert r.profit_only == (Path(r.state_file).name == "lock_99_live.json")
-        assert r.min_signal_p == (.95 if primary else 0.0)
+        assert r.min_signal_p == (.93 if primary else 0.0)
 
 
 def test_invalid_mode_never_disables_risk_silently():
@@ -712,6 +712,8 @@ def current(bot, peer, config="lock15_live", *, legacy=True):
         risk.update(peer_loss_limit=10.70, peer_open_limit=10.70, max_request_shares=5)
         if config == "lock15_live":
             risk.update(daily_loss_limit=9.)
+    if config == "lock15_live":
+        risk["min_signal_p"] = .95        # the floor these mechanics were written for; live is 0.93 since reports/167
     cfg = lock.load_lock_config(f"config/{config}.toml", overrides={"risk": risk})
     return lock.LockBot(cfg, bot.j, broker=Broker())
 

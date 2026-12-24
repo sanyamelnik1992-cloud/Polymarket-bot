@@ -24,6 +24,8 @@ assets = ["btc", "eth", "sol", "xrp"]
 duration = 900        # 15m windows; times below are seconds of the closing 5 minutes (end - 300 + rel)
 theta = 0.90          # lowest tier probability; the tiers below set the price limit per probability
 agree = 0.90
+bn_agree = 0.90       # reports/167: a second opinion. Buy only when Binance alone (its own mids against its own opening average)
+                      # gives the side >= 90 % too. Real buys 11 Nov - 21 Dec: with it 156 / 4 lost / +5.7 c a share, without 105 / 11 / -0.4 c
 dmin_bp = 0.5
 adv1_bp = 1.0
 adv3_bp = 2.0
@@ -51,7 +53,7 @@ shock_s = 10.0
 shock_sigmas = 3.0    # reports/58: the pause threshold is max(2.5 bp, 3 sigma of a 3 s move): in a volatile market 2.5 bp is not a shock
 big_shares = 15       # reports/154 (19 Dec, REAL MONEY): 15 on every tier (BTC / ETH / SOL). Was 40 (reports/124, 8 Dec; capped to 5 since 17 Dec), 10 from
                       # reports/93 (26 Nov, REAL MONEY, owner: "Деньги закину" = the wallet goes to ~$200 for the 10-share proposal):
-big_shares_p = 0.93   # EVERY tier buys big_shares (the lowest tier needs p >= 0.93, so 0.93 = all entries). Evidence: since 17 Nov 82
+big_shares_p = 0.95   # reports/167 (24 Dec): the big size from p >= 0.95; the tier 0.93-0.95 buys `shares` (5). Was 0.93 = every tier. Evidence for that: since 17 Nov 82
                       # live entries on this rule, 1 lost (1.2 % against 7.5 % priced in), +6.6 c a share. A 10-share loss is
                       # -$9.1..-9.6, <= 5 % of a ~$195 wallet. Was 0.99 (reports/76: 10 shares only at p >= 0.99). Back to 5 on every
                       # tier below 0.99 (big_shares_p = 0.99) at 2 losses in 30 entries. That rule fired (30 Nov: 2 of 26; 1 Dec: 3 of
@@ -87,7 +89,8 @@ peer_open_limit = 32.0    # all pending and open costs combined, even at midnigh
                           # 10.70; 32 = a 15-share Ступени entry + a 10-share slow one + a 5-share early one)
 capital_since = "2026-12-18"
 capital_limit = 40.0      # total downside from the highest combined UTC close since this date, no daily reset
-min_signal_p = 0.95  # keep measuring the 0.93 tier, never buy it with real funds
+min_signal_p = 0.93  # reports/167 (2026-12-24, REAL MONEY, owner: "Да, запускай"): the tier p 0.93-0.95 at <= 0.91 is bought again, 5 shares (big_shares_p
+                     # 0.95), now that every entry needs bn_agree. Was 0.95 since 17 Dec. Back to 0.95 at 2 losses in the first 20 buys
 
 [execution]
 mode = "live"

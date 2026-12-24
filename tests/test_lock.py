@@ -849,7 +849,7 @@ def test_l3_on_15m_is_the_live_rule_with_another_duration():
     assert l15.lock.tiers == [[0.99, 0.98], [0.97, 0.95], [0.95, 0.93], [0.93, 0.91]] and l15.lock.theta == 0.90
     assert l15.risk.max_open_entries == 1 and l3.risk.max_open_entries == 1                            # one entry at a time
     assert (l15.lock.shares, l15.lock.big_shares, l15.lock.big_shares_p, l15.lock.big_late_rel, l15.lock.big_calm_s) == \
-        (5.0, 15.0, 0.93, 0.0, 3.0)                        # reports/154: 15 shares on every tier, 5 right after a guard block
+        (5.0, 15.0, 0.95, 0.0, 3.0)                        # reports/154, 167: 15 shares from p 0.95, 5 below and right after a guard block
     assert l15.lock.asset_shares == {"xrp": 5}                        # reports/154: XRP 5 (2 right after a guard block)
     assert l15.lock.late_tier_rel == 0.0                               # every 15m tier still enters from second 240
     assert l15.risk.state_file not in ("", l3.risk.state_file) and l15.journal_dir != l3.journal_dir
@@ -1426,7 +1426,7 @@ def test_l3_15_live_is_its_paper_twin_with_live_limits():
     assert live.lock.big_late_rel == 0.0 and min(t[0] for t in live.lock.tiers) >= 0.93         # reports/75
     assert dc.replace(paper.risk, state_file=live.risk.state_file, hold_streak=2, peer_state_files=live.risk.peer_state_files,
                       peer_loss_limit=live.risk.peer_loss_limit, peer_budget=live.risk.peer_budget, max_request_shares=15,
-                      capital_since="2026-12-18", min_signal_p=.95, daily_loss_limit=16.,
+                      capital_since="2026-12-18", min_signal_p=.93, daily_loss_limit=16.,
                       capital_limit=40., peer_open_limit=32.) == live.risk
     assert live.risk.peer_loss_limit == 32.0                                     # reports/154: the shared day limit (was 10.70, then 25)
     assert len({live.risk.state_file, paper.risk.state_file, l3.risk.state_file, l99.risk.state_file}) == 4
@@ -1587,8 +1587,8 @@ def test_15m_buys_ten_shares_late_in_the_window_or_when_sure(tmp_path, monkeypat
              (270.0, 0.94, True, 260.0, 0.99, 5), (244.0, 0.995, True, 260.0, 0.99, 5),
              (270.0, 0.94, False, 0.0, 0.99, 5), (270.0, 0.975, False, 0.0, 0.99, 5),       # reports/76, 90: big only at p >= 0.99
              (270.0, 0.992, False, 0.0, 0.99, 15),
-             (244.0, 0.935, False, 0.0, None, 15), (270.0, 0.94, False, 0.0, None, 15),     # the configs as they are (reports/93, 124, 154):
-             (285.0, 0.96, False, 0.0, None, 15), (270.0, 0.975, False, 0.0, None, 15),     # every tier buys 15 ...
+             (244.0, 0.935, False, 0.0, None, 5), (270.0, 0.94, False, 0.0, None, 5),       # the configs as they are (reports/154, 167):
+             (285.0, 0.96, False, 0.0, None, 15), (270.0, 0.975, False, 0.0, None, 15),     # 5 on the tier p 0.93-0.95, 15 above ...
              (270.0, 0.992, False, 0.0, None, 15), (270.0, 0.94, True, 0.0, None, 5),       # ... 5 right after a guard block
              (244.0, 0.995, True, 0.0, None, 5))
     for i, (rel, p_model, guard, late, bsp, want) in enumerate(cases):
@@ -1749,7 +1749,7 @@ def test_15m_live_fifteen_shares_on_the_proven_coins_on_the_owners_word(tmp_path
     assert live.risk.max_request_shares == 15 == c.big_shares and live.risk.daily_loss_limit == 16
     assert c.big_shares == 15 and c.shares == 5 and c.big_calm_s == 3.0 and c.big_late_rel == 0.0
     assert c.asset_shares == {"xrp": 5} and c.assets == ["btc", "eth", "sol", "xrp"]
-    assert c.big_shares_p <= min(t[0] for t in c.tiers)                       # every tier is a big tier
+    assert c.big_shares_p == 0.95 and min(t[0] for t in c.tiers) == 0.93       # reports/167: the lowest tier buys `shares`, 5
     assert r.max_usd_per_entry == 40.0 and r.max_open_usd == 40.0 and r.max_open_entries == 1 and r.daily_loss_limit == 36.0
     big_loss_min = c.big_shares * min(t[1] for t in c.tiers)                   # the cheapest 15-share entry, 15 x 0.91
     big_loss_max = c.big_shares * (max(t[1] for t in c.tiers) + 0.005)          # the dearest 15-share entry + fee
