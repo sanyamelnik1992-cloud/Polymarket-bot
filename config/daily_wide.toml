@@ -1,0 +1,46 @@
+# "Дневные рынки · шире" — PAPER experiment (reports/163): the rule of config/daily.toml plus the cheaper favourites, asks from 0.70 to 0.95 that stand at
+# least 8 c (after the fee) below the chance by four years of Binance history. On the production replay of 200 days of public trades: 571 trades, 13 lost,
+# +$152 at 10 shares with $40 in the market (the narrow rule alone 531 / 1 / +$59). Not proven: the extra money is 97 trades, and with a Binance price
+# 30-60 s old it disappears, so it depends on being quick after a move. A test keeps everything but the two day_fav_* lines and the file names equal to
+# config/daily.toml. Live refuses day_fav_min.
+journal_dir = "data/journal-daily-wide"
+
+[lock]
+duration = 86400
+zone = "daily"
+assets = ["btc", "eth", "sol", "xrp"]
+rel_lo = -6900.0             # 2 h before the end (rel is measured from end - 300)
+rel_hi = 240.0               # 60 s before the end
+day_z = { above = 3.0, range = 2.5 }     # the paper rules of "Дневной порог" and "Диапазоны"
+day_edge = 0.005
+day_p_min = 0.995            # and the chance itself (reports/163): on 201 days of trades 1 first offer in 1 105 lost from here on, 30 in 1 256 below
+day_fav_min = 0.70           # the cheaper favourites: asks in [0.70, 0.95) ...
+day_fav_edge = 0.08          # ... at least this much below the chance by history (5 c was not stable: +3.4 / +4.4 c a share, 8 c: +6.5 / +7.2 c, reports/163)
+day_table = "config/daily_tables.npz"
+sigma_window_s = 3600.0
+min_sigma_s = 1800.0
+slow_sigma_h = 6.0
+adv1_bp = 5.0
+adv3_bp = 10.0
+jump_bp = 15.0
+a_min = 0.95
+ask_lo = 0.95
+a_max = 0.99
+shares = 10
+max_entries_per_window = 1
+tick_ms = 500
+retry_ms = 5000
+bn_max_age_ms = 3000
+book_max_age_ms = 6000
+
+[risk]
+max_usd_per_entry = 10.0
+max_open_usd = 40.0
+max_open_entries = 0
+daily_loss_limit = 1000.0
+state_file = "data/state/daily_wide.json"
+resume_next_day = true
+
+[execution]
+mode = "paper"
+paper_exec_ms = 300

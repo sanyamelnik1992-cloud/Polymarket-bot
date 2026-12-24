@@ -1669,6 +1669,21 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     (`_check_daily`) allows live only with <= 10 shares, <= $60 open, z >= 2.5, edge >= 0.5 c, limit <= $40: growing it is the owner's decision.
   - Replay of the production code on 48 tape days: 153 / 1 lost / +$18.05 (live order path with a fake exchange 148 / 1 / +$16.36); history: ~+$9.5 a month at 10
     shares, one month in five negative, worst day of four years -$39. Stop rule before the data: 3 losses in the first 100 markets.
+  - Since report 163 the rule has one more condition, `lock.day_p_min = 0.995` (the chance by history itself; live refuses less than 0.99), and the expectations above are replaced by those of report 163.
+- **`reports/163_daily_rule_older_months.md` (24 Dec, owner 23 Dec: "возьми ночью подумай новые идеи заработка и как улучшить или добавить стратегии"; NOT in main, no money)**: the daily rule of
+  report 162 on five months it had not seen (1 Jun - 4 Nov, outcome by Binance right in 13 484 of 13 490 markets): 463 trades / 7 lost / +$11.52 = almost nothing. With the floor 0.995: 414 / 1 / +$44.25 there
+  and 117 / 0 / +$14.52 on 5 Nov - 22 Dec (live order path 393 / 1 / +$41.06 and 109 / 0 / +$13.44). First offers from 0.995 on lost 1 in 1 105 (+1.3 c a share), below it 30 in 1 256.
+  - Laid on every day since 2023 (`163_tools/boot.py`): a loss in ~280 trades; a month +$8 at 10 shares / $40, +$28 at 30 / $150, +$93 at 100 / $500, 7-8 % of the months negative, worst day -$40 / -$118 / -$395.
+  - NOT a race: with a Binance price 64 s old the same (827 / 1 / +1.23 c, 201 / 0 / +1.33 c); a second buyer got the same price in 53-64 % of the cases, 39-65 s later. 2 200-5 100 shares a day trade in the
+    zone: income here grows with the wallet (one loss = the whole stake), not with speed. Stop rule of a live test: 2 losses in the first 100 markets.
+  - 2-8 h before the end the same zone is as good (876 / 4 lost / +0.9 c) with the geometric mean of the 1 h, 6 h, 24 h and 7 d sigma; 8-24 h before it loses. Next paper step.
+  - PAPER `pmbot-daily-wide` = `config/daily_wide.toml` (`day_fav_min` 0.70, `day_fav_edge` 0.08; live refuses it): favourites 8 c under history, 97 trades / 13 lost / +$93 on 200 days, but with a price 30-60 s
+    old the edge is gone: a race. Close it if fewer than half of its first 20 cheap orders fill or the mid 60 s later is below the price paid.
+  - `pmbot-findaily` failed its own rule (38 lost of the first 100, limit 9; 135 entries / -40.9 % a dollar): switch it off on the owner's word.
+- **`reports/164_hourly_above_paper.md` (24 Dec; PAPER, NOT in main)**: hourly "<coin> above K" ladders of BTC (20 strikes, $200) and ETH (16, $10), decided by one Binance minute close (73 080 of 73 080 right),
+  takers held 150 ms (`itode`; the daily ladders have no hold). Asks 0.20-0.79 at least 3 c under the chance by history earned +5.3 c (t 6.9) / +3.5 c (t 3.9) a share, but half of those offers live < 0.44 s and the
+  first taker empties them (five wallets take 70-77 %). `pmbot-hour-above` = `config/hour_above.toml` = `pmbot/bot/hours.py` (`lock.zone = "hour"`, live refused) measures how many we get. Exam: after 14 days
+  < 1/3 of the orders filled -> close; after 100 entries < +1 c a share -> close; money not before 300 entries. Rejected: resting bids, 0.79-0.95, 0.95-0.99 (zero since October), mismatches between strikes.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

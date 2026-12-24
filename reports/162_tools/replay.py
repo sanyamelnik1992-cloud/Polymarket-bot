@@ -58,12 +58,14 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("klines"), ap.add_argument("k1s"), ap.add_argument("fair")
     ap.add_argument("--live", action="store_true"), ap.add_argument("--sigma1s", action="store_true")
-    ap.add_argument("--shares", type=int), ap.add_argument("--open", type=float)
+    ap.add_argument("--shares", type=int), ap.add_argument("--open", type=float), ap.add_argument("--config", default="daily.toml")
+    ap.add_argument("--set", action="append", default=[], help="[lock] key=value for a what-if run, e.g. day_p_min=0.995")
+    ap.add_argument("--since", default="2026-11-05", help="capital_since of a --live run: the first day of the tape")
     a = ap.parse_args()
     logging.disable(logging.CRITICAL)
     hist.dl = a.klines
     d = pd.read_pickle(a.fair).sort_values("t", kind="stable")
-    d = d[(d.p <= 0.99) & (d.p >= 0.95) & (d.tau > 60)]
+    d = d[(d.p <= 0.99) & (d.p >= 0.5) & (d.tau > 60)]
     ends = sorted(d.E.unique())
     minute = {c: hist.load(sym) for c, sym in COINS.values()}
     time.time = lambda: CLOCK[0]
@@ -71,14 +73,18 @@ def main():
     tmp = tempfile.mkdtemp()
     over = {"risk": {"state_file": os.path.join(tmp, "own", "risk.json"), "kill_file": ""}, "lock": {}}
     if a.live:
-        over["risk"]["capital_since"] = "2026-11-05"
+        over["risk"]["capital_since"] = a.since
     if a.shares:
         over["lock"]["shares"] = a.shares
+    for kv in a.set:
+        k, v = kv.split("=")
+        over["lock"][k] = json.loads(v)
     if a.open:
         over["risk"]["max_open_usd"] = a.open
         if a.live:
             over["risk"]["peer_open_limit"] = a.open
-    cfg = lock.load_lock_config(os.path.join(ROOT, "config", "daily_live.toml" if a.live else "daily.toml"), overrides=over)
+    cfg = lock.load_lock_config(os.path.join(ROOT, "config", "daily_live.toml" if a.live else a.config), overrides=over)
+    d = d[d.p >= (cfg.lock.day_fav_min or 0.95)]
     j = Journal()
     CLOCK[0] = float(ends[0] - 7200)
     bot = D.DailyBot(cfg, j, broker=None if a.live else AbovePaperTaker(None, exec_ms=0))
@@ -164,7 +170,7 @@ def main():
     by = defaultdict(lambda: [0, 0, 0.0])
     for s in j.settles:
         m, c = D.parse_day_key(s["key"])[:2]
-        for k in (m, c):
+        for k in (m, c, "p < 0.95" if s.get("cost", 0) / max(s.get("up", 0) + s.get("down", 0), 1e-9) < 0.9495 else "p >= 0.95"):
             by[k][0] += 1
             by[k][1] += s["pnl"] < 0
             by[k][2] += s["pnl"]

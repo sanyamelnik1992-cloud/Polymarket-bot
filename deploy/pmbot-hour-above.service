@@ -1,0 +1,23 @@
+[Unit]
+Description=pmbot "Часовой порог" paper (config/hour_above.toml: the hourly BTC / ETH "above K" ladders priced by Binance history)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# PAPER (reports/164): do the cheap asks of the hourly ladders still stand when our order comes, and what are they worth 10 s .. 15 min later?
+ExecStart=__REPO__/.venv/bin/python scripts/run_lock.py --config config/hour_above.toml
+# CPU priority: paper bots yield to the live bots
+Nice=10
+CPUWeight=20
+Restart=on-failure
+RestartSec=30
+KillSignal=SIGINT
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

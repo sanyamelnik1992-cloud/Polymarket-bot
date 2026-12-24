@@ -8,15 +8,19 @@ needed. In the last 2 hours (until 60 s before the end) the bot buys the side th
      Binance guards of decide_range;
   2. AND the ask is at least day_edge (0.5 c) after the fee below the chance that history gives: config/daily_tables.npz, the empirical
      distribution of the move to 12:00 ET in units of sigma * sqrt(time) by minutes left (every day of 2023-01 .. 2026-10, 4 coins,
-     reports/162_tools/build_table.py). Never a normal distribution: it promises 0.13 % at z 3 where history lost 0.6-1.5 %.
+     reports/162_tools/build_table.py). Never a normal distribution: it promises 0.13 % at z 3 where history lost 0.6-1.5 %;
+  3. AND that chance itself is at least day_p_min (99.5 %, reports/163): on 201 days of public trades the first offers from there on lost 1 in 1 105
+     (+1.3 c a share), those below it 30 in 1 256: little more money for eight times the losses.
 One bet a price level: the same level with the same losing direction is bought once a day over both families (18 Dec: ETH closed at 1,500.xx and
 the "above 1,500" and the "1,500-1,600" market lost together). One entry a market, held to resolution.
+
+Paper experiment (reports/163, lock.day_fav_min, refused in live): the cheaper favourites too, asks from 0.70 at least 8 c below the chance by history.
 
 Money (live): its own budget, apart from the six 5m-1d lock units: risk.peer_state_files = [] with peer_budget = "enforce", at most
 peer_open_limit in the market at once and never more than capital_limit below the best day close since capital_since (day_budget.py). The state
 file lives in its own directory: the reservation lock of day_budget is per directory, and this bot must never make a 15m bot wait in its
-closing minute. Expected (reports/161-162, 10 shares, $40 in the market): ~95 trades and ~0.7 losses a month, about +$10 a month on average,
-a loss ~-$9.7, a win ~+$0.18: a test of the method on real fills, not a source of income at this size.
+closing minute. Expected (reports/163, 10 shares, $40 in the market): ~80 trades a month and a loss every 3-7 months, about +$8 a month,
+a loss ~-$9.8, a win ~+$0.13: a test of the method on real fills, not a source of income at this size.
 
 Keys: "btc@95000-<start>" (above K) and "btc#94000_96000-<start>" (range), start = end - 86400; U = Yes, D = No."""
 import asyncio
@@ -106,6 +110,13 @@ class DayTable:
         return min(1.0, max(0.0, self.cdf(b, tau) - self.cdf(a, tau)))
 
 
+def table_sigma(closes):
+    """The per-second sigma both history tables were built with: the larger of the 60 s returns of 6 h and 0.87 x those of the last hour, from the last
+    361 minute closes (oldest first). None without enough of them."""
+    s6, s1 = minute_sigma(closes), minute_sigma(closes[-61:], min_returns=50)
+    return max(s6, LAST_HOUR_K * s1) if s6 and s1 else None
+
+
 def price_cap(fair, edge, a_min, a_max, rate=FEE_RATE):
     """The highest price on the 0.001 grid in [a_min, a_max] at which a share still costs `edge` less than its chance after the fee; 0 = none."""
     for k in range(int(round(a_max * 1000)), int(round(a_min * 1000)) - 1, -1):
@@ -117,6 +128,8 @@ def price_cap(fair, edge, a_min, a_max, rate=FEE_RATE):
 
 def levels_of(lo, hi, side, S):
     """The price levels that make this side lose: [[level, +1 (a rise through it) / -1 (a fall)], ...]."""
+    if side == "D" and lo <= S < hi and lo > 0 and math.isfinite(hi):
+        return all_levels(lo, hi)                             # No on the bucket the price is in now: it needs a move, either way
     if side == "U":
         return ([[lo, -1]] if lo > 0 else []) + ([[hi, 1]] if math.isfinite(hi) else [])
     return [[lo, 1]] if lo > 0 and S < lo else [[hi, -1]]
@@ -127,21 +140,59 @@ def all_levels(lo, hi):
     return [[x, d] for x in (lo, hi) if x > 0 and math.isfinite(x) for d in (-1, 1)]
 
 
+def bad_way(lo, hi, side, S):
+    """The direction (+1 up, -1 down) of a move that hurts this side first."""
+    to_lo = math.log(S / lo) if lo > 0 else math.inf
+    to_hi = math.log(hi / S) if math.isfinite(hi) else math.inf
+    if to_lo >= 0 and to_hi > 0:                              # inside the bucket: out through the nearer edge
+        out = -1 if to_lo < to_hi else 1
+        return out if side == "U" else -out
+    back = 1 if to_lo < 0 else -1                             # outside: back towards it
+    return back if side == "D" else -back
+
+
+def favourite(c, py, lo, hi, S, ask_yes, ask_no, tick, ctx):
+    """reports/163, paper: the cheaper favourites. Any side offered in [day_fav_min, ask_lo) at least day_fav_edge after the fee below its
+    chance by history; no z rule, the Binance guards of decide_range on its own losing direction. (signal, ctx) or None."""
+    if abs(ctx["mv1"]) > c.jump_bp:
+        return None
+    for side, ask, fair in (("U", ask_yes, py), ("D", ask_no, 1.0 - py)):
+        if not ask or not c.day_fav_min - 1e-9 <= ask[0] < c.ask_lo - 1e-9:
+            continue
+        cap = price_cap(fair, c.day_fav_edge, c.day_fav_min, c.ask_lo - 0.001)
+        send = round(tick_floor(cap, 0.001 if fine_tick_ok(ask[0], tick) else 0.01), 3) if cap else 0.0
+        if ask[0] > send + 1e-9:
+            continue
+        bad = bad_way(lo, hi, side, S)
+        if bad * ctx["mv1"] > c.adv1_bp or bad * ctx["mv3"] > c.adv3_bp:
+            continue
+        a, lv = ask[0], levels_of(lo, hi, side, S)
+        return ({"side": side, "p": round(fair, 6), "ask": a, "z": ctx["z"], "limit": cap, "send": send, "fine": True, "levels": lv},
+                {**{k: v for k, v in ctx.items() if k != "why"}, "side": side, "ask": a, "ask_sz": ask[1], "fair": round(fair, 5), "limit": cap,
+                 "edge": round(fair - a - FEE_RATE * a * (1 - a), 5), "fav": True})
+    return None
+
+
 def decide_day(c, table, end, lo, hi, now_ms_, S, sigma, bn_1s, bn_3s, ask_yes, ask_no, tick):
     """decide_range (c.z_min = the family's day_z) plus the chance by history. Returns (signal or None, ctx). signal["limit"] is the highest
     price that keeps day_edge on the 0.001 grid; "send" is the cap an order really carries (0.01 grid below 0.96)."""
     sig, ctx = decide_range(c, end, lo, hi, now_ms_, S, sigma, bn_1s, bn_3s, ask_yes, ask_no)
     if S:
         ctx["S"] = S
-    if not sig:
+    if not sig and not (c.day_fav_min and "mv1" in ctx):
         return None, ctx
     tau = max(end - now_ms_ / 1000.0, 1.0)
     py = table.p_yes(lo, hi, S, sigma, tau)
+    fav = favourite(c, py, lo, hi, S, ask_yes, ask_no, tick, ctx) if c.day_fav_min else None
+    if fav or not sig:
+        return fav if fav else (None, ctx)
     fair = py if sig["side"] == "U" else 1.0 - py
     ask = sig["ask"]
     cap = price_cap(fair, c.day_edge, c.a_min, c.a_max)
     send = round(tick_floor(cap, 0.001 if fine_tick_ok(ask, tick) else 0.01), 3) if cap else 0.0
     ctx.update(fair=round(fair, 5), limit=cap, edge=round(fair - ask - FEE_RATE * ask * (1 - ask), 5))
+    if fair < c.day_p_min:
+        return None, {**ctx, "why": "p_min"}
     if ask > send + 1e-9:
         return None, {**ctx, "why": "edge"}
     return {**sig, "p": round(fair, 6), "limit": cap, "send": send, "fine": True, "levels": levels_of(lo, hi, sig["side"], S)}, ctx
@@ -176,10 +227,9 @@ class DailyBot(AboveBot):
         while self.alive():
             for a in self.cfg.lock.assets:
                 try:
-                    closes = await asyncio.to_thread(fetch_minute_closes, a, 361)
-                    s6, s1 = minute_sigma(closes), minute_sigma(closes[-61:], min_returns=50)
-                    if s6 and s1:
-                        self.slow[a] = (max(s6, LAST_HOUR_K * s1), time.time())
+                    s = table_sigma(await asyncio.to_thread(fetch_minute_closes, a, 361))
+                    if s:
+                        self.slow[a] = (s, time.time())
                 except Exception as e:  # noqa: BLE001
                     log.warning("minute klines %s: %s", a, e)
             await asyncio.sleep(60)

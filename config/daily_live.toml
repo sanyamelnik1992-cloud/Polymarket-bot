@@ -1,11 +1,11 @@
-# "Дневные рынки" — REAL MONEY, NOT STARTED: only on the owner's word (reports/161, reports/162; asked on 23 Dec). pmbot/bot/daily.py: the 12:00
-# New York markets decided by one Binance candle, both families ("<coin> above K on <date>" and the range buckets "price on <date>"), without any
-# Chainlink price. In the last 2 h (to 60 s before the end) buy the nearly decided side: price at least day_z sigma sqrt(time left) away from the
-# edges, ask 0.95-0.99, AND at least 0.5 c after the fee below its chance by four years of Binance history (config/daily_tables.npz). One bet a
-# price level over both families, one entry a market, held to the end.
-# What to expect (reports/161-162: the real purchase lists of 48 days replayed on every day of 2023 .. Oct 2026; 10 shares, $40 in the market):
-# ~95 trades and ~0.7 losses a month, about +$10 a month on average, one month in five negative, the worst day of four years -$39; a win
-# is ~+$0.18, a loss ~-$9.7. It is a test of the method on real fills. Stop rule by hand: 3 losses in the first 100 markets.
+# "Дневные рынки" — REAL MONEY, NOT STARTED: only on the owner's word (reports/161-163; asked on 23 Dec). pmbot/bot/daily.py: the 12:00 New York markets
+# decided by one Binance candle, both families ("<coin> above K on <date>" and the range buckets "price on <date>"), without any Chainlink price. In the
+# last 2 h (to 60 s before the end) buy the nearly decided side: price at least day_z sigma sqrt(time left) away from the edges, ask 0.95-0.99, at least
+# 0.5 c after the fee below its chance by four years of Binance history (config/daily_tables.npz), and that chance at least 99.5 %. One bet a price level
+# over both families, one entry a market, held to the end.
+# What to expect (reports/163; 10 shares, $40 in the market): the live order path on 200 days of public trades 502 trades, 1 lost, +$54.5 (+$8 a month);
+# the same bets laid on every day since 2023: a loss in ~280 trades, +$8 a month, one month in twelve negative, the worst day -$40 (all four positions).
+# A win is ~+$0.13, a loss ~-$9.8. It is a test of the method on real fills. Stop rule by hand: 2 losses in the first 100 markets.
 # Its paper twin is config/daily.toml (a test keeps [lock] equal).
 journal_dir = "data/journal-daily-live"
 
@@ -17,6 +17,7 @@ rel_lo = -6900.0             # 2 h before the end (rel is measured from end - 30
 rel_hi = 240.0               # 60 s before the end
 day_z = { above = 3.0, range = 2.5 }     # the paper rules of "Дневной порог" and "Диапазоны"
 day_edge = 0.005
+day_p_min = 0.995            # and the chance itself (reports/163): on 201 days of trades 1 first offer in 1 105 lost from here on, 30 in 1 256 below
 day_table = "config/daily_tables.npz"
 sigma_window_s = 3600.0
 min_sigma_s = 1800.0

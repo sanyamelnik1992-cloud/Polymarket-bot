@@ -295,6 +295,9 @@ class LockCfg:
     day_z: dict = field(default_factory=dict)          # zone "daily" (reports/162, pmbot/bot/daily.py): market family ("above" / "range") -> z_min;
                                          # a family that is not listed is not traded
     day_edge: float = 0.005              # zone "daily": the ask must be this much below the chance by history, after the fee
+    day_p_min: float = 0.0               # zone "daily": and the chance by history itself must be at least this (reports/163), 0 = off
+    day_fav_min: float = 0.0             # > 0, zone "daily", PAPER only (reports/163): also buy favourites offered in [day_fav_min, ask_lo) when
+    day_fav_edge: float = 0.08           # ... the ask is at least this much below the chance by history after the fee (no z rule there)
     day_table: str = "config/daily_tables.npz"         # zone "daily": P(move until 12:00 ET <= z) by minutes left (reports/162_tools/build_table.py)
     slow_sigma_h: float = 6.0            # zone "above" (reports/109): sigma = max(the 60 s Binance returns of the last slow_sigma_h hours,
                                          # the 1 s ones of sigma_window_s); the daily markets look up to 2 h ahead, 1 s returns understate that
@@ -414,6 +417,10 @@ def _check_daily(c, r, e):
         raise ValueError("lock.zone = 'daily': day_z = {above = z, range = z}, 2 <= z <= 10, at least one family")
     if not (0.9 <= c.a_min <= c.ask_lo <= c.a_max <= 0.99 and 0 <= c.day_edge <= 0.05 and c.day_table):
         raise ValueError("lock.zone = 'daily': 0.9 <= a_min <= ask_lo <= a_max <= 0.99, 0 <= day_edge <= 0.05 and a day_table")
+    if not 0 <= c.day_p_min <= 0.999:
+        raise ValueError("lock.zone = 'daily': 0 <= day_p_min <= 0.999")
+    if c.day_fav_min and (e.mode != "paper" or not (0.5 <= c.day_fav_min < c.ask_lo and 0.01 <= c.day_fav_edge <= 0.2)):
+        raise ValueError("lock.day_fav_min (the cheaper favourites, reports/163) is paper only: 0.5 <= day_fav_min < ask_lo, 0.01 <= day_fav_edge <= 0.2")
     if not (600 <= c.sigma_window_s <= 7200 and 60 <= c.min_sigma_s <= c.sigma_window_s and c.slow_sigma_h == 6):
         raise ValueError("lock.zone = 'daily': 600 <= sigma_window_s <= 7200, 60 <= min_sigma_s <= sigma_window_s, slow_sigma_h = 6 "
                          "(the sigma the table was built with)")
@@ -427,10 +434,10 @@ def _check_daily(c, r, e):
     if e.mode != "live":
         return
     if not (c.shares <= DAILY_LIVE_SHARES and r.max_request_shares and r.max_request_shares <= DAILY_LIVE_SHARES
-            and r.max_usd_per_entry <= DAILY_LIVE_SHARES and r.max_open_usd <= DAILY_LIVE_OPEN and c.day_edge >= 0.005
+            and r.max_usd_per_entry <= DAILY_LIVE_SHARES and r.max_open_usd <= DAILY_LIVE_OPEN and c.day_edge >= 0.005 and c.day_p_min >= 0.99
             and all(z >= 2.5 for z in c.day_z.values()) and c.a_min >= 0.95):
         raise ValueError(f"lock.zone = 'daily' live: <= {DAILY_LIVE_SHARES} shares (max_request_shares too), max_usd_per_entry <= "
-                         f"{DAILY_LIVE_SHARES}, max_open_usd <= {DAILY_LIVE_OPEN:g}, day_z >= 2.5, day_edge >= 0.005, asks >= 0.95 (reports/162)")
+                         f"{DAILY_LIVE_SHARES}, max_open_usd <= {DAILY_LIVE_OPEN:g}, day_z >= 2.5, day_edge >= 0.005, day_p_min >= 0.99, asks >= 0.95 (reports/162, 163)")
     if not (r.peer_budget == "enforce" and not r.peer_state_files and r.capital_since and 0 < r.capital_limit <= DAILY_LIVE_LOSS
             and 0 < r.peer_open_limit <= DAILY_LIVE_OPEN and 0 < r.peer_loss_limit <= DAILY_LIVE_LOSS
             and r.daily_loss_limit <= DAILY_LIVE_LOSS):
@@ -439,6 +446,23 @@ def _check_daily(c, r, e):
     if os.path.dirname(os.path.normpath(r.state_file)) in ("", ".", os.path.join("data", "state")):
         raise ValueError("lock.zone = 'daily' live: risk.state_file needs its own directory (day_budget locks per directory: this bot must "
                          "never make the 15m bots wait)")
+
+
+def _check_hour(c, e):
+    """lock.zone = "hour" (pmbot/bot/hours.py HourBot, reports/164): the hourly "above K" ladders of BTC and ETH priced by history, PAPER only."""
+    if e.mode != "paper":
+        raise ValueError("lock.zone = 'hour' is paper only (reports/164)")
+    if c.duration != 3600 or not -3300 <= c.rel_lo < c.rel_hi <= 180:
+        raise ValueError("lock.zone = 'hour': duration 3600, -3300 <= rel_lo < rel_hi <= 180 (the table covers 60 .. 2 min before the end)")
+    if not (0.02 <= c.a_min < c.a_max <= 0.99 and 0.01 <= c.fair_edge <= 0.2 and c.day_table and c.slow_sigma_h == 6):
+        raise ValueError("lock.zone = 'hour': 0.02 <= a_min < a_max <= 0.99 (asks), 0.01 <= fair_edge <= 0.2, a day_table, slow_sigma_h = 6")
+    if any(a not in ("btc", "eth") for a in c.assets):
+        raise ValueError("lock.zone = 'hour': only btc and eth have hourly ladders")
+    if c.shares < 5 or not float(c.shares).is_integer():
+        raise ValueError("lock.zone = 'hour': whole shares, at least the exchange's minimum of 5")
+    if c.tiers or c.hedge_p or c.big_shares or c.asset_shares or c.entry != "taker" or c.stop_price or e.excess_sell or \
+            not 1 <= c.max_entries_per_window <= 5 or not 5 <= c.fair_gap_s <= 600:
+        raise ValueError("lock.zone = 'hour': 1-5 taker orders a market at least 5 s apart, held to the end")
 
 
 def load_lock_config(path=None, overrides=None):
@@ -465,8 +489,8 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("lock: 0.5 < agree <= theta < 1")
     if not 0 < c.a_min < c.a_max < 1:
         raise ValueError("lock: 0 < a_min < a_max < 1")
-    if c.zone not in ("close", "early", "fair", "above", "range", "touch", "daily"):
-        raise ValueError("lock.zone must be 'close', 'early', 'fair', 'above', 'range', 'touch' or 'daily'")
+    if c.zone not in ("close", "early", "fair", "above", "range", "touch", "daily", "hour"):
+        raise ValueError("lock.zone must be 'close', 'early', 'fair', 'above', 'range', 'touch', 'daily' or 'hour'")
     if c.day_z and c.zone != "daily":
         raise ValueError("lock.day_z is for lock.zone = 'daily'")
     if c.zone == "touch":
@@ -505,6 +529,8 @@ def load_lock_config(path=None, overrides=None):
             raise ValueError(f"lock.zone = 'above': assets must be in {list(ABOVE_ASSETS)}")
     elif c.zone == "daily":
         _check_daily(c, r, e)
+    elif c.zone == "hour":
+        _check_hour(c, e)
     elif c.duration == 86400 and c.zone != "early":
         raise ValueError("lock.duration = 86400 is for the daily 'above' markets (lock.zone = 'above') or the daily Up/Down markets "
                          "(lock.zone = 'early', paper, reports/113)")
