@@ -323,6 +323,26 @@ def prob_up(tables, asset, A, m, S, K, sigma, basis=0.0):
     return tables.surv(asset, m, thr / sd)
 
 
+def second_opinion(tables, asset, T, K, now_s, sec_mid, mid, sigma):
+    """P(Up) of the closing average by BINANCE alone, on Binance's own scale (reports/167): the closing seconds already seen are its own
+    mids, the strike K is its own mean of the opening minute, the random rest starts from its mid now. The bot's first opinion comes from
+    another source (Pyth or Chainlink), so an error of either source does not fool both. sec_mid = {second: last mid of that second}; the
+    price "at second s" is the last mid of second s - 1. None while an input is missing."""
+    if not K or not mid or not sigma:
+        return None
+    lo, hi = T + TW_LO, min(int(math.floor(now_s)), T + TW_HI)
+    A, last = 0.0, None
+    for s in range(lo - 30, hi + 1):                          # 30 s back: a coin whose price stood still when the closing minute began
+        v = sec_mid.get(s - 1, mid if s == hi else None)      # no tick yet in the running second: the mid now is the last one of s - 1
+        if v is not None:
+            last = v
+        if s >= lo:
+            if last is None:
+                return None
+            A += last
+    return prob_up(tables, asset, A, M - max(0, hi - lo + 1), mid, K, sigma)
+
+
 def expected_dist_bp(A, m, S, K):
     """Expected TWAP minus strike if the price stays at S, in bp of K."""
     return ((A + m * S) / M / K - 1) * 1e4

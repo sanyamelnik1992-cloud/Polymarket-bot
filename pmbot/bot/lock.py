@@ -39,7 +39,7 @@ from zoneinfo import ZoneInfo
 from ..fees import fee_per_share
 from ..gamma import fetch_event, fetch_strike, parse_event, slug_for, window_start
 from ..lockmodel import (EARLY_AVG_VAR, TW_LO, BlockSigma, ClSigma, HourSigma, Tables, close_from_prints, early_z, expected_dist_bp,
-                         lock_state, prob_up, strike_from_prints)
+                         lock_state, prob_up, second_opinion, strike_from_prints)
 from ..pythref import BN_MS as PYTH_BN_MS, PythRef
 from . import day_budget
 from .feeds import (ClobFeed, binance_feed, binance_futures_feed, chainlink_key, polybolt_feed, pyth_feed, pyth_rebase,
@@ -152,6 +152,11 @@ class LockCfg:
     assets: list = field(default_factory=lambda: ["btc", "eth", "sol", "xrp"])
     theta: float = 0.99
     agree: float = 0.90
+    bn_agree: float = 0.0                # zone "close", taker (reports/167): the SECOND OPINION. > 0: a signal is bought only when Binance alone
+                                         # - its own mids of the closing seconds against its own mean of the opening minute, the same model -
+                                         # gives the side at least this p. Real 15m buys of 11 Nov - 21 Dec: >= 0.90 156 / 4 lost / +5.7 c a share,
+                                         # below 105 / 11 / -0.4 c (on the 5m bot's buys it did not separate). No Binance strike = no entry.
+                                         # 0 = off; the value (`p_bn`) is journalled with every signal either way
     dmin_bp: float = 0.5
     adv1_bp: float = 1.0
     adv3_bp: float = 2.0
@@ -549,6 +554,8 @@ def load_lock_config(path=None, overrides=None):
                              "risk.max_open_entries > 0 only (reports/83 section 10)")
         if c.fair_feed not in ("spot", "futures") or not 0 <= c.fair_react_bp <= 5:
             raise ValueError("lock.fair_feed must be 'spot' or 'futures', 0 <= fair_react_bp <= 5")
+    if c.bn_agree and (c.zone != "close" or c.entry != "taker" or not 0.5 < c.bn_agree < 1):
+        raise ValueError("lock.bn_agree must be 0 (off) or in (0.5, 1), zone 'close' taker entries only (reports/167)")
     if c.close_react and (c.zone != "close" or c.entry != "taker"):
         raise ValueError("lock.close_react: zone 'close' taker entries only (reports/157)")
     if c.zone == "close" and not 238 <= c.rel_lo < c.rel_hi < 300:
@@ -1237,7 +1244,8 @@ class LockBot:
         self.early = c.zone == "early"
         self.fair = c.zone == "fair"
         self.bsig = {a: BlockSigma(c.fair_sigma_s) for a in c.assets} if self.fair else {}   # fair: Binance sigma (reports/83)
-        self.bn_strikes = {}       # fair: window key -> Binance strike (mean of the mids of [T-62, T-3])
+        self.bn_strikes = {}       # fair, close (reports/167): window key -> Binance strike (mean of the mids of [T-62, T-3])
+        self.bn_sig = {a: ClSigma() for a in c.assets} if c.zone == "close" and c.entry == "taker" else {}   # Binance's own 1 s sigma
         self.fut = self.fair and c.fair_feed == "futures"
         self.close_react = c.zone == "close" and c.close_react and c.entry == "taker"     # reports/157
         self._wake = (asyncio.Event() if (self.fair and c.fair_react_bp > 0) or self.close_react
@@ -1355,6 +1363,12 @@ class LockBot:
             if a in self.sig and time.time() - s.get("saved", 0) < 300 and s.get("gap_s"):      # no gap_s = saved by the code before 23 Dec:
                 o = self.sig[a]                                                                # it may hold such a jump (SIGMA_GAP_S)
                 o.num, o.den, o.n, o.last_sec, o.last_v = s["num"], s["den"], s["n"], s["last_sec"], s["last_v"]
+        if self.bn_sig:                                    # reports/167
+            self.bn_strikes.update({k: float(v) for k, v in (d.get("bn_strikes") or {}).items() if self.end_of(k) > time.time()})
+            for a, s in (d.get("bn_sig") or {}).items():
+                if a in self.bn_sig and time.time() - s.get("saved", 0) < 300:
+                    o = self.bn_sig[a]
+                    o.num, o.den, o.n, o.last_sec, o.last_v = s["num"], s["den"], s["n"], s["last_sec"], s["last_v"]
         if self.ref is not None:                           # reports/159: the offsets of the last 45 min survive a restart
             self.ref.load(d.get("pyth"), time.time())
         for a, s in (d.get("hsigma") or {}).items():       # early: the hour of returns survives a restart (autoupdate)
@@ -1385,6 +1399,10 @@ class LockBot:
                           "saved": time.time(), "gap_s": SIGMA_GAP_S} for a, o in self.sig.items() if o.last_sec is not None}
         if self.ref is not None:
             d["pyth"] = self.ref.to_dict()
+        if self.bn_sig:            # reports/167: a restart inside a window keeps its Binance strike and Binance's sigma
+            d["bn_strikes"] = {k: v for k, v in self.bn_strikes.items() if self.end_of(k) > time.time()}
+            d["bn_sig"] = {a: {"num": o.num, "den": o.den, "n": o.n, "last_sec": o.last_sec, "last_v": o.last_v, "saved": time.time()}
+                           for a, o in self.bn_sig.items() if o.last_sec is not None}
         if self.early:
             d["hsigma"] = {a: {**o.to_dict(), "saved": time.time()} for a, o in self.hsig.items() if o.last_sec is not None}
         if self.fair:
@@ -1613,6 +1631,8 @@ class LockBot:
                     # 1h / 4h / 1d (paper): the strike from the prints of [T-62, T-3] as soon as they are in. State keeps ~1 h of prints
                     # (AssetPrices.on_chainlink), so a 4h / 1d window decided in its last 2 h would find them gone (reports/113)
                     self.strike(key, a, start)
+                if self.bn_sig and 10 <= rel < self.dur and key not in self.bn_strikes and a in self.st.prices:
+                    self.bn_strike(key, a, start)       # reports/167: while the opening minute is in memory (an hourly window outlives it)
                 if self.dur - lead <= rel < self.dur + 5 and key not in self.st.windows:
                     self.st.add_window(Window(asset=a, start=start, slug=m["slug"], condition_id=m["condition_id"],
                                               token_up=m["token_up"], token_down=m["token_down"], tick=m["tick"],
@@ -1623,6 +1643,7 @@ class LockBot:
                 if rel > self.dur + 600 and key not in self.entries:
                     self.meta.pop(key, None)
                     self.strikes.pop(key, None)
+                    self.bn_strikes.pop(key, None)
                     self.published.pop(key, None)
                     self._pub_try.pop(key, None)
                     self.strike_bad.discard(key)
@@ -1774,20 +1795,19 @@ class LockBot:
             log.warning("race %s: %s", key, e)
 
     def bn_strike(self, key, asset, T):
-        """fair (reports/83): the Binance strike of a window = mean of the per-second Binance mids of [T-62, T-3] (the same
-        seconds as the Chainlink strike), forward-filled; None while fewer than 50 of the 60 seconds were seen."""
+        """fair (reports/83), close (reports/167): the Binance strike of a window = mean of the per-second Binance mids of [T-62, T-3]
+        (the same seconds as the Chainlink strike), forward-filled; None while fewer than 50 of the 60 seconds were seen. Zone "close": a
+        second without a tick of this coin counts as seen when another coin of the same connection ticked in it (its price stood still)."""
         K = self.bn_strikes.get(key)
         if K is None:
             mids = self.sig_px(asset).bn_sec_mid
+            feed = [self.st.prices[a].bn_sec_mid for a in self.bn_sig] or [mids]
             xs, last, seen = [], None, 0
-            for s in range(T - 70, T - 2):
-                v = mids.get(s)
-                if v is not None:
-                    last = v
-                    if s >= T - 62:
-                        seen += 1
+            for s in range(T - (92 if self.bn_sig else 70), T - 2):
+                last = mids.get(s, last)
                 if s >= T - 62 and last is not None:
                     xs.append(last)
+                    seen += any(s in m for m in feed)
             if seen >= 50 and len(xs) == 60:
                 K = self.bn_strikes[key] = sum(xs) / 60.0
                 self.j.log("bn_strike", key=key, K=K)
@@ -1960,6 +1980,16 @@ class LockBot:
                     v = px.bn_sec_mid.get(s)
                     if v is not None:
                         o.on_second(s, v)
+        for a, o in self.bn_sig.items():                # reports/167: the second opinion's sigma, one Binance mid per completed second
+            mids = self.st.prices[a].bn_sec_mid         # (its last key is the newest completed second: nothing to walk while Binance is silent)
+            last = next(reversed(mids), None)
+            if last is None or (o.last_sec is not None and last <= o.last_sec):
+                continue
+            if o.last_sec is not None and last - o.last_sec > SIGMA_GAP_S:      # an outage: its whole move is not a one-second return
+                o = self.bn_sig[a] = ClSigma()
+            for s in range(o.last_sec + 1 if o.last_sec is not None else last - 5, last + 1):
+                if s in mids:
+                    o.on_print(s, mids[s])
         for a in self.cfg.lock.assets:
             px = self.st.prices[a]
             if px.cl_last and px.cl_last[1] != self._cl_seen.get(a):          # a new print: how late it arrived (arrival - print time)
@@ -2071,6 +2101,14 @@ class LockBot:
         want, cap = asset_size(self.cfg.lock, asset, want)
         return (min(want, float(self.feed_cap)) if self.feed_cap else want), cap
 
+    def _second_opinion(self, w, Tc, now, px, bn_now, side):
+        """reports/167: the p of `side` by Binance alone (lockmodel.second_opinion), None while its strike or sigma is unknown."""
+        c, o = self.cfg.lock, self.bn_sig[w.asset]
+        s2 = o.sigma() if o.n >= c.min_sigma_prints else None                   # the same warm-up as the first opinion's sigma
+        up = second_opinion(self.tables, w.asset, Tc, self.bn_strike(w.key, w.asset, w.start), now / 1000, px.bn_sec_mid, bn_now,
+                            max(s2, c.sigma_floor_bp * 1e-4) if s2 else None)
+        return up if up is None or side == "U" else 1 - up
+
     def _directional_signal(self, w, Tc, K, now, px, cl, bn_now, bn_at_last, *, compare=False, recheck=False):
         c = self.cfg.lock
         if px.bn_last_rx and now - px.bn_last_rx > c.bn_max_age_ms:
@@ -2110,6 +2148,11 @@ class LockBot:
                    bn_age_ms=now - px.bn_last_rx if px.bn_last_rx else None,
                    cl_age_ms=now - cl[2] if cl else None, oracle_age_ms=now - cl[1] if cl else None,
                    book_age_ms=now - book.last_rx if book and book.last_rx else None)
+        if self.bn_sig:
+            p2 = self._second_opinion(w, Tc, now, px, bn_now, sig["side"])
+            ctx["p_bn"] = None if p2 is None else round(p2, 4)
+            if c.bn_agree and (p2 is None or p2 < c.bn_agree - 1e-12):
+                return None, {**ctx, "why": "bn_agree_na" if p2 is None else "bn_agree"}
         return sig, ctx
 
     def _paper_reference(self, w, Tc, K, now, px, cl, bn_now, ref, sig, ctx):
