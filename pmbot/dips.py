@@ -10,7 +10,8 @@ The rule, frozen on 24 Dec 2026 23:00 UTC (found on May - Sep 2026, checked on O
   spread. A market that is decided before pays out.
 Two groups are recorded beside the exam: "loud" = the same purchase with 10 trades or more in the last hour (usually news); "small" = the same rule for quiet dips of 10 to 20 cents
 (on the tapes +3.2..+4.7 cents a share in 2026, three times as many signals), with places of its own, so that it never blocks a purchase of the exam.
-"held" is a second result of the same purchase: never sold to a bid, only at our own ask or by the payout.
+"held" is a second result of the same purchase: never sold to a bid, only at our own ask or by the payout. "taker" is a third one, written on 25 Dec, for a version with money that never lets an
+order rest: sold as soon as somebody bids at most 5 cents less than the old value, else like the first one after 24 and 72 h (on the tapes of 2026 about 80 % of the first result).
 
 Being first (25 Dec 2026, before the first purchase on the server): on the tapes the FIRST buyer of such an offer earns as much as the later ones (+10.7 cents, 4 172 offers October -
 December), and only every third offer leaves something for a second one. So the bot also looks at the best prices of all markets every few seconds. Group "first", with an exam of its own:
@@ -76,6 +77,7 @@ class Cfg:
     exit_h: float = 24.0
     spread: float = 0.10
     last_h: float = 72.0
+    take: float = 0.05               # the result "taker": sold to any bid from this far under the old value on
     event_volume: float = 2e6        # at most
     look_s: float = 10.0             # the best prices of all markets, this often ("first"); 0 = off
     ends_s: float = 60.0             # the same for markets within `ends` of 0 or 1
@@ -98,7 +100,7 @@ def load_cfg(path):
             raise ValueError(f"unknown key {k}: this bot is paper only")
         setattr(c, k, type(getattr(c, k))(v))
     if not (0.05 <= c.drop < 1 and 0 < c.lo < c.hi < 1 and c.quiet >= 1 and c.wait_s >= 60 and c.expire_s > c.wait_s and c.min_shares >= 5 and c.shares >= 5 and 0 <= c.back < c.drop
-            and (c.small == 0 or c.back < c.small < c.drop) and c.per_event >= 1 and c.exit_h <= c.last_h and c.tape_s >= 20
+            and (c.small == 0 or c.back < c.small < c.drop) and c.per_event >= 1 and c.exit_h <= c.last_h and 0 <= c.take < (c.small or c.drop) and c.tape_s >= 20
             and (c.look_s == 0 or 5 <= c.look_s <= c.ends_s) and 0 <= c.ends < 0.2 and 0 < c.apart <= 0.5 and 0 < c.fell <= 1 and 0.5 <= c.again_s <= 10):
         raise ValueError("bad limits")
     return c
@@ -234,8 +236,11 @@ MARK = {"first": " [первым]", "quiet": "", "first10": " [первым, 10-
 EXAMS = ("first", "quiet")                                      # each of the two is judged by the same rules, alone
 
 
+ACC = {"got": ("left", "got", "t_out"), "held": ("hleft", "held", "h_out"), "taker": ("tleft", "taker", "k_out")}         # a result -> its shares left, its dollars, its last sale
+
+
 def closed(p, k="got"):
-    return p["left" if k == "got" else "hleft"] == 0
+    return p[ACC[k][0]] == 0
 
 
 def result(p, k="got"):
@@ -280,7 +285,7 @@ def wallet(rows, k="got", start=300.0, frac=0.03, per_event=2):
     """One wallet: 3 % of its start a purchase (never more shares than the paper bot got), money locked until the end of the purchase -> (profit, deepest fall, purchases, days)"""
     rows = sorted((p for p in rows if closed(p, k)), key=lambda p: p["t"])
     cash, eq, top, low, op, n = start, 0.0, 0.0, 0.0, [], 0
-    out = "t_out" if k == "got" else "h_out"
+    out = ACC[k][2]
 
     def pay(until):
         nonlocal cash, eq, top, low
@@ -302,17 +307,24 @@ def wallet(rows, k="got", start=300.0, frac=0.03, per_event=2):
     return eq, low, n, (max(p[out] for p in rows) - rows[0]["t"]) / DAY if rows else 0.0
 
 
+def second(rows, k):
+    """The second or the third result of the purchases of a group."""
+    d = [p for p in rows if closed(p, k)]
+    m, t = stats(d, k)
+    return {"closed": len(d), "cents": round(m, 2), "t": round(t, 1), "usd": round(sum(p[k] - p["cost"] for p in d), 2), "wallet300": round(wallet(rows, k)[0], 2)}
+
+
 def summarize(pos, now):
     s = {"t": round(now), "groups": {}}
     for g in GROUPS:
         r = sorted((p for p in pos.values() if p["g"] == g), key=lambda p: p["t"])
-        d, h = [p for p in r if closed(p)], [p for p in r if closed(p, "held")]
-        (m, t), (hm, ht), w = stats(d), stats(h, "held"), wallet(r)
+        d = [p for p in r if closed(p)]
+        (m, t), w = stats(d), wallet(r)
         s["groups"][g] = {"bought": len(r), "closed": len(d), "lost": sum(result(p) < 0 for p in d), "cents": round(m, 2), "t": round(t, 1), "usd": round(sum(p["got"] - p["cost"] for p in d), 2),
                           "target": sum(p["how"] == "target" for p in d), "bid": sum(p["how"] == "bid" for p in d), "paid": sum(p["how"] == "paid" for p in d), "open": len(r) - len(d),
                           "open_usd": round(sum(p["cost"] * p["left"] / p["n"] for p in r if not closed(p)), 2),
                           "open_mark": round(sum(p["got"] + p["left"] * p["mid"] - p["cost"] for p in r if not closed(p) and p.get("mid") is not None), 2),
-                          "held": {"closed": len(h), "cents": round(hm, 2), "t": round(ht, 1), "usd": round(sum(p["held"] - p["cost"] for p in h), 2)},
+                          **{k: second(r, k) for k in ("held", "taker")},
                           "wallet300": {"usd": round(w[0], 2), "low": round(w[1], 2), "n": w[2], "days": round(w[3], 1)}}
     f = {}
     for p in pos.values():
@@ -334,9 +346,11 @@ def text(s, pos):
         x = s["groups"][g]
         out.append(f"{name}: куплено {x['bought']}, закрыто {x['closed']} (в минусе {x['lost']}; по цели {x['target']}, в стакан {x['bid']}, выплата {x['paid']})"
                    + (f", в среднем {x['cents']:+.1f} цента на акцию (t {x['t']:.1f}), ${x['usd']:+.2f}" if x["closed"] else "") + (f"; открыто {x['open']} на ${x['open_usd']:.0f} (по середине стакана ${x['open_mark']:+.2f})" if x["open"] else ""))
-        h, w = x["held"], x["wallet300"]
-        if h["closed"]:
-            out.append(f"  если не продавать в стакан: закрыто {h['closed']}, {h['cents']:+.1f} цента (t {h['t']:.1f}), ${h['usd']:+.2f}")
+        w = x["wallet300"]
+        for k, what in ("held", "если не продавать в стакан"), ("taker", "без висящих заявок, продажа только в стакан"):
+            h = x[k]
+            if h["closed"]:
+                out.append(f"  {what}: закрыто {h['closed']}, {h['cents']:+.1f} цента (t {h['t']:.1f}), ${h['usd']:+.2f}")
         if x["closed"]:
             out.append(f"  кошелёк $300, 3 % на покупку: ${w['usd']:+.2f} за {w['days']:.1f} дн., {w['n']} покупок, просадка ${w['low']:.0f}")
     if s["fams"]:
