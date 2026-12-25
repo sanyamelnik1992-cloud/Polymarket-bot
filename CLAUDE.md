@@ -1760,9 +1760,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Exam: 100 closed quiet purchases <= 0 -> closed; 200 on >= 14 days with >= +3 c a share and t >= 2.5 (by event and by day) -> passed, <= +1 c -> closed; else 400. Do not tune it before that.
   - BEING FIRST (section 7, rule written 25 Dec 04:00 UTC): on the tapes the signal's own buyer earned +7.9 c (5 860, before May) / +11.9 (10 688) / +10.7 (4 172 = 51 a day, Oct - 24 Dec), three times as many
     chances as the leftovers; 10-20 c dips +1.2 / +3.4 / +4.1 (152 a day). The tape shows only offers that somebody TOOK; those nobody takes may be worse, so it is measured on live books: every 10 s the best
-    prices of all ~14 500 markets (`POST /prices`, <= 400 a request, only the side that can be a dip; markets within 5 c of 0 / 1 once a minute), an ask >= 20 c under the value, nobody's purchase needed, both old trades
-    known and <= 20 c apart, quiet, the best ask >= 10 c under its LOWEST of the last half hour (quotes of market makers flicker: an ask that comes back is no dip), still in the book 1 s later -> bought. Group
-    "first" = a second exam with the same numbers; "first10" (10-20 c) and "firstx" (one old trade missing or the two far apart) beside it. The last trades of all markets live in `tapes.json` (read again after > 20 min off, less than an hour).
+    prices of all ~14 500 markets (`POST /prices`, <= 400 a request, the sides that can be a dip; once a minute both sides of all, also of those within 5 c of 0 / 1), an ask >= 20 c under the value, nobody's purchase needed, both old trades
+    known and <= 20 c apart, quiet, the best ask >= 10 c under its LOWEST of the last half hour (quotes of market makers flicker: an ask that comes back is no dip) and a bid of at least the ask of now in
+    that half hour (new markets: two $10 trades at silly prices are no value), still in the book 1 s later -> bought. Group "first" = a second exam with the same numbers; "first10" (10-20 c) and "firstx" (one
+    old trade missing, the two far apart, or no such bid) beside it. The last trades of all markets live in `tapes.json` (read again after > 20 min off, less than an hour).
   - Checked beside it and left: No at 0.20-0.65 is 2-5 c too cheap in politics, culture, tweets, mentions, but the money is locked for 4-51 days and a day swings by 10 % of the wallet; ladders ("by date", "above K")
     contradict each other by <= 2 c.
 - **`reports/172_soccer_goals.md` (25 Dec; PAPER, in the branch: main only on the owner's word, the first full games are on 26 Dec from 12:30 UTC)**: "Сколько голов". Soccer, second half, only the "O/U" goals markets of the

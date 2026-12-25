@@ -16,10 +16,12 @@ Being first (25 Dec 2026, before the first purchase on the server): on the tapes
 December), and only every third offer leaves something for a second one. So the bot also looks at the best prices of all markets every few seconds. Group "first", with an exam of its own:
 an ask at least 20 cents under the same value, nobody's purchase needed, in a quiet market, when
 - the last ask trade and the last bid trade are both known and at most 20 cents apart (else the value means little), and
+- in that half hour somebody had bid at least what the side costs now: in new markets the two old trades are often two jokes of $10 ("8 or more rate hikes": bought at 0.75, offered at
+  0.15 the next night, bid 0.06 all the time), and
 - the ask has just fallen: in the half hour before the fall (we look every few seconds; it may take two minutes) the best ask of the side was always at least 10 cents higher. An ask
   that has stood there for days is no dip, nor is one that goes away for a moment and comes back, as the quotes of the market makers do;
-and it is ours only if it still stands in the book a second later. "first10" = the same for dips of 10 to 20 cents (the ask fell by 5 or more), "firstx" = 20 cents and more under a
-value that is less certain (one of the two trades missing, or the two far apart): both beside the exam."""
+and it is ours only if it still stands in the book a second later. "first10" = dips of 10 to 20 cents (the ask fell by 5 or more, the two old trades at most 20 cents apart), "firstx" = 20
+cents and more under a value that is less certain (one of the two trades missing, the two far apart, or no such bid): both beside the exam."""
 import bisect
 import re
 import time

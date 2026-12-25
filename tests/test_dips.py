@@ -384,14 +384,14 @@ def test_the_other_side_and_small_ones_first(world):
     w.trades = [tr(t - 9000, 0.60), tr(t - 8000, 0.56, 0, "SELL")]
     go(b.listing)
     go(b.fill)
-    w.prices["y"] = (0, 0.99)                                                      # nobody bids: No is not for sale
+    w.prices["y"] = (0, 0.70)                                                      # nobody bids: No is not for sale; for No somebody bids 0.30
     half_hour(b, go, clock)
-    assert (b.lowest(("0xa", 0), clock["now"]), b.lowest(("0xa", 1), clock["now"])) == (0.99, 1.0)
+    assert (b.lowest(("0xa", 0), clock["now"]), b.lowest(("0xa", 1), clock["now"])) == (0.70, 1.0)
     w.prices["y"] = (0.73, 0.90)                                                   # somebody bids 0.73 for Yes: No costs 0.27, its value is 0.42
     w.books["n"] = book([(0.10, 9)], [(0.27, 40)])
     go(b.look)
     p, = b.pos.values()
-    assert (p["g"], p["out"], p["n"], p["tg"], p["tok"]) == ("first10", "No", 40, 0.39, "n")
+    assert (p["g"], p["out"], p["n"], p["tg"], p["tok"], p["b0"]) == ("first10", "No", 40, 0.39, "n", 0.3)
     w.prices["y"] = (0.80, 0.90)                                                   # and now 0.80: the deep group buys too
     w.books["n"] = book([(0.10, 9)], [(0.20, 12)])
     clock["now"] += 10
@@ -427,7 +427,10 @@ def test_when_not_to_be_first(world):
     assert start(two, quiet, (0.50, 0.49), (0.50, 0.455), (0.50, 0.44)) == ["first10", "first"] and b.offered[("0xa", 0)][4] == 0.49         # 9 cents under the value is no offer yet
     assert start(two, quiet, *[(0.50, 0.44)] * 15) == ["first10"] and b.offered[("0xa", 0)][4] == 0.55           # it has stood at 0.44 for more than two minutes: only 9 cents more
     assert start(two, quiet, *[(0.50, 0.46)] * 15) == ["first10", "first"]         # ... eleven
-    assert start(lambda t: [tr(t - 9000, 0.60), tr(t - 8000, 0.50, 0, "SELL")], (0.30, 0.46)) == ["first"]      # 20 cents under 0.55, eleven of them just now
+    low = lambda t: [tr(t - 9000, 0.60), tr(t - 8000, 0.50, 0, "SELL")]          # noqa: E731
+    assert start(low, (0.36, 0.46)) == ["first"] and next(iter(b.pos.values()))["b0"] == 0.36                   # 20 cents under 0.55, eleven of them just now
+    assert start(low, (0.35, 0.46)) == ["first"] and start(low, (0.34, 0.46)) == ["firstx"]                     # nobody was ready to pay 0.35 before: is it really worth 0.55?
+    assert start(low, (0, 0.46)) == ["firstx"] and rows(c, "a")[-1]["b0"] == 0
     assert start(lambda t: two(t) + [tr(t - 60 * k, 0.60) for k in range(1, 11)], quiet) == []                  # news
     assert start(lambda t: [tr(t - 600, 0.60)], quiet) == start(lambda t: [], quiet) == []                      # nothing that is an hour old
     n = len(rows(c, "a"))
@@ -467,7 +470,7 @@ def test_a_book_that_flickers_is_no_dip(world):
         w.prices["y"] = q
         go(b.look)
         clock["now"] += wait
-    cheap, away = (0.30, 0.35), (0.10, 0.90)
+    cheap, away = (0.30, 0.35), (0.40, 0.90)
     look(cheap)                                                                    # it stood there when we came
     for _ in range(70):                                                            # ... and for 35 minutes it goes away for a moment, again and again
         look(away)
@@ -492,19 +495,23 @@ def test_what_is_asked_and_how_often(world):
     w.trades = [tr(t - 9000, 0.02), tr(t - 8000, 0.01, 0, "SELL")]
     go(b.listing)
     go(b.fill)
-    for k in range(7):
-        go(b.look)
-        clock["now"] += 10
-    assert w.calls.count("/prices") == 2 and w.asked == [{"token_id": "y", "side": "BUY"}]                     # at the end: once a minute, and only the side that can be a dip (No)
-    for v, sides in ((0.10, ["BUY"]), (0.16, ["SELL", "BUY"]), (0.80, ["SELL", "BUY"]), (0.90, ["SELL"])):
+
+    def minute():
+        """the sides asked in each of six looks"""
+        out = []
+        for _ in range(6):
+            w.asked = []
+            go(b.look)
+            clock["now"] += 10
+            out.append(" ".join(x["side"] for x in w.asked))
+        return out
+    assert minute() == ["SELL BUY"] + [""] * 5 and minute() == ["SELL BUY"] + [""] * 5                         # at the end: once a minute
+    for v, sides in ((0.10, "BUY"), (0.16, "SELL BUY"), (0.80, "SELL BUY"), (0.90, "SELL")):                   # the sides that can be a dip; once a minute both: the bids tell what they were worth
         w.trades = [tr(t - 9000, v), tr(t - 8000, v, 0, "SELL")]
         b.tape.clear()
         b.val.clear()
         go(b.fill)
-        n = w.calls.count("/prices")
-        go(b.look)
-        clock["now"] += 10
-        assert w.calls.count("/prices") == n + 1 and [x["side"] for x in w.asked] == sides
+        assert minute() == ["SELL BUY"] + [sides] * 5
     w.fail = {"/prices"}
     b.low.clear()
     go(b.look)
