@@ -38,7 +38,7 @@ orders_file = true
 max_shares = 200             # one bid: eight dollars at four cents
 max_resting_usd = 40000.0    # the sum of all bids: bounded by their number, not by the wallet (the exchange counts the balance for each market separately). 25 Dec, 18:52 UTC: 5 000 stopped the bot at 1 490 bids
 reserve_usd = 120.0          # stays free for the other live bots of this wallet
-max_orders_hour = 60000      # a runaway guard (reached = the bot stops): the price crosses the 20 cents above a bid again and again. 25 Dec, two NBA games: 6 000 an hour for 1 400 bids, so ~27 000 for 6 000
+max_orders_hour = 80000      # a runaway guard (reached = the bot stops), just under the pace of 24 a second (86 000): the price crosses the 20 cents above a bid again and again. 25 Dec, NBA and NFL games: 7.5 placements an hour for every resting bid, so ~40 000 for 5 000
 ttl_s = 3600                 # a bid expires by itself an hour after it was placed
 reconcile_every_s = 60.0
 

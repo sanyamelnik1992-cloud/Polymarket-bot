@@ -1698,7 +1698,7 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     Wins in games are paid out by the exchange within minutes.
   - `reports/179_two_cheap_bids_and_room.md` (25 Dec 19:30 UTC, REAL MONEY, dollar limits as before): before games two bids at fixed prices, 15 c $10 + 5 c $10 (`traps.cheap`, each only while the best bid is 25 c
     above it, sold at the old best bid), instead of the ladder: 66 untouched days +243 % of the money against +63 % with half the places. During games 12 / 6 / 3 c stay (three other ladders were 8 - 12 % better there,
-    the bar was 15 %). A forgotten `max_resting_usd` of 5 000 had held the in-game bot at ~1 000 bids: 40 000 now, the loader refuses less than the bids are worth. The three live bots share 12 000 places
+    the bar was 15 %). A forgotten `max_resting_usd` of 5 000 had held the in-game bot at ~1 000 bids: 40 000 now, the loader refuses less than the bids are worth. The three live bots share 20 000 places (12 000 until 20:30 UTC; the exchange took 11 608 without a refusal; pre-game 9 000 at most = 97 % of its history income, 5 500 = 68 %)
     (`together`, `yields_to`, `portion`; files `data/state/traps_ingame_live/wants.json` and `full.json`): the bids during games first, and when the exchange takes no more orders the two others go down, nobody is cut
     for six hours. The live in-game bot asks all best prices twice a second (`PollFeed`, `poll_s`; 2 % of a core, the stream of one NBA game took 14 - 30 %), its paper twin follows the stream. Pace of orders:
     24 a second during games, 6 for each of the others (`Traps.PACE`; the exchange takes 40 of a wallet). Do not lower `max_orders_hour` there: reached = the bot stops.

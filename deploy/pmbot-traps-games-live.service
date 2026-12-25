@@ -18,8 +18,8 @@ Restart=on-failure
 RestartSec=30
 # SIGINT = pull every order, then exit; what was bought stays in the state file and is offered again after the next start
 KillSignal=SIGINT
-# 5 500 bids go in ~160 s at the pace the exchange allows two bots of one wallet
-TimeoutStopSec=300
+# 9 000 bids go in ~4-5 minutes at the pace the exchange allows two bots of one wallet (25 Dec 2026: 3 300 took 109 s)
+TimeoutStopSec=600
 
 [Install]
 WantedBy=multi-user.target

@@ -122,8 +122,8 @@ class Config:
 # "если ты уверен и все проверил я даю тебе разрешение запускать все на деньги, делай, запускай больше акций"
 # The same evening the ladder ("ты можешь делать все что захочешь, анализируй чужие кошельки ... но выйди на прибыль"): several bids in a market side, together at most `ladder_usd`; the
 # limits in dollars are still those of the afternoon. One sweep through a whole ladder can pass max_positions_usd and test_stop by that much.
-CAPS = {"quiet": {"shares": 10.0, "max_bids": 4500, "max_event": 8, "max_event_positions": 3, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0, "ladder_usd": 37.5},
-        "games": {"shares": 10.0, "max_bids": 5500, "max_event": 40, "max_event_positions": 2, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0, "ladder_usd": 27.5},
+CAPS = {"quiet": {"shares": 10.0, "max_bids": 5500, "max_event": 8, "max_event_positions": 3, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0, "ladder_usd": 37.5},
+        "games": {"shares": 10.0, "max_bids": 9000, "max_event": 40, "max_event_positions": 2, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0, "ladder_usd": 27.5},
         # the same evening, bids during a game (reports/177), started with $1 a bid, $40 and -$15; two hours later more dollars on the cheap prices (reports/178: a stranger's wallet made $15 044
         # in 45 days with bids of $20 at 1 - 4 cents): $60 bought at once, the test stops at -$30
         "ingame": {"shares": 5.0, "max_bids": 6000, "max_event": 400, "max_event_positions": 6, "max_positions_usd": 60.0, "test_stop": 30.0, "test_limit": 60.0, "ladder_usd": 17.5}}
