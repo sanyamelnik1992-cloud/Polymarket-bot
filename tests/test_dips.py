@@ -24,7 +24,7 @@ def runner():
 def test_config(tmp_path):
     c = P.load_cfg(os.path.join(ROOT, "config", "dips.toml"))
     assert c == P.Cfg() and (c.drop, c.quiet, c.wait_s, c.expire_s, c.back, c.exit_h) == (0.20, 10, 60, 3600, 0.03, 24)
-    for bad in ("mode = 'live'", "small = 0.2", "small = 0.02", "drop = 0.01", "wait_s = 0", "back = 0.3", "min_shares = 1", "exit_h = 100"):
+    for bad in ("mode = 'live'", "look_s = 1", "apart = 0", "fell = 0", "again_s = 0", "ends_s = 5", "small = 0.2", "small = 0.02", "drop = 0.01", "wait_s = 0", "back = 0.3", "min_shares = 1", "exit_h = 100"):
         p = tmp_path / "x.toml"
         p.write_text(bad)
         with pytest.raises(ValueError):
@@ -108,7 +108,10 @@ def test_exam_and_wallet():
     s = P.summarize(pos, 5e5)
     q = s["groups"]["quiet"]
     assert (q["bought"], q["closed"], q["lost"], q["target"], q["bid"], q["open"], q["usd"], q["open_mark"]) == (3, 2, 1, 1, 1, 1, -6.0, 1.0) and s["groups"]["loud"]["closed"] == 1 and s["fams"] == {"politics": [2, -15.0]}
-    assert "экзамен: идёт" in P.text(s, pos) and "[новости]" in P.text(s, pos)
+    assert P.text(s, pos).count("идёт, закрыто") == 2 and "[новости]" in P.text(s, pos)              # an exam each: who is first, who comes after somebody
+    pos = {str(k): position(k, 0.20 if k % 3 else -0.20, g="first") for k in range(220)}
+    e = P.summarize(pos, 5e5)["exam"]
+    assert (e["first"]["verdict"], e["first"]["n"], e["quiet"]["verdict"], e["quiet"]["n"]) == ("passed", 200, "running", 0)
 
 
 class World:
@@ -116,6 +119,7 @@ class World:
 
     def __init__(self, now):
         self.now, self.trades, self.books, self.closed, self.calls, self.fail, self.other = now, [], {}, {}, [], set(), []
+        self.prices, self.next = {}, {}                                            # token -> (best bid, best ask); token -> the books of the next looks
         self.ev = [event(now)]
 
     def __call__(self, r):
@@ -132,7 +136,19 @@ class World:
             i, n = int(q.get("cursor") or 0), int(q["limit"])
             more = i + n < len(x)
             return httpx.Response(200, json={"data": x[i:i + n], "pagination": {"has_more": more, "next_cursor": str(i + n) if more else None}})
+        if u == "/prices":
+            q, d = json.loads(r.content), {}
+            assert len(q) <= 400
+            for k in q:
+                x = self.prices.get(k["token_id"], (0, 0))["BUY SELL".split().index(k["side"])]
+                if x:
+                    d.setdefault(k["token_id"], {})[k["side"]] = str(x)
+            self.asked = q
+            return httpx.Response(200, json=d)
         if u == "/books":
+            for k in json.loads(r.content):
+                if self.next.get(k["token_id"]):
+                    self.books[k["token_id"]] = self.next[k["token_id"]].pop(0)
             return httpx.Response(200, json=[{"asset_id": k["token_id"], **self.books[k["token_id"]]} for k in json.loads(r.content) if k["token_id"] in self.books])
         if u == "/markets":
             return httpx.Response(200, json=[{"conditionId": k, "closed": True, "outcomePrices": json.dumps(v), "closedTime": None} for k, v in self.closed.items() if k in q.get_list("condition_ids")])
@@ -215,7 +231,7 @@ def test_a_purchase_and_the_sale_at_our_price(world):
     assert (q["left"], q["hleft"], q["got"], q["held"]) == (0, 0, pytest.approx(27.5), pytest.approx(27.5)) and not b2.open()
     b2.save()
     d = json.load(open(os.path.join(c.out_dir, "status.json")))
-    assert "куплено 1, открыто 0, закрыто 1" in d["note"] and "quiet" in open(os.path.join(c.out_dir, "positions.csv")).read()
+    assert "первым: куплено 0, закрыто 0; вслед: куплено 1, закрыто 1 (+" in d["note"] and "quiet" in open(os.path.join(c.out_dir, "positions.csv")).read()
     w.trades.append(tr(clock["now"] + 3700, 0.30))                                 # after the end of the purchase a new signal counts; the value is now that of the last trades
     clock["now"] += 3710
     go(b2.poll)
@@ -297,7 +313,7 @@ def test_small_dips_stay_apart(world):
     assert len(rows(c, "s")) == 2
     b.save()
     s = json.load(open(os.path.join(c.out_dir, "summary.json")))
-    assert (s["groups"]["quiet"]["bought"], s["groups"]["small"]["bought"], s["exam"]["n"]) == (1, 1, 0) and "[10-20 ц]" in open(os.path.join(c.out_dir, "summary.txt")).read()
+    assert (s["groups"]["quiet"]["bought"], s["groups"]["small"]["bought"], s["exam"]["quiet"]["n"]) == (1, 1, 0) and "[10-20 ц]" in open(os.path.join(c.out_dir, "summary.txt")).read()
 
 
 def test_a_small_dip_after_news_is_nothing(world):
@@ -308,6 +324,168 @@ def test_a_small_dip_after_news_is_nothing(world):
     b.last = t - 60
     go(b.poll)
     assert b.tape and not b.sig and not b.free
+
+
+def test_being_first(world):
+    R, c, w, clock, b, go = world
+    t = int(clock["now"])
+    w.trades = [tr(t - 9000, 0.60), tr(t - 8000, 0.56, 0, "SELL")]
+    w.prices["y"] = (0.50, 0.55)
+    go(b.look)
+    go(b.listing)
+    go(b.look)
+    assert "/prices" not in w.calls                                                # the value is not known yet
+    go(b.fill)
+    assert b.fair("0xa", t)[0] == pytest.approx(0.58) and b.fair("0xa", t)[1] == pytest.approx(0.04) and len(rows(c, "z")) == 1
+    go(b.look)
+    assert not b.offered and b.calm == {("0xa", 0): (clock["now"], 0.55), ("0xa", 1): (clock["now"], 0.50)}
+    clock["now"] += 10
+    w.prices["y"] = (0.30, 0.35)                                                   # the ask falls 20 cents, nobody has bought
+    w.next["y"] = [book([(0.30, 50)], [(0.35, 30), (0.37, 20), (0.45, 9)]), book([(0.31, 5)], [(0.35, 10), (0.37, 25), (0.38, 1)])]
+    go(b.look)
+    p, = b.pos.values()
+    assert (p["g"], p["s"], p["n"], p["ask"], p["v"], p["tg"], p["bid"]) == ("first", 0, 30, 0.35, 0.58, 0.55, 0.31)                 # only what stood in both books
+    assert p["cost"] == pytest.approx(10 * 0.35 + 20 * 0.37 + 0.05 * (10 * 0.35 * 0.65 + 20 * 0.37 * 0.63)) and not b.jobs and not b.trying
+    for _ in range(3):
+        clock["now"] += 10
+        go(b.look)
+    x, = rows(c, "a")
+    assert len(b.pos) == 1 and b.n["offers"] == 1 and (x["fell"], x["ap"], x["n"]) == (0.2, pytest.approx(0.04), 30)                 # we hold the side
+    w.trades.append(tr(clock["now"] - 3, 0.36))                                    # now somebody else buys: a signal of its own, and we had seen the offer 27 s before
+    w.books["y"] = book([(0.30, 50)], [(0.37, 9)])
+    go(b.poll)
+    assert rows(c, "s")[0]["seen"] in (26, 27) and rows(c, "s")[0]["g"] == "quiet" and not rows(c, "e")
+    clock["now"] += 61
+    w.prices["y"] = (0.50, 0.55)
+    go(b.look)
+    e, = rows(c, "e")
+    assert (e["stood"], e["low"], e["v"], e["fell"], e["s"]) == (30, 0.35, 0.58, 0.2, 0)
+    go(b.poll)
+    assert sorted(x["g"] for x in b.pos.values()) == ["first", "quiet"]
+    w.trades.append(tr(clock["now"] + 5, 0.70, 0, "BUY", 500))
+    clock["now"] += 900
+    go(b.look)
+    go(b.poll)
+    go(b.slow)
+    assert not b.open() and p["how"] == "target" and p["got"] == pytest.approx(30 * 0.55) and not b.offered
+
+
+def test_the_other_side_and_small_ones_first(world):
+    R, c, w, clock, b, go = world
+    t = int(clock["now"])
+    w.trades = [tr(t - 9000, 0.60), tr(t - 8000, 0.56, 0, "SELL")]
+    go(b.listing)
+    go(b.fill)
+    go(b.look)
+    assert b.calm == {("0xa", 0): (clock["now"], 1.0), ("0xa", 1): (clock["now"], 1.0)}                       # an empty book
+    clock["now"] += 10
+    w.prices["y"] = (0.73, 0.90)                                                   # somebody bids 0.73 for Yes: No costs 0.27, its value is 0.42
+    w.books["n"] = book([(0.10, 9)], [(0.27, 40)])
+    go(b.look)
+    p, = b.pos.values()
+    assert (p["g"], p["out"], p["n"], p["tg"], p["tok"]) == ("first10", "No", 40, 0.39, "n")
+    w.prices["y"] = (0.80, 0.90)                                                   # and now 0.80: the deep group buys too
+    w.books["n"] = book([(0.10, 9)], [(0.20, 12)])
+    clock["now"] += 10
+    go(b.look)
+    assert sorted(x["g"] for x in b.pos.values()) == ["first", "first10"] and b.n["offers"] == 1
+
+
+def test_when_not_to_be_first(world):
+    R, c, w, clock, b, go = world
+    t = int(clock["now"])
+    go(b.listing)
+    dip, quiet = (0.30, 0.35), (0.50, 0.55)
+    w.books["y"] = book([(0.30, 50)], [(0.35, 30)])
+    two = [tr(t - 9000, 0.60), tr(t - 8000, 0.56, 0, "SELL")]
+
+    def start(trades, before):
+        for x in (b.tape, b.val, b.calm, b.offered, b.pos, b.free):
+            x.clear()
+        w.trades = trades
+        go(b.fill)
+        for q in (before, dip):
+            w.prices["y"] = q
+            clock["now"] += 10
+            go(b.look)
+        return [x["g"] for x in b.pos.values()]
+    assert start(two, dip) == [] and b.offered[("0xa", 0)][4] is None              # it stood there when we came
+    assert start(two, (0.30, 0.44)) == [] and b.offered[("0xa", 0)][4] is None     # an offer already
+    assert start(two, quiet) == ["first"]
+    assert start([tr(t - 9000, 0.60), tr(t - 8000, 0.50, 0, "SELL")], (0.30, 0.46)) == ["first"]               # 20 cents under 0.55, eleven of them just now
+    assert start(two + [tr(t - 60 * k, 0.60) for k in range(1, 11)], quiet) == []                              # news
+    assert start([tr(t - 600, 0.60)], quiet) == start([], quiet) == []             # nothing that is an hour old
+    n = len(rows(c, "a"))
+    assert start([tr(t - 9000, 0.75), tr(t - 8000, 0.41, 0, "SELL")], quiet) == ["firstx"]                     # the two old trades lie 34 cents apart
+    assert start([tr(t - 9000, 0.60)], quiet) == ["firstx"] and len(rows(c, "a")) == n + 2                     # one of the two is missing
+    w.next["y"] = [w.books["y"], book([(0.30, 50)], [(0.35, 4), (0.45, 9)])]       # almost gone a second later
+    assert start(two, quiet) == [] and rows(c, "a")[-1]["n"] == 0
+    w.books["y"] = book([(0.30, 50)], [(0.35, 30)])
+    clock["now"] += 200
+    go(b.look)
+    assert not b.pos                                                               # tried again after five minutes
+    clock["now"] += 200
+    go(b.look)
+    assert [x["g"] for x in b.pos.values()] == ["first"]
+    b.free.clear()
+    b.pos = {str(k): position(k, ev="1", left=20, seen=0, tok="z", tg=0.9, g="first") for k in range(2)}
+    clock["now"] += 200
+    go(b.look)
+    assert len(b.pos) == 2 and len(rows(c, "k")) == 1                              # two open ones of the event
+    b.pos.clear()
+    b.free.clear()
+    clock["now"] += 3700
+    go(b.look)
+    assert not b.pos and b.offered                                                 # it has stood there for an hour now
+    b.mk["0xa"]["T"] = int(clock["now"]) + 23 * 3600
+    n = w.calls.count("/prices")
+    go(b.look)
+    assert w.calls.count("/prices") == n                                           # the last day
+
+
+def test_what_is_asked_and_how_often(world):
+    R, c, w, clock, b, go = world
+    t = int(clock["now"])
+    w.trades = [tr(t - 9000, 0.02), tr(t - 8000, 0.01, 0, "SELL")]
+    go(b.listing)
+    go(b.fill)
+    for k in range(7):
+        go(b.look)
+        clock["now"] += 10
+    assert w.calls.count("/prices") == 2 and w.asked == [{"token_id": "y", "side": "BUY"}]                     # at the end: once a minute, and only the side that can be a dip (No)
+    for v, sides in ((0.10, ["BUY"]), (0.16, ["SELL", "BUY"]), (0.80, ["SELL", "BUY"]), (0.90, ["SELL"])):
+        w.trades = [tr(t - 9000, v), tr(t - 8000, v, 0, "SELL")]
+        b.tape.clear()
+        b.val.clear()
+        go(b.fill)
+        n = w.calls.count("/prices")
+        go(b.look)
+        clock["now"] += 10
+        assert w.calls.count("/prices") == n + 1 and [x["side"] for x in w.asked] == sides
+    w.fail = {"/prices"}
+    b.calm.clear()
+    go(b.look)
+    assert not b.calm and not b.offered                                            # no answer is not an empty book
+
+
+def test_the_trades_survive_a_restart(world):
+    R, c, w, clock, b, go = world
+    t = int(clock["now"])
+    w.trades = [tr(t - 9000, 0.60), tr(t - 8000, 0.56, 0, "SELL"), tr(t - 30, 0.55)]
+    go(b.listing)
+    go(b.fill)
+    b.save()
+    assert not os.path.exists(os.path.join(c.out_dir, "tapes.json"))               # every ten minutes and at the end
+    b.stop.set()
+    b.save()
+    b2 = R.Bot(c)
+    assert b2.tape["0xa"].dump() == b.tape["0xa"].dump() and b2.last == b.last
+    go(b2.listing)
+    n = len(w.calls)
+    go(b2.poll)
+    assert len(b2.tape["0xa"].t) == 3 and "/v2/trades?condition" not in w.calls[n:]                   # read twice, counted once
+    clock["now"] += 1300
+    assert not R.Bot(c).tape                                                       # the feed does not reach back so far: read again
 
 
 def test_holes_and_failures(world):

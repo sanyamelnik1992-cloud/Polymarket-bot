@@ -1,5 +1,5 @@
 # reports/171: PAPER bot of the sudden dips in quiet markets (pmbot/dips.py). No orders, no keys.
-# Unit pmbot-dips, started once. The rule was frozen on 24 Dec 2026: do not tune it during the exam.
+# Unit pmbot-dips, started once. The rule was frozen on 24 Dec 2026, "being first" on 25 Dec: do not tune them during the exams.
 out_dir = "data/dips"
 drop = 0.20                   # an ask at least 20 cents under the value of an hour ago
 small = 0.10                  # quiet dips of 10 to 20 cents: bought apart (group "small"), outside the exam; 0 = off
@@ -16,3 +16,10 @@ back = 0.03                   # our resting ask: 3 cents under the old value
 exit_h = 24                   # then to the bids, once the spread is <= 0.10
 spread = 0.10
 last_h = 72                   # at any spread
+# being first (group "first", an exam of its own): the best prices of all markets, an ask that has just fallen and that nobody has taken yet
+look_s = 10                   # seconds between two looks; 0 = off
+ends_s = 60                   # the same for markets within `ends` of 0 or 1
+ends = 0.05
+apart = 0.20                  # the last ask trade and the last bid trade (both an hour old) are at most 20 cents apart
+fell = 0.5                    # the best ask fell by at least half of the dip (10 of 20 cents) within the last hour
+again_s = 1                   # and still stands in the book a second later
