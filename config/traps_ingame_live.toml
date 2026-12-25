@@ -19,7 +19,8 @@ poll_s = 0.5                 # the best prices of all markets in play are asked 
 pull_s = 0.6                 # a bid goes when the best bid was too near for 0.6 seconds, with the asking about one. Four seconds (reports/178) save a fifth of the orders, but what is bought in those three seconds loses: -22 % on
                              # twelve weeks, every month (reports/181), and doubles the chance that the test ends by bad luck
 back = 0.9                   # sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the market
-min_volume = 5.0             # markets where somebody has traded at all: an NBA game has 500, two of three without one trade. The busiest come first when places are short
+min_volume = 0.0             # also markets where nobody has traded yet: 84 days, sweeps with less than $5 traded before them earned $32 a day more (89 fills, t 4.7, every month and sport; reports/179). The busiest
+                             # come first when places are short (a Saturday afternoon), then these get none
 ramp_from = 2000
 ramp_per_min = 1400.0        # the pace of the orders themselves: 24 a second (Traps.PACE)
 shares = 5
