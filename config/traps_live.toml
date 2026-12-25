@@ -1,0 +1,39 @@
+# "Ловушки" with REAL MONEY (pmbot/bot/traps.py, reports/174). NOT STARTED: it waits for the owner's word. Bids 20 cents under the best bid in quiet markets at the exchange
+# minimum of 5 shares; what is bought is offered at the old best bid, after 72 hours sold at the best bid.
+# One balance stands behind all the bids (the exchange counts it for each market separately): up to 300 bids rest, their sum is more than the wallet. Held back by: at most
+# 4 bids of one event, and every bid is pulled when the open positions reach max_positions_usd.
+journal_dir = "data/journal-traps-live"
+
+[traps]
+depth = 0.20
+near = 0.02
+far = 0.03
+calm_s = 120.0
+lo = 0.10
+hi = 0.90
+shares = 5
+max_bids = 300
+max_event = 4
+max_event_positions = 3
+min_volume = 2000.0
+end_days = 7.0
+hold_h = 72.0
+max_positions_usd = 40.0
+test_since = "2026-12-25"
+test_stop = 15.0
+test_limit = 40.0
+
+[live]
+max_shares = 5
+max_resting_usd = 900.0      # the sum of all bids: bounded by the number of bids, not by the wallet (see above)
+reserve_usd = 120.0          # stays free for "Ступени" and "Заявки заранее" (the same wallet)
+max_orders_hour = 6000       # a runaway guard: 300 bids renewed every ~24 minutes are 750 an hour, the moves come on top
+ttl_s = 2400                 # a bid expires by itself 40 minutes after it was placed: the dead-man switch of this bot
+reconcile_every_s = 20.0
+
+[risk]
+state_file = "data/state/traps_live/risk.json"
+kill_file = "STOP"
+
+[execution]
+mode = "live"
