@@ -1,0 +1,35 @@
+# "Ловушки: в игре" on paper (pmbot/bot/traps_play.py, what = "play", reports/177): in EVERY market of a match that is being played $2 at 10 cents while the best bid of the side is 30 cents or more and
+# $2 at 5 cents while it is 20 cents or more, on the real books and the real trades. Every purchase is journalled with the place its bid would have in a list with at most 60 bids
+# of one match (`rank`): what a live bot with 400 bids would have got = rank < 400.
+journal_dir = "data/journal-traps-play"
+
+[traps]
+what = "play"
+rungs = [[0.10, 3.0], [0.05, 4.0]]   # [price, the best bid is at least so many times higher]
+usd = 2.0
+start_s = 1.0                        # the exchange empties the books at the official start
+after_h = 3.0
+hi = 0.98
+look_s = 2.0
+min_yield = 0.0
+max_bids = 100000
+parallel = 20
+max_event = 100000
+max_event_positions = 100000
+hold_h = 72.0
+max_positions_usd = 100000.0
+test_since = "2026-12-25"
+test_stop = 100000.0
+test_limit = 100000.0
+
+[live]
+max_shares = 40
+ttl_s = 7200
+reserve_usd = 0.0
+
+[risk]
+state_file = "data/state/traps_play/risk.json"
+kill_file = "STOP"
+
+[execution]
+mode = "paper"

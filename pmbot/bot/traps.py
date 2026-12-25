@@ -583,17 +583,20 @@ class PaperTraps:
         return True
 
     def tape(self, sold, q, bought, size):
-        """One traded level: somebody sold `sold` at q (= bought the other token at 1 - q)."""
+        """One traded level: somebody sold `sold` at q (= bought the other token at 1 - q). Its shares are given out once, the best of our prices first."""
         for tok, hit in ((sold, lambda o, s: not s and q < o.price - 5e-4), (bought, lambda o, s: s and 1 - q > o.price + 5e-4)):
-            for oid in list(self.by_tok.get(tok, ())):
-                o = self.orders[oid]
-                if hit(o, oid in self.sells):
-                    n = min(o.remaining, size)
-                    o.remaining -= n
-                    if o.remaining <= 1e-9:
-                        self._drop(oid)
-                    self.stats["fills"] += 1
-                    self.on_fill({"order_id": oid, "token": tok, "key": o.key, "side": o.side, "price": o.price, "size": n, "ts": int(self.clock() * 1000)})
+            left = size
+            for oid in sorted((i for i in self.by_tok.get(tok, ()) if hit(self.orders[i], i in self.sells)), key=lambda i: self.orders[i].price, reverse=tok == sold):
+                o = self.orders.get(oid)
+                n = min(o.remaining, left) if o else 0.0
+                if n <= 1e-9:
+                    continue
+                left -= n
+                o.remaining -= n
+                if o.remaining <= 1e-9:
+                    self._drop(oid)
+                self.stats["fills"] += 1
+                self.on_fill({"order_id": oid, "token": tok, "key": o.key, "side": o.side, "price": o.price, "size": n, "ts": int(self.clock() * 1000)})
 
 
 # ------------------------------------------------------------------------------------------------ the bot
@@ -610,6 +613,7 @@ class Side:
 
 class Traps:
     PULL_AGAIN_S = 1.0
+    NAME, RESULT_S = "«Ловушек»", 900.0         # the word for the bot in its messages; how often the results are asked for
 
     def __init__(self, cfg, journal, broker=None, clock=time.time, get=get_json, feed=None):
         self.cfg, self.c, self.journal, self.clock, self._get = cfg, cfg.traps, journal, clock, get
@@ -986,7 +990,7 @@ class Traps:
                          shares=p["bought"], price=p["price"], side="UD"[p["s"]], score=p["score"], rank=p.get("rank"), fam=p.get("fam"), total=round(self.realized, 4),
                          text=f"{p['title'][:90]}\n«{p['name']}» {p['bought']:g} шт: куплено за {p['paid']:.2f}$, получено {p['got']:.2f}$ (через {held:.1f} ч)")
         if not self.stopped and self.realized <= -self.c.test_stop + 1e-9:
-            self.stopped = f"тест «Ловушек» потерял {-self.realized:.2f}$ (предел {self.c.test_stop:g}$)"
+            self.stopped = f"тест {self.NAME} потерял {-self.realized:.2f}$ (предел {self.c.test_stop:g}$)"
             self.journal.log("kill", mode=self.cfg.mode, reason=self.stopped)
         self.save()
 
@@ -1077,7 +1081,7 @@ class Traps:
                     if p["ask"]:
                         await self.broker.cancel([p["ask"]])
                     self.sold(p, p["n"], pay[p["s"]], 0.0, "result")
-            await self.nap(900)
+            await self.nap(self.RESULT_S)
 
     # ---------------------------------------------------------------- the lists
     async def universe_loop(self):
@@ -1137,6 +1141,10 @@ class Traps:
         while not self._stop and time.monotonic() < t:
             await asyncio.sleep(min(1.0, max(0.01, t - time.monotonic())))
 
+    def rule(self):
+        """What the journal says about the rule at the start."""
+        return {"depth": self.c.depth, "shares": self.c.shares}
+
     async def run(self):
         if self.stopped and not self.pos:
             self.journal.log("trap_refused", reason=self.stopped)
@@ -1144,8 +1152,8 @@ class Traps:
             return
         await self.broker.start()
         await self.broker.clear_leftovers(self.left)
-        self.journal.log("start", mode=self.cfg.mode, what=self.c.what, depth=self.c.depth, shares=self.c.shares, max_bids=self.c.max_bids, max_positions_usd=self.c.max_positions_usd,
-                         test_stop=self.c.test_stop, open=len(self.pos), total=round(self.realized, 4))
+        self.journal.log("start", mode=self.cfg.mode, what=self.c.what, max_bids=self.c.max_bids, max_positions_usd=self.c.max_positions_usd, test_stop=self.c.test_stop, open=len(self.pos),
+                         total=round(self.realized, 4), **self.rule())
         self.M = {p["cid"]: {"cid": p["cid"], "tok": self._pair(p), "slug": p["slug"], "ev": p["ev"], "title": p["title"], "names": ["Yes", "No"], "end": p["end"], "vol": 0.0,
                              "bid": 0.0, "ask": 1.0, "tick": 0.01, "min": 5.0, "fee": p["fee"], "fam": p.get("fam"), "evol": T.MIN_EVENT} for p in self.pos.values() if p.get("other")}
         self.tok = {t: (c, s) for c, m in self.M.items() for s, t in enumerate(m["tok"])}
