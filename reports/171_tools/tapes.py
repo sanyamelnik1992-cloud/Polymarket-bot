@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The tapes of the study (reports/171): closed events of the exchange without games, esports, crypto, weather and "up or down", with every taker trade. No wallets are kept.
-python tapes.py DIR FROM TO        (days of the events' end, 2026-05-01 2026-12-23)
+python tapes.py DIR FROM TO [TAGS]        (days of the events' end, 2026-05-01 2026-12-23; TAGS = 102516,102134: the markets on prices instead, without those of a single hour)
 -> DIR/events.json   [event id, slug, end, volume, [[condition id, end, closed, outcome prices, fee type], ...]]
 -> DIR/tapes/<event id>.json.gz   [[time, number of the market, outcome, 1 = bought / 0 = sold, price, shares], ...]"""
 import calendar
@@ -38,10 +38,10 @@ def js(x):
     return json.loads(x) if isinstance(x, str) and x else x or []
 
 
-def day(d):
+def day(d, tag=None):
     out, cur = [], None
     while True:
-        q = {"limit": 100, "closed": "true", "exclude_tag_id": [1, 64, 21, 84, 102127], "end_date_min": f"{d}T00:00:00Z", "end_date_max": f"{d}T23:59:59Z"}
+        q = {"limit": 100, "closed": "true", **({"tag_id": tag, "exclude_tag_id": 102127} if tag else {"exclude_tag_id": [1, 64, 21, 84, 102127]}), "end_date_min": f"{d}T00:00:00Z", "end_date_max": f"{d}T23:59:59Z"}
         j = get(GAMMA, {**q, **({"after_cursor": cur} if cur else {})})
         for e in j.get("events") or []:
             out.append([str(e["id"]), e["slug"], e.get("endDate"), float(e.get("volume") or 0),
@@ -72,7 +72,8 @@ def main():
     d, a, b = sys.argv[1], *(calendar.timegm(time.strptime(x, "%Y-%m-%d")) for x in sys.argv[2:4])
     os.makedirs(os.path.join(d, "tapes"), exist_ok=True)
     with ThreadPoolExecutor(6) as ex:
-        ev = [e for r in ex.map(day, [time.strftime("%Y-%m-%d", time.gmtime(t)) for t in range(a, b + 1, 86400)]) for e in r]
+        days, tags = [time.strftime("%Y-%m-%d", time.gmtime(t)) for t in range(a, b + 1, 86400)], sys.argv[4].split(",") if len(sys.argv) > 4 else [None]
+        ev = list({e[0]: e for r in ex.map(day, days * len(tags), [t for t in tags for _ in days]) for e in r if not (tags[0] and e[1].endswith("-et"))}.values())
         with open(os.path.join(d, "events.json"), "w") as f:
             json.dump(ev, f)
         print(len(ev), "events")

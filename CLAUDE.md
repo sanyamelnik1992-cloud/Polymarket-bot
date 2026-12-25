@@ -1745,6 +1745,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - FOR MONEY no order has to rest (section 8, `171_tools/exits.py`): sold only to bids of the old value - 5 c or better, else by the same 24 / 72 h rule, keeps ~80 % of the profit (first buyer since October
     +9.0 c instead of +10.7, after somebody else +7.5 instead of +9.2). The paper bot books it as the third result of every purchase (`taker`); a live version would need FAK buys and FAK sells only. The wallet
     can sell (16 Dec: 6 shares 1.6 s after the purchase); selling on neg-risk markets is unchecked.
+  - SIZE OF IT (section 10, `171_tools/size.py`, sold to real bids piece by piece): dips of 10-20 c, first buyer, are four times as many and earned +4.8..+7.4 c a share May - Sep, +6.1..+9.8 since October (t 24-29; before May
+    +2.1..+4.6); from 20 c on +13..+20. The whole market since October ~$250 a day at 10-20 c + $115 from 20 c on, half of the purchases under $8: the share of the chances we get decides, not the wallet. $1 000 at 10 % / 30 % of the
+    chances +$30 / +$55 a day, $300 +$16 / +$27 (a ceiling). The group "first10" has an exam since 25 Dec 09:48 UTC, by `taker`: 150 closed in the red -> closed; 300 on >= 14 days with >= +2 c and t >= 2.5 -> passed.
+    Dead: the same dips on markets about prices (0 since October), our own bid resting 8-25 c under the value after a dip (-4..-19 c), following an expensive purchase; selling after 6 h instead of 24 changes nothing.
   - Checked beside it and left: No at 0.20-0.65 is 2-5 c too cheap in politics, culture, tweets, mentions, but the money is locked for 4-51 days and a day swings by 10 % of the wallet; ladders ("by date", "above K")
     contradict each other by <= 2 c.
 - **`reports/172_soccer_goals.md` (25 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; the first full games are on 26 Dec from 12:30 UTC)**: "Сколько голов". Soccer, second half, only the "O/U" goals markets of the
