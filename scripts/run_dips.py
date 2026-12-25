@@ -36,6 +36,9 @@ PAGES = 30                                                     # of 1000 trades:
 OVERLAP = 30                                                   # seconds read twice: the feed is not strictly in order
 LOOK = 400                                                     # prices a request
 KEEP = 1200                                                    # saved trades older than this many seconds are read again: the feed of all trades does not reach back further
+HALF = 1800                                                    # seconds: the lowest ask of a side is kept by half hours
+BLIND = 600                                                    # ... and forgotten when we have not looked for so long
+FRESH = 120                                                    # a fall may come in steps: for so long an offer is compared with the time before its first step
 MARKS = ((3600, "h1"), (21600, "h6"), (86400, "h24"))
 HELD = 9e12                                                    # "no new signal while we hold the side"
 COLS = ("t", "q", "out", "f", "g", "v", "a0", "burst", "ask", "n", "cost", "fee", "spread", "ap", "fell", "tg", "how", "t_out", "got", "held", "h_out", "h1", "h6", "h24", "id", "slug")
@@ -46,7 +49,7 @@ class Bot(base.Bot):
         super().__init__(cfg)
         self.n = {"rounds": 0, "errors": 0, "trades": 0, "ours": 0, "signals": 0, "holes": 0, "looks": 0, "looked": 0, "offers": 0}
         self.val, self.trying = {}, set()                      # cid -> (value, distance of its two trades, good until); keys being bought now
-        self.calm, self.offered = {}, {}                       # (cid, side) -> (time, best ask) of the last look without an offer; -> an offer: [first seen, last seen, value, lowest ask, fell]
+        self.low, self.offered = {}, {}                        # (cid, side) -> what lowest() needs; -> an offer: [first seen, last seen, value, lowest ask, lowest ask before it, ended]
         self.gate, self.ends_t, self.saved, self.full = asyncio.Semaphore(3), 0.0, time.time(), False
         self.sig, self.free = {}, {}                           # "cid|side" -> a signal we may still buy; -> time from which a new one counts
         self.last, self.turn, self.trimmed, self.results = time.time() - 60, 0, 0.0, 0.0
@@ -106,7 +109,11 @@ class Bot(base.Bot):
             if not ev or not cur:
                 break
             await asyncio.sleep(0.2)                               # let the rounds through
-        self.mk, self.listed = new, time.time()
+        if len(new) < len(self.mk) / 2 and self.cut < 3:           # a cut answer? believed only when it comes four times in a row
+            self.cut += 1
+            log.warning("list: %d markets instead of %d", len(new), len(self.mk))
+            return False
+        self.mk, self.listed, self.cut = new, time.time(), 0
         log.info("list: %d events, %d markets", n, len(new))
         return True
 
@@ -314,7 +321,10 @@ class Bot(base.Bot):
                     val[m["toks"][0]] = (i, x)
                     want += [(m["toks"][0], k[0]) for k in x]
 
+        none = 0
+
         async def part(q):
+            nonlocal none
             async with self.gate:
                 d = await self.ask(client, "POST", CLOB + "/prices", json=[{"token_id": t, "side": s} for t, s in q])
             if d is None:
@@ -326,12 +336,14 @@ class Bot(base.Bot):
                 for w, s, v in x:
                     if (tok, w) in asked:
                         a = float(r.get(w) or 0)
+                        none += not a
                         a = (a or 1.0) if s == 0 else 1 - a
                         if c.lo - 1e-9 <= a < c.hi - 1e-9 and v - a >= small - 1e-9:
                             self.offer(client, i, s, v, a, t)
-                        else:
-                            self.calm[(i, s)] = (t, a)
+                        self.note((i, s), a, t)
         await asyncio.gather(*[part(want[k:k + LOOK]) for k in range(0, len(want), LOOK)])
+        if none > len(want) / 2:                                   # (every sixth is missing on a usual day) the exchange stands still: what comes back afterwards is no news
+            self.low.clear()
         self.n.update(looks=self.n["looks"] + 1, looked=len(val), prices=len(want))
         await asyncio.gather(*self.jobs, return_exceptions=True)
         now = time.time()
@@ -339,7 +351,8 @@ class Bot(base.Bot):
             m, old = self.mk.get(i), now - o[1]
             if old > 2.5 * self.gap(o[2]) and not o[5]:
                 o[5] = True
-                self.row("e", id=(m or {}).get("id"), s=s, v=round(o[2], 4), low=round(o[3], 4), fell=o[4], stood=round(o[1] - o[0]), f=(m or {}).get("f"), q=(m or {}).get("q"))
+                self.row("e", id=(m or {}).get("id"), s=s, v=round(o[2], 4), low=round(o[3], 4), fell=None if o[4] is None else round(o[4] - o[3], 4), stood=round(o[1] - o[0]),
+                         f=(m or {}).get("f"), q=(m or {}).get("q"))
             if old > 900:
                 del self.offered[(i, s)]
 
@@ -347,21 +360,38 @@ class Bot(base.Bot):
         """seconds between two looks at a market"""
         return self.cfg.look_s if self.cfg.ends < v < 1 - self.cfg.ends else self.cfg.ends_s
 
+    def note(self, k, a, now):
+        """Remember the best ask of a side: [start of the running half hour, lowest ask in it, lowest ask of the half hour before, last look]."""
+        x = self.low.get(k)
+        if x is None or now - x[3] > BLIND:                        # new, or not watched for a while: from the beginning
+            self.low[k] = [now, a, None, now]
+        elif now - x[0] >= HALF:
+            self.low[k] = [x[0] + HALF, a, x[1], now]
+        else:
+            x[1], x[3] = min(x[1], a), now
+
+    def lowest(self, k, now):
+        """The lowest best ask of a side in the last half hour at least (an hour at most); None = not watched that long. Books flicker: an ask that goes away and comes back is no dip."""
+        x = self.low.get(k)
+        if x is None or now - x[3] > BLIND:
+            return None
+        return min(x[1], x[2]) if x[2] is not None else x[1] if now - x[0] >= HALF else None
+
     def offer(self, client, i, s, w, a, now):
         """An ask a far under the value w that nobody has taken."""
         c, m, o = self.cfg, self.mk.get(i), self.offered.get((i, s))
-        if m is None or self.tape[i].burst(now) >= c.quiet:
+        if m is None or i not in self.tape or self.tape[i].burst(now) >= c.quiet:
             return
         deep = w - a >= c.drop - 1e-9
-        t, before = self.calm.get((i, s), (0, 0))
-        fell = round(before - a, 4) if now - t <= P.HOUR else None
         if o is None or o[5]:
-            self.offered[(i, s)] = o = [now, now, w, a, fell, False]
+            self.offered[(i, s)] = o = [now, now, w, a, self.lowest((i, s), now), False]
             self.n["offers"] += 1
         o[1], o[3] = now, min(o[3], a)
+        before = o[4] if now - o[0] <= FRESH else self.lowest((i, s), now)
+        fell = None if before is None else round(before - a, 4)
         if fell is None or fell < c.fell * (c.drop if deep else c.small) - 1e-9:
             return
-        d = self.val[i][1]
+        d = self.fair(i, now)[1]
         g = ("first" if deep else "first10") if d is not None and d <= c.apart + 1e-9 else "firstx" if deep else None
         k = g and self.key(i, s, g)
         if g and now >= self.free.get(k, 0) and k not in self.trying:
@@ -387,7 +417,7 @@ class Bot(base.Bot):
             self.row("a", id=m["id"], s=s, g=g, v=round(w, 4), ap=ap, ask=round(a, 4), fell=fell, age=round(age), n=n, a1=x1[:4], a2=x2[:4], bid=max((p for p, _ in b2["bids"]), default=None), burst=burst,
                      f=m["f"], q=m["q"])
             if n < c.min_shares or burst >= c.quiet:
-                self.free[k] = now + 300
+                self.free[k] = now + 30
             elif self.full_event(m, g):
                 self.free[k] = now + P.HOUR
                 self.row("k", id=m["id"], s=s, g=g, ask=got[0][0], n=n)

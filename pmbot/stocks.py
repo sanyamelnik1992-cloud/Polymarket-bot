@@ -75,7 +75,7 @@ def traded(day):
 
 def level(f, title):
     """(low, high) of what makes Yes true: the close is above low and below high (None = open side); touch markets: (level, +1 up / -1 down)"""
-    s = (title or "").replace(" ", " ").strip()
+    s = (title or "").strip()
     num = lambda x: float(x.replace(",", ""))                  # noqa: E731
     if f in HIT:
         g = re.fullmatch(rf"([↑↓])\s*{_P}", s)
