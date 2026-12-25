@@ -8,7 +8,8 @@ The rule, frozen on 24 Dec 2026 23:00 UTC (found on May - Sep 2026, checked on O
 - purchase: 1 to 60 minutes after that trade, from the asks that still stand at least 20 cents under the same value (>= 5 shares), at most two open purchases an event;
 - sale: our own ask rests 3 cents under the old value (at most 0.97). After 24 h the rest goes to the bids, as soon as the spread is 10 cents or less, after 72 h at any
   spread. A market that is decided before pays out.
-The group "loud" is the same purchase with 10 trades or more in the last hour (usually news): recorded, not examined.
+Two groups are recorded beside the exam: "loud" = the same purchase with 10 trades or more in the last hour (usually news); "small" = the same rule for quiet dips of 10 to 20 cents
+(on the tapes +3.2..+4.7 cents a share in 2026, three times as many signals), with places of its own, so that it never blocks a purchase of the exam.
 "held" is a second result of the same purchase: never sold to a bid, only at our own ask or by the payout."""
 import bisect
 import re
@@ -49,6 +50,7 @@ def fam(slug):
 class Cfg:
     out_dir: str = "data/dips"
     drop: float = 0.20               # under the value of an hour ago
+    small: float = 0.10              # dips from here up to `drop` go to the group "small" (0 = off)
     lo: float = 0.05
     hi: float = 0.95                 # hi not included
     quiet: int = 10                  # fewer trades than this in the last hour
@@ -79,7 +81,7 @@ def load_cfg(path):
             raise ValueError(f"unknown key {k}: this bot is paper only")
         setattr(c, k, type(getattr(c, k))(v))
     if not (0.05 <= c.drop < 1 and 0 < c.lo < c.hi < 1 and c.quiet >= 1 and c.wait_s >= 60 and c.expire_s > c.wait_s and c.min_shares >= 5 and c.shares >= 5 and 0 <= c.back < c.drop
-            and c.per_event >= 1 and c.exit_h <= c.last_h and c.tape_s >= 20):
+            and (c.small == 0 or c.back < c.small < c.drop) and c.per_event >= 1 and c.exit_h <= c.last_h and c.tape_s >= 20):
         raise ValueError("bad limits")
     return c
 
@@ -136,15 +138,15 @@ class Tape:
         k = [self.p[i] for i in self.old(t) if i is not None]
         return sum(k) / len(k) if k else None
 
-    def dip(self, i, c):
-        """(side, its value, its ask) when trade i was an offer far under the value of an hour before, else None"""
+    def dip(self, i, c, drop=None):
+        """(side, its value, its ask) when trade i was an offer far (c.drop, or `drop`) under the value of an hour before, else None"""
         if self.n[i] < c.min_shares:
             return None
         v = self.value(self.t[i])
         if v is None:
             return None
         s, w, p = (0, v, self.p[i]) if self.a[i] else (1, 1 - v, 1 - self.p[i])
-        return (s, w, p) if c.lo - 1e-9 <= p < c.hi - 1e-9 and w - p >= c.drop - 1e-9 else None
+        return (s, w, p) if c.lo - 1e-9 <= p < c.hi - 1e-9 and w - p >= (drop or c.drop) - 1e-9 else None
 
     def burst(self, t):
         """trades in the hour up to t"""
@@ -165,9 +167,9 @@ class Tape:
         return [(self.t[j], self.n[j]) for j in range(i, len(self.t)) if self.a[j] == (s == 0) and (self.p[j] if s == 0 else 1 - self.p[j]) > target + 0.0005 and self.n[j] >= c.min_shares]
 
 
-def offers(asks, v, c):
-    """The asks [(price, shares), ...] that stand far enough under the value v; [] when they hold fewer than 5 shares."""
-    a = sorted((float(p), float(n)) for p, n in asks if c.lo - 1e-9 <= float(p) <= v - c.drop + 1e-9)
+def offers(asks, v, c, drop=None):
+    """The asks [(price, shares), ...] that stand far enough (c.drop, or `drop`) under the value v; [] when they hold fewer than 5 shares."""
+    a = sorted((float(p), float(n)) for p, n in asks if c.lo - 1e-9 <= float(p) <= v - (drop or c.drop) + 1e-9)
     return a if sum(n for _, n in a) >= c.min_shares else []
 
 
@@ -188,7 +190,8 @@ def sell(bids, n, rate):
 # ---------------------------------------------------------------------------------------------------------------------------------
 # Results. The exam was written on 24 Dec 2026, before the first purchase.
 EXAM = {"n1": 100, "n": 200, "days": 14, "min_c": 3.0, "t": 2.5, "n2": 400}
-GROUPS = {"quiet": "по правилу (тихий рынок)", "loud": "после новостей (вне экзамена)"}
+GROUPS = {"quiet": "по правилу (тихий рынок)", "loud": "после новостей (вне экзамена)", "small": "провалы на 10-20 центов (вне экзамена)"}
+MARK = {"quiet": "", "loud": " [новости]", "small": " [10-20 ц]"}
 
 
 def closed(p, k="got"):
@@ -302,5 +305,5 @@ def text(s, pos):
     for p in sorted(pos.values(), key=lambda p: -p["t"])[:40]:
         how = {"target": "продано по цели", "bid": "продано в стакан", "paid": "выплата"}
         r = f"{how[p['how']]} {f(p['t_out'])} ${p['got'] - p['cost']:+.2f}" if closed(p) else f"держим {p['left']}, середина {p.get('mid')}"
-        out.append(f"{f(p['t'])}  {p['n']} x {p['out']} по {p['cost'] / p['n']:.3f} (час назад {p['v']:.2f}, цель {p['tg']:.2f}, сделок за час {p['burst']}){'' if p['g'] == 'quiet' else ' [новости]'}  {r}  | {p['q'][:110]}")
+        out.append(f"{f(p['t'])}  {p['n']} x {p['out']} по {p['cost'] / p['n']:.3f} (час назад {p['v']:.2f}, цель {p['tg']:.2f}, сделок за час {p['burst']}){MARK[p['g']]}  {r}  | {p['q'][:110]}")
     return "\n".join(out) + "\n"

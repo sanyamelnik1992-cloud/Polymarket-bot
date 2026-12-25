@@ -6,7 +6,7 @@ first gets its older trades. A signal is bought from the asks of the book 1 to 6
 python scripts/run_dips.py config/dips.toml [--seconds N]
 
 Files in out_dir: state.json, positions.csv, summary.txt / .json, status.json (the line for /status), rows/<UTC date>.jsonl (.gz when the day is over): what was seen and done:
-  s a signal    f the top of its book when we first looked    b a purchase    k not bought: two purchases of the event are open    x not bought within the hour
+  s a signal (g = its group)    f the top of its book when we first looked    b a purchase    k not bought: two purchases of the event are open    x not bought within the hour
   m the book of a purchase 1, 6 and 24 h later    o shares gone (target / bid / paid; h = the second result "held")"""
 import argparse
 import asyncio
@@ -170,26 +170,38 @@ class Bot(base.Bot):
         """The signals in the trades of a market from `since` on; a trade that was looked at before changes nothing."""
         c, tp = self.cfg, self.tape[m["cid"]]
         for i in range(bisect.bisect_left(tp.t, since), len(tp.t)):
-            t, d = tp.t[i], tp.dip(i, c)
-            if not d or t > m["T"] - c.end_h * P.HOUR:
-                continue
-            s, v, a = d
-            k = f"{m['cid']}|{s}"
-            if t < self.free.get(k, 0):
-                continue
-            self.free[k] = t + DAY
-            if now - t > c.expire_s:
-                continue
-            b = tp.burst(t)
-            self.sig[k] = {"t": t, "s": s, "v": round(v, 4), "a0": round(a, 4), "n0": tp.n[i], "burst": b, "g": "quiet" if b < c.quiet else "loud", "two": None not in tp.old(t)}
-            self.n["signals"] += 1
-            self.row("s", id=m["id"], out=m["outs"][s], f=m["f"], q=m["q"], left_h=round((m["T"] - t) / P.HOUR, 1), **self.sig[k])
+            t = tp.t[i]
+            if t > m["T"] - c.end_h * P.HOUR:
+                break
+            d = tp.dip(i, c)
+            if d:
+                b = tp.burst(t)
+                self.signal(m, i, d, b, "quiet" if b < c.quiet else "loud", now)
+            elif c.small and (d := tp.dip(i, c, c.small)) and (b := tp.burst(t)) < c.quiet:
+                self.signal(m, i, d, b, "small", now)
+
+    @staticmethod
+    def key(cid, s, g):
+        """a side of a market; the small dips have places of their own"""
+        return f"{cid}|{s}" + ("|small" if g == "small" else "")
+
+    def signal(self, m, i, d, b, g, now):
+        tp, (s, v, a) = self.tape[m["cid"]], d
+        t, k = tp.t[i], self.key(m["cid"], s, g)
+        if t < self.free.get(k, 0):
+            return
+        self.free[k] = t + DAY
+        if now - t > self.cfg.expire_s:
+            return
+        self.sig[k] = {"t": t, "s": s, "v": round(v, 4), "a0": round(a, 4), "n0": tp.n[i], "burst": b, "g": g, "two": None not in tp.old(t)}
+        self.n["signals"] += 1
+        self.row("s", id=m["id"], out=m["outs"][s], f=m["f"], q=m["q"], left_h=round((m["T"] - t) / P.HOUR, 1), **self.sig[k])
 
     async def buy(self, client):
         c, now = self.cfg, time.time()
         for k in [k for k, x in self.sig.items() if now - x["t"] > c.expire_s or k.split("|")[0] not in self.mk]:
             x = self.sig.pop(k)
-            self.row("x", id=(self.mk.get(k.split("|")[0]) or {}).get("id"), s=x["s"], best=x.get("best"))
+            self.row("x", id=(self.mk.get(k.split("|")[0]) or {}).get("id"), s=x["s"], g=x["g"], best=x.get("best"))
         if not self.sig:
             return
         tok = {k: self.mk[k.split("|")[0]]["toks"][x["s"]] for k, x in self.sig.items()}
@@ -204,15 +216,15 @@ class Bot(base.Bot):
                 x["best"] = min(ask, x.get("best", 1.0))
             if "first" not in x:
                 x["first"] = round(now - x["t"])
-                self.row("f", id=m["id"], s=x["s"], after=x["first"], bid=bid, asks=sorted(b["asks"])[:4])
-            a = P.offers(b["asks"], x["v"], c) if now - x["t"] >= c.wait_s else []
+                self.row("f", id=m["id"], s=x["s"], g=x["g"], after=x["first"], bid=bid, asks=sorted(b["asks"])[:4])
+            a = P.offers(b["asks"], x["v"], c, c.small if x["g"] == "small" else c.drop) if now - x["t"] >= c.wait_s else []
             got = take(a, c.shares)
             n = sum(q for _, q in got)
             if n < c.min_shares:
                 continue
             del self.sig[k]
             if sum(p["ev"] == m["ev"] and p["g"] == x["g"] and p["left"] > 0 for p in self.pos.values()) >= c.per_event:
-                self.row("k", id=m["id"], s=x["s"], ask=a[0][0], n=n)
+                self.row("k", id=m["id"], s=x["s"], g=x["g"], ask=a[0][0], n=n)
                 continue
             fee = sum(P.fee(m["fee"], p, q) for p, q in got)
             self.free[k] = HELD
@@ -233,7 +245,7 @@ class Bot(base.Bot):
         if not held:
             p["how"] = how
             if not p["left"]:
-                self.free[f"{p['cid']}|{p['s']}"] = t
+                self.free[self.key(p["cid"], p["s"], p["g"])] = t
                 log.info("%s %s: $%+.2f, %s", p["g"], how, p["got"] - p["cost"], p["q"])
         self.row("o", id=p["id"], s=p["s"], g=p["g"], how=how, n=n, usd=round(usd, 3), h=int(held))
 

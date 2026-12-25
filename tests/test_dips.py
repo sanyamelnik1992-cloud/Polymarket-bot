@@ -24,7 +24,7 @@ def runner():
 def test_config(tmp_path):
     c = P.load_cfg(os.path.join(ROOT, "config", "dips.toml"))
     assert c == P.Cfg() and (c.drop, c.quiet, c.wait_s, c.expire_s, c.back, c.exit_h) == (0.20, 10, 60, 3600, 0.03, 24)
-    for bad in ("mode = 'live'", "drop = 0.01", "wait_s = 0", "back = 0.3", "min_shares = 1", "exit_h = 100"):
+    for bad in ("mode = 'live'", "small = 0.2", "small = 0.02", "drop = 0.01", "wait_s = 0", "back = 0.3", "min_shares = 1", "exit_h = 100"):
         p = tmp_path / "x.toml"
         p.write_text(bad)
         with pytest.raises(ValueError):
@@ -247,6 +247,7 @@ def test_no_buyer_then_the_bids_after_a_day(world):
 
 def test_what_is_not_bought(world):
     R, c, w, clock, b, go = world
+    c.small = 0
     t = int(clock["now"])
     go(b.listing)
     w.trades = [tr(t - 9000, 0.60)] + [tr(t - 60 * k, 0.60) for k in range(1, 11)] + [tr(t - 5, 0.35)]
@@ -271,6 +272,42 @@ def test_what_is_not_bought(world):
     clock["now"] += 90
     go(b.poll)
     assert len(rows(c, "s")) == 2 and len(rows(c, "k")) == 1 and len(b.pos) == 2 and not b.sig                  # two purchases of this event are open
+
+
+def test_small_dips_stay_apart(world):
+    R, c, w, clock, b, go = world
+    t = int(clock["now"])
+    go(b.listing)
+    w.trades = [tr(t - 9000, 0.60), tr(t - 300, 0.45)]                             # 15 cents under
+    w.books["y"] = book([(0.40, 50)], [(0.46, 20), (0.52, 90)])
+    b.last = t - 400
+    go(b.poll)
+    p, = b.pos.values()
+    assert (p["g"], p["n"], p["ask"], p["tg"]) == ("small", 20, 0.46, 0.57) and [k.count("|small") for k in b.free] == [1] and rows(c, "s")[0]["g"] == "small"
+    w.trades.append(tr(clock["now"] + 5, 0.38))                                    # now 22 cents: the rule of the exam buys, whatever the small ones did
+    w.books["y"] = book([(0.33, 50)], [(0.39, 30)])
+    for _ in range(3):
+        clock["now"] += 45
+        go(b.poll)
+    q = [x for x in b.pos.values() if x["g"] == "quiet"]
+    assert len(b.pos) == 2 and len(q) == 1 and (q[0]["n"], q[0]["ask"]) == (30, 0.39) and [x["g"] for x in rows(c, "s")] == ["small", "quiet"]
+    w.trades += [tr(clock["now"] + 5, 0.36), tr(clock["now"] + 6, 0.47)]           # both sides of the bot are taken
+    clock["now"] += 45
+    go(b.poll)
+    assert len(rows(c, "s")) == 2
+    b.save()
+    s = json.load(open(os.path.join(c.out_dir, "summary.json")))
+    assert (s["groups"]["quiet"]["bought"], s["groups"]["small"]["bought"], s["exam"]["n"]) == (1, 1, 0) and "[10-20 ц]" in open(os.path.join(c.out_dir, "summary.txt")).read()
+
+
+def test_a_small_dip_after_news_is_nothing(world):
+    R, c, w, clock, b, go = world
+    t = int(clock["now"])
+    go(b.listing)
+    w.trades = [tr(t - 9000, 0.60)] + [tr(t - 60 * k, 0.60) for k in range(1, 11)] + [tr(t - 5, 0.45)]
+    b.last = t - 60
+    go(b.poll)
+    assert b.tape and not b.sig and not b.free
 
 
 def test_holes_and_failures(world):

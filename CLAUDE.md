@@ -1750,10 +1750,24 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Own code on the taker trades of closed markets, bought at the next buyer's price: fitted May - Sep 2026 2 938 / +11.4 c a share (t 28, 29 % in the red), Oct - 23 Dec 1 010 / +9.5 (t 10.9), ended before May 2026
     1 821 / +8.1 (t 14.2); every month since Nov 2024 and every family positive. 10-20 trades in the hour +3..+5.5 c, more than 20 -2..+4 (news). Not a race: 30 min later +10.7 / +7.2 / +7.1; the first later offer
     taken by another +11.2 / +8.2 / +7.5. The quiet condition was chosen with all three samples in view.
+  - Frozen rule on markets outside the study (25 Dec): sports without games +11.2 c (612) / -0.4 (91, October - December: the losses came on the days of play-off games) / +9.3 (353, before May), crypto without
+    prices +12.9 (42) / +10.2 (11) / +14.2 (122). Sports stay out. Quiet dips of 10-20 c also return (+3.5..+4.7 c in 2026, +0.5..+3.2 before): bought apart on
+    paper (group "small", outside the exam, places of its own). A bid resting 20 c under the price loses; dips before the start of games: nothing (46 / +1.5 c / t 0.5).
+  - Markets still OPEN on 25 Dec (the study had closed ones only): October - 24 December 727 / +9.8 c (t 12), 15 min later +8.7, first to another +9.6: no selection by closing.
   - $300 at 3 % a purchase: +$7..+19 a day if every offer were ours, +$4..+7 if the first always goes to another, deepest fall -$54; $1 000 +$11..+33 / +$7..+13. An upper bound: real books after a dip are thin and wide.
   - `pmbot-dips` = `config/dips.toml` + `scripts/run_dips.py` (on the runner of pmbot-dates) + `pmbot/dips.py` (`ops.RESEARCH_UNITS`, no keys, no orders): every 45 s all new trades of the exchange (`/v2/trades` without a
     market: newest first, 2-3 s behind; one address is cached for 5 min, so `limit` changes every round), purchases from the real book. "loud" dips and "never sold to a bid" are recorded beside the exam.
   - Exam: 100 closed quiet purchases <= 0 -> closed; 200 on >= 14 days with >= +3 c a share and t >= 2.5 (by event and by day) -> passed, <= +1 c -> closed; else 400. Do not tune it before that.
+- **`reports/172_soccer_goals.md` (25 Dec; PAPER, in the branch: main only on the owner's word, the first full games are on 26 Dec from 12:30 UTC)**: "Сколько голов". Soccer, second half, only the "O/U" goals markets of the
+  whole game: the two price rules of reports/168 (chance >= 98 % / 99 %) with a chance from minute, goals, red cards and an Elo from results (no prices in it), AND a fitting offer of the same side must have stood there
+  60-900 s before too (after a goal the market moves at once, the score arrives later). One bet a game; it is always "Under".
+  - Public trades, score 10 s old: October - 23 December (fitted there) 917 / 9 lost (8.3 promised) / +1.64 c a share (t 5.1); August - September, rule frozen and looked at once, 337 / 3 (3.0) / +1.69 c (t 3.3). First offer to
+    another: 634 / 6 / +1.70, 233 / 1 / +2.17. A score 60 s old changes nothing, 120 s old does (15 lost against 7.4 promised; 7 against 2.5). $300 at 5 % a bet +$3.4 / +$1.4 a day, as second buyer +$1.8 / +$1.2.
+  - Dead with the same model: the winner's market (1 320 / 54 lost, 15 promised), one team's goals; spreads too few; "Over" after the goal is a race with goals that get cancelled.
+  - `pmbot-soccer` = `config/soccer.toml` + `scripts/run_soccer.py` (a subclass of the bot in run_hoops.py: a change there restarts and concerns both) + `pmbot/soccer.py` (`ops.RESEARCH_UNITS`, no keys, no orders). It measures how
+    late ESPN's goals arrive (`d` rows, line "счёт опаздывает" of the summary) and marks bets made after a goal nobody had told us of (`unseen`). ESPN does not cover every league: such games are skipped.
+  - The exchange's score socket names a game by `gameId` / event `id`, mostly without a slug (25 Dec): `hoops.ids_of` + `Bot.game_of`.
+  - Exam: 10 lost among the first 300 bets -> closed at once; after 300 <= 4 lost and >= $1 a day for a $300 wallet -> passed; else 600 with <= 10 lost. Do not tune it before that.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
