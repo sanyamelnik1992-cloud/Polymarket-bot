@@ -448,6 +448,8 @@ class Client(FakeClient):
 
 
 class Taker:
+    pending_id = None
+
     def __init__(self, client):
         self.c, self.sales = client, []
 
@@ -941,4 +943,146 @@ def test_every_side_without_a_bid_is_remembered(tmp_path):
                 await steps(b, 1)
             held = {p["cid"] for p in b.pos.values()}
             assert {k for k in b.order if k[0] not in held} == {k for k, x in b.sides.items() if x.oid and k[0] not in held}
+    run(go())
+
+
+def test_a_sale_the_exchange_holds_back_is_counted_once(tmp_path):
+    """Sports markets answer a market order with "delayed": no refusal, the fill comes over the account stream; without a word the wallet decides."""
+    async def go():
+        for told, left in ((True, 0.0), (False, 0.0), (False, 5.0)):
+            b, ck, j = make(tmp_path / f"{told}{left}", live=True, n=1)
+            await steps(b)
+            br = b.broker
+            oid = next(k for k, o in br.orders.items() if o.side == "U")
+            br.handle_trade(trade("t1", "MATCHED", (oid, 5, .30, WALLET, "y1")))
+            p = b.pos["0xc1|0"]
+            sent = []
+
+            async def held_back(token, key, side, floor, shares):
+                sent.append(shares)
+                br.taker.pending_id = "fak1"
+                return None
+            br.taker.place_fak_sell = held_back
+
+            async def nap(s):
+                if told and len(sent) == 1 and "fak1" in br.takes and not br.takes["fak1"]:
+                    mk = lambda q, px, tok: types.SimpleNamespace(order_id="other", matched_amount=str(q), price=str(px), maker_address="0xdead", asset_id=tok)  # noqa: E731
+                    for st in ("MATCHED", "CONFIRMED"):                        # the same trade is told twice
+                        br.handle_trade(types.SimpleNamespace(id="T9", status=st, matched_at=None, taker_order_id="fak1", asset_id="y1", maker_orders=[mk(3, .47, "y1"), mk(2, .54, "n1")]))
+            br._sleep = nap
+            br.client.shares["y1"] = left
+            ck.t += b.c.hold_h * 3600 + 1
+            await b.tend(p)
+            if p["ask"] is None and not sent:
+                ck.t += 1
+                await b.tend(p)
+            assert sent == [5]
+            if told:                                                           # 3 at 0.47, 2 against a buyer of NO at 0.54
+                assert not b.pos and b.realized == pytest.approx(3 * .47 + 2 * .46 - 1.5 - .04 * .466 * .534 * 5, abs=1e-3)
+            elif left == 0:                                                    # the shares are gone: sold at least at our floor
+                assert not b.pos and b.realized == pytest.approx(.48 * 5 - 1.5 - .04 * .48 * .52 * 5, abs=1e-3)
+            else:                                                              # they are still here: nothing was sold, another try later
+                assert b.pos["0xc1|0"]["n"] == 5 and p["no"] == 1 and p["next"] > ck.t
+            assert not br.takes
+    run(go())
+
+
+class Bucket(Client):
+    """The exchange with its limit of cancels: 120 at once, 80 a second. Time passes only in the broker's own sleeps."""
+    tokens, refused = 120.0, 0
+
+    async def cancel_orders(self, order_ids):
+        if len(order_ids) > self.tokens:
+            self.refused += 1
+            e = RuntimeError("HTTP 429: too many requests")
+            e.status, e.retry_after = 429, 1.0
+            raise e
+        self.tokens -= len(order_ids)
+        return await super().cancel_orders(order_ids)
+
+    async def nap(self, s):
+        self.tokens = min(120.0, self.tokens + 80 * s)
+
+
+def test_a_stop_and_a_start_take_every_order_off_the_exchange(tmp_path):
+    """1 000 bids are more cancels than the exchange takes at once: both the stop and the look for leftovers go at its pace."""
+    async def go():
+        b, ck, j = make(tmp_path, live=True, n=300, client=Bucket(), max_bids=600)
+        br, cl = b.broker, b.broker.client
+        br._sleep = cl.nap
+        await steps(b, 110)
+        assert len(cl.open) == 600
+        cl.open["lock"] = {"asset_id": "BTC"}                                  # an order of another bot of this wallet
+        left = dict(cl.open)
+        real, asyncio.sleep = asyncio.sleep, lambda s, *a: real(0)
+        try:
+            assert await br.quiesce() == 0
+        finally:
+            asyncio.sleep = real
+        assert set(cl.open) == {"lock"} and cl.refused == 0
+        cl.open, cl.tokens = left, 10.0                                        # the run before died: its orders still rest, and the bucket is nearly empty
+        assert await br.clear_leftovers(list(b.tok)) == 600
+        assert set(cl.open) == {"lock"} and 0 < cl.refused <= 3
+    run(go())
+
+
+def test_after_a_mass_removal_the_bids_come_back_at_once(tmp_path):
+    """17:00 UTC: "Заявки заранее" stops, its heartbeat ends and the exchange takes ALL orders of the key off. Not a thousand questions first, the bids first."""
+    async def go():
+        b, ck, j = make(tmp_path, live=True, n=30)
+        br, cl = b.broker, b.broker.client
+
+        async def nap(s):
+            pass
+        br._sleep = nap
+        await steps(b, 20)
+        assert len(cl.open) == 60
+        ck.t += 20
+        old = dict(cl.open)
+        filled = next(k for k, v in old.items() if v["asset_id"] == "y7")
+        cl.open.clear()
+        cl.status.update({k: "CANCELED" for k in old})
+        cl.matched[filled] = 5                                                 # and one of them had been filled a moment before, without a word on the stream
+        assert await br.reconcile() == 0
+        assert j.of("trap_mass_gone") == [{"mode": "live", "n": 60, "left": 0}] and not br.orders and len(br._retry) == 60
+        b.dirty |= set(b.sides)
+        b.step()
+        ck.t += 3
+        await steps(b, 20)
+        assert len(cl.open) == 60
+        for oid in list(br._retry):                                            # what the upkeep loop does with them
+            br._retry.discard(oid)
+            await br.account(oid)
+        assert set(b.pos) == {"0xc7|0"} and b.pos["0xc7|0"]["n"] == 5
+        b.dirty |= set(b.sides)
+        await steps(b)
+        assert len(cl.open) == 58 and not {"y7", "n7"} & {v["asset_id"] for v in cl.open.values()}
+    run(go())
+
+
+def test_a_market_that_refuses_is_asked_less_and_less(tmp_path):
+    async def go():
+        b, ck, j = make(tmp_path, live=True, n=1, hi=.49)                      # only the NO side (0.48) is in the range
+        cl, t0, tries = b.broker.client, ck.t, []
+
+        async def no(signed):
+            tries.append(ck.t)
+            e = RuntimeError("HTTP 400: the market is not accepting orders")
+            e.status = 400
+            raise e
+        ok, cl.post_order = cl.post_order, no
+        mono = [0.0]
+        b.broker.mono = lambda: mono[0]
+        for _ in range(2200):
+            ck.t += 1
+            mono[0] += 1
+            await steps(b, 1)
+        gaps = [round(y - x) for x, y in zip(tries, tries[1:])]
+        assert len(tries) <= 9 and gaps[-1] >= 600 and gaps == sorted(gaps), gaps
+        cl.post_order = ok
+        for _ in range(700):
+            ck.t += 1
+            mono[0] += 1
+            await steps(b, 1)
+        assert len(cl.open) == 1 and b.sides[("0xc1", 1)].no == 0
     run(go())

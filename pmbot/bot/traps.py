@@ -46,6 +46,8 @@ DUST = 0.009
 LIVE_EVENT = 4             # paper: every candidate also gets the place it would have in a live list with at most this many bids of an event
 FRESH = {"askp": 0.0, "next": 0, "no": 0, "lowered": 0}      # how the sale of a position goes: price of the ask, no try before, refusals in a row, last lowered
 CAP_S = 21600.0            # the exchange said "no more" ("open order limit reached", "not enough balance"): no attempt above the new number for six hours
+CHUNK, PACE_S = 50, 0.65   # the exchange takes 120 cancels at once from a wallet and 80 a second after that
+MASS = 30                  # so many orders gone at the same look = the exchange took them all (the heartbeat of another bot of this key ended), not one of ours was filled
 LEAVE = 50                 # places the other live bots of this wallet get when the exchange counts the orders of the whole account
 
 
@@ -149,6 +151,7 @@ class TrapBroker(MakerLiveBroker):
         self.taker = None
         self.held = lambda token: 0.0          # shares of a token in the bot's books (set by the bot)
         self.cap, self.cap_until = None, 0.0   # the exchange said "no more": the most bids until then
+        self.takes = {}                        # our market sale the exchange holds back -> {trade id: (shares, dollars)}
 
     def log(self, kind, **kw):
         if kind == "order_rejected":
@@ -246,9 +249,32 @@ class TrapBroker(MakerLiveBroker):
         self.log("trap_ask", order_id=oid, key=key, side=side, price=price, size=size)
         return oid
 
-    async def fak_sell(self, token, key, side, floor, shares):
-        """Whole shares into the bids, not under `floor` -> {"price", "size"} or None. Raises when the outcome is unknown."""
-        return await self.taker.place_fak_sell(token, key, side, floor, int(shares))
+    async def fak_sell(self, token, key, side, floor, shares, wait_s=12.0):
+        """Whole shares into the bids, not under `floor` -> {"price", "size"} or None. Raises when the outcome is unknown.
+        Sports markets hold such an order back for a second and answer "delayed": what it sold comes over the account stream a moment later."""
+        self.taker.pending_id = None
+        r = await self.taker.place_fak_sell(token, key, side, floor, int(shares))
+        oid = self.taker.pending_id
+        if r is not None or not oid:
+            return r
+        got, t, q = self.takes.setdefault(oid, {}), 0.0, 0.0
+        while t < wait_s:
+            await self._sleep(0.5)
+            t += 0.5
+            n = sum(x[0] for x in got.values())
+            if n >= int(shares) - DUST or (n > 0 and n == q):       # all of it, or nothing new for half a second
+                break
+            q = n
+        self.takes.pop(oid, None)
+        q, usd = (sum(x[i] for x in got.values()) for i in (0, 1))
+        if q <= 0:                                             # not a word: the wallet knows
+            q = self.held(token) - await self.shares_of(token)
+            q = min(q, shares) if q >= 0.5 else 0.0
+            usd = q * floor
+        self.log("trap_delayed_sale", order_id=oid, key=key, side=side, size=round(q, 4), usd=round(usd, 4), told=bool(got), waited_s=t)
+        return {"price": usd / q, "size": round(q, 6)} if q > 0 else None
+
+    _sleep = staticmethod(asyncio.sleep)
 
     async def shares_of(self, token):
         return (await self.taker.balance_of(token))[0]
@@ -270,11 +296,27 @@ class TrapBroker(MakerLiveBroker):
         return out
 
     async def cancel(self, oids, now_ms=None):
-        late = set()
-        oids = list(oids)
-        for k in range(0, len(oids), 100):
-            late |= await super().cancel(oids[k:k + 100], now_ms)
+        late, oids = set(), [o for o in oids if o in self.orders]
+        for k in range(0, len(oids), CHUNK):
+            if k >= 2 * CHUNK:
+                await self._sleep(PACE_S)
+            late |= await super().cancel(oids[k:k + CHUNK], now_ms)
         return late
+
+    async def cancel_ids(self, ids):
+        """Orders that are not in our books (leftovers, strays), by id, at the pace the exchange allows; a refusal ("too many requests") is tried again."""
+        ids = list(ids)
+        for k in range(0, len(ids), CHUNK):
+            if k >= 2 * CHUNK:
+                await self._sleep(PACE_S)
+            for left in (3, 2, 1, 0):
+                try:
+                    await self.client.cancel_orders(order_ids=ids[k:k + CHUNK])
+                    break
+                except Exception as e:  # noqa: BLE001
+                    if not left:
+                        raise
+                    await self._sleep(float(getattr(e, "retry_after", None) or 2.0))
 
     async def account(self, oid):
         """An order that is gone without a word about its fill: the wallet knows whether something was bought."""
@@ -293,7 +335,7 @@ class TrapBroker(MakerLiveBroker):
         self.stats["reconciled"] += 1
         return q
 
-    async def reconcile(self):
+    async def reconcile(self, again=False):
         """Our list against the exchange's, two looks in a row before anything is believed: the account stream may be a moment behind."""
         seen, now, look = await self._ours(), self.clock(), {}
         for oid, o in list(self.orders.items()):
@@ -303,8 +345,17 @@ class TrapBroker(MakerLiveBroker):
             if x is None or float(getattr(x, "size_matched", 0) or 0) - (o.size - o.remaining) > 1e-9:
                 look[oid] = self.missing[oid] + 1
         self.missing = collections.Counter({k: n for k, n in look.items()})
-        tot = 0.0
-        for oid in [k for k, n in look.items() if n >= 2]:
+        if len(look) >= MASS and not again:                    # all at once: the second look right away, the bids are needed back
+            await self._sleep(4.0)
+            return await self.reconcile(again=True)
+        tot, gone = 0.0, [k for k, n in look.items() if n >= 2 and k not in seen]
+        if len(gone) >= MASS:
+            self.log("trap_mass_gone", n=len(gone), left=len(self.orders) - len(gone))
+            for oid in gone:
+                self.missing.pop(oid, None)
+                self.orders.pop(oid, None)                     # the bot may place them again; whether one was filled is asked order by order meanwhile
+            self._retry |= set(gone)
+        for oid in [k for k, n in look.items() if n >= 2 and k in self.orders]:
             self.missing.pop(oid, None)
             tot += await self.account(oid)
         odd = [oid for oid in seen if oid not in self.orders and (oid not in self.known or now - self.known[oid].t > 15)]
@@ -312,7 +363,7 @@ class TrapBroker(MakerLiveBroker):
         stray = [oid for oid, n in self.strays.items() if n >= 2]      # one look could be an order whose answer is still on its way
         if stray:
             self.log("trap_stray", order_ids=stray)
-            await self.client.cancel_orders(order_ids=stray)
+            await self.cancel_ids(stray)
         return tot
 
     async def quiesce(self, why="stop"):
@@ -328,8 +379,7 @@ class TrapBroker(MakerLiveBroker):
                 left = list(await self._ours())
                 if not left:
                     break
-                for k in range(0, len(left), 100):
-                    await self.client.cancel_orders(order_ids=left[k:k + 100])
+                await self.cancel_ids(left)
             except Exception as e:  # noqa: BLE001
                 self.log("mm_live_error", where="quiesce", error=str(e)[:200])
         if left:
@@ -342,8 +392,7 @@ class TrapBroker(MakerLiveBroker):
         for t in tokens:
             self.tokens.setdefault(t, ("?", "U", FAR_END))
         ids = list(await self._ours())
-        for k in range(0, len(ids), 100):
-            await self.client.cancel_orders(order_ids=ids[k:k + 100])
+        await self.cancel_ids(ids)
         if ids:
             self.log("trap_leftovers", n=len(ids))
         return len(ids)
@@ -367,6 +416,10 @@ class TrapBroker(MakerLiveBroker):
     _adopted_side = {}
 
     def handle_trade(self, pl):
+        t = self.takes.get(getattr(pl, "taker_order_id", None))
+        if t is not None and str(getattr(pl, "status", "") or "").upper() != "FAILED":
+            lv = [(float(mo.matched_amount), float(mo.price) if str(mo.asset_id) == str(pl.asset_id) else 1 - float(mo.price)) for mo in getattr(pl, "maker_orders", None) or ()]
+            t[pl.id] = (sum(n for n, _ in lv), sum(n * p for n, p in lv))
         self._adopted_side = {mo.order_id: str(getattr(mo.side, "value", mo.side)).upper() for mo in getattr(pl, "maker_orders", None) or () if getattr(mo, "side", None)}
         super().handle_trade(pl)
 
@@ -477,16 +530,18 @@ class PaperTraps:
 # ------------------------------------------------------------------------------------------------ the bot
 class Side:
     """One possible bid: a market and one of its two tokens."""
-    __slots__ = ("cid", "s", "tok", "oid", "price", "t", "busy", "retry_at", "hi_t", "hi_min")
+    __slots__ = ("cid", "s", "tok", "oid", "price", "t", "busy", "retry_at", "hi_t", "hi_min", "no")
 
     def __init__(self, cid, s, tok):
         self.cid, self.s, self.tok = cid, s, tok
         self.oid = self.price = self.hi_t = self.hi_min = None
         self.t = self.retry_at = 0.0
-        self.busy = False
+        self.busy, self.no = False, 0          # refusals in a row
 
 
 class Traps:
+    PULL_AGAIN_S = 1.0
+
     def __init__(self, cfg, journal, broker=None, clock=time.time, get=get_json, feed=None):
         self.cfg, self.c, self.journal, self.clock, self._get = cfg, cfg.traps, journal, clock, get
         c = self.c
@@ -759,6 +814,7 @@ class Traps:
         except Exception as e:  # noqa: BLE001  (the broker journalled it; the order is still believed resting)
             self.stats["cancel_error"] += 1
             log.warning("cancel: %s", str(e)[:200])
+            await asyncio.sleep(self.PULL_AGAIN_S)             # "too many requests" or no line: not again in the next pass
         for oid, k in oids.items():
             x = self.sides.get(k)
             if x is None:
@@ -781,10 +837,10 @@ class Traps:
             self.journal.log("trap_error", where="place", error=repr(e)[:200])
         x.busy = False
         if oid:
-            x.oid, x.price, x.t, x.hi_t = oid, price, self.clock(), None
+            x.oid, x.price, x.t, x.hi_t, x.no = oid, price, self.clock(), None, 0
             self.stats["placed"] += 1
-        else:
-            x.retry_at = self.clock() + 20.0
+        else:                                                  # refused: 20 s, 40 s ... 10 minutes (a market that takes no orders must not eat the wallet's 40 orders a second)
+            x.retry_at, x.no = self.clock() + min(600.0, 20.0 * 2 ** min(x.no, 5)), x.no + 1
             self.todo.add(k)
         self.dirty.add(k)
         self.wake.set()
