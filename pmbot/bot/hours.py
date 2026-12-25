@@ -162,12 +162,16 @@ class HourLiveTaker(DailyLiveTaker):
 
     async def bought(self, token, condition_id):
         """Read-only: (shares, dollars) of `token` this wallet bought as a taker by the exchange's own list of its trades, failed ones left out. No other
-        bot of the wallet trades these ladders."""
-        shares = usd = 0.0
-        async for t in self.b.client.list_account_trades(asset_id=token, market=condition_id).iter_items():
+        bot of the wallet trades these ladders. An empty list is believed only if the wallet holds none of these shares either."""
+        c, shares, usd = self.b.client, 0.0, 0.0
+        async for t in c.list_account_trades(asset_id=token, market=condition_id, maker_address=str(c.wallet)).iter_items():
             if str(t.asset_id) == str(token) and (t.side, t.trader_side) == ("BUY", "TAKER") and t.status != "FAILED":
-                shares += float(t.size)
-                usd += float(t.size) * float(t.price)
+                q = float(t.size)
+                q = q / 1e6 if q >= 1e5 else q                           # the docs show raw units of 1e-6 shares; no order of this bot is near either way
+                shares += q
+                usd += q * float(t.price)
+        if not shares and (await self.balance_of(token))[0] > 0.01:
+            raise ValueError("the wallet holds shares the list does not show")
         return shares, usd
 
 
