@@ -1,0 +1,24 @@
+[Unit]
+Description=pmbot "Ловушки" LIVE (config/traps_live.toml: bids 20 cents under the best bid in quiet markets, REAL MONEY, 5 shares, open positions up to $40)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+# a Telegram /off survives a reboot and an automatic restart
+ConditionPathExists=!__REPO__/data/state/off-pmbot-traps-live
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# REAL MONEY (reports/174): the installer starts it once, a later stop or /off sticks.
+ExecStart=__REPO__/.venv/bin/python scripts/run_traps.py --config config/traps_live.toml --live
+CPUWeight=100
+Restart=on-failure
+RestartSec=30
+# SIGINT = pull every order, then exit; what was bought stays in the state file and is offered again after the next start
+KillSignal=SIGINT
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

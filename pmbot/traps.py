@@ -1,7 +1,8 @@
 """Far bids in quiet markets ("Ловушки", reports/174): which markets, which bids. Pure functions and the public data behind them; the bot = pmbot/bot/traps.py.
 
-Quiet = politics, tech / AI, culture, world, business ... with a scheduled end at least a week away; no sports, prices, weather, "how many tweets". Somebody sells more
-than such a book holds, the price falls 20 cents within one order and mostly comes back: a bid that waits there buys at that price.
+Quiet = politics, tech / AI, culture, world, business ... with a scheduled end at least a week away; finance (IPOs, market values, the Fed) joined on 25 Dec after its own
+test; no sports, coins, weather, "how many tweets" (tested: not good enough). Only events with $20 000 or more traded: the smaller ones hardly ever fire. Somebody sells
+more than such a book holds, the price falls 20 cents within one order and mostly comes back: a bid that waits there buys at that price.
 
 Which bids: the exchange takes only so many orders from one wallet, so they are ranked by the fills a day they can expect, a Poisson model of what the tape knew the
 evening before (WEIGHTS: fitted on 1 Oct - 25 Nov 2026, judged on 26 Nov - 23 Dec). By far the best sign: the market was swept in the last 14 days."""
@@ -14,6 +15,9 @@ from .config import DATA, GAMMA
 CORE = frozenset("politics geopolitics pop-culture tech business economy ai science world elections".split())
 NOT = frozenset("""sports games esports crypto crypto-prices up-or-down weather soccer nfl nba tennis bitcoin ethereum solana stocks finance commodities equities
 elon-tweets tweets-markets mention-markets fed-rates""".split())
+FINANCE = frozenset("finance stocks commodities equities fed-rates".split())
+NOT_FINANCE = NOT - FINANCE - {"weather"}
+MIN_EVENT = 20000.0        # dollars traded in the whole event so far; events of $2 000 - 20 000 were tested apart: 32 purchases in 84 days, not proven
 WINDOW_S = 14 * 86400
 # 1, ln(1 + orders with a range >= 10 c), ln(1 + >= 5 c), ln(1 + orders), ln(1 + dollars) / 10, spread (at most 0.3) x 5, ln(1 + hours since the last trade) / 3, best bid,
 # 4 (best bid - 0.5)^2: everything of the last 14 days; depth 20 c (research-2026-12-25/sweeps/ms/ranklive.py)
@@ -36,32 +40,36 @@ def market_of(m, e, tags):
         return {"cid": m["conditionId"], "tok": [str(yes), str(no)], "slug": m["slug"], "ev": e["slug"], "title": m.get("question") or e.get("title") or m["slug"],
                 "names": [str(x) for x in names], "end": parse_ts(m.get("endDate") or e["endDate"]), "vol": float(m.get("volumeNum") or 0.0),
                 "bid": float(m.get("bestBid") or 0.0), "ask": float(m.get("bestAsk") or 1.0), "tick": float(m.get("orderPriceMinTickSize") or 0.01),
-                "min": float(m.get("orderMinSize") or 5), "fee": float((m.get("feeSchedule") or {}).get("rate") or 0.0), "tags": tags[:6]}
+                "min": float(m.get("orderMinSize") or 5), "fee": float((m.get("feeSchedule") or {}).get("rate") or 0.0), "fam": family(tags), "evol": float(e.get("volume") or 0.0)}
     except (KeyError, TypeError, ValueError):
         return None
 
 
-def quiet(tags):
+def family(tags):
+    """"quiet", "finance" or None = not ours."""
     t = set(tags)
-    return bool(t & CORE) and not t & NOT
+    if t & CORE and not t & NOT:
+        return "quiet"
+    return "finance" if t & FINANCE and not t & NOT_FINANCE else None
 
 
-def fetch_universe(get, now, end_days=7.0, min_volume=2000.0, pause=0.2):
-    """Every open quiet market that ends at least `end_days` from now and has traded `min_volume` dollars. `get(url, params)` -> json."""
+def fetch_universe(get, now, end_days=7.0, min_volume=2000.0, min_event=MIN_EVENT, pause=0.2):
+    """Every open quiet or finance market that ends at least `end_days` from now, has traded `min_volume` dollars and stands in an event with `min_event` dollars.
+    `get(url, params)` -> json."""
     out, cur = [], None
     first = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(now + end_days * 86400))
     while True:
-        q = {"closed": "false", "limit": 50, "volume_min": int(min_volume), "end_date_min": first}
+        q = {"closed": "false", "limit": 50, "volume_min": int(max(min_event, min_volume)), "end_date_min": first}
         if cur:
             q["after_cursor"] = cur
         r = get(GAMMA + "/events/keyset", q)
         for e in r["events"]:
             tags = [t.get("slug") for t in e.get("tags") or []]
-            if not quiet(tags):
+            if not family(tags):
                 continue
             for m in e.get("markets") or []:
                 x = market_of(m, e, tags)
-                if x and x["end"] >= now + end_days * 86400 and x["vol"] >= min_volume:
+                if x and x["end"] >= now + end_days * 86400 and x["vol"] >= min_volume and x["evol"] >= min_event:
                     out.append(x)
         cur = r.get("next_cursor")
         if not cur or not r["events"]:

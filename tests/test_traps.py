@@ -3,10 +3,12 @@ import asyncio
 import collections
 import json
 import os
+import re
 import types
 
 import pytest
 
+from pmbot import notify, ops
 from pmbot import traps as T
 from pmbot.bot import bookfeed as bf
 from pmbot.bot import traps as tb
@@ -29,17 +31,22 @@ def gamma_market(i, bid=.50, ask=.52, **kw):
 
 
 def test_only_quiet_open_markets_that_end_later():
-    ev = lambda slug, tags, ms: {"slug": slug, "tags": [{"slug": t} for t in tags], "endDate": "2027-03-31T00:00:00Z", "markets": ms}  # noqa: E731
+    ev = lambda slug, tags, ms, usd=50000: {"slug": slug, "tags": [{"slug": t} for t in tags], "endDate": "2027-03-31T00:00:00Z", "markets": ms, "volume": usd}  # noqa: E731
     pages = [{"events": [ev("a", ["politics"], [gamma_market(1), gamma_market(2, closed=True), gamma_market(3, volumeNum=100)]),
                          ev("b", ["politics", "sports"], [gamma_market(4)]), ev("c", ["crypto"], [gamma_market(5)])], "next_cursor": "x"},
-             {"events": [ev("d", ["ai", "tech"], [gamma_market(6), gamma_market(7, endDate="2026-12-28T00:00:00Z"), gamma_market(8, clobTokenIds="broken")])], "next_cursor": None}]
+             {"events": [ev("d", ["ai", "tech"], [gamma_market(6), gamma_market(7, endDate="2026-12-28T00:00:00Z"), gamma_market(8, clobTokenIds="broken")]),
+                         ev("e", ["finance", "ipo"], [gamma_market(9)]), ev("f", ["politics"], [gamma_market(10)], usd=19999), ev("g", ["politics", "finance"], [gamma_market(11)]),
+                         ev("h", ["finance", "crypto"], [gamma_market(12)])], "next_cursor": None}]
     asked = []
 
     def get(url, q):
         asked.append(q)
         return pages[len(asked) - 1]
     U = T.fetch_universe(get, NOW, pause=0)
-    assert [m["slug"] for m in U] == ["m1", "m6"] and asked[1]["after_cursor"] == "x" and asked[0]["end_date_min"] == "2027-01-01T12:00:00Z"
+    assert [(m["slug"], m["fam"]) for m in U] == [("m1", "quiet"), ("m6", "quiet"), ("m9", "finance"), ("m11", "finance")]
+    assert asked[1]["after_cursor"] == "x" and asked[0]["end_date_min"] == "2027-01-01T12:00:00Z" and asked[0]["volume_min"] == 20000
+    asked.clear()
+    assert [m["slug"] for m in T.fetch_universe(get, NOW, min_event=2000.0, pause=0)] == ["m1", "m6", "m9", "m10", "m11"] and asked[0]["volume_min"] == 2000      # paper
     m = U[0]
     assert m["tok"] == ["y1", "n1"] and m["fee"] == .04 and m["min"] == 5 and m["end"] == T.parse_ts("2027-03-31T00:00:00Z")
 
@@ -169,7 +176,7 @@ class Clock:
 def make(tmp_path, live=False, n=3, client=None, clock=None, **kw):
     """A bot with n markets at 0.50 / 0.52, ranked, its books known for a while."""
     cfg = tb.load_config(LIVE if live else PAPER, live_flag=live)
-    for k, v in kw.items():
+    for k, v in {"ramp_from": 1000, **kw}.items():
         setattr(cfg.traps, k, v)
     cfg.state_file, cfg.kill_file, cfg.journal_dir = str(tmp_path / "s" / "risk.json"), str(tmp_path / "STOP"), str(tmp_path / "j")
     ck, j = clock or Clock(), J()
@@ -181,7 +188,7 @@ def make(tmp_path, live=False, n=3, client=None, clock=None, **kw):
         br = tb.PaperTraps(cfg.live, journal=j, delay_s=0, clock=ck)
     b = tb.Traps(cfg, j, broker=br, clock=ck, get=None)
     b.feed = Feed(b)
-    b.M = {f"0xc{i}": T.market_of(gamma_market(i), {"slug": f"e{i}"}, ["politics"]) for i in range(1, n + 1)}
+    b.M = {f"0xc{i}": T.market_of(gamma_market(i), {"slug": f"e{i}", "volume": 50000}, ["politics"]) for i in range(1, n + 1)}
     b.tok = {t: (c, s) for c, m in b.M.items() for s, t in enumerate(m["tok"])}
     for c in b.M:
         b.feed.set(c, .50, .52)
@@ -389,7 +396,7 @@ def test_the_whole_run_starts_works_and_leaves_nothing(tmp_path, monkeypatch):
         cl.open["other bot"] = {"asset_id": "btc", "price": "0.95", "size": "5.00", "side": "BUY"}
         b.left = ["y1"]
         b._get = None
-        monkeypatch.setattr(T, "fetch_universe", lambda get, now, d, v: list(b2.values()))
+        monkeypatch.setattr(T, "fetch_universe", lambda get, now, d, v, e: list(b2.values()))
         monkeypatch.setattr(T, "fetch_orders", lambda get, cids, now, since=None: {})
         b2, b.M = dict(b.M), {}
 
@@ -416,7 +423,12 @@ def test_the_whole_run_starts_works_and_leaves_nothing(tmp_path, monkeypatch):
 class Client(FakeClient):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
-        self.shares, self.gone = {}, set()
+        self.shares, self.gone, self.allow = {}, set(), {"a": 1, "b": 1, "c": 1}
+
+    async def get_balance_allowance(self, asset_type, token_id=None):
+        if asset_type == "COLLATERAL":
+            return await super().get_balance_allowance(asset_type)
+        return types.SimpleNamespace(balance=self.shares.get(token_id, 0) * 1e6, allowances=self.allow)
 
     async def create_limit_order(self, **kw):
         return kw
@@ -454,11 +466,11 @@ def test_live_orders_are_small_post_only_and_expire(tmp_path):
         cl = b.broker.client
         assert len(cl.open) == 4
         for o in cl.open.values():
-            assert o["side"] == "BUY" and o["post_only"] and o["size"] == "5.00" and o["price"] in ("0.30", "0.28") and o["expiration"] == int(ck.t + 2400)
-        ck.t += 1500                                                           # past 60 % of its life: placed anew
+            assert o["side"] == "BUY" and o["post_only"] and o["size"] == "5.00" and o["price"] in ("0.30", "0.28") and o["expiration"] == int(ck.t + 3600)
+        ck.t += 2200                                                           # past 60 % of its life: placed anew
         b.dirty |= set(b.sides)
         await steps(b, 4)
-        assert len(cl.open) == 4 and all(o["expiration"] == int(ck.t + 2400) for o in cl.open.values())
+        assert len(cl.open) == 4 and all(o["expiration"] == int(ck.t + 3600) for o in cl.open.values())
         assert b.broker.open_usd() == pytest.approx(5 * 2 * (.30 + .28))
     run(go())
 
@@ -475,11 +487,40 @@ def test_the_exchange_takes_no_more_orders(tmp_path):
             return await real(signed)
         cl.post_order = post
         await steps(b, 12)
-        n = len(j.of("order_rejected"))
-        assert len(cl.open) == 7 and 1 <= n <= 7 and j.of("trap_cap")[0]["n"] == 7
-        ck.t += 60
+        n = len(j.of("trap_refused"))
+        assert len(cl.open) == 3 and 1 <= n <= 7 and [(c["resting"], c["n"]) for c in j.of("trap_cap")] == [(7, 3)]         # half of a few, all but 50 of many
+        assert {b.tok[o["asset_id"]] for o in cl.open.values()} == set(b.order[:3])
+        ck.t += 3600
         await steps(b, 12)
-        assert len(j.of("order_rejected")) == n and b.broker.full()            # no hammering: the next try in 15 minutes
+        assert len(j.of("trap_refused")) == n and b.broker.limit() == 3        # no hammering: the next try in six hours
+        b.broker.cap_until = 0.0                                               # six hours later: the next ranking tries all of them again
+        b.rank()
+        await steps(b, 12)
+        assert len(j.of("trap_cap")) == 2 and b.broker.limit() == 3
+    run(go())
+
+
+def test_bids_go_down_when_the_exchange_counts_all_markets_together(tmp_path):
+    """Then our bids would stand on the money "Ступени" need: they shrink until the reserve is free again, and stay there."""
+    async def go():
+        b, ck, j = make(tmp_path, live=True, n=60)
+        cl = b.broker.client
+        real, spent = cl.post_order, lambda: sum(float(o["price"]) * float(o["size"]) for o in cl.open.values())
+        b.broker.balance_usd = 170.0
+
+        async def post(signed):
+            if spent() + float(signed["price"]) * 5 > 100:
+                return types.SimpleNamespace(ok=False, code="rejected", message="not enough balance / allowance: the balance is not enough -> balance: 170000000, required amount: 171000000")
+            return await real(signed)
+        cl.post_order = post
+        await steps(b, 60)
+        assert 40 <= spent() <= 50 and j.of("trap_cap")[0]["n"] == len(cl.open)          # 170 on the wallet, 120 of it for the others
+        best = {b.tok[o["asset_id"]] for o in cl.open.values()}
+        assert best == set(b.order[:len(best)])                                # the best bids stay
+        n = len(j.of("trap_refused"))
+        ck.t += 3600
+        await steps(b, 10)
+        assert len(j.of("trap_refused")) == n and spent() <= 50
     run(go())
 
 
@@ -570,7 +611,7 @@ def test_unknown_orders_on_our_tokens_are_cancelled_others_never(tmp_path):
 
 def test_live_config_is_a_small_test_and_paper_is_paper(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
-    assert (c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.traps.max_bids, c.traps.max_event) == (5, 40, 15, 40, 300, 4)
+    assert (c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.traps.max_bids, c.traps.max_event, c.traps.min_event) == (5, 40, 15, 40, 1000, 4, 20000)
     p = tb.load_config(PAPER)
     assert p.mode == "paper" and p.state_file != c.state_file and p.journal_dir != c.journal_dir
     same = "depth near far calm_s lo hi shares min_volume end_days hold_h".split()
@@ -580,8 +621,8 @@ def test_live_config_is_a_small_test_and_paper_is_paper(tmp_path):
     with pytest.raises(ValueError):
         tb.load_config(PAPER, live_flag=True)
     text = open(LIVE).read()
-    for a, bad in (("shares = 5", "shares = 10"), ("max_bids = 300", "max_bids = 301"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
-                   ("depth = 0.20", "depth = 0.05"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("ttl_s = 2400", "ttl_s = 90000"), ("hold_h = 72.0", "hold_h = 72.0\ntypo = 1"),
+    for a, bad in (("shares = 5", "shares = 10"), ("max_bids = 1000", "max_bids = 1001"), ("min_event = 20000.0", "min_event = 2000.0"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
+                   ("depth = 0.20", "depth = 0.05"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("ttl_s = 3600", "ttl_s = 90000"), ("hold_h = 72.0", "hold_h = 72.0\ntypo = 1"),
                    ("max_event = 4", "max_event = 9"), ("max_positions_usd = 40.0", "max_positions_usd = nan")):
         f = tmp_path / "bad.toml"
         assert a in text
@@ -603,4 +644,100 @@ def test_live_start_needs_the_money_and_sends_no_heartbeat(tmp_path):
             else:
                 with pytest.raises(tb.LiveGateError):
                     await br.start()
+    run(go())
+
+
+def test_after_a_start_the_bids_grow_slowly(tmp_path):
+    async def go():
+        b, ck, j = make(tmp_path, live=True, n=60, ramp_from=10, ramp_per_min=4.0)
+        await steps(b, 20)
+        assert len(b.broker.client.open) == 10                                 # 5 s after the start
+        ck.t += 600
+        await steps(b, 30)
+        assert len(b.broker.client.open) == 50 and set(list(b.order)[:50]) == {(b.tok[o["asset_id"]]) for o in b.broker.client.open.values()}      # the best ones first
+    run(go())
+
+
+def test_a_small_event_is_watched_on_paper_but_does_not_count(tmp_path):
+    async def go():
+        b, ck, j = make(tmp_path, n=3)
+        b.M["0xc1"]["evol"] = 5000.0
+        b.M["0xc2"]["fam"] = "finance"
+        b.rank()
+        assert len(b.order) == 6 and ("0xc1", 0) not in b.place and sorted(b.place.values()) == [0, 1, 2, 3]
+        assert b.expect == pytest.approx(sum(b.score[k] for k in b.place))
+        await steps(b)
+        for c in ("0xc1", "0xc2", "0xc3"):
+            b.on_trade(c, 0, "SELL", .10, 99, 0)
+        assert [(f["fam"], f["rank"] is None) for f in j.of("fill")] == [("small", True), ("finance", False), ("quiet", False)]
+        b.sold(b.pos["0xc1|0"], 5, .50, 0.0, "ask")
+        assert j.of("settle")[0]["fam"] == "small" and j.of("settle")[0]["rank"] is None
+    run(go())
+
+
+def test_real_orders_go_one_at_a_time(tmp_path):
+    """The exchange counts the orders a second of the whole wallet: after a mass removal the bids come back without taking the places of "Ступени"."""
+    async def go():
+        b, ck, j = make(tmp_path, live=True, n=30)
+        cl, now, most = b.broker.client, [0], [0]
+        real = cl.post_order
+
+        async def post(signed):
+            now[0] += 1
+            most[0] = max(most[0], now[0])
+            await asyncio.sleep(0)
+            now[0] -= 1
+            return await real(signed)
+        cl.post_order = post
+        await steps(b, 20)
+        assert len(cl.open) == 60 and most[0] == 1
+    run(go())
+
+
+def test_units_are_known_everywhere():
+    svc = lambda u: open(os.path.join(ROOT, "deploy", u + ".service")).read()  # noqa: E731
+    u, p = "pmbot-traps-live", "pmbot-traps"
+    assert "scripts/run_traps.py --config config/traps_live.toml --live" in svc(u) and "KillSignal=SIGINT" in svc(u) and "EnvironmentFile" in svc(u)
+    assert "--live" not in svc(p) and "EnvironmentFile" not in svc(p) and "--config config/traps.toml" in svc(p)       # the paper twin has no keys at all
+    inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
+    once, auto = (re.search(rf'(?m)^{k}="([^"]*)"', inst).group(1).split() for k in ("START_ONCE", "AUTOSTART"))
+    for x in (u, p):
+        assert f"ConditionPathExists=!__REPO__/data/state/off-{x}\n" in svc(x) and x in ops.BOT_UNITS
+        assert x in [y.split("@")[0] for y in once] and x in auto
+        for f in ("install_units.sh", "autoupdate.sh"):
+            assert f" {x} " in open(os.path.join(ROOT, "deploy", f)).read()
+    assert ops.unit_is_live(u) and not ops.unit_is_live(p)
+    assert ops.bot_paths(u) == ("data/journal-traps-live", "data/state/traps_live/risk.json", "live")
+    assert ops.bot_paths(p) == ("data/journal-traps", "data/state/traps/risk.json", "paper")
+    lim = notify.limits(u)
+    assert "5 акций" in lim and "1000 заявок" in lim and "40$" in lim and "15$" in lim
+    assert notify.limits(p) is not None
+
+
+def test_a_result_is_told_in_plain_words(tmp_path):
+    async def go():
+        b, ck, j = make(tmp_path, live=True, n=1)
+        await steps(b)
+        oid = next(k for k, o in b.broker.orders.items() if o.side == "D")
+        b.broker.handle_trade(trade("t1", "MATCHED", (oid, 5, .28, WALLET, "n1")))
+        ck.t += 7200
+        b.sold(b.pos["0xc1|1"], 5, .48, 0.0, "ask")
+        s = {**j.of("settle")[0], "mode": "live"}
+        m = notify.event_message("settle", s, unit="pmbot-traps-live", mode="live")
+        assert "✅" in m and "Ловушки" in m and "«No» 5 шт: куплено за 1.40$, получено 2.40$ (через 2.0 ч)" in m and "Market 1?" in m and "1.00" in m
+        assert notify.event_message("probe", {"text": j.of("probe")[0]["text"]}, unit="pmbot-traps-live", mode="live")
+    run(go())
+
+
+def test_nothing_is_bought_that_cannot_be_sold(tmp_path):
+    async def go():
+        b, ck, j = make(tmp_path, live=True, n=2)
+        cl = b.broker.client
+        assert await b.broker.can_sell("y1") is True
+        cl.allow = {"a": 1, "b": 0, "c": 1}
+        assert await b.broker.can_sell("y1") is False and j.of("trap_allowance")[-1] == {"mode": "live", "contracts": 3, "ready": 2}
+        await steps(b)
+        b.sellable = False
+        await steps(b)
+        assert not cl.open and b.why == "cannot_sell"
     run(go())
