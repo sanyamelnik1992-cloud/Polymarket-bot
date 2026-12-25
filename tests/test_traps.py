@@ -1418,3 +1418,24 @@ def test_the_limits_of_a_real_ladder(tmp_path):
             (tmp_path / "x.toml").write_text(text.replace(line, bad))
             with pytest.raises(ValueError):
                 tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
+
+
+def test_one_refusal_for_money_is_the_matter_of_one_market(tmp_path):
+    async def go():
+        b, ck, j = make(tmp_path, live=True, n=60)
+        cl = b.broker.client
+        real = cl.post_order
+
+        async def post(signed):
+            if signed["asset_id"] in ("y7", "n7"):                             # a market where the exchange counts differently
+                return types.SimpleNamespace(ok=False, code="rejected", message="not enough balance / allowance")
+            return await real(signed)
+        cl.post_order = post
+        await steps(b, 60)
+        assert len(cl.open) == 118 and not j.of("trap_cap") and b.broker.limit() is None
+        for _ in range(8):
+            ck.t += 700
+            b.dirty |= set(b.sides)
+            await steps(b, 6)
+        assert len(cl.open) == 118 and b.broker.limit() is None                # asked again and again over hours: still that market only
+    run(go())

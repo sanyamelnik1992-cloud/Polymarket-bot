@@ -204,6 +204,7 @@ class TrapBroker(MakerLiveBroker):
         self.taker = None
         self.held = lambda token: 0.0          # shares of a token in the bot's books (set by the bot)
         self.cap, self.cap_until = None, 0.0   # the exchange said "no more": the most bids until then
+        self.poor = collections.deque(maxlen=10)      # when the exchange found the balance too small for a bid
         self.takes = {}                        # our market sale the exchange holds back -> {trade id: (shares, dollars)}
         self.oplog = None                      # OrderLog, set by the bot
 
@@ -227,6 +228,11 @@ class TrapBroker(MakerLiveBroker):
                 return                         # another order of the same moment
             self.cap, self.cap_until = max(1, n // 2, n - LEAVE), self.mono() + CAP_S
         elif "not enough balance" in msg or "balance is not enough" in msg:
+            self.poor.append(self.mono())
+            if self.poor[-1] - self.poor[0] > 120:             # one market with a word of its own: its side waits (Traps._place), the thousands of others stay. Ten within two minutes = it is the wallet
+                return
+            if len(self.poor) < self.poor.maxlen:
+                return
             free = max(0.0, (self.balance_usd or 0.0) - self.lc.reserve_usd)
             self.cap, self.cap_until = int(n * min(1.0, free / max(self.open_usd(), 1e-9))), self.mono() + CAP_S
         else:
