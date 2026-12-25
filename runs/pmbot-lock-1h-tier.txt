@@ -1,7 +1,9 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-tier/20261225-121805
-mode: paper  duration: 165.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 6, 'strike': 24, 'status': 331, 'pyth_gap': 198, 'lock_state': 308, 'bn_strike': 21}
+run: /home/pmbot/Polymarket-bot/data/journal-lock-1h-tier/20261225-154800
+mode: paper  duration: 14.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 6, 'strike': 12, 'status': 29, 'pyth_gap': 18, 'lock_state': 140, 'bn_strike': 7}
 
 окна, где модель была уверена (p >= 0.9): вход 0; без входа:
-    13  фильтр Binance (движение против нас / скачок / пауза)
-     2  модель уверена, но продавца по нашей цене нет
+     1  вторая цена (Binance) не подтвердила
+     5  фильтр Binance (движение против нас / скачок / пауза)
+сигналы, которые вторая цена не пустила: 1 (окно, сторона, p, продажа, p по Binance, секунда)
+    bn_agree: eth-1798210800 D p 0.954109 ask 0.93 p_bn 0.8779 rel 258.92
 no fills
