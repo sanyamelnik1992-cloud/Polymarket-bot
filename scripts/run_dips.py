@@ -41,7 +41,7 @@ BLIND = 600                                                    # ... and forgott
 FRESH = 120                                                    # a fall may come in steps: for so long an offer is compared with the time before its first step
 MARKS = ((3600, "h1"), (21600, "h6"), (86400, "h24"))
 HELD = 9e12                                                    # "no new signal while we hold the side"
-COLS = ("t", "q", "out", "f", "g", "v", "a0", "burst", "ask", "n", "cost", "fee", "spread", "ap", "fell", "tg", "how", "t_out", "got", "held", "h_out", "h1", "h6", "h24", "id", "slug")
+COLS = ("t", "q", "out", "f", "g", "v", "a0", "burst", "ask", "n", "cost", "fee", "spread", "ap", "fell", "b0", "tg", "how", "t_out", "got", "held", "h_out", "h1", "h6", "h24", "id", "slug")
 
 
 class Bot(base.Bot):
@@ -289,7 +289,7 @@ class Bot(base.Bot):
             "cid": m["cid"], "id": m["id"], "ev": m["ev"], "slug": m["slug"], "q": m["q"], "f": m["f"], "s": x["s"], "out": m["outs"][x["s"]], "tok": tok, "T": m["T"], "rate": m["fee"], "g": x["g"],
             "t": round(now, 1), "t0": x["t"], "v": x["v"], "a0": x["a0"], "burst": x["burst"], "ask": got[0][0], "n": n, "cost": cost, "fee": round(fee, 5), "spread": round(ask - bid, 4) if bid is not None else None,
             "bid": bid, "mid": round((ask + bid) / 2, 4) if bid is not None else None, "tg": P.target(x["v"], self.cfg), "seen": round(now, 1), "left": n, "got": 0.0, "hleft": n, "held": 0.0, "how": None,
-            "ap": x.get("ap"), "fell": x.get("fell")}
+            "ap": x.get("ap"), "fell": x.get("fell"), "b0": x.get("b0")}
         self.row("b", id=m["id"], s=x["s"], g=x["g"], px=got, cost=cost, bid=bid, v=x["v"], tg=p["tg"], burst=x["burst"], after=round(now - x["t"]))
         log.info("%s: %d x %s at %.3f, an hour ago %.2f, %d trades: %s", x["g"], n, p["out"], cost / n, x["v"], x["burst"], m["q"])
 
@@ -309,7 +309,7 @@ class Bot(base.Bot):
     async def look(self, client):
         """The best prices of every market whose value we know: an ask that has fallen far enough under it and that nobody has taken yet is tried at once."""
         c, now, val, want = self.cfg, time.time(), {}, []
-        small = c.small or c.drop
+        least = c.lo + (c.small or c.drop)                         # a side worth less cannot fall that far; its best ask is asked once a minute: it is 1 - the best bid of the other side
         ends = now - self.ends_t >= c.ends_s - 1
         if ends:
             self.ends_t = now
@@ -317,7 +317,7 @@ class Bot(base.Bot):
             if i in self.tape and now < m["T"] - c.end_h * P.HOUR:
                 v, _ = self.fair(i, now)
                 if v is not None and (ends or c.ends < v < 1 - c.ends):
-                    x = [("SELL", 0, v)] * (v >= c.lo + small) + [("BUY", 1, 1 - v)] * (1 - v >= c.lo + small)        # the best bid of outcome 0 is the best ask of outcome 1
+                    x = [(k, s, u) for k, s, u in (("SELL", 0, v), ("BUY", 1, 1 - v)) if ends or u >= least]           # the best bid of outcome 0 is the best ask of outcome 1
                     val[m["toks"][0]] = (i, x)
                     want += [(m["toks"][0], k[0]) for k in x]
 
@@ -336,13 +336,13 @@ class Bot(base.Bot):
                 for w, s, v in x:
                     if (tok, w) in asked:
                         a = float(r.get(w) or 0)
-                        none += not a
+                        none += not a and v >= least
                         a = (a or 1.0) if s == 0 else 1 - a
-                        if c.lo - 1e-9 <= a < c.hi - 1e-9 and v - a >= small - 1e-9:
+                        if c.lo - 1e-9 <= a < c.hi - 1e-9 and v - a >= least - c.lo - 1e-9:
                             self.offer(client, i, s, v, a, t)
                         self.note((i, s), a, t)
         await asyncio.gather(*[part(want[k:k + LOOK]) for k in range(0, len(want), LOOK)])
-        if none > len(want) / 2:                                   # (every sixth is missing on a usual day) the exchange stands still: what comes back afterwards is no news
+        if none > sum(u >= least for _, x in val.values() for _, _, u in x) / 2:           # (every sixth is missing on a usual day) the exchange stands still: what comes back is no news
             self.low.clear()
         self.n.update(looks=self.n["looks"] + 1, looked=len(val), prices=len(want))
         await asyncio.gather(*self.jobs, return_exceptions=True)
@@ -391,16 +391,18 @@ class Bot(base.Bot):
         fell = None if before is None else round(before - a, 4)
         if fell is None or fell < c.fell * (c.drop if deep else c.small) - 1e-9:
             return
-        d = self.fair(i, now)[1]
-        g = ("first" if deep else "first10") if d is not None and d <= c.apart + 1e-9 else "firstx" if deep else None
+        d, x = self.fair(i, now)[1], self.lowest((i, 1 - s), now)
+        b0 = None if x is None else round(1 - x, 4)                # the highest bid of the last half hour: was somebody ready to pay what the side costs now?
+        sure = d is not None and d <= c.apart + 1e-9
+        g = ("first" if sure and b0 is not None and b0 >= a - 1e-9 else "firstx") if deep else "first10" if sure else None
         k = g and self.key(i, s, g)
         if g and now >= self.free.get(k, 0) and k not in self.trying:
             self.trying.add(k)
-            t = asyncio.create_task(self.first(client, k, m, s, w, a, g, now - o[0], fell, d))
+            t = asyncio.create_task(self.first(client, k, m, s, w, a, g, now - o[0], fell, d, b0))
             self.jobs.add(t)
             t.add_done_callback(self.jobs.discard)
 
-    async def first(self, client, k, m, s, w, a, g, age, fell, ap):
+    async def first(self, client, k, m, s, w, a, g, age, fell, ap, b0):
         """What stands in the book now and also a second later is ours."""
         c, tok, drop = self.cfg, m["toks"][s], self.cfg.small if g == "first10" else self.cfg.drop
         try:
@@ -414,7 +416,7 @@ class Bot(base.Bot):
             x1, x2 = (P.offers(b["asks"], w, c, drop) for b in (b1, b2))
             got = take(P.both(x1, x2), c.shares)
             n, burst = sum(q for _, q in got), self.tape[m["cid"]].burst(now)
-            self.row("a", id=m["id"], s=s, g=g, v=round(w, 4), ap=ap, ask=round(a, 4), fell=fell, age=round(age), n=n, a1=x1[:4], a2=x2[:4], bid=max((p for p, _ in b2["bids"]), default=None), burst=burst,
+            self.row("a", id=m["id"], s=s, g=g, v=round(w, 4), ap=ap, ask=round(a, 4), fell=fell, b0=b0, age=round(age), n=n, a1=x1[:4], a2=x2[:4], bid=max((p for p, _ in b2["bids"]), default=None), burst=burst,
                      f=m["f"], q=m["q"])
             if n < c.min_shares or burst >= c.quiet:
                 self.free[k] = now + 30
@@ -422,7 +424,7 @@ class Bot(base.Bot):
                 self.free[k] = now + P.HOUR
                 self.row("k", id=m["id"], s=s, g=g, ask=got[0][0], n=n)
             else:
-                self.enter(k, m, {"t": now, "s": s, "v": round(w, 4), "a0": round(a, 4), "burst": burst, "g": g, "ap": ap, "fell": fell}, got, b2, now)
+                self.enter(k, m, {"t": now, "s": s, "v": round(w, 4), "a0": round(a, 4), "burst": burst, "g": g, "ap": ap, "fell": fell, "b0": b0}, got, b2, now)
         except Exception:  # noqa: BLE001
             self.n["errors"] += 1
             log.exception("%s: an offer failed", m["id"])

@@ -21,5 +21,5 @@ look_s = 10                   # seconds between two looks; 0 = off
 ends_s = 60                   # the same for markets within `ends` of 0 or 1
 ends = 0.05
 apart = 0.20                  # the last ask trade and the last bid trade (both an hour old) are at most 20 cents apart
-fell = 0.5                    # the best ask fell by at least half of the dip (10 of 20 cents) within the last hour
+fell = 0.5                    # the best ask is under its lowest of the half hour before the fall by at least half of the dip (10 of 20 cents); and in that half hour somebody bid the price of now
 again_s = 1                   # and still stands in the book a second later
