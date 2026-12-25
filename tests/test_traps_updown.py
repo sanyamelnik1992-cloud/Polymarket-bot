@@ -133,14 +133,33 @@ def test_a_sweep_is_bought_and_sold_when_the_price_is_back(tmp_path):
     run(go())
 
 
+def test_a_bid_that_waited_for_its_turn_is_not_sent_into_a_fallen_price(tmp_path):
+    async def go():
+        b, ck, cl, j = make(tmp_path)
+        ck.t += 5
+        b.step()                                                                                    # the first pass sees the price, the three seconds begin
+        ck.t += 4
+        b.step()                                                                                    # six orders are on their way to the exchange, none has left yet
+        assert len(b._bg) == 6 and not cl.open
+        b.feed.set("0xhype-updown-5m-1", .10, .12)                                              # Up falls to 10 cents meanwhile
+        while b._bg:
+            await t.asyncio.sleep(0)
+        assert {x[0] for x in resting(cl)} == {"d"} and b.stats["late_place"] == 3
+        assert all(not x.busy and x.nx is None for x in b.sides.values()) and not j.of("order_rejected")
+        b.feed.set("0xhype-updown-5m-1", .55, .57)
+        await settle(b, ck)
+        assert len(cl.open) == 6
+    run(go())
+
+
 def test_a_refusal_of_the_exchange_is_told_to_the_ladders_and_nobody_elses_number_is_touched(tmp_path):
     async def go():
         b, ck, cl, j = make(tmp_path)
         d = tmp_path / "ingame"
-        assert not d.exists()                                                                       # `wants` belongs to the bot during games
+        assert os.listdir(d) == ["wants-updown.json"] and json.load(open(d / "wants-updown.json"))["wants"] == 6                                # `wants` belongs to the bot during games
         b.broker.on_full(17000)
-        assert json.load(open(d / "full.json"))["total"] == 17000 and os.listdir(d) == ["full.json"]
-        assert b.places(ck.t) is None                                                               # it does not count itself among the 12 000
+        assert json.load(open(d / "full.json"))["total"] == 17000 and sorted(os.listdir(d)) == ["full.json", "wants-updown.json"]
+        assert b.places(ck.t) is None                                                               # it does not count itself among the 20 000
     run(go())
 
 

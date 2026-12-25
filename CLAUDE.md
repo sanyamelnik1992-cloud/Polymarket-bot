@@ -1713,6 +1713,14 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     0.25 s, pulled after 0.3 s and 10 s before the window ends. Its bids stand beside the common 20 000 of the others. Review at 30 closed purchases: >= +20 % of the money -> 20 / 20 / 10, below zero -> stop and
     examine. Rejected: a pause after a price spike (`Heat - Celtics` loss of 25 Dec): such purchases lose more often and still earn in both halves of 84 days. Temperature markets (local morning only) passed a test
     of their own by a hair ($9 - 13 a day with the volume counted): not live.
+  - `reports/183_other_markets_traps.md` (26 Dec, owner: "возможно надйешь еще что то новое и еще запустишь, что бы зарабатывали как можно больше брат!"): a FIFTH live unit, REAL MONEY,
+    `pmbot-traps-wide-live` = `config/traps_wide_live.toml`: the bids of the bot during games in the other kinds of markets in the last week before their listed end (`traps.kinds`, `T.kind_of` by the tags of the
+    event, `T.fetch_wide`: coin prices on a date, culture, tweets, mentions, days up or down, tournaments; finance and politics only until 12 h before the listed end with >= $300 traded, `T.KINDS_EARLY`).
+    Registered tests: 32 untouched days 214 sweeps $1 424 -> +$2 015 (t by event 3.5), 31 older days 239 sweeps +$4 451 (t 3.0), finance / politics / tech 150 sweeps +$2 525 (t 3.6); with what a bot knows (the
+    listed end) and a third of the sweeps about $30 a day. Tech (zero in its last week) and weather (lost) stay out. 12 / 6 / 3 c at $4 / $10 / $10, $60 at once, stop -$30 (CAPS "wide"). `traps.neighbours` = the
+    state files of "Ловушки" and "Заявки заранее", which can hold shares of the same markets: the bot stays out of such a market and leaves their shares out of its account; `RestBroker.adopts` and
+    `TrapBroker.at_rung` keep each bot from taking the other's order for its own. All traps bots ask `want()` once more right before an order goes out. Review as for the updown bot (30 closed purchases).
+    Markets that closed long before their listed end flatter every test by end date (only those where the event happened are seen): count the last week before the LISTED end only.
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at

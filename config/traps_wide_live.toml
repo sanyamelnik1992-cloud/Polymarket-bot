@@ -1,0 +1,46 @@
+# "Ловушки: остальные рынки" with REAL MONEY (pmbot/bot/traps.py, what = "ingame" with `kinds`, reports/183): the bids of "Ловушки: во время игры" in the other kinds of markets during their last week: prices of
+# coins on a date, culture, "how many tweets", "what will be said", days up or down, tournaments, finance and politics. Started in the night of 25-26 Dec 2026 on the owner's word: "даю тебе возможность делать все ...
+# возможно надйешь еще что то новое и еще запустишь, что бы зарабатывали как можно больше брат!", "я даю тебе все возможности так что думай и делай и зарабтывай!".
+# The proof: rules written down before the data were opened, each opened once. 10 Nov - 21 Dec (32 days): 214 sweeps, $1 424 of bids -> +$2 015, t by event 3.5. 10 Oct - 9 Nov (31 days): the same kinds again 239 sweeps,
+# $1 342 -> +$4 451, t 3.0; finance and politics more than twelve hours before the listed end t 3.6.
+# What a bot can do that knows only the listed end (all 71 days): with a third of the sweeps and everything that comes late $32 a day, 53 of 66 days in plus.
+journal_dir = "data/journal-traps-wide-live"
+
+[traps]
+what = "ingame"
+kinds = ["crypto", "culture", "tweets", "mentions", "updown", "sport", "finance", "politics"]      # the last two only until twelve hours before the listed end (T.KINDS_EARLY); tech earned nothing, weather lost
+neighbours = ["data/state/traps_live/risk.json", "data/state/restbids_live/risk.json"]      # "Ловушки" and "Заявки заранее" can have shares in the same markets
+rungs = [[0.12, 4.0], [0.06, 10.0], [0.03, 10.0]]       # price, dollars (at least 5 shares), as during games: with 10 at 12 cents $4 a day more, a third more money and bad luck meets the stop in 26 % of the starts, not 20 %
+gap = 0.20                   # a bid rests only while the best bid of its side is 20 cents above it
+poll_s = 1.0                 # five requests a second ask the best prices of all these markets
+pull_s = 0.3                 # what was hit up to two seconds after the price fell still earned (163 purchases)
+back = 0.9                   # sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the market
+min_volume = 20.0
+max_volume = 1000000.0
+feed_max_age_s = 15.0        # no prices for fifteen seconds: every bid is pulled
+shares = 5
+max_bids = 5000              # 5 024 wanted on Christmas night, half of them "by 31 December"; they stand beside the 20 000 the three older traps bots share
+max_event = 60               # sides of the markets of one event
+max_event_positions = 3
+max_positions_usd = 60.0     # bought at once
+test_since = "2026-12-26"
+test_stop = 30.0
+test_limit = 60.0
+universe_every_s = 900.0
+yields_to = "data/state/traps_ingame_live/wants.json"      # a refusal "no more orders" is told where the ladders look: they make room
+orders_file = true
+
+[live]
+max_shares = 400
+max_resting_usd = 46000.0    # bounded by the number of bids, not by the wallet (the exchange counts the balance for each market separately)
+reserve_usd = 120.0          # stays free for the other live bots of this wallet
+max_orders_hour = 14000      # a runaway guard: the pace of the bot is 3 a second = 10 600, its need about 4 000
+ttl_s = 7200                 # a bid expires by itself two hours after it was placed
+reconcile_every_s = 60.0
+
+[risk]
+state_file = "data/state/traps_wide_live/risk.json"
+kill_file = "STOP"
+
+[execution]
+mode = "live"

@@ -557,7 +557,7 @@ class Client(FakeClient):
         return await super().cancel_market_orders(**kw)
 
     def list_open_orders(self, **kw):
-        return Pager([types.SimpleNamespace(id=k, asset_id=v["asset_id"], size_matched=self.matched.get(k, 0)) for k, v in self.open.items() if k not in self.gone])
+        return Pager([types.SimpleNamespace(id=k, asset_id=v["asset_id"], price=v.get("price"), size_matched=self.matched.get(k, 0)) for k, v in self.open.items() if k not in self.gone])
 
 
 class Taker:
