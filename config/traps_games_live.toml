@@ -18,8 +18,8 @@ rungs = [[0.20, 2.5], [0.30, 5.0], [0.40, 10.0], [0.50, 10.0]]      # depth unde
 max_sides = 2000
 max_bids = 5500
 max_event = 40               # market sides of one game at the same time: without a cap one big game could hold 1 100 of them, and a game that begins earlier than listed would fill many at once. On the history the cap costs nothing at 3 000 bids
-ramp_from = 500              # after a start 500 bids, then 300 more every minute; "open order limit reached" = what rests then is the most
-ramp_per_min = 300.0
+ramp_from = 1000             # after a start 1 000 bids, then 600 more every minute (25 Dec: ~4 000 of both bots went in without one refusal); "open order limit reached" = what rests then is the most
+ramp_per_min = 600.0
 max_event_positions = 2      # the third and later purchase of a game earned nothing on the history
 min_volume = 0.0
 min_event = 0.0

@@ -1176,7 +1176,7 @@ class Traps:
                 n = self.rank()
                 self.save()
                 self.journal.log("trap_rank", markets=len(U), sides=n, chosen=len(self.order), read=len(miss),
-                                 top=[(self.key(k[0])[:50], k[1], round(self.score[k], 4)) for k in self.order[:8]], expect=round(self.expect, 2), small=sum(m["evol"] < T.MIN_EVENT for m in U) if self.c.what == "quiet" else 0, extra=sum(m["fam"] in ("crypto", "season") for m in U),
+                                 top=[(self.key(k[0])[:50], k[1], round(self.score[k], 4)) for k in [k for k in self.order if len(k) == 2][:8]], in_sides=len({k[:2] for k in self.order}), expect=round(self.expect, 2), small=sum(m["evol"] < T.MIN_EVENT for m in U) if self.c.what == "quiet" else 0, extra=sum(m["fam"] in ("crypto", "season") for m in U),
                                  finance=sum(m["fam"] == "finance" for m in U))
             except Exception as e:  # noqa: BLE001
                 self.stats["universe_error"] += 1

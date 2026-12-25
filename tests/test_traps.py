@@ -394,9 +394,15 @@ def test_state_survives_a_restart(tmp_path):
     run(go())
 
 
-def test_the_whole_run_starts_works_and_leaves_nothing(tmp_path, monkeypatch):
+@pytest.mark.parametrize("lad", [False, True])
+def test_the_whole_run_starts_works_and_leaves_nothing(tmp_path, monkeypatch, lad):
     async def go():
         b, ck, j = make(tmp_path, live=True, n=3)
+        want = 7
+        if lad:                                                                # the live settings as they are: a ladder in every market side
+            b, ck, j = ladder(tmp_path, live=True, n=3)
+            b.sides.clear()
+            want = 1 + 3 * 7
         cl = b.broker.client
         cl.open["old"] = {"asset_id": "y1", "price": "0.20", "size": "5.00", "side": "BUY"}
         cl.open["other bot"] = {"asset_id": "btc", "price": "0.95", "size": "5.00", "side": "BUY"}
@@ -416,9 +422,10 @@ def test_the_whole_run_starts_works_and_leaves_nothing(tmp_path, monkeypatch):
         task = asyncio.create_task(b.run())
         for _ in range(200):
             await asyncio.sleep(.02)
-            if len(cl.open) == 7:
+            if len(cl.open) == want and j.of("trap_rank"):
                 break
-        assert len(cl.open) == 7 and "old" not in cl.open                      # six bids and the order of the other bot
+        assert len(cl.open) == want and "old" not in cl.open                   # six bids (or three ladders on both sides) and the order of the other bot
+        assert j.of("trap_rank") and not [e for t in ("feed_error", "trap_error", "mm_live_error") for e in j.of(t)]
         b._stop = True
         await asyncio.wait_for(task, 20)
         assert set(cl.open) == {"other bot"} and j.of("stopped") and not any("cancel_all" in str(c) or c == "hb" for c in cl.calls)
