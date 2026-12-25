@@ -9,6 +9,9 @@ finance passed the same test apart):
 On the tape, 5 shares, every market quoted: 1 Oct - 25 Nov 638 purchases, +8.7 c a share, $4.7 a day; 26 Nov - 23 Dec 362 purchases, +10.6 c, $6.5; 20 - 25 % of them lose.
 With the best 1 000 bids, at most 4 of one event: $2.5 / $3.3 a day; with the best 300 $1.4 / $2.4.
 
+what = "games" is the same rule before sports and esports games (tested apart, 17 days: 18 - 20 purchases a day, +8 / +10 c a share at 5 shares when held to the result):
+every bid goes ten minutes before the listed start and expires then even if this program is dead, what was not sold by then goes to the best bid, one purchase a market.
+
 Money: the exchange counts the balance for each market separately, so one balance stands behind bids of many markets (25 Dec: wallets were seen with 1.5 - 3.8 times
 their cash resting). That also means: many bids filled at the same moment cost more than `max_positions_usd`. What holds that back: at most `max_event` bids of one event, and
 every bid is pulled the moment the open positions reach the limit.
@@ -18,10 +21,12 @@ Every order is cancelled by its id; NOTHING here calls cancel-all (shared wallet
 no order heartbeat, because the exchange knows one heartbeat a key and "Заявки заранее" sends it."""
 import asyncio
 import collections
+import glob
 import json
 import logging
 import math
 import os
+import random
 import time
 from dataclasses import dataclass, fields
 
@@ -43,6 +48,9 @@ DUST = 0.009
 LIVE_EVENT = 4             # paper: every candidate also gets the place it would have in a live list with at most this many bids of an event
 FRESH = {"askp": 0.0, "next": 0, "no": 0, "lowered": 0}      # how the sale of a position goes: price of the ask, no try before, refusals in a row, last lowered
 CAP_S = 21600.0            # the exchange said "no more" ("open order limit reached", "not enough balance"): no attempt above the new number for six hours
+META_S = 6 * 3600          # the library may remember a market for so long (its own limit: ten minutes)
+CHUNK, PACE_S = 50, 0.65   # the exchange takes 120 cancels at once from a wallet and 80 a second after that
+MASS = 30                  # so many orders gone at the same look = the exchange took them all (the heartbeat of another bot of this key ended), not one of ours was filled
 LEAVE = 50                 # places the other live bots of this wallet get when the exchange counts the orders of the whole account
 
 
@@ -72,6 +80,13 @@ class TrapCfg:
     rank_every_s: float = 21600.0
     ramp_from: int = 100000          # so many bids at once after a start, then ramp_per_min more every minute: time to see that the exchange and the other bots mind nothing
     ramp_per_min: float = 0.0
+    what: str = "quiet"              # "quiet" = quiet and finance markets; "games" = sports and esports before the game
+    ahead_h: float = 48.0            # games: markets of the games that begin within so many hours
+    cut_s: float = 600.0             # games: every bid is gone and every purchase is sold so many seconds before the listed start
+    rank_event: int = LIVE_EVENT     # paper: the cap of bids an event in the list a purchase is placed in (`rank`)
+    parallel: int = 2                # paper: orders on their way at the same time
+    extra: bool = False              # paper: also crypto and season markets (T.family), marked and outside the exam
+    orders_file: bool = False        # live: placed and cancelled bids go into files of their own (OrderLog), not into the journal
 
 
 @dataclass
@@ -85,7 +100,10 @@ class Config:
 
 
 # what a live config may ask for at most. Every number is a human decision (CLAUDE.md: no [risk] limit is raised without the owner's word)
-CAPS = {"shares": 5.0, "max_bids": 1000, "max_event": 4, "max_event_positions": 3, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0}
+# 25 Dec 2026, 10 shares instead of 5 and the games with real money; the dollars at stake stayed as they were ($40 bought at once, the test stops at -$15). The owner:
+# "если ты уверен и все проверил я даю тебе разрешение запускать все на деньги, делай, запускай больше акций"
+CAPS = {"quiet": {"shares": 10.0, "max_bids": 1000, "max_event": 4, "max_event_positions": 3, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0},
+        "games": {"shares": 10.0, "max_bids": 3000, "max_event": 40, "max_event_positions": 2, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0}}
 
 
 def load_config(path, live_flag=False):
@@ -108,13 +126,17 @@ def load_config(path, live_flag=False):
     if not risk.get("state_file") or not risk.get("kill_file") or not d.get("journal_dir"):
         raise ValueError("journal_dir, risk.state_file and risk.kill_file are required")
     if mode == "live":
-        for k, cap in CAPS.items():
+        for k, cap in CAPS.get(c.what, {}).items():
             if not 0 < getattr(c, k) <= cap:
                 raise ValueError(f"traps.{k} = {getattr(c, k)} is outside 0 .. {cap}")
-        if c.min_event < T.MIN_EVENT:
+        if c.extra:
+            raise ValueError("traps.extra: crypto and season markets did not pass their test, no real money there")
+        if c.what == "quiet" and c.min_event < T.MIN_EVENT:
             raise ValueError(f"traps.min_event = {c.min_event}: events under {T.MIN_EVENT:.0f} dollars did not pass their test, no real money there")
     if not 0.10 <= c.depth <= 0.40 or not 0 < c.near < c.depth / 2 or c.far <= 0 or not 0.05 <= c.lo < c.hi <= 0.95 or c.shares < 5 or c.shares != int(c.shares):
         raise ValueError("traps: depth 0.10 - 0.40, near < depth / 2, 0.05 <= lo < hi <= 0.95, whole shares >= 5")
+    if c.what not in ("quiet", "games") or not 1 <= c.ahead_h <= 96 or not 300 <= c.cut_s <= 3600 or not 1 <= c.parallel <= 40:
+        raise ValueError("traps: what = quiet | games, ahead_h 1 - 96, cut_s 300 - 3600, parallel 1 - 40")
     if c.end_days < 1 or c.min_volume < 0 or c.hold_h <= 0 or not c.max_bids or not c.max_event:      # the last day of a market earns nothing (reports/176)
         raise ValueError("traps: end_days >= 1, hold_h > 0")
     if lc.max_shares != c.shares or lc.ttl_s < 600 or lc.ttl_s > 7200 or (mode == "live" and lc.reserve_usd < 100):
@@ -123,6 +145,37 @@ def load_config(path, live_flag=False):
 
 
 # ------------------------------------------------------------------------------------------------ orders
+class OrderLog:
+    """Every bid that was placed and every order that was taken off, one short line each, in hourly files of their own beside events.jsonl (orders-2026122515.csv), kept for three days:
+    thousands of bids move all day and would bury the journal the reports read.
+    P,time,order id,key,side,price,size,expiration      C,time,order id"""
+    KEEP_H = 72
+
+    def __init__(self, directory, clock=time.time):
+        self.dir, self.clock, self.f, self.h = directory, clock, None, ""
+
+    def write(self, kind, kw):
+        now = self.clock()
+        h = time.strftime("%Y%m%d%H", time.gmtime(now))
+        if h != self.h:
+            self.close()
+            self.f, self.h = open(os.path.join(self.dir, f"orders-{h}.csv"), "a", buffering=1), h
+            old = time.strftime("%Y%m%d%H", time.gmtime(now - self.KEEP_H * 3600))
+            for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(self.dir)), "*", "orders-*.csv")):
+                if os.path.basename(f)[7:-4] < old:
+                    os.remove(f)
+        t = f"{now:.3f}"
+        if kind == "order_placed":
+            self.f.write(f"P,{t},{kw['order_id']},{kw['key']},{kw['side']},{kw['price']:g},{kw['size']:g},{kw['expiration']}\n")
+        else:
+            self.f.write("".join(f"C,{t},{k}\n" for k in kw["order_ids"]))
+
+    def close(self):
+        if self.f:
+            self.f.close()
+        self.f, self.h = None, ""
+
+
 class TrapBroker(MakerLiveBroker):
     """MakerLiveBroker for hundreds of bids and a few asks: the exchange's list of our open orders instead of one question an order, no heartbeat (see the module text)."""
     PRICE_LO, PRICE_HI = 0.01, 0.80
@@ -137,8 +190,15 @@ class TrapBroker(MakerLiveBroker):
         self.taker = None
         self.held = lambda token: 0.0          # shares of a token in the bot's books (set by the bot)
         self.cap, self.cap_until = None, 0.0   # the exchange said "no more": the most bids until then
+        self.takes = {}                        # our market sale the exchange holds back -> {trade id: (shares, dollars)}
+        self.oplog = None                      # OrderLog, set by the bot
 
     def log(self, kind, **kw):
+        if self.oplog is not None and kind in ("order_placed", "order_cancelled"):
+            self.oplog.write(kind, kw)
+            if not kw.get("not_canceled"):
+                return
+            kw["order_ids"] = len(kw["order_ids"])             # "matched orders can't be canceled": that one belongs into the journal
         if kind == "order_rejected":
             self.note_refusal(str(kw.get("message", "")).lower())
             kind = "trap_refused"              # one refused far bid is routine: journalled and counted, no alarm to the phone
@@ -173,6 +233,9 @@ class TrapBroker(MakerLiveBroker):
             from polymarket import AsyncSecureClient
             self.client = await AsyncSecureClient.create(private_key=self._env["PMBOT_PRIVATE_KEY"], wallet=self._env.get("PMBOT_WALLET") or None,
                                                          logger=sdk_logger(self._note_lat))
+        self.meta = getattr(getattr(self.client, "_ctx", None), "order_metadata", None)
+        if hasattr(getattr(self.meta, "_markets", None), "_ttl_s"):
+            self.meta._markets._ttl_s = META_S
         self.wallet = str(getattr(self.client, "wallet", None) or self._env.get("PMBOT_WALLET") or "").lower()
         self.taker = TakerLiveBroker(0.0, journal=self.journal, client=self.client, env=self._env)
         await self.read_balance()
@@ -183,18 +246,29 @@ class TrapBroker(MakerLiveBroker):
         self._tasks = [asyncio.create_task(self._user_stream()), asyncio.create_task(self._upkeep_loop())]
         return True
 
+    meta = None                                # the library's memory of the markets
+
+    def note_market(self, token, cid):
+        """The library asks two questions before it signs an order for a token it does not know ("which market is this?", "its tick, its contract?") and the second one again every ten
+        minutes: 200 ms instead of 85 for a bid. We know the market, and neither the contract nor the tokens of a market ever change (a changed tick makes the library ask again by itself)."""
+        super().note_market(token, cid)
+        c = getattr(self.meta, "_conditions", None)
+        if hasattr(c, "set"):
+            c.set(token, cid)
+
     def open_usd(self):
         return sum(o.price * o.remaining for k, o in self.orders.items() if k not in self.sells)
 
     def expiry(self, wall, end):
-        return int(wall + self.lc.ttl_s)
+        """The exchange takes an order off a minute before this."""
+        return int(min(wall + self.lc.ttl_s, end + 60))
 
     async def send(self, **order):
         """Signed and posted in two steps (as in restbids.py): place_limit_order could answer a refusal with an on-chain approval of the wallet."""
         return await self.client.post_order(await self.client.create_limit_order(**order))
 
-    async def place_bid(self, token, key, side, price, size):
-        return await self.place(token, key, side, price, size, int(self.clock() * 1000), end_s=FAR_END)
+    async def place_bid(self, token, key, side, price, size, end=FAR_END):
+        return await self.place(token, key, side, price, size, int(self.clock() * 1000), end_s=end)
 
     async def place_ask(self, token, key, side, price, size, ttl_s=86400):
         """One post-only GTD SELL of shares we hold; None when nothing rests. The shares of a fresh purchase can be sold only after it settled on chain
@@ -233,9 +307,32 @@ class TrapBroker(MakerLiveBroker):
         self.log("trap_ask", order_id=oid, key=key, side=side, price=price, size=size)
         return oid
 
-    async def fak_sell(self, token, key, side, floor, shares):
-        """Whole shares into the bids, not under `floor` -> {"price", "size"} or None. Raises when the outcome is unknown."""
-        return await self.taker.place_fak_sell(token, key, side, floor, int(shares))
+    async def fak_sell(self, token, key, side, floor, shares, wait_s=12.0):
+        """Whole shares into the bids, not under `floor` -> {"price", "size"} or None. Raises when the outcome is unknown.
+        Sports markets hold such an order back for a second and answer "delayed": what it sold comes over the account stream a moment later."""
+        self.taker.pending_id = None
+        r = await self.taker.place_fak_sell(token, key, side, floor, int(shares))
+        oid = self.taker.pending_id
+        if r is not None or not oid:
+            return r
+        got, t, q = self.takes.setdefault(oid, {}), 0.0, 0.0
+        while t < wait_s:
+            await self._sleep(0.5)
+            t += 0.5
+            n = sum(x[0] for x in got.values())
+            if n >= int(shares) - DUST or (n > 0 and n == q):       # all of it, or nothing new for half a second
+                break
+            q = n
+        self.takes.pop(oid, None)
+        q, usd = (sum(x[i] for x in got.values()) for i in (0, 1))
+        if q <= 0:                                             # not a word: the wallet knows
+            q = self.held(token) - await self.shares_of(token)
+            q = min(q, shares) if q >= 0.5 else 0.0
+            usd = q * floor
+        self.log("trap_delayed_sale", order_id=oid, key=key, side=side, size=round(q, 4), usd=round(usd, 4), told=bool(got), waited_s=t)
+        return {"price": usd / q, "size": round(q, 6)} if q > 0 else None
+
+    _sleep = staticmethod(asyncio.sleep)
 
     async def shares_of(self, token):
         return (await self.taker.balance_of(token))[0]
@@ -257,11 +354,27 @@ class TrapBroker(MakerLiveBroker):
         return out
 
     async def cancel(self, oids, now_ms=None):
-        late = set()
-        oids = list(oids)
-        for k in range(0, len(oids), 100):
-            late |= await super().cancel(oids[k:k + 100], now_ms)
+        late, oids = set(), [o for o in oids if o in self.orders]
+        for k in range(0, len(oids), CHUNK):
+            if k >= 2 * CHUNK:
+                await self._sleep(PACE_S)
+            late |= await super().cancel(oids[k:k + CHUNK], now_ms)
         return late
+
+    async def cancel_ids(self, ids):
+        """Orders that are not in our books (leftovers, strays), by id, at the pace the exchange allows; a refusal ("too many requests") is tried again."""
+        ids = list(ids)
+        for k in range(0, len(ids), CHUNK):
+            if k >= 2 * CHUNK:
+                await self._sleep(PACE_S)
+            for left in (3, 2, 1, 0):
+                try:
+                    await self.client.cancel_orders(order_ids=ids[k:k + CHUNK])
+                    break
+                except Exception as e:  # noqa: BLE001
+                    if not left:
+                        raise
+                    await self._sleep(float(getattr(e, "retry_after", None) or 2.0))
 
     async def account(self, oid):
         """An order that is gone without a word about its fill: the wallet knows whether something was bought."""
@@ -280,7 +393,7 @@ class TrapBroker(MakerLiveBroker):
         self.stats["reconciled"] += 1
         return q
 
-    async def reconcile(self):
+    async def reconcile(self, again=False):
         """Our list against the exchange's, two looks in a row before anything is believed: the account stream may be a moment behind."""
         seen, now, look = await self._ours(), self.clock(), {}
         for oid, o in list(self.orders.items()):
@@ -290,8 +403,28 @@ class TrapBroker(MakerLiveBroker):
             if x is None or float(getattr(x, "size_matched", 0) or 0) - (o.size - o.remaining) > 1e-9:
                 look[oid] = self.missing[oid] + 1
         self.missing = collections.Counter({k: n for k, n in look.items()})
-        tot = 0.0
-        for oid in [k for k, n in look.items() if n >= 2]:
+        if len(look) >= MASS and not again:                    # all at once: the second look right away, the bids are needed back
+            await self._sleep(4.0)
+            return await self.reconcile(again=True)
+        tot, gone = 0.0, [k for k, n in look.items() if n >= 2 and k not in seen]
+        if len(gone) >= MASS:
+            for oid in random.sample(gone, 3):                 # a list with a page missing looks the same: three of them are asked by name first
+                try:
+                    rest = str(getattr(await self.client.get_order(order_id=oid), "status", "") or "").upper() == "LIVE"
+                except Exception as e:  # noqa: BLE001
+                    if not 400 <= (getattr(e, "status", None) or 0) < 500 or e.status == 429:
+                        raise                                  # no answer is no answer: the next look asks again
+                    rest = False                               # "not found": the exchange has forgotten it
+                if rest:
+                    self.log("trap_short_list", n=len(gone), listed=len(seen))
+                    self.missing.clear()
+                    return 0.0
+            self.log("trap_mass_gone", n=len(gone), left=len(self.orders) - len(gone))
+            for oid in gone:
+                self.missing.pop(oid, None)
+                self.orders.pop(oid, None)                     # the bot may place them again; whether one was filled is asked order by order meanwhile
+            self._retry |= set(gone)
+        for oid in [k for k, n in look.items() if n >= 2 and k in self.orders]:
             self.missing.pop(oid, None)
             tot += await self.account(oid)
         odd = [oid for oid in seen if oid not in self.orders and (oid not in self.known or now - self.known[oid].t > 15)]
@@ -299,7 +432,7 @@ class TrapBroker(MakerLiveBroker):
         stray = [oid for oid, n in self.strays.items() if n >= 2]      # one look could be an order whose answer is still on its way
         if stray:
             self.log("trap_stray", order_ids=stray)
-            await self.client.cancel_orders(order_ids=stray)
+            await self.cancel_ids(stray)
         return tot
 
     async def quiesce(self, why="stop"):
@@ -315,8 +448,7 @@ class TrapBroker(MakerLiveBroker):
                 left = list(await self._ours())
                 if not left:
                     break
-                for k in range(0, len(left), 100):
-                    await self.client.cancel_orders(order_ids=left[k:k + 100])
+                await self.cancel_ids(left)
             except Exception as e:  # noqa: BLE001
                 self.log("mm_live_error", where="quiesce", error=str(e)[:200])
         if left:
@@ -329,8 +461,7 @@ class TrapBroker(MakerLiveBroker):
         for t in tokens:
             self.tokens.setdefault(t, ("?", "U", FAR_END))
         ids = list(await self._ours())
-        for k in range(0, len(ids), 100):
-            await self.client.cancel_orders(order_ids=ids[k:k + 100])
+        await self.cancel_ids(ids)
         if ids:
             self.log("trap_leftovers", n=len(ids))
         return len(ids)
@@ -343,6 +474,8 @@ class TrapBroker(MakerLiveBroker):
         gone = set(old)
         for uid in [u for u in self._counted if u[1] in gone]:
             self._counted.pop(uid, None)
+        for t in [t for t, (_, _, end) in self.tokens.items() if end + 6 * 3600 < now and not self.held(t)]:      # games that are long over
+            self.tokens.pop(t, None)
 
     def _fill(self, oid, o, q, px, trade_id, status, match_ts=None, adopted=False):
         if adopted and oid not in self.sells and self._adopted_side.get(oid) == "SELL":
@@ -352,6 +485,10 @@ class TrapBroker(MakerLiveBroker):
     _adopted_side = {}
 
     def handle_trade(self, pl):
+        t = self.takes.get(getattr(pl, "taker_order_id", None))
+        if t is not None and str(getattr(pl, "status", "") or "").upper() != "FAILED":
+            lv = [(float(mo.matched_amount), float(mo.price) if str(mo.asset_id) == str(pl.asset_id) else 1 - float(mo.price)) for mo in getattr(pl, "maker_orders", None) or ()]
+            t[pl.id] = (sum(n for n, _ in lv), sum(n * p for n, p in lv))
         self._adopted_side = {mo.order_id: str(getattr(mo.side, "value", mo.side)).upper() for mo in getattr(pl, "maker_orders", None) or () if getattr(mo, "side", None)}
         super().handle_trade(pl)
 
@@ -419,8 +556,8 @@ class PaperTraps:
         self.stats["asks" if sell else "placed"] += 1
         return oid
 
-    async def place_bid(self, token, key, side, price, size):
-        return await self._place(token, key, side, price, size, self.lc.ttl_s, False)
+    async def place_bid(self, token, key, side, price, size, end=FAR_END):
+        return await self._place(token, key, side, price, size, min(self.lc.ttl_s, end - self.clock()), False)
 
     async def place_ask(self, token, key, side, price, size, ttl_s=86400):
         return await self._place(token, key, side, price, size, ttl_s, True)
@@ -446,49 +583,59 @@ class PaperTraps:
         return True
 
     def tape(self, sold, q, bought, size):
-        """One traded level: somebody sold `sold` at q (= bought the other token at 1 - q)."""
+        """One traded level: somebody sold `sold` at q (= bought the other token at 1 - q). Its shares are given out once, the best of our prices first."""
         for tok, hit in ((sold, lambda o, s: not s and q < o.price - 5e-4), (bought, lambda o, s: s and 1 - q > o.price + 5e-4)):
-            for oid in list(self.by_tok.get(tok, ())):
-                o = self.orders[oid]
-                if hit(o, oid in self.sells):
-                    n = min(o.remaining, size)
-                    o.remaining -= n
-                    if o.remaining <= 1e-9:
-                        self._drop(oid)
-                    self.stats["fills"] += 1
-                    self.on_fill({"order_id": oid, "token": tok, "key": o.key, "side": o.side, "price": o.price, "size": n, "ts": int(self.clock() * 1000)})
+            left = size
+            for oid in sorted((i for i in self.by_tok.get(tok, ()) if hit(self.orders[i], i in self.sells)), key=lambda i: self.orders[i].price, reverse=tok == sold):
+                o = self.orders.get(oid)
+                n = min(o.remaining, left) if o else 0.0
+                if n <= 1e-9:
+                    continue
+                left -= n
+                o.remaining -= n
+                if o.remaining <= 1e-9:
+                    self._drop(oid)
+                self.stats["fills"] += 1
+                self.on_fill({"order_id": oid, "token": tok, "key": o.key, "side": o.side, "price": o.price, "size": n, "ts": int(self.clock() * 1000)})
 
 
 # ------------------------------------------------------------------------------------------------ the bot
 class Side:
     """One possible bid: a market and one of its two tokens."""
-    __slots__ = ("cid", "s", "tok", "oid", "price", "t", "busy", "retry_at", "hi_t", "hi_min")
+    __slots__ = ("cid", "s", "tok", "oid", "price", "t", "busy", "retry_at", "hi_t", "hi_min", "no")
 
     def __init__(self, cid, s, tok):
         self.cid, self.s, self.tok = cid, s, tok
         self.oid = self.price = self.hi_t = self.hi_min = None
         self.t = self.retry_at = 0.0
-        self.busy = False
+        self.busy, self.no = False, 0          # refusals in a row
 
 
 class Traps:
+    PULL_AGAIN_S = 1.0
+    NAME, RESULT_S = "«Ловушек»", 900.0         # the word for the bot in its messages; how often the results are asked for
+
     def __init__(self, cfg, journal, broker=None, clock=time.time, get=get_json, feed=None):
         self.cfg, self.c, self.journal, self.clock, self._get = cfg, cfg.traps, journal, clock, get
         c = self.c
         self.broker = broker or (TrapBroker if cfg.mode == "live" else PaperTraps)(cfg.live, max_bids=c.max_bids, need_usd=c.max_positions_usd, journal=journal)
         self.broker.on_fill, self.broker.on_unfill, self.broker.quote, self.broker.held = self.on_fill, self.on_unfill, self.best_of_token, self.shares_held
+        if c.orders_file and cfg.mode == "live" and getattr(journal, "dir", None):
+            self.broker.oplog = OrderLog(journal.dir, clock)
         self.feed = feed or BookFeed(self.on_best, self.on_trade)
         self.M, self.F, self.f_t = {}, {}, 0.0                 # condition id -> market; -> (read when, its orders of the last 14 days); the last full refresh
         self.sides, self.order = {}, []                        # (condition id, 0 / 1) -> Side; the chosen ones, best first
         self.expect = 0.0                                      # purchases a day the model expects of the bids that count
         self.score, self.place, self.ref, self.dirty = {}, {}, {}, set()     # ref: (condition id, 0 / 1) -> (best bid, since when it is about there)
         self._chosen, self._cap = set(), None
+        self.idx, self.todo = {}, set()                        # place of a side in `order`; chosen sides without a bid: with 12 000 sides the whole list is too long for every pass
         self.tok = {}                                          # token -> (condition id, 0 / 1) of every market we know
         self.pos, self.by_day, self.realized, self.bets, self.lost, self.stopped = {}, {}, 0.0, 0, 0, ""
         self.left = []                                         # tokens an earlier run may have left orders on
         self.why, self.stats, self.wake = "", collections.Counter(), asyncio.Event()
         self._stop, self._kill, self._bg = False, (0.0, False), set()
-        self._sem = asyncio.Semaphore(1 if cfg.mode == "live" else 2)      # one real order at a time = at most ~20 a second: the exchange allows 40 to the whole wallet, "Ступени" need theirs
+        self.done = {}                                         # games: condition id -> start of a market where something was bought: never again
+        self._sem = asyncio.Semaphore(1 if cfg.mode == "live" else c.parallel)      # one real order at a time = at most ~20 a second: the exchange allows 40 to the whole wallet, "Ступени" need theirs
         self.t0, self.sellable = clock(), None
         self.load_state()
 
@@ -500,6 +647,7 @@ class Traps:
         except FileNotFoundError:
             return
         self.pos, self.by_day, self.left = d["positions"], d["realized_by_day"], d.get("tokens") or []      # a damaged file raises: a human looks
+        self.done = d.get("done") or {}
         for p in self.pos.values():
             p.update(ask=None, busy=False, **FRESH)
         if d["test_since"] == self.c.test_since:
@@ -510,7 +658,7 @@ class Traps:
         os.makedirs(os.path.dirname(f) or ".", exist_ok=True)
         with open(f + ".tmp", "w") as h:
             json.dump({"test_since": self.c.test_since, "realized": round(self.realized, 6), "bets": self.bets, "lost": self.lost, "stopped": self.stopped,
-                       "positions": self.pos, "realized_by_day": self.by_day, "tokens": [x.tok for x in self.sides.values()] + [p["tok"] for p in self.pos.values()],
+                       "positions": self.pos, "realized_by_day": self.by_day, "done": self.done, "tokens": [x.tok for x in self.sides.values()] + [p["tok"] for p in self.pos.values()],
                        "killed_day": self._day() if self.stopped else None, "kill_reason": self.stopped}, h)
         os.replace(f + ".tmp", f)
 
@@ -569,31 +717,33 @@ class Traps:
     # ---------------------------------------------------------------- which bids
     def rank(self):
         """The bids worth having now. A bid that stands keeps its place against a slightly better one."""
-        now, cands, small = self.clock(), [], set()            # small: paper only, outside the exam
+        now, cands, small, games = self.clock(), [], set(), self.c.what == "games"            # small: paper only, outside the exam
         crowded = collections.Counter(p["ev"] for p in self.pos.values())
         held = {p["cid"] for p in self.pos.values()}
         for cid, m in self.M.items():
-            if cid in held or crowded[m["ev"]] >= self.c.max_event_positions or m["min"] > self.c.shares:
+            if cid in held or cid in self.done or crowded[m["ev"]] >= self.c.max_event_positions or m["min"] > self.c.shares or (games and now >= m["end"]):
                 continue
-            if m["evol"] < T.MIN_EVENT:
+            if not games and (m["evol"] < T.MIN_EVENT or m["fam"] in ("crypto", "season")):
                 small |= {(cid, 0), (cid, 1)}
             t = self.feed.top.get(cid) or (m["bid"], m["ask"])
-            f = T.features(self.F.get(cid.lower(), (0, ()))[1], now)
+            f = None if games else T.features(self.F.get(cid.lower(), (0, ()))[1], now)
             for s in (0, 1):
                 b = t[0] if s == 0 else 1 - t[1]
                 if not self.c.lo - 1e-9 <= b <= self.c.hi + 1e-9 or T.bid_price(b, self.c.depth) is None:
                     continue
                 k = (cid, s)
-                self.score[k] = T.expected_fills(f, b, t[1] - t[0])
+                self.score[k] = T.expected_game(m, (m["start"] - now) / 3600, b) if games else T.expected_fills(f, b, t[1] - t[0])
                 cands.append((self.score[k] * (1.25 if k in self.sides and self.sides[k].oid else 1.0), m["ev"], k))
         self.order = T.choose(cands, self.c.max_bids, self.c.max_event)
-        self.place = {k: i for i, k in enumerate(T.choose([x for x in cands if x[2] not in small], len(cands), LIVE_EVENT) if self.cfg.mode == "paper" else self.order)}
+        self.place = {k: i for i, k in enumerate(T.choose([x for x in cands if x[2] not in small], len(cands), self.c.rank_event) if self.cfg.mode == "paper" else self.order)}
         self.expect = sum(self.score[k] for k in self.order if k not in small)
         chosen = set(self.order)
         for k in self.order:
             if k not in self.sides:
                 self.sides[k] = Side(k[0], k[1], self.M[k[0]]["tok"][k[1]])
             self.dirty.add(k)
+        self.idx = {k: i for i, k in enumerate(self.order)}
+        self.todo = {k for k in self.order if not self.sides[k].oid and not self.sides[k].busy}
         for k in [k for k in self.sides if k not in chosen]:
             self.dirty.add(k)                                  # its bid is pulled, then the side is forgotten
         self.follow()
@@ -616,9 +766,15 @@ class Traps:
         x, c = self.sides[k], self.c
         if k not in self._chosen or self.why:
             return None
+        if c.what == "games":
+            m = self.M.get(x.cid)
+            if m is None or now >= m["end"] - (0 if x.oid else 150):      # the exchange takes no order that would expire within three minutes
+                return None
         for p in self.pos.values():
             if p["cid"] == x.cid:                              # a purchase under the minimum lot waits for the rest of its order
                 return x.price if p["s"] == x.s and x.oid and p["n"] < 5 - DUST and now - p["t"] < PART_S else None
+        if c.what == "games" and (x.cid in self.done or sum(p["ev"] == m["ev"] for p in self.pos.values()) >= c.max_event_positions):
+            return None
         if x.oid and self.broker.orders[x.oid].remaining < c.shares - DUST:
             return None                                        # the rest of a bid whose first part is sold already: a whole one instead
         b = self.best(*k)
@@ -679,32 +835,47 @@ class Traps:
             if x.oid and not self.broker.is_resting(x.oid):    # filled, expired, or removed by the exchange
                 x.oid = x.price = x.hi_t = None
                 x.retry_at = now + 2.0
+                self.todo.add(k)
             if x.oid:
                 w = self.want(k, now)
-                if w is None or abs(w - x.price) > 1e-9 or now - x.t > renew:
+                if w is None or abs(w - x.price) > 1e-9 or (now - x.t > renew and not self.lasts(x, now)):
                     pull.append(k)
                 elif x.hi_t is None:
                     self.dirty.discard(k)
-            elif k not in self._chosen:
-                del self.sides[k]
-                self.dirty.discard(k)
+            else:
+                self.dirty.discard(k)                          # nothing rests here: `todo` brings the bid
+                if k not in self._chosen:
+                    del self.sides[k]
         if pull:
             for k in pull:
                 self.sides[k].busy = True
             self.spawn(self._pull(pull))
-        if not self.why and self.broker.health()[0]:
+        if self.todo and not self.why and self.broker.health()[0]:
             n, most = 0, int(self.c.ramp_from + self.c.ramp_per_min * (now - self.t0) / 60)
-            for k in self.order[:most]:
-                x = self.sides.get(k)
+            for k in self.order[:most] if len(self.todo) > 500 else sorted((k for k in self.todo if self.idx.get(k, most) < most), key=self.idx.__getitem__):
                 if n >= 6 or len(self._bg) > 40 or k not in self._chosen:
                     break
-                if x is None or x.oid or x.busy or now < x.retry_at:
+                if k not in self.todo:
+                    continue
+                x = self.sides.get(k)
+                if x is None or x.oid or x.busy:               # a busy one comes back when its order is done
+                    self.todo.discard(k)
+                    continue
+                if now < x.retry_at:
                     continue
                 w = self.want(k, now)
-                if w is not None:
-                    x.busy, n = True, n + 1
-                    self.spawn(self._place(k, w))
+                if w is None:
+                    x.retry_at = now + 1.0
+                    continue
+                x.busy, n = True, n + 1
+                self.todo.discard(k)
+                self.spawn(self._place(k, w))
         return len(pull)
+
+    def lasts(self, x, now):
+        """Games: the order already lives as long as it may (it expires at the cut): no renewal."""
+        m = self.M.get(x.cid) if self.c.what == "games" else None
+        return m is not None and self.broker.orders[x.oid].exp >= m["end"] - 1
 
     def spawn(self, coro):
         t = asyncio.get_running_loop().create_task(coro)
@@ -718,6 +889,7 @@ class Traps:
         except Exception as e:  # noqa: BLE001  (the broker journalled it; the order is still believed resting)
             self.stats["cancel_error"] += 1
             log.warning("cancel: %s", str(e)[:200])
+            await asyncio.sleep(self.PULL_AGAIN_S)             # "too many requests" or no line: not again in the next pass
         for oid, k in oids.items():
             x = self.sides.get(k)
             if x is None:
@@ -725,6 +897,7 @@ class Traps:
             x.busy = False
             if not self.broker.is_resting(oid):
                 x.oid = x.price = x.hi_t = None
+                self.todo.add(k)
             self.dirty.add(k)
         self.wake.set()
 
@@ -733,15 +906,17 @@ class Traps:
         try:
             async with self._sem:
                 self.broker.note_market(x.tok, cid)
-                oid = await self.broker.place_bid(x.tok, self.key(cid), "UD"[k[1]], price, self.c.shares)
+                end = self.M[cid]["end"] if self.c.what == "games" and cid in self.M else FAR_END
+                oid = await self.broker.place_bid(x.tok, self.key(cid), "UD"[k[1]], price, self.c.shares, end)
         except Exception as e:  # noqa: BLE001
             self.journal.log("trap_error", where="place", error=repr(e)[:200])
         x.busy = False
         if oid:
-            x.oid, x.price, x.t, x.hi_t = oid, price, self.clock(), None
+            x.oid, x.price, x.t, x.hi_t, x.no = oid, price, self.clock(), None, 0
             self.stats["placed"] += 1
-        else:
-            x.retry_at = self.clock() + 20.0
+        else:                                                  # refused: 20 s, 40 s ... 10 minutes (a market that takes no orders must not eat the wallet's 40 orders a second)
+            x.retry_at, x.no = self.clock() + min(600.0, 20.0 * 2 ** min(x.no, 5)), x.no + 1
+            self.todo.add(k)
         self.dirty.add(k)
         self.wake.set()
 
@@ -769,13 +944,15 @@ class Traps:
             p = self.pos[pid] = {"cid": cid, "s": s, "tok": f["token"], "other": m["tok"][1 - s], "slug": m["slug"], "ev": m["ev"], "title": m["title"], "name": m["names"][s], "fee": m["fee"],
                                  "end": m["end"], "n": 0.0, "price": f["price"], "t": round(now, 1), "target": round(min(0.99, f["price"] + self.c.depth), 2),
                                  "best": self.best(cid, s), "score": round(self.score.get(k, 0.0), 5), "rank": self.place.get(k),
-                                 "fam": m["fam"] if m["evol"] >= T.MIN_EVENT else "small", "bought": 0.0, "paid": 0.0, "got": 0.0, "ask": None, "busy": False, **FRESH}
+                                 "fam": m["fam"] if m["evol"] >= T.MIN_EVENT or self.c.what == "games" else "small", "bought": 0.0, "paid": 0.0, "got": 0.0, "ask": None, "busy": False, **FRESH}
             self.bets += 1
+            if self.c.what == "games":
+                self.done[cid] = m["end"] + self.c.cut_s
         p["price"] = round((p["n"] * p["price"] + f["size"] * f["price"]) / (p["n"] + f["size"]), 6)
         p["n"], p["bought"], p["paid"] = round(p["n"] + f["size"], 6), round(p["bought"] + f["size"], 6), round(p["paid"] + f["size"] * f["price"], 6)
         self.save()
         self.journal.log("fill", mode=self.cfg.mode, key=p["slug"], side="UD"[s], price=f["price"], size=f["size"], order_id=f["order_id"], n=p["n"], target=p["target"],
-                         best=p["best"], score=p["score"], rank=p.get("rank"), fam=p.get("fam"), left_d=round((p["end"] - p["t"]) / 86400, 1), first=first)
+                         best=p["best"], score=p["score"], rank=p.get("rank"), fam=p.get("fam"), first=first, to_end_h=round((p["end"] - now) / 3600, 2))
         if first and self.cfg.mode == "live":
             self.journal.log("probe", mode="live", text=f"сработала ловушка: {p['n']:g} шт «{p['name']}» по {p['price']:.2f}, продаём по {p['target']:.2f} · {p['title'][:90]}")
         self.dirty |= {(cid, 0), (cid, 1)} & set(self.sides)
@@ -813,7 +990,7 @@ class Traps:
                          shares=p["bought"], price=p["price"], side="UD"[p["s"]], score=p["score"], rank=p.get("rank"), fam=p.get("fam"), total=round(self.realized, 4),
                          text=f"{p['title'][:90]}\n«{p['name']}» {p['bought']:g} шт: куплено за {p['paid']:.2f}$, получено {p['got']:.2f}$ (через {held:.1f} ч)")
         if not self.stopped and self.realized <= -self.c.test_stop + 1e-9:
-            self.stopped = f"тест «Ловушек» потерял {-self.realized:.2f}$ (предел {self.c.test_stop:g}$)"
+            self.stopped = f"тест {self.NAME} потерял {-self.realized:.2f}$ (предел {self.c.test_stop:g}$)"
             self.journal.log("kill", mode=self.cfg.mode, reason=self.stopped)
         self.save()
 
@@ -821,7 +998,7 @@ class Traps:
     async def tend(self, p):
         """One open position: an ask at the old best bid, after hold_h the best bid."""
         now, key, side = self.clock(), p["slug"], "UD"[p["s"]]
-        b, late = self.best(p["cid"], p["s"]), now - p["t"] >= self.c.hold_h * 3600
+        b, late = self.best(p["cid"], p["s"]), now >= p["end"] if self.c.what == "games" else now - p["t"] >= self.c.hold_h * 3600
         if p["ask"] and not self.broker.is_resting(p["ask"]):
             p["ask"] = None
         if p["no"] >= 10 and not p["ask"] and now - p["t"] > 900:                    # refused again and again: are the shares there at all?
@@ -835,7 +1012,7 @@ class Traps:
                 await self.broker.cancel([p["ask"]])
                 p["ask"] = None
                 return                                         # what filled meanwhile is counted first
-            p["next"] = now + (300 if late else 20)
+            p["next"] = now + (300 if late and self.c.what == "quiet" else 20)
             r = await self.broker.fak_sell(p["tok"], key, side, floor, p["n"])
             p["no"] = 0 if r else p["no"] + 1
             if r:
@@ -846,7 +1023,8 @@ class Traps:
         else:
             price = min(0.99, max(p["target"], math.ceil(((b or 0) + 0.01) * 100 - 1e-6) / 100))
             if p["ask"]:
-                if p["askp"] > price + 0.005 and now - p["lowered"] >= 60:           # the book went down again: no need to ask more than the rule
+                more = p["n"] - self.broker.orders[p["ask"]].remaining >= 1          # the bid went on filling after its first part was offered
+                if (p["askp"] > price + 0.005 or more) and now - p["lowered"] >= 60:           # the book went down again: no need to ask more than the rule
                     p["lowered"] = now
                     await self.broker.cancel([p["ask"]])
                     p["ask"] = None                            # the new one on the next pass, after the last fills of this one were counted
@@ -903,18 +1081,28 @@ class Traps:
                     if p["ask"]:
                         await self.broker.cancel([p["ask"]])
                     self.sold(p, p["n"], pay[p["s"]], 0.0, "result")
-            await self.nap(900)
+            await self.nap(self.RESULT_S)
 
     # ---------------------------------------------------------------- the lists
     async def universe_loop(self):
         while not self._stop:
             try:
                 now = self.clock()
-                U = await asyncio.to_thread(T.fetch_universe, self._get, now, self.c.end_days, self.c.min_volume, self.c.min_event)
+                if self.c.what == "games":
+                    U = await asyncio.to_thread(T.fetch_games, self._get, now, self.c.ahead_h, self.c.cut_s)
+                    ends = {m["cid"]: m["end"] for m in U}
+                    for p in self.pos.values():
+                        p["end"] = ends.get(p["cid"], p["end"])        # the listed start moves
+                    self.done = {c: t for c, t in self.done.items() if t > now - 2 * 86400}
+                else:
+                    U = await asyncio.to_thread(T.fetch_universe, self._get, now, self.c.end_days, self.c.min_volume, self.c.min_event, 0.2, self.c.extra)
                 held = {p["cid"] for p in self.pos.values()}
+                for d in (self.ref, self.score, self.place) if self.c.what == "games" else ():      # 14 000 new markets every day
+                    for k in [k for k in d if k[0] not in self.M and k not in self.sides]:
+                        del d[k]
                 self.M = {**{c: m for c, m in self.M.items() if c in held}, **{m["cid"]: m for m in U}}
                 self.tok.update({t: (m["cid"], s) for m in U for s, t in enumerate(m["tok"])})
-                near = [m["cid"] for m in U if self.near(m)]          # only these can have a bid soon; the others are read when they come near
+                near = [m["cid"] for m in U if self.near(m)] if self.c.what == "quiet" else []          # only these can have a bid soon; the others are read when they come near
                 miss, old = [c for c in near if c.lower() not in self.F], [c for c in near if c.lower() in self.F]
                 if miss:
                     got = await asyncio.to_thread(T.fetch_orders, self._get, miss, now)
@@ -931,7 +1119,7 @@ class Traps:
                 n = self.rank()
                 self.save()
                 self.journal.log("trap_rank", markets=len(U), sides=n, chosen=len(self.order), read=len(miss),
-                                 top=[(self.key(k[0])[:50], k[1], round(self.score[k], 4)) for k in self.order[:8]], expect=round(self.expect, 2), small=sum(m["evol"] < T.MIN_EVENT for m in U),
+                                 top=[(self.key(k[0])[:50], k[1], round(self.score[k], 4)) for k in self.order[:8]], expect=round(self.expect, 2), small=sum(m["evol"] < T.MIN_EVENT for m in U) if self.c.what == "quiet" else 0, extra=sum(m["fam"] in ("crypto", "season") for m in U),
                                  finance=sum(m["fam"] == "finance" for m in U))
             except Exception as e:  # noqa: BLE001
                 self.stats["universe_error"] += 1
@@ -953,6 +1141,10 @@ class Traps:
         while not self._stop and time.monotonic() < t:
             await asyncio.sleep(min(1.0, max(0.01, t - time.monotonic())))
 
+    def rule(self):
+        """What the journal says about the rule at the start."""
+        return {"depth": self.c.depth, "shares": self.c.shares}
+
     async def run(self):
         if self.stopped and not self.pos:
             self.journal.log("trap_refused", reason=self.stopped)
@@ -960,8 +1152,8 @@ class Traps:
             return
         await self.broker.start()
         await self.broker.clear_leftovers(self.left)
-        self.journal.log("start", mode=self.cfg.mode, depth=self.c.depth, shares=self.c.shares, max_bids=self.c.max_bids, max_positions_usd=self.c.max_positions_usd,
-                         test_stop=self.c.test_stop, open=len(self.pos), total=round(self.realized, 4))
+        self.journal.log("start", mode=self.cfg.mode, what=self.c.what, max_bids=self.c.max_bids, max_positions_usd=self.c.max_positions_usd, test_stop=self.c.test_stop, open=len(self.pos),
+                         total=round(self.realized, 4), **self.rule())
         self.M = {p["cid"]: {"cid": p["cid"], "tok": self._pair(p), "slug": p["slug"], "ev": p["ev"], "title": p["title"], "names": ["Yes", "No"], "end": p["end"], "vol": 0.0,
                              "bid": 0.0, "ask": 1.0, "tick": 0.01, "min": 5.0, "fee": p["fee"], "fam": p.get("fam"), "evol": T.MIN_EVENT} for p in self.pos.values() if p.get("other")}
         self.tok = {t: (c, s) for c, m in self.M.items() for s, t in enumerate(m["tok"])}

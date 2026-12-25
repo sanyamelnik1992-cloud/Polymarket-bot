@@ -426,12 +426,14 @@ def mirror_report(d, ev):
 
 
 def trap_report(d, ev):
-    """reports/174, 176: "Ловушки" (pmbot/bot/traps.py) over ALL runs of this journal folder: what rests, how many purchases the ranking promised for the time the
-    bids stood and how many came, what they earned (the exam counts neither the small events nor, on paper, a bid a live list of 1 000 would not have had).
+    """reports/174, 175, 176: "Ловушки" (pmbot/bot/traps.py) over ALL runs of this journal folder: what rests, how many purchases the ranking promised for the time the
+    bids stood and how many came, what they earned (the exam counts neither the small events, crypto and season markets nor, on paper, a bid the live list would not have had).
     True = this journal is such a bot's (its keys are questions, not windows)."""
     if not any(e["type"].startswith("trap_") for e in ev):
         return False
     fills, done, bad, through, last, hoped, stood = [], [], Counter(), [], None, 0.0, 0.0
+    what = next((e["what"] for e in ev if e["type"] == "start" and e.get("what")), "games" if "traps-games" in os.path.abspath(d) else "quiet")
+    most = {"quiet": 1000, "games": 3000}.get(what, 400)       # the bids of the live twin
     for run in sorted(glob.glob(os.path.join(os.path.dirname(os.path.normpath(d)), "*", "events.jsonl"))):
         expect, before = 0.0, None
         with open(run, errors="ignore") as f:
@@ -462,21 +464,21 @@ def trap_report(d, ev):
         if b is not None:
             res[id(b)] = e
     paper = any(e.get("mode") == "paper" for e in ev if e["type"] == "start")
-    exam = [b for b in bets if b.get("fam") != "small" and (not paper or b.get("rank") is None or b["rank"] < 1000)]
+    exam = [b for b in bets if b.get("fam") not in ("small", "crypto", "season") and (not paper or b.get("rank") is None or b["rank"] < most)]
 
     def line(name, xs):
         r = [res[id(b)] for b in xs if id(b) in res]
         n = sum(e["shares"] for e in r)
         print(f"  {name}: куплено {len(xs)}, закрыто {len(r)}" + (f" (в минус {sum(e['pnl'] < 0 for e in r)}), на акцию {100 * sum(e['pnl'] for e in r) / n:+.1f} ц, итог "
               f"{sum(e['pnl'] for e in r):+.2f}$, держали {np.median([e['held_h'] for e in r]):.1f} ч" if n else ""))
-    print(f"\nловушки (все запуски): заявки стояли {24 * stood:.1f} ч полным списком, рейтинг ждал за это время {hoped:.1f} покупок, пришло {len(exam)}")
+    print(f"\nловушки (все запуски{ {'games': ', до начала матчей'}.get(what, '') }): заявки стояли {24 * stood:.1f} ч полным списком, рейтинг ждал за это время {hoped:.1f} покупок, пришло {len(exam)}")
     if last:
         lat = last.get("latency") or {}
         print(f"  сейчас: заявок {last['resting']} из {last.get('chosen')} на {last.get('resting_usd') or 0:.0f}$, позиций {last.get('positions')}, по лучшей цене {last.get('marks') or 0:+.2f}$"
               + (f", заявок нет: {last['why']}" if last.get("why") else "") + "".join(f", {w} {lat[k]['med']:.0f} мс" for k, w in (("place", "постановка"), ("cancel", "снятие")) if (lat.get(k) or {}).get("n")))
     line("в зачёт", exam)
-    for name, xs in (("  до конца рынка меньше 7 дней", [b for b in exam if (b.get("left_d") or 1e9) < 7]), ("  финансы", [b for b in exam if b.get("fam") == "finance"]),
-                     ("вне зачёта (мелкие события; на бумаге и места после 1000-го)", [b for b in bets if b not in exam])):
+    for name, xs in (("  до конца рынка меньше 7 дней", [b for b in exam if what == "quiet" and (b.get("to_end_h") or 1e9) < 168]), ("  финансы", [b for b in exam if b.get("fam") == "finance"]),
+                     (f"вне зачёта (мелкие события, крипта, сезон; на бумаге и места после {most}-го)" if what == "quiet" else f"вне зачёта (на бумаге места после {most}-го)", [b for b in bets if b not in exam])):
         if xs:
             line(name, xs)
     if done:

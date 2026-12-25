@@ -1807,8 +1807,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Propose it after the first 100 closed paper purchases (groups first + quiet) with >= +3 c a share by `taker`; at the start `test_since` = that day and entries in START_ONCE + AUTOSTART. Off: -$20 by itself,
     < 1/3 of 60 orders filled, or > 5 c a share worse than the paper on the same 40 closed purchases.
 - **`reports/174_far_bids_quiet_markets.md` + `reports/176_traps_check_and_next_steps.md` (25 Dec; REAL MONEY since 25 Dec 12:17 UTC, started by another session on the owner's word)**: "Ловушки", live unit
-  `pmbot-traps-live` = `config/traps_live.toml` + paper twin `pmbot-traps` = `pmbot/bot/traps.py`: post-only bids of 5 shares 20 c under the best bid in quiet and finance markets (<= 1 000 bids, 4 an event, $40 in
-  positions, test stop -$15), what is bought is offered at the old best bid, after 72 h sold to the best bid. Volumes of the exchange count SHARES, not dollars.
+  `pmbot-traps-live` = `config/traps_live.toml` + paper twin `pmbot-traps` = `pmbot/bot/traps.py`: post-only bids of 10 shares (5 until 25 Dec 15:28 UTC, on the owner's word to that session) 20 c under the best bid in quiet and finance markets
+  (<= 1 000 bids, 4 an event, $40 in positions, test stop -$15), what is bought is offered at the old best bid, after 72 h sold to the best bid. Volumes of the exchange count SHARES, not dollars.
+  - `reports/175_far_bids_before_games.md` (same session, REAL MONEY since 25 Dec 15:28 UTC): the same rule on sports and esports markets BEFORE the game (`what = "games"`): `pmbot-traps-games-live` =
+    `config/traps_games_live.toml` (10 shares, <= 3 000 bids, 40 a game, own $40 / -$15), paper twin `pmbot-traps-games`; every bid is gone ten minutes before the listed start.
   - Report 176 = an independent check with own code on data 174 did not use: real books of Oct 2025 - Mar 2026 366 proven purchases / +12.1 c a share / 14 % lost; all public orders 1 Oct - 24 Dec 2026 937 / +11.9 c /
     16 % (the tape finds too many purchases: 72 % of them are confirmed by books). The best 1 000 bids: 4.3 purchases and $2.4 a day. 269 wallets that bought at the bottom of 5+ such falls: 80 % in the plus since October;
     one lives on it with 15 shares (+$864 in 86 days).
