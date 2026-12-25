@@ -19,6 +19,8 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 PAPER, LIVE = (os.path.join(ROOT, "config", f) for f in ("traps.toml", "traps_live.toml"))
 NOW = 1798200000.0
 
+tb.Traps.PLACE_GAP_S = 0.0            # the pace of real orders (its own test sets it)
+
 
 def run(coro):
     return asyncio.run(coro)
@@ -910,7 +912,7 @@ def test_the_list_of_games_moves_the_sale_with_the_start(tmp_path):
 
 
 def test_no_bid_in_a_market_about_one_player(tmp_path):
-    """reports/178: before a game the points of a player fall when he is out, and stay there."""
+    """reports/181: before a game the points of a player fall when he is out, and stay there."""
     async def go():
         b, ck, j = make_games(tmp_path, n=3, skip_types=["points", "assists"])
         b.M["0xc2"]["typ"] = "points"

@@ -2,38 +2,42 @@
 # больше акций, но выйди на этот доход", "анализируй чужие кошельки и тд, смотри их стратегии ... думай все но выйди на прибыль". Bids at fixed low prices in the markets of games that are being played, on
 # both sides, each only while the best bid of its side stands 20 cents or more above it; what was bought is held to the end of the market. The sizes are about the smallest the exchange takes: on the
 # history they made $16 a day in esports (30 untouched days, worst -$4) and $157 a day in soccer, NBA and tennis (18 of 18 days in plus); three wallets that do the same earned $27 - 50 a day each for four
-# months with real money. So the stop at -$15 means that the rule does not work for us.
+# months with real money.
+# Two hours later (reports/178) more dollars on the cheap prices, all sports, and a quick sale: a wallet that keeps $20 bids at 1 - 4 cents in every kind of market made $15 044 in 45 days (official result),
+# and on our tapes the same cheap bids earn most of all: this ladder $394 a day in sports (18 of 18 days in plus) and $60 in esports. The limits grew with it: $60 bought at once, the test stops at -$30.
 journal_dir = "data/journal-traps-ingame-live"
 
 [traps]
 what = "ingame"
-tags = ["esports", "soccer", "nba", "tennis"]      # the four that passed their test, each on days it had not seen
+tags = ["games"]             # every sport but fights and mlb (pmbot/traps.py): esports, soccer, nba, tennis passed their tests one by one, the others together on 66 days nobody had looked at (+204 %, t 5.7)
 back_h = 14.0
 max_volume = 100000.0
-rungs = [[0.12, 1.0], [0.06, 1.0], [0.03, 1.0]]      # price, dollars (at least 5 shares): $3 if one sweep takes them all. The bids at 30 and 20 cents ($1.50 and $1) were taken out, reports/178: on twelve weeks
-                                                     # they brought 37 and 65 cents a dollar, these three 132, 305 and 463; without them the test ends by bad luck in about 1 of 10 cases instead of 1 of 3
+rungs = [[0.12, 4.0], [0.06, 5.0], [0.03, 5.0]]      # price, dollars (at least 5 shares): $14 if one sweep takes them all. No bids at 30 and 20 cents (reports/181): on twelve weeks they brought 19 and 41 cents
+                             # a dollar (these three 82, 183, 222) with 43 % of the money, and took the places of the cheap ones; the paper twin keeps them
 gap = 0.20
-pull_s = 1.0                 # the quotes flicker: a bid goes when the best bid was too near for a second
+pull_s = 1.0                 # a bid goes when the best bid was too near for a second. Four seconds (reports/178) save a fifth of the orders, but what is bought in those three seconds loses: -22 % on twelve weeks,
+                             # every month (reports/181), and doubles the chance that the test ends by bad luck; three bids a side need no more orders an hour than five did
+back = 0.9                   # sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the market
 min_volume = 100.0           # markets that have traded a hundred dollars already: an NBA game has 500 markets nobody looks at
 ramp_from = 1000
 ramp_per_min = 600.0
 shares = 5
-max_bids = 3000
+max_bids = 5000              # with the 3 300 of each of the two ladders 11 600: more than the 9 909 the exchange has shown to take. If it refuses, each bot goes down by itself (trap_cap). 6 000 earn the same (reports/181)
 max_event = 400              # market sides of one game
 max_event_positions = 6      # on the history a game had 1.3 purchases
-max_positions_usd = 40.0
+max_positions_usd = 60.0
 test_since = "2026-12-25"
-test_stop = 15.0
-test_limit = 40.0
+test_stop = 30.0
+test_limit = 60.0
 universe_every_s = 60.0
 parallel = 20
 orders_file = true
 
 [live]
-max_shares = 40              # one bid: a dollar at three cents is 33 shares
+max_shares = 170             # one bid: five dollars at three cents are 166 shares
 max_resting_usd = 5000.0     # the sum of all bids: bounded by their number (the exchange counts the balance for each market separately)
 reserve_usd = 120.0          # stays free for the other live bots of this wallet
-max_orders_hour = 20000      # a runaway guard: the price crosses the 20 cents above a bid again and again
+max_orders_hour = 40000      # a runaway guard: the price crosses the 20 cents above a bid again and again
 ttl_s = 3600                 # a bid expires by itself an hour after it was placed
 reconcile_every_s = 60.0
 

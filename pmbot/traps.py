@@ -29,6 +29,7 @@ WEIGHTS = (-5.93, 0.25, 0.55, 0.20, -1.58, 1.01, -1.08, 2.30, -1.88)
 
 # ---- games: the study's own words for sport and market type; the rank = a Poisson model of hours to the start, sport, type, dollars so far, price (ms/srank3.py: fitted on
 # the 11 days of 2 Oct - 21 Nov; on the 6 later days it expected 86 purchases, 113 came)
+NOT_INGAME = frozenset(["mlb"])                     # bids during a game: the one sport that lost on the tapes (16 purchases, -57 %), all the others earned
 FIGHTS = frozenset("mma ufc boxing".split())       # their listed start is the first fight of the evening
 SPORTS = (("soccer", "soccer"), ("nfl", "nfl"), ("cfb", "cfb"), ("nba", "nba"), ("cbb", "cbb"), ("ncaa-basketball", "cbb"), ("nhl", "nhl"), ("tennis", "tennis"),
           ("esports", "esports"), ("basketball", "basketball"))
@@ -152,7 +153,7 @@ def _ingame_of(get, now, back_h, max_volume, tag, pause):
         r = get(GAMMA + "/events/keyset", q)
         for e in r["events"]:
             tags = {t.get("slug") for t in e.get("tags") or []}
-            if "games" not in tags or tags & FIGHTS:
+            if "games" not in tags or tags & FIGHTS or tags & NOT_INGAME:
                 continue
             for m in e.get("markets") or []:
                 x = market_of({**m, "endDate": m.get("endDate") or e.get("startTime")}, e, ())
