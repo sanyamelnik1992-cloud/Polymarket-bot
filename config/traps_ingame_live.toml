@@ -10,7 +10,8 @@ what = "ingame"
 tags = ["esports", "soccer", "nba", "tennis"]      # the four that passed their test, each on days it had not seen
 back_h = 14.0
 max_volume = 100000.0
-rungs = [[0.30, 1.5], [0.20, 1.0], [0.12, 1.0], [0.06, 1.0], [0.03, 1.0]]      # price, dollars (at least 5 shares): $5.50 if one sweep takes them all
+rungs = [[0.12, 1.0], [0.06, 1.0], [0.03, 1.0]]      # price, dollars (at least 5 shares): $3 if one sweep takes them all. The bids at 30 and 20 cents ($1.50 and $1) were taken out, reports/178: on twelve weeks
+                                                     # they brought 37 and 65 cents a dollar, these three 132, 305 and 463; without them the test ends by bad luck in about 1 of 10 cases instead of 1 of 3
 gap = 0.20
 pull_s = 1.0                 # the quotes flicker: a bid goes when the best bid was too near for a second
 min_volume = 100.0           # markets that have traded a hundred dollars already: an NBA game has 500 markets nobody looks at

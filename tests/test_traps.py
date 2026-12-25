@@ -909,6 +909,28 @@ def test_the_list_of_games_moves_the_sale_with_the_start(tmp_path):
     run(go())
 
 
+def test_no_bid_in_a_market_about_one_player(tmp_path):
+    """reports/178: before a game the points of a player fall when he is out, and stay there."""
+    async def go():
+        b, ck, j = make_games(tmp_path, n=3, skip_types=["points", "assists"])
+        b.M["0xc2"]["typ"] = "points"
+        b.rank()
+        await steps(b)
+        assert {k for k, _ in bids(b)} == {"m1", "m3"} and {k[0] for k in b.order} == {"0xc1", "0xc3"}
+        b.M["0xc3"]["typ"] = "assists"                             # a bid that rests there already goes with the next list
+        b.rank()
+        await steps(b)
+        assert {k for k, _ in bids(b)} == {"m1"}
+    run(go())
+    live = tb.load_config(os.path.join(ROOT, "config", "traps_games_live.toml"), live_flag=True).traps
+    assert {"points", "rebounds", "assists"} < set(live.skip_types) and not set(live.skip_types) & {"moneyline", "totals", "spreads"} and not tb.load_config(GAMES).traps.skip_types      # the paper twin keeps them all
+    text = open(PAPER).read()
+    assert text.count("[traps]\n") == 1
+    (tmp_path / "x.toml").write_text(text.replace("[traps]\n", '[traps]\nskip_types = ["points"]\n'))
+    with pytest.raises(ValueError):
+        tb.load_config(str(tmp_path / "x.toml"))
+
+
 def test_the_live_games_keep_their_limits(tmp_path):
     f = os.path.join(ROOT, "config", "traps_games_live.toml")
     c = tb.load_config(f, live_flag=True)
