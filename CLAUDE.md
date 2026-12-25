@@ -1684,6 +1684,19 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   `pmbot-restbids-live` = `config/restbids_live.toml` = `pmbot/bot/restbids.py` (`RestBroker` on `MakerLiveBroker`): post-only bids of 5 shares 3 c and 8 c under the chance by history on the nearly decided side of
   the 12:00 New York markets of BTC / ETH / SOL / XRP, from 8 h (09:00 UTC) to 2 min before the end, held to the payout; <= $40 in bids and positions, the test stops for good at -$15. Expected ~$0.3-0.45 a day: a
   test whether real orders get such fills. By hand: stop at 3 lost in the first 60 bets, close below 0.7 bets a day after 14 full days. `pmbot-daily-live` is off since the evening of 24 Dec.
+- **`reports/174` - `178`: "Ловушки" (25 Dec; REAL MONEY, built and started by another session of the owner on the owner's words)**: post-only bids far under the best bid; only an order that runs through a thin
+  book reaches them. Code `pmbot/bot/traps.py`, the lists of markets `pmbot/traps.py`. Three live units with a paper twin each (the name without `-live`), $120 of the wallet left free: `pmbot-traps-live` (quiet and
+  finance markets, a ladder 20 - 60 c under the best bid, sold at the old best bid; <= $40 in positions, the test ends at -$15), `pmbot-traps-games-live` (sports and esports before the game; $40 / -$15),
+  `pmbot-traps-ingame-live` (during the game, fixed prices, sold when the best bid is back at 90 % of the old one, else held to the end; since 18:36 UTC $60 / -$30 and up to $5 a bid, `reports/178_cheap_bids_bigger.md`).
+  `CAPS` in the code refuse more; one market has one owner at a time (`Traps.is_mine`).
+  - Next size only on the owner's word: quiet + games after 20 closed live purchases with >= +10 % of the money (reports/176_deep_ladder_other_wallets.md), during the games after 30 with >= +20 % (reports/177).
+  - `reports/181_traps_check_two_fixes.md`: all three checked with own code on public trades of 6 Oct - 25 Dec: quiet +70 % of the money (t 4.2), before the games +61 % (t 4.2), during the games +87 % (t 11.2, every
+    week in the plus); real fills of ten small wallets show the same order by price; real books of 13 - 15 Nov say that about half of the return a dollar is left. Changed, the dollar limits as before: (1) no bids at 30
+    and 20 cents in the LIVE in-game ladder (43 % of the money, 14 % of the income); (2) `pull_s` 1 again, not 4: what the slower pull adds loses 22 % (t -3.0, all three months), and 5 000 bids instead of 6 000, so
+    the orders an hour stay the same; (3) `traps.skip_types` in `traps_games_live.toml`: no bid before a game in markets about one player (news about the line-up, +0 % against +77 % of the others). With (1) and (2)
+    the chance that bad luck ends the test within 14 days falls from 28 - 62 % to 9 - 12 %. The paper twins keep the old rules, they are the check. One sweep through the whole quiet ladder can lose $38 at once.
+    Wins in games are paid out by the exchange within minutes.
+  - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at
   0.95-0.995 with >= 0.5 c; the chance from score, time left and the price before the tip-off (models fitted on 2023-24 and 2024-25 only), for the winner's market the lower of ours and ESPN's.

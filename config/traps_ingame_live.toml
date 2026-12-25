@@ -12,15 +12,17 @@ what = "ingame"
 tags = ["games"]             # every sport but fights and mlb (pmbot/traps.py): esports, soccer, nba, tennis passed their tests one by one, the others together on 66 days nobody had looked at (+204 %, t 5.7)
 back_h = 14.0
 max_volume = 100000.0
-rungs = [[0.30, 1.5], [0.20, 2.0], [0.12, 4.0], [0.06, 5.0], [0.03, 5.0]]      # price, dollars (at least 5 shares): $17.50 if one sweep takes them all
+rungs = [[0.12, 4.0], [0.06, 5.0], [0.03, 5.0]]      # price, dollars (at least 5 shares): $14 if one sweep takes them all. No bids at 30 and 20 cents (reports/181): on twelve weeks they brought 19 and 41 cents
+                             # a dollar (these three 82, 183, 222) with 43 % of the money, and took the places of the cheap ones; the paper twin keeps them
 gap = 0.20
-pull_s = 4.0                 # the quotes flicker: a bid goes when the best bid was too near for four seconds (on the tapes five seconds cost 3 % of the income, and save half of all orders)
+pull_s = 1.0                 # a bid goes when the best bid was too near for a second. Four seconds (reports/178) save a fifth of the orders, but what is bought in those three seconds loses: -22 % on twelve weeks,
+                             # every month (reports/181), and doubles the chance that the test ends by bad luck; three bids a side need no more orders an hour than five did
 back = 0.9                   # sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the market
 min_volume = 100.0           # markets that have traded a hundred dollars already: an NBA game has 500 markets nobody looks at
 ramp_from = 1000
 ramp_per_min = 600.0
 shares = 5
-max_bids = 6000              # with the 3 300 of each of the two ladders 12 600: more than the 9 909 the exchange has shown to take. If it refuses, each bot goes down by itself (trap_cap)
+max_bids = 5000              # with the 3 300 of each of the two ladders 11 600: more than the 9 909 the exchange has shown to take. If it refuses, each bot goes down by itself (trap_cap). 6 000 earn the same (reports/181)
 max_event = 400              # market sides of one game
 max_event_positions = 6      # on the history a game had 1.3 purchases
 max_positions_usd = 60.0
