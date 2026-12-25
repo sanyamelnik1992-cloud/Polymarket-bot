@@ -51,6 +51,8 @@ class MirrorCfg:
     open_max: int = 12
     per_event: int = 1
     max_age_s: float = 5.0           # an older line is no news any more
+    max_spread: float = 0.0          # only purchases out of a book not wider than this (0 = any); a line without a bid does not pass
+    max_apart: float = 0.0           # only when the two old trades behind the value were not further apart (0 = any)
     test_since: str = ""
     test_stop: float = 20.0
     reserve_usd: float = 60.0
@@ -98,7 +100,7 @@ def load_config(path, live_flag=False):
         if not 0 < getattr(c, k) <= cap:
             raise ValueError(f"mirror.{k} = {getattr(c, k)} is outside 0 .. {cap}")
     if not (5 <= c.min_shares <= c.shares and MIN_USD <= c.usd <= c.max_usd and c.reserve_usd >= 40 and 0 <= c.exit_h <= c.last_h and 0 < c.spread < .5 and 0 <= c.slip < .2
-            and c.exit_every_s >= 5 and c.results_s >= 60 and (c.sells or not c.last_h)):
+            and c.exit_every_s >= 5 and c.results_s >= 60 and (c.sells or not c.last_h) and 0 <= c.max_spread < 1 and 0 <= c.max_apart < 1):
         raise ValueError("bad limits in [mirror]")
     return Config(c, mode, d["journal_dir"], risk["state_file"], risk["kill_file"])
 
@@ -303,6 +305,10 @@ class Mirror:
             return "late"
         if x["id"] in self.seen:
             return "seen"
+        if c.max_spread and not (x["bid"] is not None and x["ask"] - x["bid"] <= c.max_spread + 1e-9):
+            return "spread"
+        if c.max_apart and not (x["ap"] is not None and x["ap"] <= c.max_apart + 1e-9):
+            return "old_trades"
         live = [*self.pos.values(), *(o for o in self.orders.values() if o["side"] == "BUY")]
         if any(p["cid"] == x["cid"] for p in live):
             return "held"

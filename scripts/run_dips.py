@@ -293,7 +293,7 @@ class Bot(base.Bot):
             "ap": x.get("ap"), "fell": x.get("fell"), "b0": x.get("b0")}
         self.row("b", id=m["id"], s=x["s"], g=x["g"], px=got, cost=cost, bid=bid, v=x["v"], tg=p["tg"], burst=x["burst"], after=round(now - x["t"]))
         note_buy(self.cfg.out_dir, t=round(now, 3), id=f"{m['id']}-{x['s']}-{x['g']}-{int(now)}", g=x["g"], ev=m["ev"], cid=m["cid"], tok=tok, s=x["s"], out=p["out"], q=m["q"], ask=got[0][0],
-                 cap=round(x["v"] - (self.cfg.small if x["g"] in ("small", "first10") else self.cfg.drop), 4), rate=m["fee"], nr=m.get("nr", False), tgt=round(x["v"] - self.cfg.take, 4), end=m["T"])
+                 cap=round(x["v"] - (self.cfg.small if x["g"] in ("small", "first10") else self.cfg.drop), 4), rate=m["fee"], nr=m.get("nr", False), tgt=round(x["v"] - self.cfg.take, 4), end=m["T"], bid=bid, ap=None if x.get("ap") is None else round(x["ap"], 4))
         log.info("%s: %d x %s at %.3f, an hour ago %.2f, %d trades: %s", x["g"], n, p["out"], cost / n, x["v"], x["burst"], m["q"])
 
     def full_event(self, m, g):

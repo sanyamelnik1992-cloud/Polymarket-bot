@@ -24,15 +24,15 @@ def read_buy(line):
 
     t time, id name of the purchase, g its group, ev event, cid / tok market and token, s 0 or 1 = which outcome, out its name, q the question, ask the best price at which the paper
     bot bought, cap the highest one its rule still allows, rate the fee rate, nr a market of the exchange's second (neg-risk) contract, tgt sell to any bid from this price on (None = never),
-    end when the market is due"""
+    end when the market is due; not every bot knows them: bid the best bid at that moment, ap how far the two old trades behind its value were apart"""
     try:
         r = json.loads(line)
         x = {k: str(r[k]) for k in ("id", "g", "ev", "cid", "tok", "out", "q")}
         x.update(t=float(r["t"]), s=int(r["s"]), ask=float(r["ask"]), cap=float(r["cap"]), rate=float(r["rate"]), nr=bool(r["nr"]), end=float(r.get("end") or 0),
-                 tgt=None if r.get("tgt") is None else float(r["tgt"]))
+                 **{k: None if r.get(k) is None else float(r[k]) for k in ("tgt", "bid", "ap")})
     except (KeyError, TypeError, ValueError) as e:
         raise ValueError(f"bad line: {type(e).__name__} {e}") from None
     if not all(math.isfinite(x[k]) for k in ("t", "ask", "cap", "rate", "end")) or not 0 < x["ask"] <= x["cap"] + 1e-4 or not x["cap"] < 1 or x["s"] not in (0, 1) or not 0 <= x["rate"] <= 0.1 \
-            or not all(x[k] for k in ("id", "g", "ev", "cid")) or not x["tok"].isdecimal() or (x["tgt"] is not None and not x["cap"] < x["tgt"] < 1):
+            or any(x[k] is not None and not 0 <= x[k] < 1 for k in ("bid", "ap")) or not all(x[k] for k in ("id", "g", "ev", "cid")) or not x["tok"].isdecimal() or (x["tgt"] is not None and not x["cap"] < x["tgt"] < 1):
         raise ValueError("bad numbers")
     return x
