@@ -1086,3 +1086,41 @@ def test_a_market_that_refuses_is_asked_less_and_less(tmp_path):
             await steps(b, 1)
         assert len(cl.open) == 1 and b.sides[("0xc1", 1)].no == 0
     run(go())
+
+
+def test_a_list_with_a_page_missing_is_not_a_mass_removal(tmp_path):
+    """The exchange lists its orders page by page. Half of them missing from the list while they rest: nothing is placed twice."""
+    async def go():
+        b, ck, j = make(tmp_path, live=True, n=60)
+        br, cl = b.broker, b.broker.client
+
+        async def nap(s):
+            pass
+        br._sleep = nap
+        await steps(b, 30)
+        assert len(cl.open) == 120
+        ck.t += 20
+        cl.gone = set(list(cl.open)[60:])                                      # they rest, the list does not show them
+        for _ in range(3):
+            assert await br.reconcile() == 0
+        assert len(br.orders) == 120 and j.of("trap_short_list") and not j.of("trap_mass_gone") and not br._retry
+        real = cl.get_order
+
+        async def down(order_id):
+            raise TimeoutError("no answer")
+        cl.get_order = down
+        with pytest.raises(TimeoutError):                                      # the upkeep loop writes it down and looks again later
+            await br.reconcile()
+        assert len(br.orders) == 120
+
+        async def forgotten(order_id):
+            e = RuntimeError("HTTP 404: order not found")
+            e.status = 404
+            raise e
+        cl.get_order = forgotten
+        for k in cl.gone:
+            cl.open.pop(k)
+        await br.reconcile()
+        assert len(br.orders) == 60 and j.of("trap_mass_gone")
+        cl.get_order = real
+    run(go())

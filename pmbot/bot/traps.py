@@ -25,6 +25,7 @@ import json
 import logging
 import math
 import os
+import random
 import time
 from dataclasses import dataclass, fields
 
@@ -350,6 +351,17 @@ class TrapBroker(MakerLiveBroker):
             return await self.reconcile(again=True)
         tot, gone = 0.0, [k for k, n in look.items() if n >= 2 and k not in seen]
         if len(gone) >= MASS:
+            for oid in random.sample(gone, 3):                 # a list with a page missing looks the same: three of them are asked by name first
+                try:
+                    rest = str(getattr(await self.client.get_order(order_id=oid), "status", "") or "").upper() == "LIVE"
+                except Exception as e:  # noqa: BLE001
+                    if not 400 <= (getattr(e, "status", None) or 0) < 500 or e.status == 429:
+                        raise                                  # no answer is no answer: the next look asks again
+                    rest = False                               # "not found": the exchange has forgotten it
+                if rest:
+                    self.log("trap_short_list", n=len(gone), listed=len(seen))
+                    self.missing.clear()
+                    return 0.0
             self.log("trap_mass_gone", n=len(gone), left=len(self.orders) - len(gone))
             for oid in gone:
                 self.missing.pop(oid, None)

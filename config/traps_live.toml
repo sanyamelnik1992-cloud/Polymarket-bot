@@ -14,8 +14,8 @@ hi = 0.90
 shares = 5
 max_bids = 1000
 max_event = 4
-ramp_from = 60               # after a start 60 bids, then 12 more every minute: 80 minutes to all 1 000; "open order limit reached" = what rests then is the most
-ramp_per_min = 12.0
+ramp_from = 200              # after a start 200 bids, then 100 more every minute: 8 minutes to all 1 000 (the first day: 60 + 12, the exchange took all 1 000 without a refusal);
+ramp_per_min = 100.0         # "open order limit reached" = what rests then is the most
 max_event_positions = 3
 min_volume = 2000.0
 min_event = 20000.0          # dollars traded in the whole event so far: the smaller ones did not pass their test
