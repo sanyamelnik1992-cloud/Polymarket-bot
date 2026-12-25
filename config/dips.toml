@@ -16,6 +16,7 @@ back = 0.03                   # our resting ask: 3 cents under the old value
 exit_h = 24                   # then to the bids, once the spread is <= 0.10
 spread = 0.10
 last_h = 72                   # at any spread
+take = 0.05                   # a third result beside these, for a version with money that lets no order rest: sold to any bid from 5 cents under the old value on
 # being first (group "first", an exam of its own): the best prices of all markets, an ask that has just fallen and that nobody has taken yet
 look_s = 10                   # seconds between two looks; 0 = off
 ends_s = 60                   # the same for markets within `ends` of 0 or 1

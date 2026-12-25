@@ -1734,6 +1734,9 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     known and <= 20 c apart, quiet, the best ask >= 10 c under its LOWEST of the last half hour (quotes of market makers flicker: an ask that comes back is no dip) and a bid of at least the ask of now in
     that half hour (new markets: two $10 trades at silly prices are no value), still in the book 1 s later -> bought. Group "first" = a second exam with the same numbers; "first10" (10-20 c) and "firstx" (one
     old trade missing, the two far apart, or no such bid) beside it. The last trades of all markets live in `tapes.json` (read again after > 20 min off, less than an hour).
+  - FOR MONEY no order has to rest (section 8, `171_tools/exits.py`): sold only to bids of the old value - 5 c or better, else by the same 24 / 72 h rule, keeps ~80 % of the profit (first buyer since October
+    +9.0 c instead of +10.7, after somebody else +7.5 instead of +9.2). The paper bot books it as the third result of every purchase (`taker`); a live version would need FAK buys and FAK sells only. The wallet
+    can sell (16 Dec: 6 shares 1.6 s after the purchase); selling on neg-risk markets is unchecked.
   - Checked beside it and left: No at 0.20-0.65 is 2-5 c too cheap in politics, culture, tweets, mentions, but the money is locked for 4-51 days and a day swings by 10 % of the wallet; ladders ("by date", "above K")
     contradict each other by <= 2 c.
 - **`reports/172_soccer_goals.md` (25 Dec; PAPER, in the branch: main only on the owner's word, the first full games are on 26 Dec from 12:30 UTC)**: "Сколько голов". Soccer, second half, only the "O/U" goals markets of the

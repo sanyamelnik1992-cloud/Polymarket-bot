@@ -12,7 +12,7 @@ day is over): what was seen and done:
   s a signal = somebody's cheap purchase (g = its group, seen = for how many seconds we had seen that offer, null = never)    f the top of its book when we first looked
   a an offer nobody had taken, tried by us (n = shares still there a second later)    e how long such an offer stood    z the trades of all markets are known
   b a purchase    k not bought: two purchases of the event are open    x not bought within the hour
-  m the book of a purchase 1, 6 and 24 h later    o shares gone (target / bid / paid; h = the second result "held")"""
+  m the book of a purchase 1, 6 and 24 h later    o shares gone (target / bid / paid; a = in which of the three results: got, held, taker)"""
 import argparse
 import asyncio
 import bisect
@@ -41,7 +41,7 @@ BLIND = 600                                                    # ... and forgott
 FRESH = 120                                                    # a fall may come in steps: for so long an offer is compared with the time before its first step
 MARKS = ((3600, "h1"), (21600, "h6"), (86400, "h24"))
 HELD = 9e12                                                    # "no new signal while we hold the side"
-COLS = ("t", "q", "out", "f", "g", "v", "a0", "burst", "ask", "n", "cost", "fee", "spread", "ap", "fell", "b0", "tg", "how", "t_out", "got", "held", "h_out", "h1", "h6", "h24", "id", "slug")
+COLS = ("t", "q", "out", "f", "g", "v", "a0", "burst", "ask", "n", "cost", "fee", "spread", "ap", "fell", "b0", "tg", "how", "t_out", "got", "held", "h_out", "taker", "k_out", "h1", "h6", "h24", "id", "slug")
 
 
 class Bot(base.Bot):
@@ -172,7 +172,7 @@ class Bot(base.Bot):
 
     # ------------------------------------------------------------------------------------------------------------------ the rule
     def open(self):
-        return [p for p in self.pos.values() if p["left"] or p["hleft"]]
+        return [p for p in self.pos.values() if any(p[a] for a, _, _ in P.ACC.values())]
 
     async def poll(self, client):
         """One round: new trades -> tapes -> signals -> purchases."""
@@ -288,7 +288,7 @@ class Bot(base.Bot):
         self.pos[f"{k}|{int(x['t'])}"] = p = {
             "cid": m["cid"], "id": m["id"], "ev": m["ev"], "slug": m["slug"], "q": m["q"], "f": m["f"], "s": x["s"], "out": m["outs"][x["s"]], "tok": tok, "T": m["T"], "rate": m["fee"], "g": x["g"],
             "t": round(now, 1), "t0": x["t"], "v": x["v"], "a0": x["a0"], "burst": x["burst"], "ask": got[0][0], "n": n, "cost": cost, "fee": round(fee, 5), "spread": round(ask - bid, 4) if bid is not None else None,
-            "bid": bid, "mid": round((ask + bid) / 2, 4) if bid is not None else None, "tg": P.target(x["v"], self.cfg), "seen": round(now, 1), "left": n, "got": 0.0, "hleft": n, "held": 0.0, "how": None,
+            "bid": bid, "mid": round((ask + bid) / 2, 4) if bid is not None else None, "tg": P.target(x["v"], self.cfg), "seen": round(now, 1), "left": n, "got": 0.0, "hleft": n, "held": 0.0, "tleft": n, "taker": 0.0, "how": None,
             "ap": x.get("ap"), "fell": x.get("fell"), "b0": x.get("b0")}
         self.row("b", id=m["id"], s=x["s"], g=x["g"], px=got, cost=cost, bid=bid, v=x["v"], tg=p["tg"], burst=x["burst"], after=round(now - x["t"]))
         log.info("%s: %d x %s at %.3f, an hour ago %.2f, %d trades: %s", x["g"], n, p["out"], cost / n, x["v"], x["burst"], m["q"])
@@ -431,18 +431,18 @@ class Bot(base.Bot):
         finally:
             self.trying.discard(k)
 
-    def out(self, p, n, usd, how, t, held=False):
-        """n shares are gone for usd dollars"""
-        a, b, z = ("hleft", "held", "h_out") if held else ("left", "got", "t_out")
+    def out(self, p, n, usd, how, t, acc="got"):
+        """n shares are gone for usd dollars, in one of the three results"""
+        a, b, z = P.ACC[acc]
         p[a] -= n
         p[b] = round(p[b] + usd, 5)
         p[z] = round(t, 1)
-        if not held:
+        if acc == "got":
             p["how"] = how
             if not p["left"]:
                 self.free[self.key(p["cid"], p["s"], p["g"])] = t
                 log.info("%s %s: $%+.2f, %s", p["g"], how, p["got"] - p["cost"], p["q"])
-        self.row("o", id=p["id"], s=p["s"], g=p["g"], how=how, n=n, usd=round(usd, 3), h=int(held))
+        self.row("o", id=p["id"], s=p["s"], g=p["g"], how=how, n=n, usd=round(usd, 3), a=acc)
 
     async def slow(self, client):
         """What we hold: our resting ask, then (a day later) the bids, then the results."""
@@ -452,13 +452,13 @@ class Bot(base.Bot):
             if tp is None:
                 continue
             for t, n in tp.above(p["s"], p["seen"], p["tg"], c):
-                for held in (False, True):
-                    k = min(p["hleft" if held else "left"], int(n))
+                for acc in ("got", "held"):
+                    k = min(p[P.ACC[acc][0]], int(n))
                     if k:
-                        self.out(p, k, k * p["tg"], "target", t, held)
+                        self.out(p, k, k * p["tg"], "target", t, acc)
             if tp.t:
                 p["seen"] = max(p["seen"], tp.t[-1])
-        bk, now = await self.books(client, sorted({p["tok"] for p in hold if p["left"] or p["hleft"]})), time.time()
+        bk, now = await self.books(client, sorted({p["tok"] for p in self.open()})), time.time()
         for p in hold:
             b = bk.get(p["tok"])
             if b is None or not (b["bids"] or b["asks"]):
@@ -470,14 +470,16 @@ class Bot(base.Bot):
                     p[k] = p["mid"]
                     self.row("m", id=p["id"], s=p["s"], g=p["g"], after=k, bid=bid, ask=ask)
             at = int(sum(n for x, n in b["bids"] if x >= p["tg"] - 1e-9))
-            for held in (False, True):                             # somebody bids what our resting ask wants
-                k = min(p["hleft" if held else "left"], at)
+            for acc in ("got", "held"):                            # somebody bids what our resting ask wants
+                k = min(p[P.ACC[acc][0]], at)
                 if k:
-                    self.out(p, k, k * p["tg"], "target", now, held)
-            if p["left"] and now >= p["t"] + c.exit_h * P.HOUR and (ask - bid <= c.spread + 1e-9 or now >= p["t"] + c.last_h * P.HOUR):
-                usd, k = P.sell([x for x in b["bids"] if x[0] >= bid - 0.05 - 1e-9], p["left"], p["rate"])
-                if k >= min(c.min_shares, p["left"]):
-                    self.out(p, k, usd, "bid", now)
+                    self.out(p, k, k * p["tg"], "target", now, acc)
+            late = now >= p["t"] + c.exit_h * P.HOUR and (ask - bid <= c.spread + 1e-9 or now >= p["t"] + c.last_h * P.HOUR)
+            for acc, low in ("got", bid - 0.05 if late else 9.0), ("taker", bid - 0.05 if late else p["v"] - c.take):
+                n = p[P.ACC[acc][0]]
+                usd, k = P.sell([x for x in b["bids"] if x[0] >= low - 1e-9], n, p["rate"]) if n else (0, 0)
+                if k and k >= min(c.min_shares, n):
+                    self.out(p, k, usd, "bid", now, acc)
         if now - self.results < 600:
             return
         self.results = now
@@ -492,10 +494,9 @@ class Bot(base.Bot):
                     continue
                 for p in by.get(m.get("conditionId"), []):
                     t = max(ts(m.get("closedTime")) or 0, p["t"])
-                    for held in (False, True):
-                        k = p["hleft" if held else "left"]
-                        if k:
-                            self.out(p, k, k * px[p["s"]], "paid", t, held)
+                    for acc, (a, _, _) in P.ACC.items():
+                        if p[a]:
+                            self.out(p, p[a], p[a] * px[p["s"]], "paid", t, acc)
 
     def loops(self, client):
         c = self.cfg

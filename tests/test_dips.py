@@ -89,7 +89,7 @@ def test_offers_and_sales():
 def position(k, r=0.05, ev=None, day=None, g="quiet", left=0, **kw):
     t = (day if day is not None else k // 12) * DAY + k
     return {"cid": f"c{k}", "id": str(k), "ev": ev or f"e{k}", "f": "politics", "g": g, "s": 0, "out": "Yes", "q": "Will X?", "t": t, "t_out": t + DAY, "h_out": t + 2 * DAY, "n": 20, "cost": 7.0, "got": 7.0 + 20 * r, "held": 7.0 + 20 * r, "left": left, "hleft": left,
-            "how": "target", "v": 0.6, "tg": 0.57, "burst": 2, "mid": 0.4, **kw}
+            "tleft": left, "taker": 7.0 + 10 * r, "k_out": t + 3600, "how": "target", "v": 0.6, "tg": 0.57, "burst": 2, "mid": 0.4, **kw}
 
 
 def test_exam_and_wallet():
@@ -230,19 +230,23 @@ def test_a_purchase_and_the_sale_at_our_price(world):
     b2 = R.Bot(c)
     assert b2.pos == json.loads(json.dumps(b.pos)) and b2.free == b.free and b2.last == b.last
     w.trades.append(tr(clock["now"] + 5, 0.70, 0, "BUY", 500))
+    w.books["y"] = book([(0.54, 30), (0.53, 15), (0.52, 99)], [(0.57, 8)])         # the third result sells to every bid of 0.53 and more
     clock["now"] += 60
     go(b2.listing)
     go(b2.poll)
     go(b2.slow)
     q, = b2.pos.values()
-    assert (q["left"], q["hleft"], q["got"], q["held"]) == (0, 0, pytest.approx(27.5), pytest.approx(27.5)) and not b2.open()
+    assert (q["left"], q["hleft"], q["got"], q["held"]) == (0, 0, pytest.approx(27.5), pytest.approx(27.5)) and q["t_out"] == int(clock["now"] - 60) + 5
+    assert q["tleft"] == 5 and q["taker"] == pytest.approx(30 * 0.54 + 15 * 0.53 - 0.05 * (30 * 0.54 * 0.46 + 15 * 0.53 * 0.47)) and b2.open() == [q]
+    go(b2.slow)                                                                    # (the book of this test is not used up)
+    assert q["tleft"] == 0 and not b2.open() and P.summarize(b2.pos, clock["now"])["groups"]["quiet"]["taker"]["closed"] == 1
     b2.save()
     d = json.load(open(os.path.join(c.out_dir, "status.json")))
     assert "первым: куплено 0, закрыто 0; вслед: куплено 1, закрыто 1 (+" in d["note"] and "quiet" in open(os.path.join(c.out_dir, "positions.csv")).read()
     w.trades.append(tr(clock["now"] + 3700, 0.30))                                 # after the end of the purchase a new signal counts; the value is now that of the last trades
     clock["now"] += 3710
     go(b2.poll)
-    assert len(rows(c, "s")) == 2 and len(rows(c, "o")) == 4
+    assert len(rows(c, "s")) == 2 and [x["a"] for x in rows(c, "o")] == ["got", "held"] * 2 + ["taker"] * 2
 
 
 def test_no_buyer_then_the_bids_after_a_day(world):
@@ -262,6 +266,7 @@ def test_no_buyer_then_the_bids_after_a_day(world):
         assert p["left"] == left, h                                                # before a day; the spread too wide; at most 5 cents under the best bid; four of eight shares wait; 72 h: at any spread
     assert p["hleft"] == 20 and p["how"] == "bid" and p["h1"] == p["mid"] - p["mid"] + 0.315 and p["h24"] == 0.265
     assert p["got"] == pytest.approx(3 * 0.28 + 9 * 0.25 + 8 * 0.20 - 0.05 * (3 * 0.28 * 0.72 + 9 * 0.25 * 0.75 + 8 * 0.2 * 0.8), abs=1e-4)
+    assert (p["taker"], p["tleft"], p["k_out"]) == (p["got"], 0, p["t_out"])        # nobody bid 0.35 or more: the third result went the same way
     w.closed["0xa"] = ["0", "1"]
     clock["now"] += 3600
     go(b.slow)
@@ -371,6 +376,7 @@ def test_being_first(world):
     go(b.poll)
     assert sorted(x["g"] for x in b.pos.values()) == ["first", "quiet"]
     w.trades.append(tr(clock["now"] + 5, 0.70, 0, "BUY", 500))
+    w.books["y"] = book([(0.53, 99)], [(0.60, 9)])
     clock["now"] += 900
     go(b.look)
     go(b.poll)
