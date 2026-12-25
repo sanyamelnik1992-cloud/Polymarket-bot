@@ -1,11 +1,44 @@
-run: /home/pmbot/Polymarket-bot/data/journal-hour-above/20261225-203509
-mode: paper  duration: 28.0 min  events: {'start': 1, 'gc_freeze': 2, 'hour_event': 4, 'lock_state': 65, 'status': 56, 'provisional': 2}
+run: /home/pmbot/Polymarket-bot/data/journal-hour-above/20261225-213459
+mode: paper  duration: 28.7 min  events: {'start': 1, 'gc_freeze': 2, 'hour_event': 4, 'lock_state': 165, 'status': 57, 'fill': 8, 'lock_entry': 8, 'quote_trace': 13, 'hour_mark': 16, 'lock_miss': 6, 'provisional': 4}
 
-экзамен «Часового порога» (все запуски): заявок 223, исполнено 123 (55 %)
-  все покупки      с итогом  121: акций   1029,   +61.11$, на акцию  +5.9 c, t по часам +1.4
-  первая половина  с итогом   61: акций    525,   +50.42$, на акцию  +9.6 c, t по часам +1.6
-  вторая половина  с итогом   60: акций    504,   +10.69$, на акцию  +2.1 c, t по часам +0.4
+lock orders: sent 14  filled 8  ask gone 6  errors 0
+  signal -> exchange answer, ms: median 304  p90 311  max 316
+  decision -> order sent, ms: median 5  p90 52  max 170
+  GC pause per 30 s, ms: median 0  p90 8  max 40
+  fill price minus the ask we saw, cents: mean -0.05  worst +0.0
+  misses came 1292-3595 s before the end; model p 0.000-0.000
+
+fair entries by edge, c: orders / filled / settled / won (expected at the paid prices) / pnl
+        >=35:   14 /    8 ( 57 %) /    0 /    0 (   0.0) /    +0.00
+
+fair entries by ask size, shares: orders / filled / settled / won (expected at the paid prices) / pnl
+        0-10:    9 /    4 ( 44 %) /    0 /    0 (   0.0) /    +0.00
+      50-200:    4 /    3 ( 75 %) /    0 /    0 (   0.0) /    +0.00
+       >=200:    1 /    1 (100 %) /    0 /    0 (   0.0) /    +0.00
+
+fair entries by signal age, ms: orders / filled / settled / won (expected at the paid prices) / pnl
+           ?:   14 /    8 ( 57 %) /    0 /    0 (   0.0) /    +0.00
+
+fair entries by what woke the decision (section 17): orders / filled / settled / won (expected at the paid prices) / pnl
+        book:    4 /    2 ( 50 %) /    0 /    0 (   0.0) /    +0.00
+       timer:   10 /    6 ( 60 %) /    0 /    0 (   0.0) /    +0.00
+
+окна, где модель была уверена (p >= 0.99): вход 6; без входа:
+
+экзамен «Часового порога» (все запуски): заявок 238, исполнено 132 (55 %)
+  все покупки      с итогом  123: акций   1049,   +56.98$, на акцию  +5.4 c, t по часам +1.3
+  первая половина  с итогом   66: акций    571,   +39.07$, на акцию  +6.8 c, t по часам +1.2
+  вторая половина  с итогом   57: акций    478,   +17.90$, на акцию  +3.7 c, t по часам +0.6
   цена нашей стороны позже, центов к цене покупки: середина книги / за сколько её сразу купят (покупок)
-    все          10 с -1.9 / -7.3 (123)   60 с -1.7 / -6.3 (123)   300 с -2.2 / -7.2 (121)   900 с +3.3 / -2.2 (109)
+    все          10 с -2.2 / -8.1 (130)   60 с -1.7 / -6.4 (128)   300 с -2.3 / -7.5 (125)   900 с +2.3 / -3.2 (112)
     книга до 3 c 10 с -1.3 / -2.5 (6)   60 с +11.3 / +10.0 (5)   300 с -3.5 / -4.9 (5)   900 с -3.4 / -4.3 (6)
-no fills
+
+fills: 8  shares: 70  notional: $48.59
+           fills  shares  notional  avg_price   med_rel
+asset                                                  
+btc@49800      2    13.0      7.98      0.605  1144.676
+btc@50000      2    20.0     15.09      0.754  1252.933
+btc@50200      1     7.0      2.73      0.390   199.845
+btc@50400      1    10.0      7.80      0.780   217.404
+eth@1590       2    20.0     14.99      0.750  1340.460
+no settled windows yet
