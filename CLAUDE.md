@@ -1728,6 +1728,16 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - `pmbot-dips` = `config/dips.toml` + `scripts/run_dips.py` (on the runner of pmbot-dates) + `pmbot/dips.py` (`ops.RESEARCH_UNITS`, no keys, no orders): every 45 s all new trades of the exchange (`/v2/trades` without a
     market: newest first, 2-3 s behind; one address is cached for 5 min, so `limit` changes every round), purchases from the real book. "loud" dips and "never sold to a bid" are recorded beside the exam.
   - Exam: 100 closed quiet purchases <= 0 -> closed; 200 on >= 14 days with >= +3 c a share and t >= 2.5 (by event and by day) -> passed, <= +1 c -> closed; else 400. Do not tune it before that.
+- **`reports/172_soccer_goals.md` (25 Dec; PAPER, in the branch: main only on the owner's word, the first full games are on 26 Dec from 12:30 UTC)**: "Сколько голов". Soccer, second half, only the "O/U" goals markets of the
+  whole game: the two price rules of reports/168 (chance >= 98 % / 99 %) with a chance from minute, goals, red cards and an Elo from results (no prices in it), AND a fitting offer of the same side must have stood there
+  60-900 s before too (after a goal the market moves at once, the score arrives later). One bet a game; it is always "Under".
+  - Public trades, score 10 s old: October - 23 December (fitted there) 917 / 9 lost (8.3 promised) / +1.64 c a share (t 5.1); August - September, rule frozen and looked at once, 337 / 3 (3.0) / +1.69 c (t 3.3). First offer to
+    another: 634 / 6 / +1.70, 233 / 1 / +2.17. A score 60 s old changes nothing, 120 s old does (15 lost against 7.4 promised; 7 against 2.5). $300 at 5 % a bet +$3.4 / +$1.4 a day, as second buyer +$1.8 / +$1.2.
+  - Dead with the same model: the winner's market (1 320 / 54 lost, 15 promised), one team's goals; spreads too few; "Over" after the goal is a race with goals that get cancelled.
+  - `pmbot-soccer` = `config/soccer.toml` + `scripts/run_soccer.py` (a subclass of the bot in run_hoops.py: a change there restarts and concerns both) + `pmbot/soccer.py` (`ops.RESEARCH_UNITS`, no keys, no orders). It measures how
+    late ESPN's goals arrive (`d` rows, line "счёт опаздывает" of the summary) and marks bets made after a goal nobody had told us of (`unseen`). ESPN does not cover every league: such games are skipped.
+  - The exchange's score socket names a game by `gameId` / event `id`, mostly without a slug (25 Dec): `hoops.ids_of` + `Bot.game_of`.
+  - Exam: 10 lost among the first 300 bets -> closed at once; after 300 <= 4 lost and >= $1 a day for a $300 wallet -> passed; else 600 with <= 10 lost. Do not tune it before that.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

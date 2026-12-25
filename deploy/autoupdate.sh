@@ -85,6 +85,11 @@ if grep -qE '^(pmbot/hoops.py|scripts/run_hoops.py|config/hoops.toml|config/hoop
    && systemctl is-active -q pmbot-hoops; then
   systemctl restart --no-block pmbot-hoops; RESTARTED+=("pmbot-hoops")
 fi
+# reports/172: built on the runner of pmbot-hoops
+if grep -qE '^(pmbot/soccer.py|pmbot/hoops.py|scripts/run_soccer.py|scripts/run_hoops.py|config/soccer.toml|config/soccer_model.npz|deploy/pmbot-soccer.service)$' <<< "$CHANGED" \
+   && systemctl is-active -q pmbot-soccer; then
+  systemctl restart --no-block pmbot-soccer; RESTARTED+=("pmbot-soccer")
+fi
 if grep -qE '^(pmbot/dates.py|scripts/run_dates.py|config/dates.toml|deploy/pmbot-dates.service)$' <<< "$CHANGED" \
    && systemctl is-active -q pmbot-dates; then
   systemctl restart --no-block pmbot-dates; RESTARTED+=("pmbot-dates")

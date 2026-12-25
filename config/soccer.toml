@@ -1,0 +1,12 @@
+# reports/172: PAPER logger of the soccer totals that are almost decided (pmbot/soccer.py). No orders, no keys: Gamma, ESPN's public scoreboard, the
+# exchange's public books and scores. Unit pmbot-soccer, started once. The rule was frozen on 25 Dec 2026: do not tune it during the exam.
+# Only "how many goals" of the whole game, in the second half, one bet a game.
+out_dir = "data/soccer"
+model = "config/soccer_model.npz"
+rules = [[0.98, 0.01, 0.90, 0.985], [0.99, 0.005, 0.95, 0.995]]      # chance, cents left after the fee, ask from, to
+wait_s = 60                                                          # a fitting offer must have stood there a minute before too (up to 15 min ago)
+wait_max_s = 900
+max_drop = 0.02                                                      # ... and the price must not have fallen by more than this since
+shares = 100
+max_open_usd = 10000                                                 # paper: every bet of the rule should be seen; the summary works out small wallets
+exec_ms = 1300

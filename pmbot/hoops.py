@@ -267,6 +267,12 @@ def parse_t(s):
         return None
 
 
+def ids_of(event):
+    """The numbers under which the exchange's score socket speaks of a game (most of its messages have no slug): "g" its gameId, "e" the number of the
+    event (or of the main event, for one that only holds further markets of a game)."""
+    return [f"{a}{event[k]}" for a, k in (("g", "gameId"), ("e", "id"), ("e", "parentEventId")) if event.get(k)]
+
+
 def game_of(event, lg):
     """The moneyline of one Gamma event as a plain dict, None if it is not a two-sided game."""
     start = parse_t(event.get("startTime")) or parse_t(event.get("endDate"))
@@ -283,7 +289,7 @@ def game_of(event, lg):
                 home = outs.index(t["name"])
         return {"slug": event.get("slug"), "lg": lg.name, "cid": m.get("conditionId"), "toks": [str(t) for t in toks], "outs": [str(o) for o in outs],
                 "start": start, "home": home, "fee": float(fs.get("rate")) if fs.get("rate") is not None else 0.05, "delay": m.get("secondsDelay"),
-                "vol": float(m.get("volumeNum") or 0)}
+                "vol": float(m.get("volumeNum") or 0), "ids": ids_of(event)}
     return None
 
 
@@ -444,6 +450,21 @@ def as_bets(ps):
     return [{"t": p["t"], "back": p.get("closed_t") or p["t"] + 4 * 3600, "price": p["cost"] / p["n"], "n": p["n"], "pay": p["pay"]} for p in ps]
 
 
+def tot(ps):
+    """Totals of a group of settled positions."""
+    sh = sum(p["n"] for p in ps)
+    cost = sum(p["cost"] for p in ps)
+    pnl = sum(p["n"] * p["pay"] - p["cost"] for p in ps)
+    per = [p["pay"] - p["cost"] / p["n"] for p in ps]
+    mu = sum(per) / len(per)
+    sd = math.sqrt(sum((x - mu) ** 2 for x in per) / (len(per) - 1)) if len(per) > 1 else 0.0
+    mk = [p["mark"] - p["cost"] / p["n"] for p in ps if p.get("mark") is not None]
+    return {"games": len(ps), "lost": sum(1 for p in ps if p["pay"] < 0.5), "shares": round(sh), "cost": round(cost, 2), "pnl": round(pnl, 2),
+            "c_share": round(100 * pnl / sh, 2), "price": round(cost / sh, 4), "c_game": round(100 * mu, 2),
+            "t": round(mu / (sd / math.sqrt(len(per))), 1) if sd > 0 else None, "promised": round(sum(1 - p["chance"] for p in ps), 1),
+            "mark": round(100 * sum(mk) / len(mk), 2) if mk else None}
+
+
 KINDS = {"game": "победитель матча", "spread": "разница в счёте", "total": "сумма очков"}
 
 
@@ -456,18 +477,6 @@ def summarize(pos, cfg, now, live=0):
     if not done:
         return s
 
-    def tot(ps):
-        sh = sum(p["n"] for p in ps)
-        cost = sum(p["cost"] for p in ps)
-        pnl = sum(p["n"] * p["pay"] - p["cost"] for p in ps)
-        per = [p["pay"] - p["cost"] / p["n"] for p in ps]
-        mu = sum(per) / len(per)
-        sd = math.sqrt(sum((x - mu) ** 2 for x in per) / (len(per) - 1)) if len(per) > 1 else 0.0
-        mk = [p["mark"] - p["cost"] / p["n"] for p in ps if p.get("mark") is not None]
-        return {"games": len(ps), "lost": sum(1 for p in ps if p["pay"] < 0.5), "shares": round(sh), "cost": round(cost, 2), "pnl": round(pnl, 2),
-                "c_share": round(100 * pnl / sh, 2), "price": round(cost / sh, 4), "c_game": round(100 * mu, 2),
-                "t": round(mu / (sd / math.sqrt(len(per))), 1) if sd > 0 else None, "promised": round(sum(1 - p["chance"] for p in ps), 1),
-                "mark": round(100 * sum(mk) / len(mk), 2) if mk else None}
     s["all"] = tot(done)
     s["by"] = {}
     for key, fn in (("kind", lambda p: p.get("kind", "game")), ("league", lambda p: p["lg"]), ("phase", lambda p: p.get("phase", "play")), ("day", lambda p: p["day"])):

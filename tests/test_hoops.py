@@ -118,6 +118,7 @@ def espn_event(home_name, away_name, t="2026-12-27T19:00Z", **st):
 def test_a_game_of_the_exchange():
     g = H.game_of(gamma_event(), MEN)
     assert (g["slug"], g["cid"], g["toks"], g["home"], g["fee"], g["delay"], g["vol"]) == ("cbb-cle-duq-2026-12-27", "0xabc", ["11", "22"], 1, 0.05, 1, 30)
+    assert g["ids"] == [] and H.ids_of({"id": "1553110", "gameId": 74413}) == ["g74413", "e1553110"]          # how the exchange's score socket names a game
     assert g["start"] == H.parse_t("2026-12-27T19:00:00Z") == 1798398000
     assert H.game_of(gamma_event(outcomes='["Yes", "No"]'), MEN) is None and H.game_of(gamma_event(sportsMarketType="spreads"), MEN) is None
     assert H.game_of({"slug": "x", "markets": [{"sportsMarketType": "moneyline", "clobTokenIds": None, "outcomes": None}]}, MEN) is None
@@ -258,6 +259,29 @@ def test_a_decided_game_is_bought_from_the_book_that_is_there_after_the_delay(tm
     assert "ставок 1, матчей идёт 1" in st["note"] and "ждут исхода 1" in (tmp_path / "hoops" / "summary.txt").read_text()
     again = mod.Bot(c)                                                           # a restart keeps the position
     assert again.pos == bot.pos and list(again.games) == list(bot.games)
+
+
+def test_a_stop_in_the_middle_of_an_order_closes_the_files_in_order(tmp_path, monkeypatch):
+    mod = runner()
+    c = cfg(tmp_path)
+
+    async def go():
+        bot, s, L = await in_game(mod, c, p0=0.4)
+        bot.on_book(book("22", [(0.95, 50)], [(0.96, 30)]))
+        updates(bot, s, L)
+        bot.on_score(s, L, score(2, 100, 60, 45), time.time())
+        assert len(bot.tasks) == 1
+
+        async def nothing(*a):
+            await asyncio.sleep(0)
+        monkeypatch.setattr(bot, "discover", nothing)
+        monkeypatch.setattr(bot, "loops", lambda client: [])
+        monkeypatch.setattr(asyncio.get_running_loop(), "add_signal_handler", lambda *a: None)
+        asyncio.get_running_loop().call_later(0.2, bot.stop.set)                  # the order has its shares, its race record still runs
+        await bot.run()
+        assert not bot.tasks and bot.f.closed and bot.pos[s]["n"] == 30
+    asyncio.run(go())
+    assert [x[0] for x in rows(c, "r")[0]["race"]] == [0.0] and rows(c, "r")[0]["n"] == 30
 
 
 def test_no_order_without_a_score_we_can_trust(tmp_path, monkeypatch):

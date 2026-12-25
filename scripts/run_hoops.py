@@ -82,12 +82,14 @@ class Live:
 
 
 class Bot:
+    """The logger; scripts/run_soccer.py runs the same machine with another sport (its own M, scores, chances and rule)."""
+    M = H                                                         # where summarize() and text() of this sport live
+    COLS = ("slug", "lg", "kind", "line", "day", "t", "phase", "side", "team", "n", "cost", "chance", "lead", "left", "strength", "vol", "orders", "filled", "mark", "pay", "closed_t")
+    SETTLE_S = 3600                                               # no result is asked for earlier after the start of a game
+
     def __init__(self, cfg):
         self.cfg = cfg
-        self.lg = {x.name: x for x in cfg.leagues}
-        self.model = H.Model(cfg.model)
-        self.lines_on = any(x.lines for x in cfg.leagues)
-        self.lmodel = H.LineModel(cfg.lines_model) if self.lines_on else None
+        self.load_models()
         self.dir = cfg.out_dir
         os.makedirs(os.path.join(self.dir, "games"), exist_ok=True)
         self.path = os.path.join(self.dir, "state.json")
@@ -97,6 +99,7 @@ class Bot:
             st = {}
         self.games = st.get("games", {})
         self.pos = st.get("pos", {})
+        self.old = st                                             # (whatever else this sport keeps there)
         self.live = {}
         self.lines = {}                                           # slug -> its spreads and totals (not kept on disk: Gamma has them)
         self.tok = {}                                             # token of a moneyline -> (Leg, outcome)
@@ -110,8 +113,15 @@ class Bot:
         self.f_flush = 0.0
         self.to_pack = True
         self.resub = asyncio.Event()
+        self.tasks = set()                                        # the virtual orders on their way
         self.n = {"espn_ok": 0, "espn_err": 0, "ws_msgs": 0, "x_msgs": 0, "unmatched": 0}
-        self.board_t = {}
+
+    def load_models(self):
+        cfg = self.cfg
+        self.lg = {x.name: x for x in cfg.leagues}
+        self.model = H.Model(cfg.model)
+        self.lines_on = any(x.lines for x in cfg.leagues)
+        self.lmodel = H.LineModel(cfg.lines_model) if self.lines_on else None
 
     # ------------------------------------------------------------------------------------------------------------------ the journal
     def row(self, slug, k, **kw):
@@ -154,26 +164,32 @@ class Bot:
 
     def save(self):
         tmp = self.path + ".tmp"
-        json.dump({"games": self.games, "pos": self.pos}, open(tmp, "w"))
+        json.dump({"games": self.games, "pos": self.pos, **self.more()}, open(tmp, "w"))
         os.replace(tmp, self.path)
         now = time.time()
-        s = H.summarize(self.pos, self.cfg, now, sum(1 for L in self.live.values() if L.st and L.st["st"] == "in"))
+        s = self.summary(now)
         s["n"] = self.n
-        for name, body in (("summary.txt", H.text(s, self.cfg)), ("summary.json", json.dumps(s, indent=1))):
+        for name, body in (("summary.txt", self.M.text(s, self.cfg)), ("summary.json", json.dumps(s, indent=1))):
             with open(os.path.join(self.dir, name + ".tmp"), "w") as f:
                 f.write(body)
             os.replace(os.path.join(self.dir, name + ".tmp"), os.path.join(self.dir, name))
-        cols = ("slug", "lg", "kind", "line", "day", "t", "phase", "side", "team", "n", "cost", "chance", "lead", "left", "strength", "vol", "orders", "filled", "mark", "pay", "closed_t")
         with open(os.path.join(self.dir, "positions.csv.tmp"), "w", newline="") as f:
             w = csv.writer(f)
-            w.writerow(cols)
+            w.writerow(self.COLS)
             for p in sorted((p for p in self.pos.values() if p.get("n")), key=lambda p: p["t"]):
-                w.writerow([p.get(c) for c in cols])
+                w.writerow([p.get(c) for c in self.COLS])
         os.replace(os.path.join(self.dir, "positions.csv.tmp"), os.path.join(self.dir, "positions.csv"))
         a = s.get("all")
         note = f"ставок {s['games'] + s['open']}, матчей идёт {s['live']}" + (f"; итог {a['pnl']:+.2f}$, проиграно {a['lost']} из {a['games']}" if a else "")
         json.dump({"t": round(now), "note": note, "err": self.n["espn_err"]}, open(os.path.join(self.dir, "status.json"), "w"), ensure_ascii=False)
         self.dirty = False
+
+    def summary(self, now):
+        return self.M.summarize(self.pos, self.cfg, now, sum(1 for L in self.live.values() if L.st and L.st["st"] == "in"))
+
+    def more(self):
+        """What else goes into the state file."""
+        return {}
 
     # ------------------------------------------------------------------------------------------------------------------ Gamma
     async def discover(self, client):
@@ -199,10 +215,14 @@ class Bot:
                         self.games[g["slug"]] = g
                         new += 1
                     else:
-                        old.update(vol=g["vol"], start=g["start"])
+                        old.update(vol=g["vol"], start=g["start"], ids=g["ids"])
                 if not isinstance(evs, list) or len(evs) < 50:
                     break
                 off += 50
+        self.tidy(now, new)
+
+    def tidy(self, now, new):
+        """Forget the games of the past days (but those with an open position)."""
         waits = {p["slug"] for p in self.pos.values() if p.get("n") and p.get("pay") is None}
         for s in [s for s, g in self.games.items() if g["start"] < now - self.cfg.keep_days * 86400 and s not in waits]:
             self.games.pop(s, None)
@@ -215,11 +235,11 @@ class Bot:
     async def settle(self, client):
         now, due = time.time(), {}
         for p in self.pos.values():
-            if p.get("n") and p.get("pay") is None and now >= self.games.get(p["slug"], {}).get("start", 0) + 3600:
+            if p.get("n") and p.get("pay") is None and now >= self.games.get(p["slug"], {}).get("start", 0) + self.SETTLE_S:
                 due.setdefault(p["slug"], []).append(p)
         for slug, ps in due.items():
             try:
-                r = await client.get(f"{GAMMA}/events", params={"slug": slug}, timeout=30)
+                r = await client.get(f"{GAMMA}/events", params={"slug": self.event_of(slug)}, timeout=30)
                 ev = r.json()[0] if r.status_code == 200 and r.json() else None
             except (httpx.HTTPError, ValueError, KeyError):
                 continue
@@ -235,6 +255,10 @@ class Bot:
                 self.dirty = True
             await asyncio.sleep(0.2)
 
+    def event_of(self, slug):
+        """The event of the exchange that holds the markets of a game."""
+        return slug
+
     async def gamma_loop(self, client):
         next_d = next_s = 0.0
         while not self.stop.is_set():
@@ -248,7 +272,7 @@ class Bot:
                 await self.settle(client)
             self.watch()
             for L in list(self.live.values()):
-                for leg in [L.ml, *(g for g in L.legs.values() if g.hot is not None)]:
+                for leg in [*([L.ml] if L.ml else []), *(g for g in L.legs.values() if g.hot is not None)]:
                     self.book_row(leg)                            # the last change of a book that went quiet
             if self.to_pack:
                 self.to_pack = False
@@ -375,6 +399,13 @@ class Bot:
                     self.decide(leg)
 
     # ------------------------------------------------------------------------------------------------------------------ the exchange's score socket (recorded)
+    def game_of(self, j):
+        """Which of our games a message of the score socket is about."""
+        if j.get("slug") in self.live:
+            return j["slug"]
+        ks = {f"{a}{j[k]}" for a, k in (("g", "gameId"), ("e", "id")) if j.get(k)}
+        return next((s for s in self.live if ks.intersection(self.games.get(s, {}).get("ids", ()))), None)
+
     async def sports_loop(self):
         while not self.stop.is_set():
             try:
@@ -388,14 +419,15 @@ class Bot:
                             await ws.send("pong")
                             continue
                         j = json.loads(m)
-                        L = self.live.get(j.get("slug"))
-                        if L is None:
+                        s = self.game_of(j)
+                        if s is None:
                             continue
+                        L = self.live[s]
                         self.n["x_msgs"] += 1
                         v = {k: j.get(k) for k in ("score", "period", "elapsed", "live", "ended", "status", "last_update", "turn", "liveState", "finishedTimestamp") if j.get(k) not in (None, "")}
                         if v != L.x:
                             L.x = v
-                            self.row(j["slug"], "x", **v)
+                            self.row(s, "x", **v)
             except Exception as e:  # noqa: BLE001
                 log.warning("score socket: %s %s", type(e).__name__, str(e)[:80])
             await self._sleep(5)
@@ -638,7 +670,7 @@ class Bot:
         if band is None or not asks or not bids and min(asks) < 0.5:
             return
         best = min(asks)
-        if not band[0] - 1e-9 <= best <= band[1] + 1e-9:
+        if not band[0] - 1e-9 <= best <= band[1] + 1e-9 or not self.ready(leg, side, best, asks, band, now):
             return
         p = self.pos.get(leg.key) or {}
         if p.get("n") and (p["side"] != side or p["cid"] != leg.cid):
@@ -653,7 +685,13 @@ class Bot:
             return
         seen = sum(z for q, z in asks.items() if q <= band[1] + 1e-9)
         L.busy.add(leg.key)
-        asyncio.create_task(self.order(leg, L, side, ch, x, band[1], best, seen, want))
+        t = asyncio.create_task(self.order(leg, L, side, ch, x, band[1], best, seen, want))
+        self.tasks.add(t)
+        t.add_done_callback(self.tasks.discard)
+
+    def ready(self, leg, side, best, asks, band, now):
+        """A further condition of the sport on an offer that fits the rule."""
+        return True
 
     async def order(self, leg, L, side, ch, x, limit, best, seen, want):
         """A virtual FAK order: what is in the book exec_ms later, at our limit or better. Then the race record: [seconds, bid, ask, shares at our
@@ -699,14 +737,19 @@ class Bot:
             return 0
         if not p["n"]:
             line = None if leg.line is None else -leg.line if leg.kind == "spread" and side == 1 else leg.line      # as our side sees it
-            p.update(cid=leg.cid, t=round(t0, 1), side=side, team=leg.outs[side], line=line, chance=round(ch, 5), phase=x["phase"], lead=x["lead"], left=x["left"],
-                     strength=x.get("strength"), vol=leg.vol)
+            p.update(cid=leg.cid, t=round(t0, 1), side=side, team=leg.outs[side], line=line, chance=round(ch, 5), vol=leg.vol, **self.facts(x))
         p["n"] += n
         p["cost"] = round(p["cost"] + c, 5)
         p["filled"] += 1
         self.dirty = True
-        log.info("%s: %d x %s %s at %.3f (chance %.4f, lead %g, %s s left)", leg.slug, n, leg.outs[side], "" if p.get("line") is None else p["line"], c / n, ch, x["lead"], x["left"])
+        log.info("%s: %d x %s %s at %.3f (chance %.4f, %s)", leg.slug, n, leg.outs[side], "" if p.get("line") is None else p["line"], c / n, ch,
+                 ", ".join(f"{k} {v}" for k, v in x.items() if v is not None))
         return n
+
+    @staticmethod
+    def facts(x):
+        """The state of the game a position keeps (the columns of positions.csv)."""
+        return {"phase": x["phase"], "lead": x["lead"], "left": x["left"], "strength": x.get("strength")}
 
     # ------------------------------------------------------------------------------------------------------------------
     async def keep(self, name, make):
@@ -721,6 +764,10 @@ class Bot:
                 log.exception("loop %s failed", name)
                 await self._sleep(5)
 
+    def loops(self, client):
+        out = [("gamma", lambda: self.gamma_loop(client)), ("books", self.books_loop), ("scores", self.sports_loop)] + ([("lines", self.one_book)] if self.lines_on else [])
+        return out + [("espn " + lg.name, lambda lg=lg: self.espn_loop(client, lg)) for lg in self.cfg.leagues if lg.espn]
+
     async def run(self, seconds=None):
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM):
@@ -731,11 +778,10 @@ class Bot:
         async with httpx.AsyncClient(headers={"User-Agent": H.UA}, limits=lim, follow_redirects=True) as client:
             await self.discover(client)
             self.watch()
-            loops = [("gamma", lambda: self.gamma_loop(client)), ("books", self.books_loop), ("scores", self.sports_loop)] + ([("lines", self.one_book)] if self.lines_on else [])
-            loops += [("espn " + lg.name, lambda lg=lg: self.espn_loop(client, lg)) for lg in self.cfg.leagues if lg.espn]
-            ts = [asyncio.create_task(self.keep(n, f)) for n, f in loops]
+            ts = [asyncio.create_task(self.keep(n, f)) for n, f in self.loops(client)]
             await self.stop.wait()
             self.resub.set()
+            ts += self.tasks                                      # (an order on its way ends here: its record is written before the file is closed)
             for t in ts:
                 t.cancel()
             await asyncio.gather(*ts, return_exceptions=True)
