@@ -1702,6 +1702,8 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     (`together`, `yields_to`, `portion`; files `data/state/traps_ingame_live/wants.json` and `full.json`): the bids during games first, and when the exchange takes no more orders the two others go down, nobody is cut
     for six hours. The live in-game bot asks all best prices twice a second (`PollFeed`, `poll_s`; 2 % of a core, the stream of one NBA game took 14 - 30 %), its paper twin follows the stream. Pace of orders:
     24 a second during games, 6 for each of the others (`Traps.PACE`; the exchange takes 40 of a wallet). Do not lower `max_orders_hour` there: reached = the bot stops.
+    25 Dec 21:00 UTC (addition 2, REAL MONEY, owner: "неделя-2 долго брат уже нужно"): during games $10 instead of $5 at 6 c and at 3 c (a ladder of $24; $60 at once and the stop at -$30 unchanged). Near the hourly
+    runaway guard the traps bots wait (`TrapBroker.hot`, journal `trap_hot`) instead of stopping for good, and after "positions_full" their bids come back only with money for a whole purchase (`Traps.again`).
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at

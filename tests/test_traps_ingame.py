@@ -371,13 +371,15 @@ def test_the_live_limits(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
     p = tb.load_config(INGAME)
     assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 60, 30, 60, 120)
-    assert c.traps.rungs == [[.12, 4.0], [.06, 5.0], [.03, 5.0]] and c.traps.poll_s + c.traps.pull_s <= 1.2 and {q for q, _ in c.traps.rungs} < {q for q, _ in p.traps.rungs} and c.traps.back == .9         # reports/181: without the bids at 30 and 20 cents; the paper twin keeps them
+    assert c.traps.rungs == [[.12, 4.0], [.06, 10.0], [.03, 10.0]] and c.traps.poll_s + c.traps.pull_s <= 1.2 and {q for q, _ in c.traps.rungs} < {q for q, _ in p.traps.rungs} and c.traps.back == .9         # reports/181: without the bids at 30 and 20 cents; the paper twin keeps them
     assert (c.traps.gap, c.traps.back_h, c.traps.max_volume) == (p.traps.gap, p.traps.back_h, p.traps.max_volume) and set(c.traps.tags) <= set(p.traps.tags)
     assert c.state_file != p.state_file and c.journal_dir == "data/journal-traps-ingame-live"
+    src = open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()                                             # the bot's own pace never reaches the runaway guard, at which new bids wait
+    assert tb.HOT * c.live.max_orders_hour > 3600 / float(re.search(r"PLACE_GAP_S = ([0-9.]+)", src).group(1)) / tb.Traps.PACE["ingame"]
     text = open(LIVE).read()
     for a, b in (("max_bids = 5000", "max_bids = 6001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 60.0", "max_positions_usd = 61.0"), ("test_stop = 30.0", "test_stop = 31.0"), ("test_limit = 60.0", "test_limit = 61.0"),
                  ("max_event = 400 ", "max_event = 401 "), ("max_event_positions = 6", "max_event_positions = 7"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("[0.12, 4.0]", "[0.12, 8.0]"), ("gap = 0.20", "gap = 0.15"),
-                 ("max_resting_usd = 40000.0", "max_resting_usd = 5000.0"), ("poll_s = 0.5", "poll_s = 0.1"), ("poll_s = 0.5", "poll_s = 5.0")):
+                 ("max_resting_usd = 50000.0", "max_resting_usd = 5000.0"), ("poll_s = 0.5", "poll_s = 0.1"), ("poll_s = 0.5", "poll_s = 5.0")):
         assert text.count(a) == 1, a
         (tmp_path / "x.toml").write_text(text.replace(a, b))
         with pytest.raises(ValueError):
@@ -543,4 +545,49 @@ def test_the_units_are_known_everywhere():
     assert "--config config/traps_ingame_live.toml --live" in svc(u) and "EnvironmentFile" in svc(u) and "--live" not in svc(p) and "EnvironmentFile" not in svc(p)
     assert ops.bot_paths(u) == ("data/journal-traps-ingame-live", "data/state/traps_ingame_live/risk.json", "live") and ops.bot_paths(p)[2] == "paper"
     lim = notify.limits(u)
-    assert "лесенка из 3 заявок по 4–5$" in lim and "5000 заявок" in lim and "не больше 60$ (один обвал может добавить до 14$)" in lim and "−30$" in lim
+    assert "лесенка из 3 заявок по 4–10$" in lim and "5000 заявок" in lim and "не больше 60$ (один обвал может добавить до 24$)" in lim and "−30$" in lim
+
+
+def test_near_the_hourly_guard_the_bot_waits_and_is_not_stopped(tmp_path, monkeypatch):
+    assert tb.HOT == 0.95
+    monkeypatch.setattr(tb, "HOT", .5)
+
+    async def go():
+        _, b, ck, cl = two_bots(tmp_path, n=1)
+        j, b.broker.lc.max_orders_hour, b.broker.mono = b.journal, 40, ck
+        for m in b.M.values():
+            m["start"], m["end"] = ck.t - 60, ck.t + 86000
+        await settle(b, ck)
+        assert len(b.broker.placed_t) == len(b.broker.orders) == 6 and not b._hot
+        for _ in range(6):                                         # the price jumps to and fro: pulled, placed again
+            b.feed.set("0xc1", .01, .99)
+            await settle(b, ck, n=3)
+            b.feed.set("0xc1", .50, .52)
+            await settle(b, ck, n=5)
+        n = len(b.broker.placed_t)
+        assert 20 <= n < 27 and b._hot and not b.broker.fatal and [e["on"] for e in j.of("trap_hot")] == [True] and not b.broker.orders
+        ck.t += 3601                                               # an hour later they no longer count
+        await settle(b, ck, n=5)
+        assert not b._hot and len(b.broker.orders) == 6 and not b.broker.fatal and [e["on"] for e in j.of("trap_hot")] == [True, False]
+    run(go())
+
+
+def test_after_the_money_is_out_the_bids_come_back_with_room_for_a_whole_purchase(tmp_path):
+    async def go():
+        b, ck, j = make(tmp_path, n=3)
+        await settle(b, ck)
+        assert b.again == pytest.approx(min(sum(u for _, u in b.rungs), .25 * b.c.max_positions_usd)) and b.again > 2.25
+        have = b.c.max_positions_usd
+        b.open_cost = lambda: have
+        await settle(b, ck, n=2)
+        assert b.why == "positions_full" and not bids(b)
+        have = b.c.max_positions_usd - b.again + .5                # a little came back: not yet
+        await settle(b, ck, n=2)
+        assert b.why == "positions_full" and not bids(b)
+        have = b.c.max_positions_usd - b.again - .5
+        await settle(b, ck, n=8)
+        assert not b.why and bids(b)
+        have = b.c.max_positions_usd - 3                           # and they stay until the money is really out
+        await settle(b, ck, n=2)
+        assert not b.why and bids(b)
+    run(go())

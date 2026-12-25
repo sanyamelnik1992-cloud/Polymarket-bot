@@ -53,6 +53,7 @@ CHUNK, PACE_S = 50, 1.4    # the exchange takes 120 cancels at once from a walle
 OLD_S = 5.0                # ingame: "the price before the sweep" = the highest best bid of the last five seconds
 MASS = 30                  # so many orders gone at the same look = the exchange took them all (the heartbeat of another bot of this key ended), not one of ours was filled
 FULL_S = 90.0              # bots that share their places (`together`): no new bid for so long after "open order limit reached", then the ladders have made room
+HOT = 0.95                 # of live.max_orders_hour: no new bids above that share of the runaway guard
 LEAVE = 50                 # places the other live bots of this wallet get when the exchange counts the orders of the whole account
 
 
@@ -125,8 +126,9 @@ class Config:
 CAPS = {"quiet": {"shares": 10.0, "max_bids": 5500, "max_event": 8, "max_event_positions": 3, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0, "ladder_usd": 37.5},
         "games": {"shares": 10.0, "max_bids": 9000, "max_event": 40, "max_event_positions": 2, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0, "ladder_usd": 27.5},
         # the same evening, bids during a game (reports/177), started with $1 a bid, $40 and -$15; two hours later more dollars on the cheap prices (reports/178: a stranger's wallet made $15 044
-        # in 45 days with bids of $20 at 1 - 4 cents): $60 bought at once, the test stops at -$30
-        "ingame": {"shares": 5.0, "max_bids": 6000, "max_event": 400, "max_event_positions": 6, "max_positions_usd": 60.0, "test_stop": 30.0, "test_limit": 60.0, "ladder_usd": 17.5}}
+        # in 45 days with bids of $20 at 1 - 4 cents): $60 bought at once, the test stops at -$30. 25 Dec 21:15 UTC, $10 instead of $5 at 6 and 3 cents ("неделя-2 долго брат уже нужно"): a ladder of $24, the
+        # $60 and the -$30 as before (reports/179)
+        "ingame": {"shares": 5.0, "max_bids": 6000, "max_event": 400, "max_event_positions": 6, "max_positions_usd": 60.0, "test_stop": 30.0, "test_limit": 60.0, "ladder_usd": 24.0}}
 WHAT = tuple(CAPS)
 
 
@@ -313,6 +315,13 @@ class TrapBroker(MakerLiveBroker):
     def full(self):
         """No new bid now: the exchange took no more a moment ago, the ladders are making room."""
         return self.mono() < self.full_until
+
+    def hot(self):
+        """Nearly as many orders within the hour as the runaway guard allows (it would stop the bot for good): no new bid until some of them are an hour old. The rest is for our sales."""
+        now = self.mono()
+        while self.placed_t and now - self.placed_t[0] > 3600:
+            self.placed_t.popleft()
+        return len(self.placed_t) >= HOT * self.lc.max_orders_hour
 
     def limit(self):
         """The most bids the exchange lets us have, None = nothing known against more."""
@@ -634,6 +643,9 @@ class PaperTraps:
     def full(self):
         return False
 
+    def hot(self):
+        return False
+
     def is_resting(self, oid):
         return oid in self.orders
 
@@ -759,6 +771,9 @@ class Traps:
         self.was = {}                                          # ingame, `cheap`: (condition id, side) -> its last best bids [(since, price)]
         self._of, self._free_at, self._quiet = None, 0.0, 0.0
         self.wants, self._places, self._looked = 0, None, -1e9      # ingame: bids that may rest now; quiet, games: the places this bot has now, read when
+        self._hot = False
+        self.again = max(c.shares * 0.45, min(sum(u for _, u in self.rungs), 0.25 * c.max_positions_usd))      # "positions_full" pulled thousands of bids: they come back when there is money for a
+                                                               # whole purchase again, not after every dollar that comes back
         self.load_state()
 
     # ---------------------------------------------------------------- state
@@ -1085,7 +1100,7 @@ class Traps:
             return "kill_file"
         if self.feed.age() > self.c.feed_max_age_s:
             return "feed_silent"
-        if self.room() < self.c.shares * 0.45:                 # the usual price of a bid: a cheaper one could still fit, but the limit is reached
+        if self.room() < (self.again if self.why == "positions_full" else self.c.shares * 0.45):      # the usual price of a bid: a cheaper one could still fit, but the limit is reached
             return "positions_full"
         ok, why = self.broker.health()
         return why if not ok and why in ("broker_fatal", "low_balance") else ""
@@ -1128,7 +1143,11 @@ class Traps:
             for k in pull:
                 self.sides[k].busy, self.sides[k].pt = True, now
             self.spawn(self._pull(pull))
-        if self.todo and not self.why and now >= self._quiet and not self.broker.full() and self.broker.health()[0]:
+        hot = self.broker.hot()
+        if hot != self._hot:
+            self._hot = hot
+            self.journal.log("trap_hot", on=hot, resting=len(self.broker.orders))
+        if self.todo and not self.why and now >= self._quiet and not hot and not self.broker.full() and self.broker.health()[0]:
             n, most = 0, int(self.c.ramp_from + self.c.ramp_per_min * (now - self.t0) / 60)
             for k in self.order[:most] if len(self.todo) > 500 else sorted((k for k in self.todo if self.idx.get(k, most) < most), key=self.idx.__getitem__):
                 if n >= 6 or len(self._bg) > 20 * (1 + (self.c.what == "ingame")) or k not in self._chosen:
