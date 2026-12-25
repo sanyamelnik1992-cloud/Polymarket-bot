@@ -1761,12 +1761,12 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     late ESPN's goals arrive (`d` rows, line "счёт опаздывает" of the summary) and marks bets made after a goal nobody had told us of (`unseen`). ESPN does not cover every league: such games are skipped.
   - The exchange's score socket names a game by `gameId` / event `id`, mostly without a slug (25 Dec): `hoops.ids_of` + `Bot.game_of`.
   - Exam: 10 lost among the first 300 bets -> closed at once; after 300 <= 4 lost and >= $1 a day for a $300 wallet -> passed; else 600 with <= 10 lost. Do not tune it before that.
-- **`reports/174_live_copy_of_a_paper_bot.md` (25 Dec; PREPARED IN THE BRANCH, NOT STARTED)**: the live version of the five new paper bots is one process, `pmbot/bot/mirror.py` + `scripts/run_mirror.py`:
+- **`reports/175_live_copy_of_a_paper_bot.md` (25 Dec; PREPARED IN THE BRANCH, NOT STARTED)**: the live version of the five new paper bots is one process, `pmbot/bot/mirror.py` + `scripts/run_mirror.py`:
   the paper bot writes a line per purchase (`pmbot/buys.py` -> `<out_dir>/buys.jsonl`; dips, dates, hoops, soccer, stocks), the follower sends ONE FAK buy at the highest price of the rule or better and sells by
   FAK into the bids (`tgt`, `exit_h`, `last_h` = the third result `taker` of reports/171), else it waits for the payout. No order of it ever rests; no approvals, no cancels; the paper exam goes on unchanged.
   - First config `config/dips_live.toml`, unit `pmbot-dips-live` (only installed): ~5 shares, $5 a purchase, $40 in the market, 20 positions, one an event, the whole test -$20 (what is open counts as lost already, so at
     most $20 are in the market until there is a profit), $60 of the wallet stay free, own state file, no peers. `CAPS` refuse more than 10 shares / $10 / $40 / a loss of $40: growing it is the owner's decision.
-  - On the tapes (`reports/174_tools/stage.py`, an upper bound): +$4.4..+7.0 a day at ~$36 in the market, never at -$20 in 30 days from any start; if half of the purchases have no advantage +$1.5..+3 a day and
+  - On the tapes (`reports/175_tools/stage.py`, an upper bound): +$4.4..+7.0 a day at ~$36 in the market, never at -$20 in 30 days from any start; if half of the purchases have no advantage +$1.5..+3 a day and
     7-23 % of the starts end at the limit; without any advantage the test costs $20. A deeper dip pays more a dollar, but a minimum of 25-50 cents does not raise the sum a day: the rule stays.
   - Three exchange contracts: new markets (all crypto ones, the daily ranges too) are on `exchange_v3`, where the wallet has bought and sold; 44 % of the markets of the dip rule are still on the old neg-risk contract:
     the bot asks the exchange for both approvals before its first order there and leaves such markets out when one is missing. Giving an approval is the owner's.

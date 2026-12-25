@@ -289,7 +289,7 @@ def own_budget_line(s):
     cfg = s.get("config")
     conf = load_toml(cfg) if cfg else {}
     risk = conf.get("risk") or {}
-    if conf.get("mirror"):                                           # reports/174: it keeps these numbers itself
+    if conf.get("mirror"):                                           # reports/175: it keeps these numbers itself
         m, rs = conf["mirror"], risk_state(risk.get("state_file"))
         if not rs:
             return ""

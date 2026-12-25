@@ -8,7 +8,7 @@ show an ask that has fallen far under the value of the last trades and that nobo
 python scripts/run_dips.py config/dips.toml [--seconds N]
 
 Files in out_dir: state.json, tapes.json (the last trades of all markets), positions.csv, summary.txt / .json, status.json (the line for /status), buys.jsonl (every purchase at once: read by
-the version with money when there is one, reports/174), rows/<UTC date>.jsonl (.gz when the day is over): what was seen and done:
+the version with money when there is one, reports/175), rows/<UTC date>.jsonl (.gz when the day is over): what was seen and done:
   s a signal = somebody's cheap purchase (g = its group, seen = for how many seconds we had seen that offer, null = never)    f the top of its book when we first looked
   a an offer nobody had taken, tried by us (n = shares still there a second later)    e how long such an offer stood    z the trades of all markets are known
   b a purchase    k not bought: two purchases of the event are open    x not bought within the hour

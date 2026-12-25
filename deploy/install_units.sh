@@ -144,7 +144,7 @@ done
 # reports/164 section 7: the LIVE unit "Часовой порог" (pmbot-hour-above-live, REAL MONEY: 5 shares, one order a market, <= $12 in the market, the whole
 # test ends $40 below its start) is only installed. It starts on the owner's word after the exam of its paper bot (then as an entry
 # pmbot-hour-above-live@... of this list and of AUTOSTART, with risk.capital_since = the day of the start).
-# reports/174: the LIVE unit "Резкий провал" (pmbot-dips-live, REAL MONEY: about 5 shares a purchase, <= $40 in the market, the whole test loses $20 at most)
+# reports/175: the LIVE unit "Резкий провал" (pmbot-dips-live, REAL MONEY: about 5 shares a purchase, <= $40 in the market, the whole test loses $20 at most)
 # is only installed. It repeats the purchases of the paper bot pmbot-dips and starts on the owner's word after that bot's exam (then as an entry
 # pmbot-dips-live@... of this list and of AUTOSTART, with mirror.test_since = the day of the start).
 # reports/173: "Почти решённый матч" (pmbot-hoops), the paper log of the almost decided college basketball games, no orders, no keys: starts once.

@@ -184,7 +184,7 @@ def limits(unit):
         return (f"{rest['shares']:g} {_shares_word(rest['shares'])} на заявку · заявки и позиции вместе до {rest['max_usd']:g}$ · "
                 f"тест остановится при −{rest['test_stop']:g}$")
     mir = c.get("mirror")
-    if mir:                                                           # reports/174: repeats the purchases of a paper bot with its own test money
+    if mir:                                                           # reports/175: repeats the purchases of a paper bot with its own test money
         return (f"около {mir['shares']:g} {_shares_word(mir['shares'])} на покупку, до {mir['usd']:g}$ · в рынке до {mir['max_usd']:g}$ · "
                 f"тест остановится при −{mir['test_stop']:g}$")
     lk, rk = c.get("lock") or {}, c.get("risk") or {}

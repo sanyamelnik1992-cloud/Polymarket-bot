@@ -385,7 +385,7 @@ def bids_report(d, ev):
 
 
 def mirror_report(d, ev):
-    """reports/174: a bot that repeats the purchases of a paper bot with real money (pmbot/bot/mirror.py), over ALL runs of this journal folder: how many of them
+    """reports/175: a bot that repeats the purchases of a paper bot with real money (pmbot/bot/mirror.py), over ALL runs of this journal folder: how many of them
     it could repeat, at which prices next to the paper ones, and what became of them. True = this journal is such a bot's (its keys are questions, not windows)."""
     if not any(e["type"] == "start" and e.get("mirror") for e in ev):
         return False
