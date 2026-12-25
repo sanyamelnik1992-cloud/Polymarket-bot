@@ -11,6 +11,7 @@ import collections
 import json
 import logging
 import re
+import threading
 import time
 
 from ..config import CLOB, WS_CLOB_MARKET
@@ -187,3 +188,81 @@ class BookFeed:
             for t in self._tasks.values():
                 t.cancel()
             await asyncio.gather(*self._tasks.values(), return_exceptions=True)
+
+
+# ------------------------------------------------------------------------------------------------ games being played
+_LOCAL = threading.local()
+
+
+def post_prices(tokens):
+    """{token: (best bid, best ask)} of up to 250 tokens as they stand now; 0 and 1 = that side is empty."""
+    import requests
+    if not hasattr(_LOCAL, "s"):
+        _LOCAL.s = requests.Session()                          # one warm connection a thread
+    r = _LOCAL.s.post(CLOB + "/prices", json=[{"token_id": t, "side": s} for t in tokens for s in ("BUY", "SELL")], timeout=8, headers={"User-Agent": "research-client/1.0"})
+    r.raise_for_status()
+    d = r.json()
+    return {t: (float((d.get(t) or {}).get("BUY") or 0), float((d.get(t) or {}).get("SELL") or 1)) for t in tokens}
+
+
+class PollFeed:
+    """The interface of BookFeed for markets whose quotes never stand still: 270 markets of two games sent 1 800 changes a second (25 Dec 2026, a third of a core; a Saturday has 3 000 of them).
+    Here the best prices of all of them are asked every `every` seconds, 250 markets a request (the exchange allows 50 requests a second). No trades: not for a paper bot."""
+    CHUNK, LOST_S = 250, 15.0
+
+    def __init__(self, on_best, every=1.5, post=post_prices, mono=time.monotonic, parallel=4):
+        self.on_best, self.every, self._post, self.mono = on_best, every, post, mono
+        self.ids, self.top, self.seen = {}, {}, {}             # id -> tokens; -> (bid, ask) of the YES token; -> when it was heard of last
+        self.stats, self.stop, self.heard = collections.Counter(), False, mono()
+        self._sem = asyncio.Semaphore(parallel)
+
+    def want(self, ids):
+        for i in [i for i in self.ids if i not in ids]:
+            for d in (self.ids, self.top, self.seen):
+                d.pop(i, None)
+        if not self.ids:
+            self.heard = self.mono()                           # nothing to follow until now: the silence begins here
+        for i, t in ids.items():
+            self.ids.setdefault(i, t)
+
+    def age(self):
+        """Seconds since the last answer; 0 with nothing to follow."""
+        return self.mono() - self.heard if self.ids else 0.0
+
+    def _set(self, i, b, a):
+        if self.top.get(i) != (b, a):
+            self.top[i] = (b, a)
+            self.stats["changes"] += 1
+            self.on_best(i, b, a)
+
+    async def _ask(self, part):
+        async with self._sem:
+            try:
+                d = await asyncio.to_thread(self._post, [t for _, t in part])
+            except Exception as e:  # noqa: BLE001
+                self.stats["lost"] += 1
+                log.info("prices: %s", repr(e)[:160])
+                return
+        self.stats["asked"] += 1
+        self.heard = now = self.mono()
+        for i, t in part:
+            if i in self.ids and t in d:
+                self.seen[i] = now
+                self._set(i, *d[t])
+
+    async def round(self):
+        every = [(i, t[0]) for i, t in self.ids.items()]
+        await asyncio.gather(*(self._ask(every[k:k + self.CHUNK]) for k in range(0, len(every), self.CHUNK)))
+        for i in [i for i, t in self.seen.items() if self.mono() - t > self.LOST_S]:
+            del self.seen[i]
+            self._set(i, 0.0, 1.0)                             # no answer about it for a while: no bid rests blindly
+
+    async def run(self):
+        while not self.stop:
+            t = self.mono()
+            try:
+                await self.round()
+            except Exception as e:  # noqa: BLE001  (a round that broke must not end the feed: without it every bid is pulled)
+                self.stats["round_error"] += 1
+                log.warning("prices: %s", repr(e)[:200])
+            await asyncio.sleep(max(0.2, self.every - (self.mono() - t)))

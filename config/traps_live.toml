@@ -14,7 +14,10 @@ hi = 0.90
 shares = 5                   # the smallest bid (the exchange's minimum)
 rungs = [[0.20, 2.5], [0.30, 5.0], [0.40, 10.0], [0.50, 10.0], [0.60, 10.0]]      # depth under the best bid, dollars: five bids in a market side, $37.50 if one sweep takes them all
 max_sides = 1500
-max_bids = 3300              # with the other ladder and the 6 000 bids during a game 12 600: the exchange has taken 9 909 of one wallet, its limit is not known (a refusal: trap_cap)
+max_bids = 4500              # at most; what this bot really has: `portion` of what the bids during games leave of `together`
+together = 12000             # all bids of the three traps bots of this wallet. The exchange has taken 9 909, its limit is not known; a refusal: trap_cap, the refused bot goes down by itself
+yields_to = "data/state/traps_ingame_live/wants.json"      # a bid during a game earns five times as much an hour as one that waits before a game: that bot takes its places first
+portion = 0.45
 max_event = 8                # market sides of one event
 ramp_from = 1000             # after a start 1 000 bids, then 600 more every minute (25 Dec: ~4 000 of both bots went in without one refusal); "open order limit reached" = what rests then is the most
 ramp_per_min = 600.0
