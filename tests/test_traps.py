@@ -284,7 +284,8 @@ class Clock:
 def make(tmp_path, live=False, n=3, client=None, clock=None, **kw):
     """A bot with n markets at 0.50 / 0.52, ranked, its books known for a while."""
     cfg = tb.load_config(LIVE if live else PAPER, live_flag=live)
-    for k, v in {"ramp_from": 1000, "shares": 5, "rungs": [], "max_event": 4, "hold_h": 72.0, "together": 0, "yields_to": "", **kw}.items():      # the arithmetic of most tests is that of one bid of 5 shares; the ladder has its own ones
+    plain = {"cheap": [], "gap": .20, "hi": .90, "max_bids": 5500, "no_x": 1.0} if live else {}
+    for k, v in {"ramp_from": 1000, "shares": 5, "rungs": [], "max_event": 4, "hold_h": 72.0, "together": 0, "yields_to": "", **plain, **kw}.items():      # the arithmetic of most tests is that of one bid of 5 shares; the ladder and the cheap bids have their own ones
         setattr(cfg.traps, k, v)
     cfg.live.ttl_s = 3600
     cfg.state_file, cfg.kill_file, cfg.journal_dir = str(tmp_path / "s" / "risk.json"), str(tmp_path / "STOP"), str(tmp_path / "j")
@@ -732,19 +733,20 @@ def test_unknown_orders_on_our_tokens_are_cancelled_others_never(tmp_path):
 
 def test_live_config_is_a_small_test_and_paper_is_paper(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
-    assert (c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.traps.max_bids, c.traps.max_event, c.traps.min_event) == (5, 40, 15, 40, 5500, 8, 20000)
+    assert (c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.traps.max_bids, c.traps.max_event, c.traps.min_event) == (5, 40, 15, 40, 3000, 8, 20000)
     p = tb.load_config(PAPER)
     assert p.mode == "paper" and p.state_file != c.state_file and p.journal_dir != c.journal_dir
-    same = "depth near far calm_s lo hi min_volume end_days".split()
-    assert p.traps.shares == 5 and all(getattr(p.traps, k) == getattr(c.traps, k) for k in same)       # the paper bot tests the rule of the live one
+    assert c.traps.cheap == [[.15, 15.0], [.05, 15.0]] and c.traps.no_x == .5 and not c.traps.rungs and (c.traps.gap, c.traps.lo, c.traps.hi, c.traps.end_days) == (.25, .10, .95, 7)         # reports/187
+    same = "lo min_volume".split()
+    assert p.traps.shares == 5 and all(getattr(p.traps, k) == getattr(c.traps, k) for k in same)       # the paper bot goes on with the first rule: one bid of 5 shares 20 cents under the price
     with pytest.raises(ValueError):
         tb.load_config(LIVE)
     with pytest.raises(ValueError):
         tb.load_config(PAPER, live_flag=True)
     text = open(LIVE).read()
-    for a, bad in (("\nshares = 5 ", "\nshares = 15 "), ("max_shares = 500", "max_shares = 1500"), ("max_bids = 5500", "max_bids = 5501"), ("min_event = 20000.0", "min_event = 2000.0"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
+    for a, bad in (("\nshares = 5\n", "\nshares = 15\n"), ("max_shares = 500", "max_shares = 1500"), ("max_bids = 3000", "max_bids = 5501"), ("min_event = 20000.0", "min_event = 2000.0"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
                    ("depth = 0.20", "depth = 0.05"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("ttl_s = 7200", "ttl_s = 90000"), ("hold_h = 24.0", "typo = 1\nhold_h = 24.0"),
-                   ("max_event = 8", "max_event = 9"), ("max_positions_usd = 40.0", "max_positions_usd = nan"), ("min_event = 20000.0", "min_event = 20000.0\nextra = true")):
+                   ("cheap = [[0.15, 15.0], [0.05, 15.0]]", "cheap = [[0.15, 20.0], [0.05, 20.0]]"), ("max_event = 8", "max_event = 9"), ("max_positions_usd = 40.0", "max_positions_usd = nan"), ("min_event = 20000.0", "min_event = 20000.0\nextra = true")):
         f = tmp_path / "bad.toml"
         assert a in text
         f.write_text(text.replace(a, bad, 1))
@@ -833,7 +835,7 @@ def test_units_are_known_everywhere():
     assert ops.bot_paths("pmbot-traps-games") == ("data/journal-traps-games", "data/state/traps_games/risk.json", "paper") and "--live" not in svc("pmbot-traps-games")
     assert ops.unit_is_live("pmbot-traps-games-live") and "--live" in svc("pmbot-traps-games-live") and "по 2 дешёвые заявки на 10$, до 9000 заявок · купленного не больше 40$ (один обвал может добавить до 20$)" in notify.limits("pmbot-traps-games-live")
     lim = notify.limits(u)
-    assert "лесенка из 5 заявок по 2.5–10$" in lim and "5500 заявок" in lim and "не больше 40$ (один обвал может добавить до 37.5$)" in lim and "−15$" in lim
+    assert "по 2 дешёвые заявки на 15$ (на «Нет» 7.5$)" in lim and "до 3000 заявок" in lim and "не больше 40$ (один обвал может добавить до 30$)" in lim and "−15$" in lim
     assert notify.limits(p) is not None
 
 
@@ -1542,13 +1544,15 @@ def test_the_limits_of_a_real_ladder(tmp_path):
     g = tb.load_config(os.path.join(ROOT, "config", "traps_games_live.toml"), live_flag=True)                       # reports/179: before games two cheap bids instead of the ladder
     assert not g.traps.rungs and g.traps.cheap == [[.15, 10.0], [.05, 10.0]] and g.traps.gap == .25 and g.live.max_shares == 500
     assert (g.traps.max_positions_usd, g.traps.test_stop, g.traps.test_limit, g.live.reserve_usd) == (40, 15, 40, 120)
-    for name, usd in (("traps_live.toml", 37.5),):
+    for name, usd in (("traps_live.toml", 30.0),):
         f = os.path.join(ROOT, "config", name)
         c = tb.load_config(f, live_flag=True)
-        text = open(f).read()
+        text = "\n".join(x for x in open(f).read().splitlines() if not x.startswith(("cheap = ", "gap = ")))
         line = next(x for x in text.splitlines() if x.startswith("rungs = "))
-        assert sum(u for _, u in c.traps.rungs) == usd and c.traps.rungs[0][0] == c.traps.depth == .20 and c.traps.shares == 5 and c.live.max_shares == 500
+        assert sum(u for _, u in c.traps.cheap) == usd and not c.traps.rungs and c.traps.depth == .20 and c.traps.shares == 5 and c.live.max_shares == 500      # reports/187
         assert (c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == (40, 15, 40, 120)
+        (tmp_path / "x.toml").write_text(text.replace(line, f"rungs = {RUNGS}"))                                  # the ladder of 25 December is still a rule the loader knows
+        assert sum(u for _, u in tb.load_config(str(tmp_path / "x.toml"), live_flag=True).traps.rungs) == 37.5
         for bad in ("rungs = [[0.20, 2.5], [0.30, 5.0], [0.40, 50.0]]", "rungs = [[0.20, 2.5], [0.40, 5.0], [0.30, 5.0]]", "rungs = [[0.25, 2.5], [0.30, 5.0]]", "rungs = [[0.20, 2.5], [0.80, 5.0]]", "rungs = [[0.20, 0.5]]"):
             (tmp_path / "x.toml").write_text(text.replace(line, bad))
             with pytest.raises(ValueError):
@@ -1597,6 +1601,16 @@ def test_cheap_bids_stand_at_their_own_price(tmp_path):
         b.feed.set("0xc1", .93, .95)                                                          # out of 10 - 90 cents
         await steps(b)
         assert not bids(b)
+    run(go())
+
+
+def test_half_of_the_dollars_on_no(tmp_path):
+    """reports/187: one piece of news ends a "No" at once: its bids are smaller, those on "Yes" are not."""
+    async def go():
+        b, ck, j = cheap(tmp_path, no_x=.5)
+        await steps(b, 4)
+        assert rung_bids(b) == [(.15, 66), (.05, 200)] and rung_bids(b, "D") == [(.05, 100)]
+        assert (b.lot(("0xc1", 0), .15), b.lot(("0xc1", 1), .15), b.lot(("0xc1", 1, 1), .05)) == (66, 33, 100)
     run(go())
 
 
@@ -1664,7 +1678,7 @@ def test_the_broker_knows_how_many_bids_a_side_may_have(tmp_path, monkeypatch):
 
 def test_the_limits_of_cheap_bids(tmp_path):
     f = os.path.join(ROOT, "config", "traps_live.toml")
-    text = open(f).read()
+    text = "\n".join(x for x in open(f).read().splitlines() if not x.startswith(("cheap = ", "gap = ")))
     line = next(x for x in text.splitlines() if x.startswith("rungs = "))
 
     def load(new):
@@ -1673,6 +1687,11 @@ def test_the_limits_of_cheap_bids(tmp_path):
     c = load("rungs = []\ncheap = [[0.15, 10.0], [0.05, 10.0]]\ngap = 0.25")
     assert c.traps.cheap == [[.15, 10.0], [.05, 10.0]] and not c.traps.rungs
     load("rungs = [[0.20, 2.5], [0.30, 5.0]]\ncheap = [[0.15, 10.0], [0.05, 10.0]]\ngap = 0.25")
+    assert c.traps.no_x == .5                                                                 # reports/187
+    for bad in ("0.0", "1.5"):
+        with pytest.raises(ValueError):
+            (tmp_path / "z.toml").write_text(open(f).read().replace("no_x = 0.5 ", f"no_x = {bad} "))
+            tb.load_config(str(tmp_path / "z.toml"), live_flag=True)
     for bad in ("rungs = []\ncheap = [[0.15, 20.0], [0.05, 20.0]]\ngap = 0.25", "rungs = [[0.20, 2.5], [0.30, 20.0]]\ncheap = [[0.15, 10.0], [0.05, 10.0]]\ngap = 0.25", "rungs = []\ncheap = [[0.05, 10.0], [0.15, 10.0]]\ngap = 0.25",
                 "rungs = []\ncheap = [[0.30, 10.0]]\ngap = 0.25", "rungs = []\ncheap = [[0.15, 10.0]]\ngap = 0.10", "rungs = []\ncheap = [[0.15, 0.5]]\ngap = 0.25"):
         with pytest.raises(ValueError):

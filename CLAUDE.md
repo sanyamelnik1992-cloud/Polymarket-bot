@@ -1745,6 +1745,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     When a game ends the exchange takes all bids of its markets off by itself (700 of ours for one NFL game): they are not asked for inside the cancel any more (the pulls of other games waited 0.8 s, 200 balance
     questions in ten seconds are the exchange's limit), but one wallet look a token later, at most eight a second (`TrapBroker.doubt`, `look_late`, `Traps.late_loop`); the place stays busy until then.
     That look leaves out the shares of the other sports bot (`neighbours` in both configs) and of positions a result has closed (`TrapBroker.decided`: they lie in the wallet until they are redeemed).
+  - `reports/187_quiet_two_cheap_bids.md` (26 Dec): quiet and finance markets, `traps_live.toml`: two bids at fixed prices, 15 c and 5 c at $15 each, half of it on "No" (`cheap`, `no_x = 0.5`, gap 25 c, best bid up to
+    95 c, 7 days and more to the end, 3 000 places) instead of the ladder. Tape 15 Oct - 24 Dec with the live ranking: +$20.8 a day on $6.6 (t 4.3) against +$20.9 on $27.3 with 5 500 places; real books of last winter
+    "Yes" +370 % / "No" +264 % against +66 % of the ladder. "No" earns as much a dollar, but one piece of news ends it at once: with half of the dollars the worst purchase is $15 = the test stop. Limits in dollars
+    unchanged ($40 at once, -$15). Review at 20 closed purchases: >= +50 % -> bigger, below zero -> the ladder again. The other columns (days to the end, volumes, age) do not improve the ranking: WEIGHTS stay.
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at

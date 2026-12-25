@@ -101,6 +101,7 @@ class TrapCfg:
     extra: bool = False              # paper: also crypto and season markets (T.family), marked and outside the exam
     pull_s: float = 1.0              # ingame: a bid goes when the best bid was too near for so long (0 with the stream = at once, see on_best): quotes flicker all the time in a game (without it: 250 cancels a minute for 500 bids), and
                                      # a purchase right after the book fell is no loss either (real purchases of three wallets of this kind: +40 % on 4 683 of them)
+    no_x: float = 1.0                # quiet, games: this share of the dollars in bids on the second side ("No"): one piece of news ends a "No" at that moment and every bid on it is sold to (reports/187)
     gap: float = 0.20                # ingame: `rungs` = [[price, dollars], ...], cheaper and cheaper; a bid rests only while the best bid of its side is at least so much above it (the same for `cheap`)
     poll_s: float = 0.0              # ingame, live: the best prices are asked every so many seconds (PollFeed) instead of following every change of every book; 0 = follow
     watch: bool = False              # ingame, live, with poll_s: a process of its own follows the stream of the markets with our bids and tells a fall of the price at once (watch.py, reports/184)
@@ -228,6 +229,8 @@ def load_config(path, live_flag=False):
             raise ValueError("traps.unheld 0.1 - 1: a share of the dollars")
         if not c.shares <= lc.max_shares <= 1000:
             raise ValueError("live.max_shares: traps.shares .. 1000")
+    if not 0.1 <= c.no_x <= 1 or c.no_x != 1 and c.what == "ingame":
+        raise ValueError("traps.no_x 0.1 - 1 (quiet, games): a share of the dollars")
     if c.cheap:
         r = [(float(q), float(u)) for q, u in c.cheap]
         if c.what == "ingame" or len(r) + len(c.rungs) > 6 or any(not a[0] > b[0] for a, b in zip(r, r[1:])) or not 0.01 <= r[-1][0] <= r[0][0] <= 0.20 or not all(1 <= u for _, u in r) or not 0.20 <= c.gap <= 0.40:
@@ -1004,6 +1007,8 @@ class Traps:
         usd = self.rungs[k[2] if len(k) > 2 else 0][1]
         if self.c.unheld != 1.0 and self.M.get(k[0], {}).get("hold", 1.0) < 1.0:
             usd *= self.c.unheld
+        if k[1] == 1:
+            usd *= self.c.no_x
         if self.c.high and (self.best(k[0], k[1]) or 0.0) >= self.c.high - 1e-9:
             usd *= self.c.high_x
         return min(self.cfg.live.max_shares, max(self.c.shares, math.floor(usd / price + 1e-6)))
