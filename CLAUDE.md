@@ -1714,7 +1714,7 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   `pmbot-restbids-live` = `config/restbids_live.toml` = `pmbot/bot/restbids.py` (`RestBroker` on `MakerLiveBroker`): post-only bids of 5 shares 3 c and 8 c under the chance by history on the nearly decided side of
   the 12:00 New York markets of BTC / ETH / SOL / XRP, from 8 h (09:00 UTC) to 2 min before the end, held to the payout; <= $40 in bids and positions, the test stops for good at -$15. Expected ~$0.3-0.45 a day: a
   test whether real orders get such fills. By hand: stop at 3 lost in the first 60 bets, close below 0.7 bets a day after 14 full days. `pmbot-daily-live` is off since the evening of 24 Dec.
-- **`reports/173_almost_decided_games.md` (24 Dec; PAPER, in the branch: main only on the owner's word, wanted on the server before 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
+- **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at
   0.95-0.995 with >= 0.5 c; the chance from score, time left and the price before the tip-off (models fitted on 2023-24 and 2024-25 only), for the winner's market the lower of ours and ESPN's.
   - Public trades, the score 60 s old, one bet a game and kind: winner men 1 456 / 11 lost / +1.3 c and 213 / 2 / +1.9 (seasons 2025-26, 2026-27 to 23 Dec), women 2 217 / 3 / +2.0 and 171 / 0 / +2.3,
@@ -1725,7 +1725,7 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     97 % chance on (`subscribe` / `unsubscribe` on an open connection). ESPN refuses client names like "pmbot-research/1.0"; its score rows stay on the server, the public branch gets our orders and results.
   - Exam, apart for the winner's market and for the lines: of the first 100 bets >= 4 lost -> closed; <= 1 lost and >= $2 a day for a $300 wallet -> passed; else to 200 bets with <= 4 lost.
   - FAILED the same rule: NBA, WNBA, NHL, NFL, college football, cricket (20 overs, Jun - Dec 2026: 95 / 6 lost). Do not re-test them with this rule.
-- **`reports/169_questions_with_a_date.md` (24 Dec; PAPER, in the branch: main only on the owner's word)**: "Вопросы с датой". Yes / No questions "will X happen by <date>?" (no prices, counts, mentions,
+- **`reports/169_questions_with_a_date.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай")**: "Вопросы с датой". Yes / No questions "will X happen by <date>?" (no prices, counts, mentions,
   elections, games), 3-75 days before the date: when the side "nothing happens" (S) was at >= 0.90 a day ago and somebody buys it at 0.65-0.85 now, buy it from the book 1 min - 6 h later, once a question,
   rest a sale at 0.93, else hold to the payout. Rule frozen 24 Dec 12:00 UTC.
   - Own re-computation, one minute after the first buyer at a cautious price: fitted Oct 2024 - Apr 2026 974 / 67 lost / +7.5 c a share, May - Sep 2026 456 / 27 / +8.2; new Oct - 23 Dec 142 / 12 / +5.2 (t 2.3),
@@ -1735,7 +1735,7 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     group "book" (an ask in the band without anybody's trade, mostly abandoned books) is recorded outside the exam.
   - Exam: first 100 closed: >= 13 lost -> closed, <= 8 lost and >= +3 c a share -> passed; else 200 with <= 20 lost. Break-even is ~15 of 100. Do not tune it before that.
   - Dead next to it: "nothing happens" at 0.97-0.995 before the date (+0.1 c), nearly certain events at 0.95-0.995 (-3.5 c), decided questions after the date (-1.9 c).
-- **`reports/170_stocks_last_day.md` (24 Dec; PAPER, in the branch: main only on the owner's word, wanted on the server before Monday 28 Dec 14:30 UTC)**: "Акции США". Markets decided by today's close of a US
+- **`reports/170_stocks_last_day.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first session Monday 28 Dec 14:30 UTC)**: "Акции США". Markets decided by today's close of a US
   stock (Up or Down, above K, the week's range) or by a touch in the rest of the day, 17 stocks and funds + the S&P 500: buy a side with a chance >= 99.5 % at an ask of 0.95-0.99, >= 0.5 c margin after the
   fee, once a market, 7 min after the open to 1 min before the close, held to the payout; no Fed decision days, no short sessions. The chance = distance / (the stock's usual rest of the day x how lively
   today is), read from a table of history, never Phi.
@@ -1748,7 +1748,7 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Exam: 500 closed bets on >= 15 days with <= 2 lost and a plus -> passed; 5 lost -> closed at once; 3-4 -> on to 1 000 with <= 6. Do not tune it before that.
   - Section 6: 837 small steady wallets. Weather at the end of the local day and Netflix weekly charts ~$1 a day each; "No" at 0.50-0.70, favourites 0.85-0.99, tennis / esports by price, tweets, copying: dead. The one
     new effect became reports/171.
-- **`reports/171_sudden_dips.md` (24 Dec; PAPER, in the branch: main only on the owner's word)**: "Резкий провал". In every market but games, crypto, prices, weather and up-or-down: somebody buys a side >= 20 c under its
+- **`reports/171_sudden_dips.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай")**: "Резкий провал". In every market but games, crypto, prices, weather and up-or-down: somebody buys a side >= 20 c under its
   value of an hour ago (middle of the last ask and bid trades >= 1 h old) while the market is QUIET (< 10 trades in the last hour); buy it 1-60 min later if the book still offers it that cheaply, rest a sale 3 c under the
   old value, after 24 h sell to the bids at a spread <= 10 c, after 72 h at any. Two open purchases an event at most.
   - Own code on the taker trades of closed markets, bought at the next buyer's price: fitted May - Sep 2026 2 938 / +11.4 c a share (t 28, 29 % in the red), Oct - 23 Dec 1 010 / +9.5 (t 10.9), ended before May 2026
@@ -1773,7 +1773,7 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     can sell (16 Dec: 6 shares 1.6 s after the purchase); selling on neg-risk markets is unchecked.
   - Checked beside it and left: No at 0.20-0.65 is 2-5 c too cheap in politics, culture, tweets, mentions, but the money is locked for 4-51 days and a day swings by 10 % of the wallet; ladders ("by date", "above K")
     contradict each other by <= 2 c.
-- **`reports/172_soccer_goals.md` (25 Dec; PAPER, in the branch: main only on the owner's word, the first full games are on 26 Dec from 12:30 UTC)**: "Сколько голов". Soccer, second half, only the "O/U" goals markets of the
+- **`reports/172_soccer_goals.md` (25 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; the first full games are on 26 Dec from 12:30 UTC)**: "Сколько голов". Soccer, second half, only the "O/U" goals markets of the
   whole game: the two price rules of reports/173 (chance >= 98 % / 99 %) with a chance from minute, goals, red cards and an Elo from results (no prices in it), AND a fitting offer of the same side must have stood there
   60-900 s before too (after a goal the market moves at once, the score arrives later). One bet a game; it is always "Under".
   - Public trades, score 10 s old: October - 23 December (fitted there) 917 / 9 lost (8.3 promised) / +1.64 c a share (t 5.1); August - September, rule frozen and looked at once, 337 / 3 (3.0) / +1.69 c (t 3.3). First offer to
