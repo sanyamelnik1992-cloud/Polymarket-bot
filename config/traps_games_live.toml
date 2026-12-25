@@ -15,7 +15,7 @@ lo = 0.10
 hi = 0.90
 shares = 10
 max_bids = 3000
-max_event = 3000             # no cap on the bids of one game: with 16 a game the history earned a third less; at most 5 of one game were filled within a minute ($16)
+max_event = 40               # bids of one game at the same time: without a cap one big game could hold 1 100 of them, and a game that begins earlier than listed would fill many at once. On the history the cap costs nothing at 3 000 bids
 ramp_from = 300              # after a start 300 bids, then 150 more every minute: 18 minutes to all 3 000; "open order limit reached" = what rests then is the most
 ramp_per_min = 150.0
 max_event_positions = 2      # the third and later purchase of a game earned nothing on the history
@@ -26,6 +26,7 @@ test_since = "2026-12-25"
 test_stop = 15.0
 test_limit = 40.0
 universe_every_s = 300.0     # the listed starts move
+orders_file = true           # placed and cancelled bids: orders-*.csv beside the journal, kept for three days
 
 [live]
 max_shares = 10

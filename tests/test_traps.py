@@ -4,6 +4,7 @@ import collections
 import json
 import os
 import re
+import time
 import types
 
 import pytest
@@ -900,7 +901,7 @@ def test_the_live_games_keep_their_limits(tmp_path):
     br = tb.TrapBroker(c.live, client=Client(), geoblock_get=OK_GEO, env=ENV)
     assert br.expiry(NOW, NOW + 1000) == NOW + 1060 and br.expiry(NOW, tb.FAR_END) == NOW + 7200     # the exchange takes an order off a minute before its time
     for a, b in (("max_bids = 3000", "max_bids = 3001"), ("\nshares = 10\n", "\nshares = 15\n"), ("max_positions_usd = 40.0", "max_positions_usd = 80.0"), ("test_stop = 15.0", "test_stop = 30.0"),
-                 ("max_event_positions = 2", "max_event_positions = 3"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("cut_s = 600.0", "cut_s = 60.0")):
+                 ("max_event = 40", "max_event = 41"), ("max_event_positions = 2", "max_event_positions = 3"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("cut_s = 600.0", "cut_s = 60.0")):
         text = open(f).read()
         assert text.count(a) == 1, a
         (tmp_path / "x.toml").write_text(text.replace(a, b))
@@ -1188,3 +1189,38 @@ def test_ten_shares_bought_in_parts_are_offered_and_counted_whole(tmp_path):
             await steps(b, 1)
         assert 34 <= b.open_cost() <= 40.01 and not bids(b) and b.why == "positions_full"
     run(go())
+
+
+def test_the_orders_have_a_file_of_their_own(tmp_path):
+    """Thousands of bids a day: they go to orders-*.csv, the journal keeps what the reports read, and files older than three days are deleted."""
+    from pmbot.bot.journal import Journal
+
+    async def go():
+        run, old = tmp_path / "j" / "20261225-150000", tmp_path / "j" / "20261220-150000"
+        old.mkdir(parents=True)
+        (old / "orders-2026122015.csv").write_text("P\n")
+        (old / "events.jsonl").write_text("{}\n")
+        cfg, ck, j = tb.load_config(LIVE, live_flag=True), Clock(), Journal(str(run))
+        cfg.state_file, cfg.kill_file = str(tmp_path / "s" / "risk.json"), str(tmp_path / "STOP")
+        br = tb.TrapBroker(cfg.live, max_bids=1000, need_usd=40.0, journal=j, client=Client(), geoblock_get=OK_GEO, env=ENV, clock=ck)
+        br.stream_ok, br.hb_ok_at, br.balance_usd, br.wallet, br.taker = True, float("inf"), 300.0, WALLET.lower(), Taker(br.client)
+        assert cfg.traps.orders_file and tb.load_config(PAPER).traps.orders_file is False
+        b = tb.Traps(cfg, j, broker=br, clock=ck, get=None)
+        a = await br.place_bid("y1", "m1", "U", .30, 10)
+        c = await br.place_bid("y2", "m2", "D", .25, 10)
+        assert a and c and b.broker.oplog
+        assert await br.cancel([a]) == set()
+        br.client.refuse_cancel.add(c)
+        br.client.matched[c] = 0
+        ck.t += 3600
+        assert await br.cancel([c]) == {c}
+        f = sorted(run.glob("orders-*.csv"))
+        h = [time.strftime("%Y%m%d%H", time.gmtime(ck.t - k)) for k in (3600, 0)]
+        assert [x.name for x in f] == [f"orders-{x}.csv" for x in h]
+        assert [x.split(",")[0::2][:2] for x in f[0].read_text().splitlines()] == [["P", a], ["P", c], ["C", a]] and f[0].read_text().splitlines()[0].endswith(",m1,U,0.3,10," + str(int(ck.t)))
+        text = (run / "events.jsonl").read_text()
+        assert "order_placed" not in text and text.count("order_cancelled") == 1 and "matched orders" in text
+        assert not (old / "orders-2026122015.csv").exists() and (old / "events.jsonl").exists()
+        br.oplog.close()
+        j.close()
+    asyncio.run(go())

@@ -21,6 +21,7 @@ Every order is cancelled by its id; NOTHING here calls cancel-all (shared wallet
 no order heartbeat, because the exchange knows one heartbeat a key and "Заявки заранее" sends it."""
 import asyncio
 import collections
+import glob
 import json
 import logging
 import math
@@ -83,6 +84,7 @@ class TrapCfg:
     cut_s: float = 600.0             # games: every bid is gone and every purchase is sold so many seconds before the listed start
     rank_event: int = LIVE_EVENT     # paper: the cap of bids an event in the list a purchase is placed in (`rank`)
     parallel: int = 2                # paper: orders on their way at the same time
+    orders_file: bool = False        # live: placed and cancelled bids go into files of their own (OrderLog), not into the journal
 
 
 @dataclass
@@ -99,7 +101,7 @@ class Config:
 # 25 Dec 2026, 10 shares instead of 5 and the games with real money; the dollars at stake stayed as they were ($40 bought at once, the test stops at -$15). The owner:
 # "если ты уверен и все проверил я даю тебе разрешение запускать все на деньги, делай, запускай больше акций"
 CAPS = {"quiet": {"shares": 10.0, "max_bids": 1000, "max_event": 4, "max_event_positions": 3, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0},
-        "games": {"shares": 10.0, "max_bids": 3000, "max_event": 3000, "max_event_positions": 2, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0}}
+        "games": {"shares": 10.0, "max_bids": 3000, "max_event": 40, "max_event_positions": 2, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0}}
 
 
 def load_config(path, live_flag=False):
@@ -139,6 +141,37 @@ def load_config(path, live_flag=False):
 
 
 # ------------------------------------------------------------------------------------------------ orders
+class OrderLog:
+    """Every bid that was placed and every order that was taken off, one short line each, in hourly files of their own beside events.jsonl (orders-2026122515.csv), kept for three days:
+    thousands of bids move all day and would bury the journal the reports read.
+    P,time,order id,key,side,price,size,expiration      C,time,order id"""
+    KEEP_H = 72
+
+    def __init__(self, directory, clock=time.time):
+        self.dir, self.clock, self.f, self.h = directory, clock, None, ""
+
+    def write(self, kind, kw):
+        now = self.clock()
+        h = time.strftime("%Y%m%d%H", time.gmtime(now))
+        if h != self.h:
+            self.close()
+            self.f, self.h = open(os.path.join(self.dir, f"orders-{h}.csv"), "a", buffering=1), h
+            old = time.strftime("%Y%m%d%H", time.gmtime(now - self.KEEP_H * 3600))
+            for f in glob.glob(os.path.join(os.path.dirname(os.path.abspath(self.dir)), "*", "orders-*.csv")):
+                if os.path.basename(f)[7:-4] < old:
+                    os.remove(f)
+        t = f"{now:.3f}"
+        if kind == "order_placed":
+            self.f.write(f"P,{t},{kw['order_id']},{kw['key']},{kw['side']},{kw['price']:g},{kw['size']:g},{kw['expiration']}\n")
+        else:
+            self.f.write("".join(f"C,{t},{k}\n" for k in kw["order_ids"]))
+
+    def close(self):
+        if self.f:
+            self.f.close()
+        self.f, self.h = None, ""
+
+
 class TrapBroker(MakerLiveBroker):
     """MakerLiveBroker for hundreds of bids and a few asks: the exchange's list of our open orders instead of one question an order, no heartbeat (see the module text)."""
     PRICE_LO, PRICE_HI = 0.01, 0.80
@@ -154,8 +187,14 @@ class TrapBroker(MakerLiveBroker):
         self.held = lambda token: 0.0          # shares of a token in the bot's books (set by the bot)
         self.cap, self.cap_until = None, 0.0   # the exchange said "no more": the most bids until then
         self.takes = {}                        # our market sale the exchange holds back -> {trade id: (shares, dollars)}
+        self.oplog = None                      # OrderLog, set by the bot
 
     def log(self, kind, **kw):
+        if self.oplog is not None and kind in ("order_placed", "order_cancelled"):
+            self.oplog.write(kind, kw)
+            if not kw.get("not_canceled"):
+                return
+            kw["order_ids"] = len(kw["order_ids"])             # "matched orders can't be canceled": that one belongs into the journal
         if kind == "order_rejected":
             self.note_refusal(str(kw.get("message", "")).lower())
             kind = "trap_refused"              # one refused far bid is routine: journalled and counted, no alarm to the phone
@@ -560,6 +599,8 @@ class Traps:
         c = self.c
         self.broker = broker or (TrapBroker if cfg.mode == "live" else PaperTraps)(cfg.live, max_bids=c.max_bids, need_usd=c.max_positions_usd, journal=journal)
         self.broker.on_fill, self.broker.on_unfill, self.broker.quote, self.broker.held = self.on_fill, self.on_unfill, self.best_of_token, self.shares_held
+        if c.orders_file and cfg.mode == "live" and getattr(journal, "dir", None):
+            self.broker.oplog = OrderLog(journal.dir, clock)
         self.feed = feed or BookFeed(self.on_best, self.on_trade)
         self.M, self.F, self.f_t = {}, {}, 0.0                 # condition id -> market; -> (read when, its orders of the last 14 days); the last full refresh
         self.sides, self.order = {}, []                        # (condition id, 0 / 1) -> Side; the chosen ones, best first
