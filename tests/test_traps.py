@@ -1224,3 +1224,49 @@ def test_the_orders_have_a_file_of_their_own(tmp_path):
         br.oplog.close()
         j.close()
     asyncio.run(go())
+
+
+def test_the_library_is_not_asked_again_what_we_know():
+    """The real library with a fake line: the first bid on a market costs one question, the next ones none, also an hour later; a bid on the other token of it none either."""
+    import inspect
+    from decimal import Decimal
+
+    from polymarket._internal.actions.orders import cache as pc
+    asked, ck = [], [0.0]
+    cid = "0x" + "ab" * 32
+
+    class Clob:
+        async def get_json(self, path, params=None):
+            asked.append(path.split("/")[1])
+            raise AssertionError(path)
+
+    async def info(ctx, condition_id):
+        asked.append("market")
+        return types.SimpleNamespace(asset_ids=("y1", "n1"), condition_id=condition_id, tick_size=Decimal("0.01"), neg_risk=False)
+
+    async def go():
+        meta = pc.AsyncOrderMetadataCache(clock=lambda: ck[0])
+        real, pc.fetch_market_info = pc.fetch_market_info, info
+        try:
+            cl = Client()
+            cl._ctx = types.SimpleNamespace(order_metadata=meta, clob=Clob())
+            cfg = tb.load_config(LIVE, live_flag=True)
+            br = tb.TrapBroker(cfg.live, max_bids=300, need_usd=40, journal=J(), client=cl, geoblock_get=OK_GEO, env=ENV)
+            assert await br.start() and br.meta is meta
+            for tok in ("y1", "n1"):
+                br.note_market(tok, cid)
+            for t in (0, 700, 3600, 5 * 3600):
+                ck[0] = t
+                for tok in ("y1", "n1"):
+                    assert (await meta.resolve_market(cl._ctx, token_id=tok)).tick_size == Decimal("0.01")
+            assert asked == ["market"]
+            ck[0] = 7 * 3600
+            await meta.resolve_market(cl._ctx, token_id="y1")
+            assert asked == ["market"] * 2
+            br._stopping = True
+            for x in br._tasks:
+                x.cancel()
+        finally:
+            pc.fetch_market_info = real
+    assert "order_metadata" in inspect.getsource(__import__("polymarket._internal.actions.orders.limit", fromlist=["x"]))
+    run(go())

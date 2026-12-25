@@ -48,6 +48,7 @@ DUST = 0.009
 LIVE_EVENT = 4             # paper: every candidate also gets the place it would have in a live list with at most this many bids of an event
 FRESH = {"askp": 0.0, "next": 0, "no": 0, "lowered": 0}      # how the sale of a position goes: price of the ask, no try before, refusals in a row, last lowered
 CAP_S = 21600.0            # the exchange said "no more" ("open order limit reached", "not enough balance"): no attempt above the new number for six hours
+META_S = 6 * 3600          # the library may remember a market for so long (its own limit: ten minutes)
 CHUNK, PACE_S = 50, 0.65   # the exchange takes 120 cancels at once from a wallet and 80 a second after that
 MASS = 30                  # so many orders gone at the same look = the exchange took them all (the heartbeat of another bot of this key ended), not one of ours was filled
 LEAVE = 50                 # places the other live bots of this wallet get when the exchange counts the orders of the whole account
@@ -229,6 +230,9 @@ class TrapBroker(MakerLiveBroker):
             from polymarket import AsyncSecureClient
             self.client = await AsyncSecureClient.create(private_key=self._env["PMBOT_PRIVATE_KEY"], wallet=self._env.get("PMBOT_WALLET") or None,
                                                          logger=sdk_logger(self._note_lat))
+        self.meta = getattr(getattr(self.client, "_ctx", None), "order_metadata", None)
+        if hasattr(getattr(self.meta, "_markets", None), "_ttl_s"):
+            self.meta._markets._ttl_s = META_S
         self.wallet = str(getattr(self.client, "wallet", None) or self._env.get("PMBOT_WALLET") or "").lower()
         self.taker = TakerLiveBroker(0.0, journal=self.journal, client=self.client, env=self._env)
         await self.read_balance()
@@ -238,6 +242,16 @@ class TrapBroker(MakerLiveBroker):
         self.hb_ok_at = float("inf")
         self._tasks = [asyncio.create_task(self._user_stream()), asyncio.create_task(self._upkeep_loop())]
         return True
+
+    meta = None                                # the library's memory of the markets
+
+    def note_market(self, token, cid):
+        """The library asks two questions before it signs an order for a token it does not know ("which market is this?", "its tick, its contract?") and the second one again every ten
+        minutes: 200 ms instead of 85 for a bid. We know the market, and neither the contract nor the tokens of a market ever change (a changed tick makes the library ask again by itself)."""
+        super().note_market(token, cid)
+        c = getattr(self.meta, "_conditions", None)
+        if hasattr(c, "set"):
+            c.set(token, cid)
 
     def open_usd(self):
         return sum(o.price * o.remaining for k, o in self.orders.items() if k not in self.sells)
