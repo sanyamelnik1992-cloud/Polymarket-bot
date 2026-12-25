@@ -1,0 +1,42 @@
+# "Ловушки" with REAL MONEY (pmbot/bot/traps.py, reports/174). Started on the owner's word of 25 Dec 2026 ("если нашел запусти на реальные деньги и проверим"). Bids 20 cents under the best bid in quiet and finance markets at the exchange
+# minimum of 5 shares; what is bought is offered at the old best bid, after 72 hours sold at the best bid.
+# One balance stands behind all the bids (the exchange counts it for each market separately): up to 1 000 bids rest, their sum (about $2 200) is more than the wallet. Held back by: at most
+# 4 bids of one event, and every bid is pulled when the open positions reach max_positions_usd.
+journal_dir = "data/journal-traps-live"
+
+[traps]
+depth = 0.20
+near = 0.02
+far = 0.03
+calm_s = 120.0
+lo = 0.10
+hi = 0.90
+shares = 5
+max_bids = 1000
+max_event = 4
+ramp_from = 60               # after a start 60 bids, then 12 more every minute: 80 minutes to all 1 000; "open order limit reached" = what rests then is the most
+ramp_per_min = 12.0
+max_event_positions = 3
+min_volume = 2000.0
+min_event = 20000.0          # dollars traded in the whole event so far: the smaller ones did not pass their test
+end_days = 7.0
+hold_h = 72.0
+max_positions_usd = 40.0
+test_since = "2026-12-25"
+test_stop = 15.0
+test_limit = 40.0
+
+[live]
+max_shares = 5
+max_resting_usd = 3000.0     # the sum of all bids: bounded by the number of bids, not by the wallet (see above)
+reserve_usd = 120.0          # stays free for "Ступени" and "Заявки заранее" (the same wallet)
+max_orders_hour = 6000       # a runaway guard: 1 000 bids renewed every ~36 minutes are 1 700 an hour, the moves come on top (~500)
+ttl_s = 3600                 # a bid expires by itself an hour after it was placed: the dead-man switch of this bot
+reconcile_every_s = 20.0
+
+[risk]
+state_file = "data/state/traps_live/risk.json"
+kill_file = "STOP"
+
+[execution]
+mode = "live"

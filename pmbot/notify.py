@@ -102,6 +102,8 @@ BOTS = {
     "pmbot-lock-15-early-stop": ("🌄", "Ранний снайпер 15 мин · с продажей", "правило живого раннего снайпера, но позиция продаётся, когда рынок развернулся (продают нашу сторону по 0.80 и ниже); сравнение с близнецом, который держит до конца (paper, отчёт 114)"),
     "pmbot-range": ("🎚", "Диапазоны", "дневные диапазоны «цена BTC / ETH в 12:00»: уже решённая корзина за последние 2 часа по 0.95–0.99, отрыв ≥ 2.5 сигмы (paper, отчёт 121)"),
     "pmbot-daily-live": ("📅", "Дневные рынки", "«цена в 12:00 по Нью-Йорку»: решённая сторона за последние 2 часа по 0.95–0.99, когда она дешевле своего шанса по истории"),
+    "pmbot-traps": ("🪤", "Ловушки · бумага", "тихие рынки: заявка на 20 центов ниже лучшей цены на каждом из них, без денег"),
+    "pmbot-traps-live": ("🪤", "Ловушки", "тихие рынки и финансы: до 1000 заявок на 20 центов ниже лучшей цены; что купили, продаём по прежней цене, через 72 часа по рынку"),
     "pmbot-restbids-live": ("🪝", "Заявки заранее", "дневные рынки «цена в 12:00 по Нью-Йорку»: заявки на почти решённый исход на 3 и 8 центов дешевле его честного шанса, держим до конца"),
     "pmbot-daily": ("📅", "Дневные рынки", "то же правило без денег (бумажный близнец, отчёт 162)"),
     "pmbot-daily-wide": ("📅", "Дневные рынки · шире", "бумага: ещё и фавориты по 0.70–0.95, если они хотя бы на 8 центов дешевле шанса по истории (отчёт 163)"),
@@ -187,6 +189,10 @@ def limits(unit):
     if mir:                                                           # reports/175: repeats the purchases of a paper bot with its own test money
         return (f"около {mir['shares']:g} {_shares_word(mir['shares'])} на покупку, до {mir['usd']:g}$ · в рынке до {mir['max_usd']:g}$ · "
                 f"тест остановится при −{mir['test_stop']:g}$")
+    tr = c.get("traps")
+    if tr and (c.get("execution") or {}).get("mode") == "live":       # reports/174: many far bids behind one balance
+        return (f"{tr['shares']:g} {_shares_word(tr['shares'])} на заявку, до {tr['max_bids']:g} заявок · купленного не больше {tr['max_positions_usd']:g}$ · "
+                f"тест остановится при −{tr['test_stop']:g}$")
     lk, rk = c.get("lock") or {}, c.get("risk") or {}
     pyth = price_feed(c) == "pyth"
     most = ((c.get("execution") or {}).get("pyth_max_shares") or 0) if pyth else 0     # reports/159: the smaller size while on Pyth
@@ -770,6 +776,9 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
         if not (live or per_window):
             return None                       # paper windows go into the hourly digest instead of 30 messages/hour
         pnl = rec.get("pnl", 0) or 0
+        if rec.get("how") and rec.get("text"):                        # reports/174: a purchase of "Ловушки" is over, sold or resolved
+            return (f"{'✅' if pnl > 0 else '❌' if pnl < 0 else '➖'} {label(unit, False) if unit else who}\n{esc(str(rec['text']))}\n"
+                    f"Итог: {money(pnl, True)}" + (" 💰" if live else " (paper)"))
         win = side_name(rec.get("key"), rec.get("winner"))
         if is_yes_no(rec.get("key")) and "up" in rec:                 # one side per market: name the one that was bought
             pos = " · ".join(f"{n} {_quantity(rec.get(k, 0))}" for n, k in (("Да", "up"), ("Нет", "down")) if rec.get(k)) or "—"
