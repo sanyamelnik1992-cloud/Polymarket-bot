@@ -1747,6 +1747,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     0.25 s, pulled after 0.3 s and 10 s before the window ends. Its bids stand beside the common 20 000 of the others. Review at 30 closed purchases: >= +20 % of the money -> 20 / 20 / 10, below zero -> stop and
     examine. Rejected: a pause after a price spike (`Heat - Celtics` loss of 25 Dec): such purchases lose more often and still earn in both halves of 84 days. Temperature markets (local morning only) passed a test
     of their own by a hair ($9 - 13 a day with the volume counted): not live.
+  - `reports/183_short_updown_stream.md` (26 Dec): the same bot follows the STREAM of prices (`poll_s = 0`, `pull_s = 0`, `feed_max_age_s = 3`): a bid is gone ~0.1 s after the price came near instead of 0.3 - 0.8 s, and
+    ETH and SOL join (`T.UPDOWN_FAST`: the loader takes them live only with the fast pull; BTC stays out). Real books ETH + SOL + XRP 5m, 28 Nov - 20 Dec, $10 a bid (upper bound): gone after 0.12 s 3.7 purchases a day,
+    $19 in, +$70; after 0.6 s 22.9, $98 in, +$41 (without 20 Dec +$25 on $13 against -$1 on $88): late purchases tie up the money and earn nothing. The limits in dollars are unchanged. The hourly report prints the
+    speed (price heard / decision to pull); 95 % over 100 ms or many silences of the stream = back to `poll_s = 0.25`, without ETH and SOL.
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at

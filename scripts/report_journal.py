@@ -486,6 +486,9 @@ def trap_report(d, ev):
         lat = last.get("latency") or {}
         print(f"  сейчас: заявок {last['resting']} из {last.get('chosen')} на {last.get('resting_usd') or 0:.0f}$, позиций {last.get('positions')}, по лучшей цене {last.get('marks') or 0:+.2f}$"
               + (f", заявок нет: {last['why']}" if last.get("why") else "") + "".join(f", {w} {lat[k]['med']:.0f} мс" for k, w in (("place", "постановка"), ("cancel", "снятие")) if (lat.get(k) or {}).get("n")))
+        v = last.get("speed") or {}
+        if v.get("n"):
+            print(f"  скорость: цена доходит до нас за {v.get('heard', 0):.0f} мс (95 %: {v.get('heard95', 0):.0f}), решение снять заявку {v['react']:.0f} мс (95 %: {v['react95']:.0f})")
     line("все" if what == "ingame" else "в зачёт", exam)
     for name, xs in (("  до конца рынка меньше 7 дней", [b for b in exam if what == "quiet" and (b.get("to_end_h") or 1e9) < 168]), ("  финансы", [b for b in exam if b.get("fam") == "finance"]),
                      (f"вне зачёта (мелкие события, крипта, сезон; на бумаге и места после {most}-го)" if what == "quiet" else f"вне зачёта (на бумаге места после {most:g}-го)", [b for b in bets if b not in exam])):

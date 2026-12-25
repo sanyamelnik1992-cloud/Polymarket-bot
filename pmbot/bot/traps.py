@@ -178,8 +178,11 @@ def load_config(path, live_flag=False):
     if c.assets:
         if c.what != "ingame" or len(set(c.assets)) != len(c.assets) or not c.periods or set(c.periods) - set(T.UPDOWN_S) or not 0 <= c.ahead_s <= 3600 or not 5 <= c.stop_s <= 60:
             raise ValueError(f"traps.assets: only with what = \"ingame\"; periods of {list(T.UPDOWN_S)}, ahead_s 0 - 3600, stop_s 5 - 60")
-        if mode == "live" and set(c.assets) - T.UPDOWN_THIN:
-            raise ValueError(f"traps.assets: {sorted(set(c.assets) - T.UPDOWN_THIN)} did not pass the test of reports/182, no real money there")
+        fast = not c.poll_s and c.pull_s <= 0.1                # every change of a price is heard, and a bid that comes too near goes at once
+        if mode == "live" and set(c.assets) - T.UPDOWN_THIN - (T.UPDOWN_FAST if fast else set()):
+            raise ValueError(f"traps.assets: {sorted(set(c.assets) - T.UPDOWN_THIN)} did not pass the test of reports/182 (eth, sol: with poll_s 0 and pull_s up to 0.1, reports/183), no real money there")
+        if mode == "live" and not c.poll_s and (not fast or not 0 < c.feed_max_age_s <= 5):
+            raise ValueError("traps (assets): without poll_s the bids follow the stream of prices: pull_s 0 - 0.1, feed_max_age_s up to 5")
     if c.together and (c.what == "ingame" or not c.yields_to or not 1000 <= c.together <= 20000 or not 0 < c.portion <= 1):
         raise ValueError("traps.together (quiet, games): 1000 - 20000 bids, with yields_to and portion 0 - 1")
     if c.skip_types and (c.what == "quiet" or not all(isinstance(x, str) and x for x in c.skip_types)):
@@ -786,6 +789,8 @@ class Traps:
         self.t0, self.sellable = clock(), None
         self.was = {}                                          # ingame, `cheap`: (condition id, side) -> its last best bids [(since, price)]
         self._of, self._free_at, self._quiet = None, 0.0, 0.0
+        self.react = collections.deque(maxlen=400)             # `assets`: seconds from the word of a new best price to the decision to pull the bid
+        self.pause = 0.004 if c.assets and not c.poll_s else 0.05      # between two passes: a bid that follows the stream must not wait for the next one
         self.wants, self._places, self._looked = 0, None, -1e9      # ingame: bids that may rest now; quiet, games: the places this bot has now, read when
         self._hot = False
         self.again = max(c.shares * 0.45, min(sum(u for _, u in self.rungs), 0.25 * c.max_positions_usd))      # "positions_full" pulled thousands of bids: they come back when there is money for a
@@ -1155,6 +1160,8 @@ class Traps:
                 w = self.want(k, now)
                 if w is None or abs(w - x.price) > 1e-9 or (now - x.t > renew and not self.lasts(x, now)):
                     pull.append(k)
+                    if w is None and self.c.assets and self.was.get(k[:2]) and now - self.was[k[:2]][-1][0] < 1:
+                        self.react.append(now - self.was[k[:2]][-1][0])
                 elif x.hi_t is None and x.lo_t is None:
                     self.dirty.discard(k)
             else:
@@ -1509,7 +1516,13 @@ class Traps:
         self.journal.log("status", open_worst=round(self.open_cost(), 2), places=self._places, wants=self.wants, resting=len(bids), resting_usd=round(self.broker.open_usd(), 2), chosen=len(self.order), why=self.why,
                          positions=len(self.pos), marks=round(marks, 2), total=round(self.realized, 4), bets=self.bets, lost=self.lost, room=round(self.room(), 2),
                          stats=dict(self.stats), broker=dict(self.broker.stats), latency=self.broker.latency_report(), feed=dict(self.feed.stats), feed_age=round(self.feed.age(), 1),
-                         oldest_h=round(max(((now - p["t"]) / 3600 for p in self.pos.values()), default=0.0), 1))
+                         oldest_h=round(max(((now - p["t"]) / 3600 for p in self.pos.values()), default=0.0), 1), **({"speed": self.speed()} if self.c.assets else {}))
+
+    def speed(self):
+        """How old a price is when we hear it and how long the decision to pull a bid takes after that, ms: median and 95 % (the exchange's own time for a cancel is in `latency`)."""
+        q = lambda v, a: round(1000 * sorted(v)[min(len(v) - 1, int(a * len(v)))], 1)  # noqa: E731
+        r, f = list(self.react), list(getattr(self.feed, "late", ()))
+        return {"n": len(r), **({"react": q(r, .5), "react95": q(r, .95)} if r else {}), **({"heard": q(f, .5), "heard95": q(f, .95)} if f else {})}
 
     async def nap(self, s):
         t = time.monotonic() + s
@@ -1555,7 +1568,7 @@ class Traps:
                 if t - status >= 600:
                     status = t
                     self.log_status()
-                await asyncio.sleep(0.05)
+                await asyncio.sleep(self.pause)
         finally:
             self._stop = self.feed.stop = self.broker._stopping = True   # no new order from here on
             await asyncio.gather(*self._bg, return_exceptions=True)      # an order on its way first, then every order is pulled, then the rest is closed

@@ -114,6 +114,44 @@ def test_in_the_last_minutes_an_order_gets_the_life_the_exchange_asks_for(tmp_pa
     run(go())
 
 
+def test_a_bid_goes_at_once_when_the_price_comes_down_to_it(tmp_path):
+    async def go():
+        b, ck, cl, j = make(tmp_path)
+        await settle(b, ck)
+        assert len(cl.open) == 6
+        ck.t += .5
+        b.feed.set("0xhype-updown-5m-1", .28, .30)                                              # Up 0.28: 16 cents over the bid at 12, the other two may stay
+        ck.t += .003
+        await steps(b, 4)
+        assert [x[1] for x in resting(cl) if x[0] == "u"] == [.03, .06] and len([x for x in resting(cl) if x[0] == "d"]) == 3
+        ck.t += .5
+        b.feed.set("0xhype-updown-5m-1", .02, .04)
+        ck.t += .005
+        await steps(b, 4)
+        assert [x for x in resting(cl) if x[0] == "u"] == []
+        v = b.speed()
+        assert v["n"] == 3 and v["react"] == 5.0 and v["react95"] == 5.0
+        b.feed.set("0xhype-updown-5m-1", .50, .52)                                              # back: three quiet seconds first
+        await settle(b, ck, s=.9, n=3)
+        assert [x for x in resting(cl) if x[0] == "u"] == []
+        await settle(b, ck, s=.9, n=4)
+        assert len(cl.open) == 6
+    run(go())
+
+
+def test_the_stream_tells_how_late_it_is(monkeypatch):
+    seen = []
+    f = tb.BookFeed(lambda *a: seen.append(a), None)
+    f.want({"m": ("111", "222")})
+    f.stats["changes"] = 48
+    monkeypatch.setattr("pmbot.bot.bookfeed.time.time", lambda: 1798230421.220)
+    raw = '{"market":"0x01","price_changes":[{"asset_id":"111","price":"0.55","size":"213","side":"BUY","hash":"","best_bid":"0.56","best_ask":"0.57","seq":42849}],"timestamp":"1798230421189","event_type":"price_change"}'
+    f.message(raw)
+    assert not f.late and seen == [("m", .56, .57)]
+    f.message(raw)
+    assert [round(x, 3) for x in f.late] == [.031]
+
+
 def test_a_sweep_is_bought_and_sold_when_the_price_is_back(tmp_path):
     async def go():
         b, ck, cl, j = make(tmp_path)
@@ -166,8 +204,10 @@ def test_the_list_is_the_one_of_the_short_markets(tmp_path):
 def test_the_live_limits(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
     assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 60, 30, 60, 120)
-    assert set(c.traps.assets) == T.UPDOWN_THIN and not set(c.traps.assets) & {"btc", "eth", "sol"} and c.traps.gap == .20 and c.traps.back == .9
-    assert c.traps.poll_s + c.traps.pull_s <= .6 and c.traps.feed_max_age_s <= 5 and c.traps.stop_s == 10
+    assert set(c.traps.assets) == T.UPDOWN_THIN | T.UPDOWN_FAST and "btc" not in c.traps.assets and c.traps.gap == .20 and c.traps.back == .9
+    assert c.traps.poll_s == c.traps.pull_s == 0 and c.traps.feed_max_age_s == 3 and c.traps.stop_s == 10
+    b = tb.Traps(c, J(), broker=tb.PaperTraps(c.live, journal=J(), clock=Clock()), clock=Clock(), get=None)
+    assert isinstance(b.feed, tb.BookFeed) and b.pause <= .005                                       # it hears every change and does not sleep over it
     others = [tb.load_config(os.path.join(t.ROOT, "config", f), live_flag=True) for f in ("traps_live.toml", "traps_games_live.toml", "traps_ingame_live.toml")]
     assert not {c.state_file, c.journal_dir} & {x for o in others for x in (o.state_file, o.journal_dir)} and c.traps.yields_to == os.path.dirname(others[2].state_file) + "/wants.json"
     src = open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()
@@ -176,7 +216,8 @@ def test_the_live_limits(tmp_path):
     text = open(LIVE).read()
     for a, b in (("max_bids = 1000", "max_bids = 1201"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 60.0", "max_positions_usd = 61.0"), ("test_stop = 30.0", "test_stop = 31.0"), ("test_limit = 60.0", "test_limit = 61.0"),
                  ("max_event = 2 ", "max_event = 3 "), ("max_event_positions = 2", "max_event_positions = 3"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("[0.12, 10.0]", "[0.12, 11.0]"), ("gap = 0.20", "gap = 0.15"),
-                 ("max_resting_usd = 12000.0", "max_resting_usd = 5000.0"), ("poll_s = 0.25", "poll_s = 0.1"), ('assets = ["xau"', 'assets = ["btc", "xau"'), ('"hype", "bnb"', '"hype", "hype"'), ('"4h"]', '"1d"]'), ("ahead_s = 900.0", "ahead_s = 90000.0"),
+                 ("max_resting_usd = 12000.0", "max_resting_usd = 5000.0"), ("poll_s = 0.0 ", "poll_s = 0.1 "), ("poll_s = 0.0 ", "poll_s = 0.25 "), ("pull_s = 0.0 ", "pull_s = 0.3 "), ("feed_max_age_s = 3.0", "feed_max_age_s = 6.0"),
+                 ('assets = ["xau"', 'assets = ["btc", "xau"'), ('"hype", "bnb"', '"hype", "hype"'), ('"4h"]', '"1d"]'), ("ahead_s = 900.0", "ahead_s = 90000.0"),
                  ("stop_s = 10.0", "stop_s = 0.0"), ('what = "ingame"\n', 'what = "games"\n')):
         assert text.count(a) == 1, a
         (tmp_path / "x.toml").write_text(text.replace(a, b))
@@ -184,6 +225,9 @@ def test_the_live_limits(tmp_path):
             tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
     with pytest.raises(ValueError):
         tb.load_config(LIVE)
+    slow = text.replace(', "eth", "sol"]', "]").replace("poll_s = 0.0 ", "poll_s = 0.25 ").replace("pull_s = 0.0 ", "pull_s = 0.3 ")       # as it was in the first night: still allowed, without ETH and SOL
+    (tmp_path / "x.toml").write_text(slow)
+    assert tb.load_config(str(tmp_path / "x.toml"), live_flag=True).traps.poll_s == .25
     text = open(os.path.join(t.ROOT, "config", "traps_ingame_live.toml")).read()                       # thousands of markets are not asked four times a second
     (tmp_path / "x.toml").write_text(text.replace("poll_s = 0.5 ", "poll_s = 0.25 "))
     with pytest.raises(ValueError):

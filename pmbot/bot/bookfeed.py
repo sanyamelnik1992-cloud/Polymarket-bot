@@ -18,6 +18,7 @@ from ..config import CLOB, WS_CLOB_MARKET
 
 log = logging.getLogger("pmbot.bookfeed")
 PER_CONN = 4000
+STAMP = re.compile(r'"timestamp":"(\d{13})"')
 BEST = re.compile(r'"asset_id":"(\d+)"[^{}]*?"best_bid":"([\d.]*)","best_ask":"([\d.]*)"')
 
 
@@ -45,6 +46,7 @@ class BookFeed:
         self.need = set()                  # ids whose book is asked over REST next
         self.seen = {}                     # id -> time of the last word of the stream about it: an older REST answer must not overwrite it
         self.stats = collections.Counter()
+        self.late = collections.deque(maxlen=400)              # seconds from the exchange's stamp of a price change to our reading of it, every 50th message
         self.stop = False
         self._tasks = {}
 
@@ -84,6 +86,8 @@ class BookFeed:
         """One message of the exchange."""
         if '"price_changes"' in raw[:200]:
             self.stats["changes"] += 1
+            if self.stats["changes"] % 50 == 0 and (m := STAMP.search(raw, max(0, len(raw) - 80))):
+                self.late.append(time.time() - int(m[1]) / 1000)
             for t, b, a in BEST.findall(raw):
                 x = self.tok.get(t)
                 if x is not None and x[1] == 0:

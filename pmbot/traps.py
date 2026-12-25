@@ -173,6 +173,7 @@ def _ingame_of(get, now, back_h, max_volume, tag, pause):
 # ---- the short "Up or Down" markets (reports/182): the exchange lists them a day ahead and names them by the second their window opens: hype-updown-5m-1798237500
 UPDOWN_S = {"5m": 300, "15m": 900, "1h": 3600, "4h": 14400}
 UPDOWN_THIN = frozenset("xau xag wti natgas zec hype bnb doge xrp".split())       # the ones that passed; BTC, ETH and SOL did not (a book that empties there is news)
+UPDOWN_FAST = frozenset(("eth", "sol"))       # they pass when a bid is gone a tenth of a second after the price came down to it (reports/183): only with the stream of prices
 
 
 def updown_slugs(now, assets, periods, ahead_s=900.0):
