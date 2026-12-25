@@ -1,6 +1,6 @@
 # Soccer in play: written 25 Dec 2026 02:40 UTC, before any soccer price was compared with a chance
 
-Same two rules as the college basketball bot (reports/168), nothing tuned:
+Same two rules as the college basketball bot (reports/173), nothing tuned:
 A chance >= 0.98, margin >= 1 c after the fee 0.05 p (1 - p), price 0.90-0.985; C chance >= 0.99, margin >= 0.5 c, price 0.95-0.995. The game is not over (no "End Regular Time" 60 s before the trade).
 Chance: from goals of 2022-23 .. 2025-26 (all leagues of ESPN, goals with their minute), by minute of the second half, lead, red cards if they matter, and the strength before the game from the
 market's own price before the kick-off. No prices are used for the fit. The state (score, minute) is the one 60 s before the trade (ESPN's wall clock of the goal), 30 and 120 s for information.
