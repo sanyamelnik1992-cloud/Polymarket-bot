@@ -176,7 +176,7 @@ class Clock:
 def make(tmp_path, live=False, n=3, client=None, clock=None, **kw):
     """A bot with n markets at 0.50 / 0.52, ranked, its books known for a while."""
     cfg = tb.load_config(LIVE if live else PAPER, live_flag=live)
-    for k, v in {"ramp_from": 1000, **kw}.items():
+    for k, v in {"ramp_from": 1000, "shares": 5, **kw}.items():                # the arithmetic of most tests is that of 5 shares; the live lot of 10 has its own ones
         setattr(cfg.traps, k, v)
     cfg.state_file, cfg.kill_file, cfg.journal_dir = str(tmp_path / "s" / "risk.json"), str(tmp_path / "STOP"), str(tmp_path / "j")
     ck, j = clock or Clock(), J()
@@ -613,17 +613,17 @@ def test_unknown_orders_on_our_tokens_are_cancelled_others_never(tmp_path):
 
 def test_live_config_is_a_small_test_and_paper_is_paper(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
-    assert (c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.traps.max_bids, c.traps.max_event, c.traps.min_event) == (5, 40, 15, 40, 1000, 4, 20000)
+    assert (c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.traps.max_bids, c.traps.max_event, c.traps.min_event) == (10, 40, 15, 40, 1000, 4, 20000)
     p = tb.load_config(PAPER)
     assert p.mode == "paper" and p.state_file != c.state_file and p.journal_dir != c.journal_dir
-    same = "depth near far calm_s lo hi shares min_volume end_days hold_h".split()
-    assert all(getattr(p.traps, k) == getattr(c.traps, k) for k in same)       # the paper bot tests the rule of the live one
+    same = "depth near far calm_s lo hi min_volume end_days hold_h".split()
+    assert p.traps.shares == 5 and all(getattr(p.traps, k) == getattr(c.traps, k) for k in same)       # the paper bot tests the rule of the live one
     with pytest.raises(ValueError):
         tb.load_config(LIVE)
     with pytest.raises(ValueError):
         tb.load_config(PAPER, live_flag=True)
     text = open(LIVE).read()
-    for a, bad in (("shares = 5", "shares = 10"), ("max_bids = 1000", "max_bids = 1001"), ("min_event = 20000.0", "min_event = 2000.0"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
+    for a, bad in (("shares = 10", "shares = 15"), ("max_shares = 10", "max_shares = 5"), ("max_bids = 1000", "max_bids = 1001"), ("min_event = 20000.0", "min_event = 2000.0"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
                    ("depth = 0.20", "depth = 0.05"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("ttl_s = 3600", "ttl_s = 90000"), ("hold_h = 72.0", "hold_h = 72.0\ntypo = 1"),
                    ("max_event = 4", "max_event = 9"), ("max_positions_usd = 40.0", "max_positions_usd = nan")):
         f = tmp_path / "bad.toml"
@@ -703,7 +703,7 @@ def test_units_are_known_everywhere():
     assert "--live" not in svc(p) and "EnvironmentFile" not in svc(p) and "--config config/traps.toml" in svc(p)       # the paper twin has no keys at all
     inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
     once, auto = (re.search(rf'(?m)^{k}="([^"]*)"', inst).group(1).split() for k in ("START_ONCE", "AUTOSTART"))
-    for x in (u, p, "pmbot-traps-games"):
+    for x in (u, p, "pmbot-traps-games", "pmbot-traps-games-live"):
         assert f"ConditionPathExists=!__REPO__/data/state/off-{x}\n" in svc(x) and x in ops.BOT_UNITS
         assert x in [y.split("@")[0] for y in once] and x in auto
         for f in ("install_units.sh", "autoupdate.sh"):
@@ -712,8 +712,9 @@ def test_units_are_known_everywhere():
     assert ops.bot_paths(u) == ("data/journal-traps-live", "data/state/traps_live/risk.json", "live")
     assert ops.bot_paths(p) == ("data/journal-traps", "data/state/traps/risk.json", "paper")
     assert ops.bot_paths("pmbot-traps-games") == ("data/journal-traps-games", "data/state/traps_games/risk.json", "paper") and "--live" not in svc("pmbot-traps-games")
+    assert ops.unit_is_live("pmbot-traps-games-live") and "--live" in svc("pmbot-traps-games-live") and "3000 заявок" in notify.limits("pmbot-traps-games-live")
     lim = notify.limits(u)
-    assert "5 акций" in lim and "1000 заявок" in lim and "40$" in lim and "15$" in lim
+    assert "10 акций" in lim and "1000 заявок" in lim and "40$" in lim and "15$" in lim
     assert notify.limits(p) is not None
 
 
@@ -891,15 +892,37 @@ def test_the_list_of_games_moves_the_sale_with_the_start(tmp_path):
     run(go())
 
 
-def test_a_real_bid_expires_at_the_cut_and_games_are_paper_only(tmp_path):
-    c = tb.load_config(LIVE, live_flag=True)
+def test_the_live_games_keep_their_limits(tmp_path):
+    f = os.path.join(ROOT, "config", "traps_games_live.toml")
+    c = tb.load_config(f, live_flag=True)
+    assert (c.traps.what, c.traps.shares, c.traps.max_bids, c.traps.max_positions_usd, c.traps.test_stop, c.traps.max_event_positions, c.live.reserve_usd) == ("games", 10, 3000, 40, 15, 2, 120)
+    assert c.state_file != tb.load_config(LIVE, live_flag=True).state_file and c.journal_dir == "data/journal-traps-games-live"
     br = tb.TrapBroker(c.live, client=Client(), geoblock_get=OK_GEO, env=ENV)
-    assert br.expiry(NOW, NOW + 1000) == NOW + 1060 and br.expiry(NOW, tb.FAR_END) == NOW + 3600     # the exchange takes an order off a minute before its time
-    text = open(LIVE).read().replace("[traps]\n", '[traps]\nwhat = "games"\n')
-    f = tmp_path / "g.toml"
-    f.write_text(text)
-    with pytest.raises(ValueError, match="paper only"):
-        tb.load_config(str(f), live_flag=True)
+    assert br.expiry(NOW, NOW + 1000) == NOW + 1060 and br.expiry(NOW, tb.FAR_END) == NOW + 7200     # the exchange takes an order off a minute before its time
+    for a, b in (("max_bids = 3000", "max_bids = 3001"), ("\nshares = 10\n", "\nshares = 15\n"), ("max_positions_usd = 40.0", "max_positions_usd = 80.0"), ("test_stop = 15.0", "test_stop = 30.0"),
+                 ("max_event_positions = 2", "max_event_positions = 3"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("cut_s = 600.0", "cut_s = 60.0")):
+        text = open(f).read()
+        assert text.count(a) == 1, a
+        (tmp_path / "x.toml").write_text(text.replace(a, b))
+        with pytest.raises(ValueError):
+            tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
+
+
+def test_a_real_games_bid_ends_with_its_market(tmp_path):
+    """The real broker: the expiration of every order is the cut, and the pull at the cut goes by order id."""
+    async def go():
+        cfg, ck, j = tb.load_config(os.path.join(ROOT, "config", "traps_games_live.toml"), live_flag=True), Clock(), J()
+        br = tb.TrapBroker(cfg.live, max_bids=cfg.traps.max_bids, need_usd=40.0, journal=j, client=Client(), geoblock_get=OK_GEO, env=ENV, clock=ck)
+        br.stream_ok, br.hb_ok_at, br.balance_usd, br.wallet, br.taker = True, float("inf"), 300.0, WALLET.lower(), Taker(br.client)
+        b, ck, j = make_games(tmp_path, start_in=4000.0, broker=br)
+        await steps(b)
+        cl = br.client
+        assert len(cl.open) == 4 and {o["expiration"] for o in cl.open.values()} == {int(NOW + 4000 - 600 + 60)}
+        ck.t = NOW + 3401
+        b.dirty |= set(b.sides)
+        await steps(b)
+        assert not cl.open and not br.orders
+    run(go())
 
 
 def test_every_side_without_a_bid_is_remembered(tmp_path):
@@ -1123,4 +1146,45 @@ def test_a_list_with_a_page_missing_is_not_a_mass_removal(tmp_path):
         await br.reconcile()
         assert len(br.orders) == 60 and j.of("trap_mass_gone")
         cl.get_order = real
+    run(go())
+
+
+def test_ten_shares_bought_in_parts_are_offered_and_counted_whole(tmp_path):
+    """The live lot of 10: one sweep fills 6, the rest of the bid 4 more a moment later. The ask for 6 is replaced by one for 10; the money limit stays $40."""
+    async def go():
+        b, ck, j = make(tmp_path, live=True, n=60, shares=10)
+        await steps(b, 30)
+        br, cl = b.broker, b.broker.client
+        assert len(cl.open) == 120 and {o["size"] for o in cl.open.values()} == {"10.00"}
+        oid = next(k for k, o in br.orders.items() if o.key == "m1" and o.side == "U")
+        b.feed.set("0xc1", .30, .52)                                           # the sweep took every bid above ours
+        cl.shares["y1"] = 6
+        br.handle_trade(trade("t1", "MATCHED", (oid, 6, .30, WALLET, "y1")))
+        p = b.pos["0xc1|0"]
+        assert p["n"] == 6 and p["target"] == .50
+        await b.tend(p)
+        assert [(o["side"], o["size"], o["price"]) for o in cl.open.values() if o["asset_id"] == "y1" and o["side"] == "SELL"] == [("SELL", "6.00", "0.50")]
+        cl.shares["y1"] = 10
+        br.handle_trade(trade("t2", "MATCHED", (oid, 4, .30, WALLET, "y1")))
+        assert p["n"] == 10 and p["paid"] == pytest.approx(3.0) and b.bets == 1
+        for _ in range(4):
+            ck.t += 61
+            await b.tend(p)
+        asks = [(o["side"], o["size"], o["price"]) for o in cl.open.values() if o["asset_id"] == "y1" and o["side"] == "SELL"]
+        assert asks == [("SELL", "10.00", "0.50")] and br.stats["cancels"] >= 1
+        ask, n = p["ask"], br.stats["cancels"]
+        for _ in range(3):                                                     # and then it stays
+            ck.t += 61
+            await b.tend(p)
+        assert p["ask"] == ask and br.stats["cancels"] == n
+        br.handle_trade(trade("t3", "MATCHED", (ask, 10, .50, WALLET, "y1")))
+        assert not b.pos and b.realized == pytest.approx(2.0) and j.of("settle")[-1]["shares"] == 10
+        for i in range(2, 40):                                                 # one sweep after another: at $40 every bid goes
+            if not bids(b).get((f"m{i}", "U")):
+                break
+            oid = next(k for k, o in br.orders.items() if o.key == f"m{i}" and o.side == "U")
+            cl.open.pop(oid)
+            br.handle_trade(trade(f"u{i}", "MATCHED", (oid, 10, .30, WALLET, f"y{i}")))
+            await steps(b, 1)
+        assert 34 <= b.open_cost() <= 40.01 and not bids(b) and b.why == "positions_full"
     run(go())

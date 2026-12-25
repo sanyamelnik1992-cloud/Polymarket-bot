@@ -1,6 +1,6 @@
-# "Ловушки" with REAL MONEY (pmbot/bot/traps.py, reports/174). Started on the owner's word of 25 Dec 2026 ("если нашел запусти на реальные деньги и проверим"). Bids 20 cents under the best bid in quiet and finance markets at the exchange
-# minimum of 5 shares; what is bought is offered at the old best bid, after 72 hours sold at the best bid.
-# One balance stands behind all the bids (the exchange counts it for each market separately): up to 1 000 bids rest, their sum (about $2 200) is more than the wallet. Held back by: at most
+# "Ловушки" with REAL MONEY (pmbot/bot/traps.py, reports/174). Started on the owner's word of 25 Dec 2026 ("если нашел запусти на реальные деньги и проверим"), 10 shares instead of 5 since the same afternoon
+# ("если ты уверен и все проверил я даю тебе разрешение запускать все на деньги, делай, запускай больше акций"); the limits in dollars stayed. Bids 20 cents under the best bid in quiet and finance markets; what is bought is offered at the old best bid, after 72 hours sold at the best bid.
+# One balance stands behind all the bids (the exchange counts it for each market separately): up to 1 000 bids rest, their sum (about $4 300) is more than the wallet. Held back by: at most
 # 4 bids of one event, and every bid is pulled when the open positions reach max_positions_usd.
 journal_dir = "data/journal-traps-live"
 
@@ -11,7 +11,7 @@ far = 0.03
 calm_s = 120.0
 lo = 0.10
 hi = 0.90
-shares = 5
+shares = 10
 max_bids = 1000
 max_event = 4
 ramp_from = 200              # after a start 200 bids, then 100 more every minute: 8 minutes to all 1 000 (the first day: 60 + 12, the exchange took all 1 000 without a refusal);
@@ -27,8 +27,8 @@ test_stop = 15.0
 test_limit = 40.0
 
 [live]
-max_shares = 5
-max_resting_usd = 3000.0     # the sum of all bids: bounded by the number of bids, not by the wallet (see above)
+max_shares = 10
+max_resting_usd = 6000.0     # the sum of all bids: bounded by the number of bids, not by the wallet (see above)
 reserve_usd = 120.0          # stays free for "Ступени" and "Заявки заранее" (the same wallet)
 max_orders_hour = 6000       # a runaway guard: 1 000 bids renewed every ~36 minutes are 1 700 an hour, the moves come on top (~500)
 ttl_s = 3600                 # a bid expires by itself an hour after it was placed: the dead-man switch of this bot

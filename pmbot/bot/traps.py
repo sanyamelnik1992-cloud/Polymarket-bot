@@ -96,7 +96,10 @@ class Config:
 
 
 # what a live config may ask for at most. Every number is a human decision (CLAUDE.md: no [risk] limit is raised without the owner's word)
-CAPS = {"shares": 5.0, "max_bids": 1000, "max_event": 4, "max_event_positions": 3, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0}
+# 25 Dec 2026, 10 shares instead of 5 and the games with real money; the dollars at stake stayed as they were ($40 bought at once, the test stops at -$15). The owner:
+# "если ты уверен и все проверил я даю тебе разрешение запускать все на деньги, делай, запускай больше акций"
+CAPS = {"quiet": {"shares": 10.0, "max_bids": 1000, "max_event": 4, "max_event_positions": 3, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0},
+        "games": {"shares": 10.0, "max_bids": 3000, "max_event": 3000, "max_event_positions": 2, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0}}
 
 
 def load_config(path, live_flag=False):
@@ -119,12 +122,10 @@ def load_config(path, live_flag=False):
     if not risk.get("state_file") or not risk.get("kill_file") or not d.get("journal_dir"):
         raise ValueError("journal_dir, risk.state_file and risk.kill_file are required")
     if mode == "live":
-        for k, cap in CAPS.items():
+        for k, cap in CAPS.get(c.what, {}).items():
             if not 0 < getattr(c, k) <= cap:
                 raise ValueError(f"traps.{k} = {getattr(c, k)} is outside 0 .. {cap}")
-        if c.what != "quiet":
-            raise ValueError("traps.what = games: paper only until the owner says otherwise")
-        if c.min_event < T.MIN_EVENT:
+        if c.what == "quiet" and c.min_event < T.MIN_EVENT:
             raise ValueError(f"traps.min_event = {c.min_event}: events under {T.MIN_EVENT:.0f} dollars did not pass their test, no real money there")
     if not 0.10 <= c.depth <= 0.40 or not 0 < c.near < c.depth / 2 or c.far <= 0 or not 0.05 <= c.lo < c.hi <= 0.95 or c.shares < 5 or c.shares != int(c.shares):
         raise ValueError("traps: depth 0.10 - 0.40, near < depth / 2, 0.05 <= lo < hi <= 0.95, whole shares >= 5")
@@ -960,7 +961,8 @@ class Traps:
         else:
             price = min(0.99, max(p["target"], math.ceil(((b or 0) + 0.01) * 100 - 1e-6) / 100))
             if p["ask"]:
-                if p["askp"] > price + 0.005 and now - p["lowered"] >= 60:           # the book went down again: no need to ask more than the rule
+                more = p["n"] - self.broker.orders[p["ask"]].remaining >= 1          # the bid went on filling after its first part was offered
+                if (p["askp"] > price + 0.005 or more) and now - p["lowered"] >= 60:           # the book went down again: no need to ask more than the rule
                     p["lowered"] = now
                     await self.broker.cancel([p["ask"]])
                     p["ask"] = None                            # the new one on the next pass, after the last fills of this one were counted
