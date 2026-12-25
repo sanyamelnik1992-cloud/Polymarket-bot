@@ -199,3 +199,18 @@ def test_the_hourly_report_lists_what_the_second_opinion_did(capsys):
     rows = {ln.split()[0] + ln.split()[1]: ln for ln in out.splitlines() if "/" in ln and "входов" not in ln}
     assert rows[">=0.90"].split()[2:] == ["1", "/", "1", "/", "0", "/", "+0.40"]
     assert rows["<0.90"].split()[2:] == ["1", "/", "1", "/", "1", "/", "-4.60"]
+
+
+def test_the_hourly_report_says_why_an_order_was_dropped_before_sending(capsys):
+    """24 - 25 Dec: the live steps had three signals in 21 h, two were dropped by the second look and the report did not say why."""
+    from scripts.report_journal import lock_orders
+
+    lock_orders([dict(type="order_suppressed", key="btc-1", reason="signal:limit", verified_p=.96, verified_ask=.95, verified_limit=.93)])
+    out = capsys.readouterr().out
+    assert "sent 0  filled 0" in out and "dropped before sending: 1  {'signal:limit': 1}" in out
+    assert "btc-1: signal:limit  p 0.96  ask 0.95  limit 0.93" in out
+    lock_orders([dict(type="order_suppressed", key="eth-2", reason="signal:shock"), dict(type="order_suppressed", key="eth-3", reason=None)])
+    out = capsys.readouterr().out
+    assert "{'signal:shock': 1, '?': 1}" in out and "eth-3: ?" in out
+    lock_orders([dict(type="status")])
+    assert capsys.readouterr().out == ""

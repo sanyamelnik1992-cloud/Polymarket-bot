@@ -21,7 +21,8 @@ def lock_orders(ev):
     miss = [e for e in ev if e["type"] == "lock_miss"]
     err = [e for e in ev if e["type"] in ("order_error", "order_failed", "order_pending")]
     rej = [e for e in ev if e["type"] == "order_rejected"]
-    if not (ent or miss or err or rej):
+    sup = [e for e in ev if e["type"] == "order_suppressed"]
+    if not (ent or miss or err or rej or sup):
         return
     clean = [e for e in miss if not e.get("error")]
     print(f"\nlock orders: sent {len(ent) + len(miss)}  filled {len(ent)}  ask gone {len(clean)}  "
@@ -63,6 +64,11 @@ def lock_orders(ev):
     for e in err[-5:]:
         txt = e.get("error") or e.get("status") or ""
         print(f"  {e['type']} {e.get('key', '')}: {e.get('err', '')} {str(txt)[:160]}")
+    if sup:                        # never posted: the signal, the budget and the stops are looked at once more right before the order
+        print(f"  dropped before sending: {len(sup)}  {dict(Counter(e.get('reason') or '?' for e in sup))}")
+        for e in sup[-8:]:
+            now = "".join(f"  {k} {e['verified_' + k]}" for k in ("p", "ask", "limit") if e.get("verified_" + k) is not None)
+            print(f"    {e.get('key', '')}: {e.get('reason') or '?'}{now}")
 
 
 def fair_breakdown(ev):
