@@ -22,7 +22,7 @@ class FakeClient:
 
     def __init__(self, change=lambda: None, error=None, px=None, trades=()):
         self.change, self.error, self.px, self.trades = change, error, px, trades
-        self.posted, self.prepared, self.asked = [], [], []
+        self.posted, self.prepared, self.asked, self.held, self.wallet = [], [], [], 0, "our wallet"
 
     async def create_market_order(self, **p):
         self.prepared.append(p)
@@ -39,6 +39,10 @@ class FakeClient:
         usd = float(order["amount"])
         return SimpleNamespace(ok=True, making_amount=f"{usd:.2f}", taking_amount=f"{usd / (self.px or float(order['max_price'])):.4f}", status="matched",
                                order_id="fake")
+
+    async def get_balance_allowance(self, asset_type, token_id):
+        assert asset_type == "CONDITIONAL"
+        return SimpleNamespace(balance=self.held, allowances={})
 
     def list_account_trades(self, **kw):
         self.asked.append(kw)
@@ -226,7 +230,7 @@ def test_unknown_answer_bought(tmp_path, clock):
     client.trades = lambda: [trade(w.token_up, 5.0, 0.41), trade(w.token_up, 99, 0.5, status="FAILED"), trade(w.token_up, 0.6, 0.40),
                              trade(w.token_up, 1, .4, side="SELL"), trade(w.token_up, 70, .4, trader_side="MAKER")]
     assert asyncio.run(bot._resolve_unknown(w.key)) is True
-    assert client.asked == [{"asset_id": w.token_up, "market": "0xc"}, {"asset_id": w.token_down, "market": "0xc"}]
+    assert client.asked == [{"asset_id": t, "market": "0xc", "maker_address": "our wallet"} for t in (w.token_up, w.token_down)]
     es = bot.entries[w.key]
     assert len(es) == 1 and es[0]["side"] == "U" and es[0]["shares"] == 5.6 and es[0]["cost"] == pytest.approx(5 * .41 + .6 * .4)
     assert not bot._unconfirmed and not bot.pending and state(bot)["open"][w.key] == es and "unconfirmed" not in state(bot)
@@ -245,6 +249,22 @@ def test_unknown_answer_never_costs_more_than_its_budget(tmp_path, clock):
     client.trades = lambda: [trade(w.token_up, 11.0, 0.47)]
     asyncio.run(bot._resolve_unknown(w.key))
     assert bot.entries[w.key][0]["cost"] == pytest.approx(room) and bot.entries[w.key][0]["shares"] == 11.0
+
+
+def test_unknown_answer_in_raw_units(tmp_path, clock):
+    """The exchange's documentation shows sizes in millionths of a share, the old engine sent shares: both are read."""
+    bot, client, w = unknown(tmp_path, clock)
+    client.trades = lambda: [trade(w.token_up, "5610000", "0.41")]
+    assert asyncio.run(bot._resolve_unknown(w.key)) is True and bot.entries[w.key][0]["shares"] == 5.61
+    assert bot.entries[w.key][0]["cost"] == pytest.approx(5.61 * .41)
+
+
+def test_an_empty_list_is_not_believed_while_the_wallet_holds_the_shares(tmp_path, clock):
+    bot, client, w = unknown(tmp_path, clock)
+    client.held = 5_610_000
+    with pytest.raises(ValueError, match="does not show"):
+        asyncio.run(bot._resolve_unknown(w.key, release=True))
+    assert bot._unconfirmed and not bot.entries
 
 
 def test_unknown_answer_nothing_bought(tmp_path, clock):
