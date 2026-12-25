@@ -115,8 +115,8 @@ def load_config(path, live_flag=False):
             raise ValueError(f"traps.min_event = {c.min_event}: events under {T.MIN_EVENT:.0f} dollars did not pass their test, no real money there")
     if not 0.10 <= c.depth <= 0.40 or not 0 < c.near < c.depth / 2 or c.far <= 0 or not 0.05 <= c.lo < c.hi <= 0.95 or c.shares < 5 or c.shares != int(c.shares):
         raise ValueError("traps: depth 0.10 - 0.40, near < depth / 2, 0.05 <= lo < hi <= 0.95, whole shares >= 5")
-    if c.end_days < 2 or c.min_volume < 0 or c.hold_h <= 0 or not c.max_bids or not c.max_event:
-        raise ValueError("traps: end_days >= 2, hold_h > 0")
+    if c.end_days < 1 or c.min_volume < 0 or c.hold_h <= 0 or not c.max_bids or not c.max_event:      # the last day of a market earns nothing (reports/176)
+        raise ValueError("traps: end_days >= 1, hold_h > 0")
     if lc.max_shares != c.shares or lc.ttl_s < 600 or lc.ttl_s > 7200 or (mode == "live" and lc.reserve_usd < 100):
         raise ValueError("live: max_shares = traps.shares, ttl_s 600 - 7200, reserve_usd >= 100")
     return Config(c, lc, mode, d["journal_dir"], risk["state_file"], risk["kill_file"])
@@ -775,7 +775,7 @@ class Traps:
         p["n"], p["bought"], p["paid"] = round(p["n"] + f["size"], 6), round(p["bought"] + f["size"], 6), round(p["paid"] + f["size"] * f["price"], 6)
         self.save()
         self.journal.log("fill", mode=self.cfg.mode, key=p["slug"], side="UD"[s], price=f["price"], size=f["size"], order_id=f["order_id"], n=p["n"], target=p["target"],
-                         best=p["best"], score=p["score"], rank=p.get("rank"), fam=p.get("fam"), first=first)
+                         best=p["best"], score=p["score"], rank=p.get("rank"), fam=p.get("fam"), left_d=round((p["end"] - p["t"]) / 86400, 1), first=first)
         if first and self.cfg.mode == "live":
             self.journal.log("probe", mode="live", text=f"сработала ловушка: {p['n']:g} шт «{p['name']}» по {p['price']:.2f}, продаём по {p['target']:.2f} · {p['title'][:90]}")
         self.dirty |= {(cid, 0), (cid, 1)} & set(self.sides)

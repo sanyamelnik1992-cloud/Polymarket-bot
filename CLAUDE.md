@@ -1772,6 +1772,17 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     the bot asks the exchange for both approvals before its first order there and leaves such markets out when one is missing. Giving an approval is the owner's.
   - Propose it after the first 100 closed paper purchases (groups first + quiet) with >= +3 c a share by `taker`; at the start `test_since` = that day and entries in START_ONCE + AUTOSTART. Off: -$20 by itself,
     < 1/3 of 60 orders filled, or > 5 c a share worse than the paper on the same 40 closed purchases.
+- **`reports/174_far_bids_quiet_markets.md` + `reports/176_traps_check_and_next_steps.md` (25 Dec; REAL MONEY since 25 Dec 12:17 UTC, started by another session on the owner's word)**: "Ловушки", live unit
+  `pmbot-traps-live` = `config/traps_live.toml` + paper twin `pmbot-traps` = `pmbot/bot/traps.py`: post-only bids of 5 shares 20 c under the best bid in quiet and finance markets (<= 1 000 bids, 4 an event, $40 in
+  positions, test stop -$15), what is bought is offered at the old best bid, after 72 h sold to the best bid. Volumes of the exchange count SHARES, not dollars.
+  - Report 176 = an independent check with own code on data 174 did not use: real books of Oct 2025 - Mar 2026 366 proven purchases / +12.1 c a share / 14 % lost; all public orders 1 Oct - 24 Dec 2026 937 / +11.9 c /
+    16 % (the tape finds too many purchases: 72 % of them are confirmed by books). The best 1 000 bids: 4.3 purchases and $2.4 a day. 269 wallets that bought at the bottom of 5+ such falls: 80 % in the plus since October;
+    one lives on it with 15 shares (+$864 in 86 days).
+  - Better use of the same limits: markets 1 - 7 days before the end earn the same (246 / +12.7 c; under one day they do not): $3.4 a day; the best 500 sides at 10 shares $5.1; 250 sides x 15 / 20 / 30 / 40 c
+    $5.4. Not useful: waiting before a bid is pulled, a richer ranking, other exits. $50 a day = 250 sides x 100 shares x 4 depths, up to ~$1 000 in positions.
+  - A step up only on the owner's word and after 40 closed live purchases at the current step with >= +5 c a share, >= half of the purchases the ranking promised (`trap_report` in the hourly run text) and a worst day
+    <= 2x the table; < +3 c or < a quarter of the purchases -> stop growing. `python reports/176_tools/today.py <since> [days]` = what the bot should have bought.
+  - The exchange's `/v2/trades` ignores `start` and `end` for a list of markets (25 Dec): stop reading at the first older row.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`

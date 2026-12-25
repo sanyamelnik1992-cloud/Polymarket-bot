@@ -623,7 +623,7 @@ def test_live_config_is_a_small_test_and_paper_is_paper(tmp_path):
     text = open(LIVE).read()
     for a, bad in (("shares = 5", "shares = 10"), ("max_bids = 1000", "max_bids = 1001"), ("min_event = 20000.0", "min_event = 2000.0"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
                    ("depth = 0.20", "depth = 0.05"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("ttl_s = 3600", "ttl_s = 90000"), ("hold_h = 72.0", "hold_h = 72.0\ntypo = 1"),
-                   ("max_event = 4", "max_event = 9"), ("max_positions_usd = 40.0", "max_positions_usd = nan")):
+                   ("max_event = 4", "max_event = 9"), ("max_positions_usd = 40.0", "max_positions_usd = nan"), (f"end_days = {c.traps.end_days}", "end_days = 0.5")):
         f = tmp_path / "bad.toml"
         assert a in text
         f.write_text(text.replace(a, bad, 1))
@@ -741,3 +741,40 @@ def test_nothing_is_bought_that_cannot_be_sold(tmp_path):
         await steps(b)
         assert not cl.open and b.why == "cannot_sell"
     run(go())
+
+
+def test_the_run_report_reads_a_journal_of_the_traps(tmp_path, capsys):
+    """The keys of this bot are questions, not windows: the common part of scripts/report_journal.py would stop at the first purchase."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("rj_traps", os.path.join(ROOT, "scripts", "report_journal.py"))
+    rj = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rj)
+
+    def write(run, rows):
+        os.makedirs(tmp_path / run)
+        with open(tmp_path / run / "events.jsonl", "w") as f:
+            f.writelines(json.dumps(r) + "\n" for r in rows)
+
+    def fill(t, key, side="U", first=True, **kw):
+        return {"t": t, "type": "fill", "mode": "paper", "key": key, "side": side, "price": .30, "size": 5, "target": .50, "best": .31, "first": first, "fam": "quiet", "rank": 7, "left_d": 40.0, **kw}
+
+    def settle(t, key, pnl, how="ask", side="U"):
+        return {"t": t, "type": "settle", "mode": "paper", "key": key, "side": side, "pnl": pnl, "shares": 5, "how": how, "held_h": 2.0, "cost": 1.5}
+    write("20261225-100000", [{"t": NOW, "type": "start", "mode": "paper", "depth": .2, "max_bids": 100000}, {"t": NOW + 1, "type": "trap_rank", "expect": 12.0, "chosen": 200},
+                              {"t": NOW + 600, "type": "status", "resting": 100, "chosen": 200}, {"t": NOW + 1200, "type": "status", "resting": 200, "chosen": 200, "resting_usd": 90.0},
+                              fill(NOW + 700, "will-x-visit-china"), fill(NOW + 701, "will-x-visit-china", first=False), settle(NOW + 900, "will-x-visit-china", 1.0),
+                              fill(NOW + 1000, "will-x-visit-china", left_d=39.9), settle(NOW + 1100, "will-x-visit-china", -.5, "time"),
+                              {"t": NOW + 1100, "type": "trap_through", "slug": "nobody-bought", "side": 0, "ours": .3, "trade": .29}])
+    write("20261225-110000", [{"t": NOW + 3600, "type": "start", "mode": "paper", "depth": .2, "max_bids": 100000}, fill(NOW + 3700, "ipo-before-july", "D", fam="finance", left_d=3.0),
+                              fill(NOW + 3800, "tiny", fam="small", rank=None), fill(NOW + 3900, "far-down-the-list", rank=1500), {"t": NOW + 3950, "type": "trap_error", "where": "sale"},
+                              {"t": NOW + 4200, "type": "status", "resting": 150, "chosen": 200, "resting_usd": 70.0, "positions": 3, "marks": -1.2, "why": "",
+                               "latency": {"place": {"n": 3, "med": 151.0}, "cancel": {"n": 0}}}])
+    rj.main(str(tmp_path / "20261225-110000"))
+    out = capsys.readouterr().out
+    assert "ждал за это время 0.1 покупок, пришло 3" in out                                      # 600 s x 12 a day with all bids; the first status of a run covers nothing
+    assert "в зачёт: куплено 3, закрыто 2 (в минус 1), на акцию +5.0 ц, итог +0.50$" in out
+    assert "меньше 7 дней: куплено 1" in out and "финансы: куплено 1" in out and "мелкие события; на бумаге и места после 1000-го): куплено 2" in out
+    assert "сейчас: заявок 150 из 200 на 70$, позиций 3, по лучшей цене -1.20$, постановка 151 мс" in out and "снятие" not in out
+    assert "чужих сделок ниже нашей заявки: 1, из них без нашей покупки: 1" in out and "'trap_error sale': 1" in out and "{'ask': 1, 'time': 1}" in out
+    assert "will-x-visit-china · Yes" in out and "ipo-before-july · No" in out and "no fills" not in out
+    assert rj.trap_report(str(tmp_path / "20261225-110000"), [{"t": 1, "type": "start"}]) is False

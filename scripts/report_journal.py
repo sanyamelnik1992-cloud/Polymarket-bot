@@ -425,6 +425,74 @@ def mirror_report(d, ev):
     return True
 
 
+def trap_report(d, ev):
+    """reports/174, 176: "Ловушки" (pmbot/bot/traps.py) over ALL runs of this journal folder: what rests, how many purchases the ranking promised for the time the
+    bids stood and how many came, what they earned (the exam counts neither the small events nor, on paper, a bid a live list of 1 000 would not have had).
+    True = this journal is such a bot's (its keys are questions, not windows)."""
+    if not any(e["type"].startswith("trap_") for e in ev):
+        return False
+    fills, done, bad, through, last, hoped, stood = [], [], Counter(), [], None, 0.0, 0.0
+    for run in sorted(glob.glob(os.path.join(os.path.dirname(os.path.normpath(d)), "*", "events.jsonl"))):
+        expect, before = 0.0, None
+        with open(run, errors="ignore") as f:
+            for line in f:
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue                                   # the last line of a killed process
+                k = e["type"]
+                if k == "trap_rank":
+                    expect = e.get("expect") or 0.0
+                elif k == "status" and "resting" in e:
+                    if before is not None:
+                        part = min(1.0, e["resting"] / max(1, e.get("chosen") or 1)) * min(900.0, e["t"] - before) / 86400
+                        hoped, stood = hoped + expect * part, stood + part
+                    before, last = e["t"], e
+                elif k == "fill":
+                    fills.append(e)
+                elif k == "settle":
+                    done.append(e)
+                elif k == "trap_through":
+                    through.append(e)
+                elif k in ("trap_error", "trap_refused", "order_failed", "order_unclear", "mm_live_error", "fill_failed"):
+                    bad[f"{k} {e.get('where') or e.get('code') or e.get('reason') or e.get('error') or ''}".strip()[:60]] += 1
+    bets, res = [e for e in fills if e.get("first", True)], {}
+    for e in done:                                             # one position a market and side at a time: a result belongs to the last purchase before it
+        b = next((b for b in reversed(bets) if b["key"] == e["key"] and b["side"] == e["side"] and b["t"] <= e["t"]), None)
+        if b is not None:
+            res[id(b)] = e
+    paper = any(e.get("mode") == "paper" for e in ev if e["type"] == "start")
+    exam = [b for b in bets if b.get("fam") != "small" and (not paper or b.get("rank") is None or b["rank"] < 1000)]
+
+    def line(name, xs):
+        r = [res[id(b)] for b in xs if id(b) in res]
+        n = sum(e["shares"] for e in r)
+        print(f"  {name}: куплено {len(xs)}, закрыто {len(r)}" + (f" (в минус {sum(e['pnl'] < 0 for e in r)}), на акцию {100 * sum(e['pnl'] for e in r) / n:+.1f} ц, итог "
+              f"{sum(e['pnl'] for e in r):+.2f}$, держали {np.median([e['held_h'] for e in r]):.1f} ч" if n else ""))
+    print(f"\nловушки (все запуски): заявки стояли {24 * stood:.1f} ч полным списком, рейтинг ждал за это время {hoped:.1f} покупок, пришло {len(exam)}")
+    if last:
+        lat = last.get("latency") or {}
+        print(f"  сейчас: заявок {last['resting']} из {last.get('chosen')} на {last.get('resting_usd') or 0:.0f}$, позиций {last.get('positions')}, по лучшей цене {last.get('marks') or 0:+.2f}$"
+              + (f", заявок нет: {last['why']}" if last.get("why") else "") + "".join(f", {w} {lat[k]['med']:.0f} мс" for k, w in (("place", "постановка"), ("cancel", "снятие")) if (lat.get(k) or {}).get("n")))
+    line("в зачёт", exam)
+    for name, xs in (("  до конца рынка меньше 7 дней", [b for b in exam if (b.get("left_d") or 1e9) < 7]), ("  финансы", [b for b in exam if b.get("fam") == "finance"]),
+                     ("вне зачёта (мелкие события; на бумаге и места после 1000-го)", [b for b in bets if b not in exam])):
+        if xs:
+            line(name, xs)
+    if done:
+        print(f"  как продано: {dict(Counter(e.get('how') for e in done))}")
+    if through:
+        lone = sum(not any(f["key"] == e["slug"] and f["side"] == "UD"[e["side"]] and -5 <= f["t"] - e["t"] <= 60 for f in fills) for e in through)
+        print(f"  чужих сделок ниже нашей заявки: {len(through)}, из них без нашей покупки: {lone}")
+    if bad:
+        print(f"  отказы и ошибки: {dict(bad.most_common(8))}")
+    for b in bets[-25:]:
+        w = res.get(id(b))
+        print(f"  {time.strftime('%d %b %H:%M', time.gmtime(b['t']))}  {b['size']:.4g} x {b['price']:.2f} (была {b.get('best') or 0:.2f}, просим {b.get('target') or 0:.2f})  "
+              + (f"{w['pnl']:+.2f}$ {w.get('how')}, {w['held_h']:g} ч" if w else "открыта") + f"  {b.get('fam') or ''}  {b['key'][:80]} · {'Yes' if b['side'] == 'U' else 'No'}")
+    return True
+
+
 def maker_report(ev):
     """Paper maker (reports/89): quotes, fills by our edge at the fill (fair value - price), the side's fair value 5 / 30 s later
     (markout: > 0 = the fill was not picked off), the outcome per share and the windows."""
@@ -570,7 +638,7 @@ def main(d):
     start = next((e for e in ev if e["type"] == "start"), None)
     t0, t1 = ev[0]["t"], ev[-1]["t"]
     print(f"run: {d}\nmode: {start and start.get('mode')}  duration: {(t1 - t0) / 60:.1f} min  events: {dict(kinds)}")
-    if mirror_report(d, ev):
+    if mirror_report(d, ev) or trap_report(d, ev):
         return
     st = pd.DataFrame([e for e in ev if e["type"] == "settle"])
     fills = pd.DataFrame([e for e in ev if e["type"] == "fill"])
