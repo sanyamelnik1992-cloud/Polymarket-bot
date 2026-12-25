@@ -1446,3 +1446,30 @@ def test_one_refusal_for_money_is_the_matter_of_one_market(tmp_path):
             await steps(b, 6)
         assert len(cl.open) == 118 and b.broker.limit() is None                # asked again and again over hours: still that market only
     run(go())
+
+
+def test_too_many_cancels_at_once_are_tried_again_in_silence(tmp_path):
+    async def go():
+        b, ck, j = make(tmp_path, live=True, n=70)
+        await steps(b, 60)
+        cl, br = b.broker.client, b.broker
+        assert len(cl.open) == 140
+        real, n, naps = cl.cancel_orders, [0], []
+
+        class RateLimitError(Exception):
+            status = None
+
+        async def cancel(order_ids):
+            n[0] += 1
+            if n[0] in (1, 2, 4):                                              # the other bot of the wallet has just used the limit up
+                raise RateLimitError("Request to https://clob.polymarket.com/orders was rate limited")
+            return await real(order_ids=order_ids)
+
+        async def nap(s):
+            naps.append(s)
+        cl.cancel_orders, br._sleep = cancel, nap
+        b.stopped = "test"
+        b._stop = True
+        await br.quiesce()
+        assert not cl.open and len(j.of("trap_rate")) == 3 and not j.of("api_error") and not j.of("mm_live_error") and naps.count(2.0) == 3
+    run(go())

@@ -217,6 +217,8 @@ class TrapBroker(MakerLiveBroker):
         if kind == "order_rejected":
             self.note_refusal(str(kw.get("message", "")).lower())
             kind = "trap_refused"              # one refused far bid is routine: journalled and counted, no alarm to the phone
+        if kind == "api_error" and kw.get("err") == "RateLimitError" and kw.get("op") == "cancel":
+            kind = "trap_rate"                 # two bots of one wallet pull thousands of bids at the same time (every update): tried again until it is done
         super().log(kind, **kw)
 
     def note_refusal(self, msg):
@@ -378,7 +380,14 @@ class TrapBroker(MakerLiveBroker):
         for k in range(0, len(oids), CHUNK):
             if k >= 2 * CHUNK:
                 await self._sleep(PACE_S)
-            late |= await super().cancel(oids[k:k + CHUNK], now_ms)
+            for left in (5, 4, 3, 2, 1, 0):
+                try:
+                    late |= await super().cancel(oids[k:k + CHUNK], now_ms)
+                    break
+                except Exception as e:  # noqa: BLE001
+                    if not left or type(e).__name__ != "RateLimitError":
+                        raise
+                    await self._sleep(float(getattr(e, "retry_after", None) or 2.0))
         return late
 
     async def cancel_ids(self, ids):
