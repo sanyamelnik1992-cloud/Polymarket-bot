@@ -1,19 +1,21 @@
 run: /home/pmbot/Polymarket-bot/data/journal-lock-15-tier/20261224-080530
-mode: paper  duration: 1136.3 min  events: {'start': 1, 'gc_freeze': 2, 'pyth_gap': 912, 'strike_published': 4, 'pyth_prints': 4552, 'status': 2272, 'strike': 304, 'lock_state': 4919, 'bn_strike': 304, 'lock_reference': 3, 'fill': 2, 'lock_entry': 2, 'provisional': 2, 'settle': 2}
+mode: paper  duration: 1197.3 min  events: {'start': 1, 'gc_freeze': 2, 'pyth_gap': 960, 'strike_published': 4, 'pyth_prints': 4796, 'status': 2394, 'strike': 320, 'lock_state': 5177, 'bn_strike': 320, 'lock_reference': 4, 'fill': 2, 'lock_entry': 2, 'provisional': 2, 'settle': 2, 'lock_miss': 1}
 
-lock orders: sent 2  filled 2  ask gone 0  errors 0
-  signal -> exchange answer, ms: median 370  p90 370  max 370
-  decision -> order sent, ms: median 81  p90 81  max 81
-  GC pause per 30 s, ms: median 0  p90 14  max 210
+lock orders: sent 3  filled 2  ask gone 1  errors 0
+  signal -> exchange answer, ms: median 302  p90 370  max 370
+  decision -> order sent, ms: median 14  p90 81  max 81
+  GC pause per 30 s, ms: median 0  p90 13  max 210
   fill price minus the ask we saw, cents: mean -0.50  worst +0.0
+  misses came 47-47 s before the end; model p 0.941-0.941
 
 entries by the Binance jump before them (fixed pause 2.5 bp): entries / settled / lost / pnl
   <= 2.5 bp (the fixed pause allows too)       :    2 /    2 /   0 /    +1.36
   > 2.5 bp (only the volatility pause)         :    0 /    0 /   0 /    +0.00
 
 окна, где модель была уверена (p >= 0.9): вход 2; без входа:
-   287  фильтр Binance (движение против нас / скачок / пауза)
-     9  модель уверена, но продавца по нашей цене нет
+     1  заявка ушла, продажи уже не было
+   301  фильтр Binance (движение против нас / скачок / пауза)
+    10  модель уверена, но продавца по нашей цене нет
 
 вторая цена (Binance) при покупке: входов / закрыто / проиграно / результат
   >= 0.90        2 /    2 /   0 /    +1.36
