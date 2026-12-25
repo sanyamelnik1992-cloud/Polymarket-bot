@@ -1707,6 +1707,12 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     21:30 UTC (addition 3): the bot during games stays in a market until $1M was traded (`max_volume`, was $100k: 42 untouched days, 61 purchases, +200 %, t 2.7), no "tennis match completed" there either. With more than
     2 000 markets `PollFeed.turn` asks the ones with our bids every round and a third of the others, at most 40 requests a second (the exchange allows 50). The best strangers' bots caught 7 - 21 % of the 647 sweeps of
     six weeks: expect 15 - 20 %, not 30 %. `research-2026-12-25/inplay/audit2.py` (owner's computer) compares all public trades with our order log.
+  - `reports/182_short_updown_traps.md` (26 Dec, owner: "все верно ... я даю тебе все возможности так что думай и делай и зарабтывай!"): a FOURTH live unit of this kind, REAL MONEY, `pmbot-traps-updown-live` =
+    `config/traps_updown_live.toml`: the bids of the bot during games in the short Up / Down markets (5m, 15m, 1h, 4h) of nine thin assets (`traps.assets`, `T.fetch_updown`; BTC, ETH, SOL failed and the loader refuses
+    them live). Registered test on 32 untouched days: 415 sweeps $1 018 -> +$3 334 (t 4.9, 26 days in plus), late purchases zero. 12 / 6 / 3 c at $10 each, $60 at once, stop -$30 (CAPS "updown"), prices asked every
+    0.25 s, pulled after 0.3 s and 10 s before the window ends. Its bids stand beside the common 20 000 of the others. Review at 30 closed purchases: >= +20 % of the money -> 20 / 20 / 10, below zero -> stop and
+    examine. Rejected: a pause after a price spike (`Heat - Celtics` loss of 25 Dec): such purchases lose more often and still earn in both halves of 84 days. Temperature markets (local morning only) passed a test
+    of their own by a hair ($9 - 13 a day with the volume counted): not live.
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at

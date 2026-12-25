@@ -1,0 +1,47 @@
+# "Ловушки: вверх/вниз" with REAL MONEY (pmbot/bot/traps.py, what = "ingame" with `assets`, reports/182): the bids of "Ловушки: во время игры" in the short "Up or Down" markets of the coins and
+# commodities few people trade. Started in the night of 25-26 Dec 2026 on the owner's word: "если ты уверен и все проверил я даю тебе разрешение запускать все на деньги, делай, запускай больше акций, но
+# выйди на этот доход", "неделя-2 долго брат уже нужно", "анализируй чужие кошельки ... думай все", and when the plan of this bot was told: "все верно ... я даю тебе все возможности так что думай и делай и зарабтывай!".
+# The proof: a rule written down before the data were opened, 32 days nobody had looked at (10 Nov - 21 Dec): 415 sweeps, $1 018 of bids -> +$3 334, 26 of 32 days in plus, t by market 4.9; the late purchases
+# (the price fell up to a second before) earned nothing and lost nothing. A stranger's wallet with real money: +$555 on $278 in these markets on 21 - 25 Dec.
+journal_dir = "data/journal-traps-updown-live"
+
+[traps]
+what = "ingame"
+assets = ["xau", "xag", "wti", "natgas", "zec", "hype", "bnb", "doge", "xrp"]      # not BTC, ETH, SOL: a book that empties there is news (a third of the sweeps + all late purchases = nothing)
+periods = ["5m", "15m", "1h", "4h"]
+ahead_s = 900.0              # the bids go in a quarter of an hour before the window opens: one sweep in ten comes before it, nearly all of those in the last minutes
+stop_s = 10.0                # and are taken off ten seconds before it ends
+rungs = [[0.12, 10.0], [0.06, 10.0], [0.03, 10.0]]      # price, dollars (at least 5 shares). The test had 4 dollars at 20 and 12 cents and 10 at 6 and 3. Without the 20 cents and with 10 dollars at 12 the
+                             # income is the same with a fifth less money, and the stop is met by bad luck in 12 % of the starts instead of 20 % (reports/182); the bot during games has no 20 cents either
+gap = 0.20                   # a bid rests only while the best bid of its side is 20 cents above it
+poll_s = 0.25                # one request asks the best prices of all these markets, four times a second
+pull_s = 0.3                 # what is hit within half a second after the price fell still earned (+$19 a day), later it does not
+back = 0.9                   # sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the window
+min_volume = 0.0
+feed_max_age_s = 5.0         # no prices for five seconds: every bid is pulled
+shares = 5
+max_bids = 1000              # about 75 markets at a time = 450 bids; they stand beside the 20 000 the three other traps bots share
+max_event = 2                # both sides of a market
+max_event_positions = 2
+max_positions_usd = 60.0     # bought at once; most of it comes back within minutes
+test_since = "2026-12-26"
+test_stop = 30.0
+test_limit = 60.0
+universe_every_s = 60.0
+yields_to = "data/state/traps_ingame_live/wants.json"      # a refusal "no more orders" is told where the ladders look: they make room
+orders_file = true
+
+[live]
+max_shares = 400
+max_resting_usd = 12000.0    # bounded by the number of bids, not by the wallet (the exchange counts the balance for each market separately)
+reserve_usd = 120.0          # stays free for the other live bots of this wallet
+max_orders_hour = 14000      # a runaway guard: the pace of the bot is 3 a second = 10 600, its need about 3 000
+ttl_s = 3600                 # a bid expires by itself an hour after it was placed, and with its window
+reconcile_every_s = 60.0
+
+[risk]
+state_file = "data/state/traps_updown_live/risk.json"
+kill_file = "STOP"
+
+[execution]
+mode = "live"

@@ -102,6 +102,10 @@ class TrapCfg:
     back_h: float = 14.0             # ingame: games that began at most so many hours ago
     max_volume: float = 100000.0     # ingame: markets that have traded less than this
     tags: list = field(default_factory=lambda: ["esports"])      # ingame: the exchange's tags of the games
+    assets: list = field(default_factory=list)      # ingame: no games at all, but the short "Up or Down" markets of these coins and commodities (T.fetch_updown, reports/182), windows of
+    periods: list = field(default_factory=lambda: list(T.UPDOWN_S))      # these lengths; the bids go in
+    ahead_s: float = 900.0           # so long before the window opens, and are taken off
+    stop_s: float = 10.0             # so long before it ends
     together: int = 0                # quiet, games: all bids of the traps bots of this wallet together (0 = everybody for himself). The bids during games are worth the most, so their bot takes
     yields_to: str = ""              # its places first (it writes how many it needs into this file), and this one has
     portion: float = 0.5             # so much of what is left
@@ -128,8 +132,14 @@ CAPS = {"quiet": {"shares": 10.0, "max_bids": 5500, "max_event": 8, "max_event_p
         # the same evening, bids during a game (reports/177), started with $1 a bid, $40 and -$15; two hours later more dollars on the cheap prices (reports/178: a stranger's wallet made $15 044
         # in 45 days with bids of $20 at 1 - 4 cents): $60 bought at once, the test stops at -$30. 25 Dec 21:15 UTC, $10 instead of $5 at 6 and 3 cents ("неделя-2 долго брат уже нужно"): a ladder of $24, the
         # $60 and the -$30 as before (reports/179)
-        "ingame": {"shares": 5.0, "max_bids": 6000, "max_event": 400, "max_event_positions": 6, "max_positions_usd": 60.0, "test_stop": 30.0, "test_limit": 60.0, "ladder_usd": 24.0}}
-WHAT = tuple(CAPS)
+        "ingame": {"shares": 5.0, "max_bids": 6000, "max_event": 400, "max_event_positions": 6, "max_positions_usd": 60.0, "test_stop": 30.0, "test_limit": 60.0, "ladder_usd": 24.0},
+        # 25 Dec, night: the same bids in the short "Up or Down" markets (`assets`, reports/182). The owner: "я даю тебе все возможности так что думай и делай и зарабтывай!"
+        "updown": {"shares": 5.0, "max_bids": 1200, "max_event": 2, "max_event_positions": 2, "max_positions_usd": 60.0, "test_stop": 30.0, "test_limit": 60.0, "ladder_usd": 30.0}}
+WHAT = ("quiet", "games", "ingame")
+
+
+def caps_of(c):
+    return CAPS.get("updown" if c.assets else c.what, {})
 
 
 def load_config(path, live_flag=False):
@@ -152,7 +162,7 @@ def load_config(path, live_flag=False):
     if not risk.get("state_file") or not risk.get("kill_file") or not d.get("journal_dir"):
         raise ValueError("journal_dir, risk.state_file and risk.kill_file are required")
     if mode == "live":
-        for k, cap in CAPS.get(c.what, {}).items():
+        for k, cap in caps_of(c).items():
             if k != "ladder_usd" and not 0 < getattr(c, k) <= cap:
                 raise ValueError(f"traps.{k} = {getattr(c, k)} is outside 0 .. {cap}")
         if c.extra:
@@ -163,8 +173,13 @@ def load_config(path, live_flag=False):
         raise ValueError("traps: depth 0.10 - 0.40, near < depth / 2, 0.05 <= lo < hi <= 0.95, whole shares >= 5")
     if c.what not in WHAT or not 1 <= c.ahead_h <= 96 or not 300 <= c.cut_s <= 3600 or not 1 <= c.parallel <= 40:
         raise ValueError("traps: what = quiet | games | ingame, ahead_h 1 - 96, cut_s 300 - 3600, parallel 1 - 40")
-    if c.poll_s and (c.what != "ingame" or mode != "live" or not 0.5 <= c.poll_s <= 3):
-        raise ValueError("traps.poll_s 0.5 - 3: only the live bot of the bids during games (a paper one needs the trades)")
+    if c.poll_s and (c.what != "ingame" or mode != "live" or not (0.25 if c.assets else 0.5) <= c.poll_s <= 3):
+        raise ValueError("traps.poll_s 0.5 - 3 (with `assets`, a hundred markets, 0.25 - 3): only the live bot of the bids during games (a paper one needs the trades)")
+    if c.assets:
+        if c.what != "ingame" or len(set(c.assets)) != len(c.assets) or not c.periods or set(c.periods) - set(T.UPDOWN_S) or not 0 <= c.ahead_s <= 3600 or not 5 <= c.stop_s <= 60:
+            raise ValueError(f"traps.assets: only with what = \"ingame\"; periods of {list(T.UPDOWN_S)}, ahead_s 0 - 3600, stop_s 5 - 60")
+        if mode == "live" and set(c.assets) - T.UPDOWN_THIN:
+            raise ValueError(f"traps.assets: {sorted(set(c.assets) - T.UPDOWN_THIN)} did not pass the test of reports/182, no real money there")
     if c.together and (c.what == "ingame" or not c.yields_to or not 1000 <= c.together <= 20000 or not 0 < c.portion <= 1):
         raise ValueError("traps.together (quiet, games): 1000 - 20000 bids, with yields_to and portion 0 - 1")
     if c.skip_types and (c.what == "quiet" or not all(isinstance(x, str) and x for x in c.skip_types)):
@@ -177,8 +192,8 @@ def load_config(path, live_flag=False):
             raise ValueError("traps.rungs: one to six [price, dollars], cheaper and cheaper, 0.01 - 0.60, at least a dollar each; gap 0.10 - 0.40")
         if not 0 <= c.pull_s <= 5 or not (c.back == 0 or 0.5 <= c.back <= 1):
             raise ValueError("traps: pull_s 0 - 5, back 0 or 0.5 - 1")
-        if mode == "live" and sum(u for _, u in r) > CAPS["ingame"]["ladder_usd"] + 1e-9:
-            raise ValueError(f"traps.rungs: {sum(u for _, u in r)} dollars in one market side, at most {CAPS['ingame']['ladder_usd']}")
+        if mode == "live" and sum(u for _, u in r) > caps_of(c)["ladder_usd"] + 1e-9:
+            raise ValueError(f"traps.rungs: {sum(u for _, u in r)} dollars in one market side, at most {caps_of(c)['ladder_usd']}")
         if mode == "live" and c.gap < 0.20 - 1e-9:
             raise ValueError("traps.gap: a bid nearer than 20 cents under the best bid did not pass its test, no real money there")
         if not c.shares <= lc.max_shares <= 1000:
@@ -739,7 +754,8 @@ class Side:
 class Traps:
     PULL_AGAIN_S = 1.0
     PLACE_GAP_S = 0.085        # live: ~12 bids a second for each of the three bots of this kind, which fill their lists at the same time after an update (the exchange takes 40 orders a second from a
-    PACE = {"ingame": 0.5, "quiet": 2.0, "games": 2.0}      # wallet); so divided that the bids during games, worth the most, go in at 24 a second and those of the two ladders at 6 each
+    PACE = {"ingame": 0.5, "quiet": 2.0, "games": 2.0, "updown": 4.0}      # wallet); so divided that the bids during games, worth the most, go in at 24 a second and those of the two ladders at 6 each,
+                               # those of the short Up / Down markets at 3 (they need about one)
 
     def __init__(self, cfg, journal, broker=None, clock=time.time, get=get_json, feed=None):
         self.cfg, self.c, self.journal, self.clock, self._get = cfg, cfg.traps, journal, clock, get
@@ -914,6 +930,8 @@ class Traps:
             t = self.feed.top.get(k[0]) or (self.M[k[0]]["bid"], self.M[k[0]]["ask"])
             return (t[0] if k[1] == 0 else 1 - t[1]) >= self.rungs[k[2] if len(k) > 2 else 0][0] + self.c.gap - 0.02 - 1e-9
         fit = [may(k) for k in keys]
+        if self.c.assets and len(keys) <= self.c.max_bids:     # a window of five minutes cannot wait a minute for the next list: all its places at once
+            fit = [True] * len(keys)
         if sum(fit) > self.c.max_bids:                         # not enough places (a Saturday afternoon): the first, dearest rung earns least a place, it waits behind the cheaper ones of all markets
             keys = [k for k in keys if len(k) > 2] + [k for k in keys if len(k) == 2]
             fit = [may(k) for k in keys]
@@ -924,7 +942,7 @@ class Traps:
                 self.wants = self.c.max_bids
                 break
             self.order.append(k)
-        if self.cfg.mode == "live":
+        if self.cfg.mode == "live" and not self.c.assets:      # (the few of the short markets stand beside the common number)
             self.tell()
         for k in self.order:
             if k not in self.sides:
@@ -964,7 +982,7 @@ class Traps:
         """A fixed price; the bid rests only while the best bid of its side is `gap` above it (two cents nearer before it is pulled). So only an order that starts up there and runs through the
         book down to us can reach it; whoever leaves a bid standing while the price walks down loses (research of 25 Dec 2026)."""
         b = self.best(x.cid, x.s) or 0.0
-        if now < m["start"] or f"{x.cid}|{x.s}|{x.d:g}" in self.done:
+        if now < m["start"] or (self.c.assets and now >= m["end"] - self.c.stop_s) or f"{x.cid}|{x.s}|{x.d:g}" in self.done:
             x.hi_t = x.lo_t = None
             return None
         if b >= x.d + self.c.gap - (0.02 if x.oid else 0.0) - 1e-9:
@@ -1211,10 +1229,12 @@ class Traps:
             async with self._sem:
                 if self.cfg.mode == "live":
                     t = max(time.monotonic(), self._free_at)
-                    self._free_at = t + self.PLACE_GAP_S * self.PACE[self.c.what]
+                    self._free_at = t + self.PLACE_GAP_S * self.PACE["updown" if self.c.assets else self.c.what]
                     await asyncio.sleep(max(0.0, t - time.monotonic()))
                 self.broker.note_market(x.tok, cid)
                 end = self.M[cid]["end"] if self.c.what != "quiet" and cid in self.M else FAR_END
+                if self.c.assets:                              # the exchange takes no order that would expire within three minutes: in the last ones of a window only `stop_s` takes the bids off
+                    end = max(end, self.clock() + 150)
                 oid = await self.broker.place_bid(x.tok, self.key(cid), "UD"[k[1]], price, self.lot(k, price), end)
         except Exception as e:  # noqa: BLE001
             self.journal.log("trap_error", where="place", error=repr(e)[:200])
@@ -1324,7 +1344,8 @@ class Traps:
         b, late = self.best(p["cid"], p["s"]), now >= p["end"] if self.c.what == "games" else now - p["t"] >= self.c.hold_h * 3600
         if self.cfg.mode == "live" and not p.get("told") and p["n"] > 0 and now - p["t"] >= 1:       # one message for all the bids a sweep has reached
             p["told"] = True
-            then = f"продаём по {p['target']:.2f}" if self.c.what != "ingame" else f"продадим, если цена вернётся к {p['old']:.2f}, иначе держим до конца матча" if self.c.back and p.get("old") else "держим до конца матча"
+            what = "окна" if self.c.assets else "матча"
+            then = f"продаём по {p['target']:.2f}" if self.c.what != "ingame" else f"продадим, если цена вернётся к {p['old']:.2f}, иначе держим до конца {what}" if self.c.back and p.get("old") else f"держим до конца {what}"
             self.journal.log("probe", mode="live", text=f"сработала ловушка: {p['n']:g} шт «{p['name']}» по {p['price']:.2f} ({p['n'] * p['price']:.2f}$), {then} · {p['title'][:90]}")
         if self.c.what == "ingame":
             return await self.sell_back(p, b, now)
@@ -1429,7 +1450,7 @@ class Traps:
                     if p["ask"]:
                         await self.broker.cancel([p["ask"]])
                     self.sold(p, p["n"], pay[p["s"]], 0.0, "result")
-            await self.nap(300 if self.c.what == "ingame" else 900)
+            await self.nap(60 if self.c.assets else 300 if self.c.what == "ingame" else 900)
 
     # ---------------------------------------------------------------- the lists
     async def universe_loop(self):
@@ -1443,7 +1464,10 @@ class Traps:
                         p["end"] = ends.get(p["cid"], p["end"])        # the listed start moves
                     self.done = {c: t for c, t in self.done.items() if t > now - 2 * 86400}
                 elif self.c.what == "ingame":
-                    U = await asyncio.to_thread(T.fetch_ingame, self._get, now, self.c.back_h, self.c.max_volume, self.c.tags)
+                    if self.c.assets:
+                        U = await asyncio.to_thread(T.fetch_updown, self._get, now, self.c.assets, self.c.periods, self.c.ahead_s)
+                    else:
+                        U = await asyncio.to_thread(T.fetch_ingame, self._get, now, self.c.back_h, self.c.max_volume, self.c.tags)
                     self.done = {c: t for c, t in self.done.items() if t > now - 2 * 86400}
                 else:
                     U = await asyncio.to_thread(T.fetch_universe, self._get, now, self.c.end_days, self.c.min_volume, self.c.min_event, 0.2, self.c.extra)
