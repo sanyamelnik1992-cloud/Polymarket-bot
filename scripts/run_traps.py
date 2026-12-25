@@ -3,6 +3,7 @@
   paper:  python scripts/run_traps.py --config config/traps.toml                      (no keys, no orders)
   live:   python scripts/run_traps.py --config config/traps_live.toml --live          (REAL MONEY)
   games:  the same with config/traps_games.toml (paper) and config/traps_games_live.toml --live (REAL MONEY)
+  during a game (reports/177): config/traps_ingame.toml (paper) and config/traps_ingame_live.toml --live (REAL MONEY)
 
 Stop with Ctrl+C / SIGTERM: every order of the bot is pulled, open positions stay in the state file and are sold after the next start.
 The kill file STOP pulls the bids and keeps selling what was bought.
@@ -31,7 +32,7 @@ def main():
     alerts = None
     if cfg.mode == "live":
         from pmbot.bot.alerts import TelegramAlerts
-        alerts = TelegramAlerts(prefix="traps-games-live" if cfg.traps.what == "games" else "traps-live", config_path=args.config, mode="live")
+        alerts = TelegramAlerts(prefix={"games": "traps-games-live", "ingame": "traps-ingame-live"}.get(cfg.traps.what, "traps-live"), config_path=args.config, mode="live")
     journal = Journal(run_dir, alerts=alerts)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
                         handlers=[logging.StreamHandler(), logging.FileHandler(os.path.join(run_dir, "bot.log"))])

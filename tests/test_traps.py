@@ -629,7 +629,7 @@ def test_unknown_orders_on_our_tokens_are_cancelled_others_never(tmp_path):
 
 def test_live_config_is_a_small_test_and_paper_is_paper(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
-    assert (c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.traps.max_bids, c.traps.max_event, c.traps.min_event) == (5, 40, 15, 40, 4500, 8, 20000)
+    assert (c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.traps.max_bids, c.traps.max_event, c.traps.min_event) == (5, 40, 15, 40, 3300, 8, 20000)
     p = tb.load_config(PAPER)
     assert p.mode == "paper" and p.state_file != c.state_file and p.journal_dir != c.journal_dir
     same = "depth near far calm_s lo hi min_volume end_days".split()
@@ -639,7 +639,7 @@ def test_live_config_is_a_small_test_and_paper_is_paper(tmp_path):
     with pytest.raises(ValueError):
         tb.load_config(PAPER, live_flag=True)
     text = open(LIVE).read()
-    for a, bad in (("\nshares = 5 ", "\nshares = 15 "), ("max_shares = 500", "max_shares = 1500"), ("max_bids = 4500", "max_bids = 4501"), ("min_event = 20000.0", "min_event = 2000.0"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
+    for a, bad in (("\nshares = 5 ", "\nshares = 15 "), ("max_shares = 500", "max_shares = 1500"), ("max_bids = 3300", "max_bids = 4501"), ("min_event = 20000.0", "min_event = 2000.0"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
                    ("depth = 0.20", "depth = 0.05"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("ttl_s = 7200", "ttl_s = 90000"), ("hold_h = 24.0", "typo = 1\nhold_h = 24.0"),
                    ("max_event = 8", "max_event = 9"), ("max_positions_usd = 40.0", "max_positions_usd = nan"), ("min_event = 20000.0", "min_event = 20000.0\nextra = true")):
         f = tmp_path / "bad.toml"
@@ -728,9 +728,9 @@ def test_units_are_known_everywhere():
     assert ops.bot_paths(u) == ("data/journal-traps-live", "data/state/traps_live/risk.json", "live")
     assert ops.bot_paths(p) == ("data/journal-traps", "data/state/traps/risk.json", "paper")
     assert ops.bot_paths("pmbot-traps-games") == ("data/journal-traps-games", "data/state/traps_games/risk.json", "paper") and "--live" not in svc("pmbot-traps-games")
-    assert ops.unit_is_live("pmbot-traps-games-live") and "--live" in svc("pmbot-traps-games-live") and "5500 заявок" in notify.limits("pmbot-traps-games-live")
+    assert ops.unit_is_live("pmbot-traps-games-live") and "--live" in svc("pmbot-traps-games-live") and "3300 заявок" in notify.limits("pmbot-traps-games-live")
     lim = notify.limits(u)
-    assert "лесенка из 5 заявок по 2.5–10$" in lim and "4500 заявок" in lim and "не больше 40$ (один обвал может добавить до 37.5$)" in lim and "−15$" in lim
+    assert "лесенка из 5 заявок по 2.5–10$" in lim and "3300 заявок" in lim and "не больше 40$ (один обвал может добавить до 37.5$)" in lim and "−15$" in lim
     assert notify.limits(p) is not None
 
 
@@ -912,11 +912,11 @@ def test_the_list_of_games_moves_the_sale_with_the_start(tmp_path):
 def test_the_live_games_keep_their_limits(tmp_path):
     f = os.path.join(ROOT, "config", "traps_games_live.toml")
     c = tb.load_config(f, live_flag=True)
-    assert (c.traps.what, c.traps.shares, c.traps.max_bids, c.traps.max_positions_usd, c.traps.test_stop, c.traps.max_event_positions, c.live.reserve_usd) == ("games", 5, 5500, 40, 15, 2, 120)
+    assert (c.traps.what, c.traps.shares, c.traps.max_bids, c.traps.max_positions_usd, c.traps.test_stop, c.traps.max_event_positions, c.live.reserve_usd) == ("games", 5, 3300, 40, 15, 2, 120)
     assert c.state_file != tb.load_config(LIVE, live_flag=True).state_file and c.journal_dir == "data/journal-traps-games-live"
     br = tb.TrapBroker(c.live, client=Client(), geoblock_get=OK_GEO, env=ENV)
     assert br.expiry(NOW, NOW + 1000) == NOW + 1060 and br.expiry(NOW, tb.FAR_END) == NOW + 7200     # the exchange takes an order off a minute before its time
-    for a, b in (("max_bids = 5500", "max_bids = 5501"), ("\nshares = 5 ", "\nshares = 15 "), ("max_positions_usd = 40.0", "max_positions_usd = 80.0"), ("test_stop = 15.0", "test_stop = 30.0"),
+    for a, b in (("max_bids = 3300", "max_bids = 5501"), ("\nshares = 5 ", "\nshares = 15 "), ("max_positions_usd = 40.0", "max_positions_usd = 80.0"), ("test_stop = 15.0", "test_stop = 30.0"),
                  ("max_event = 40", "max_event = 41"), ("max_event_positions = 2", "max_event_positions = 3"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("cut_s = 600.0", "cut_s = 60.0")):
         text = open(f).read()
         assert text.count(a) == 1, a
