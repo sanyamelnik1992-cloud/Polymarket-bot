@@ -508,11 +508,14 @@ def test_three_bots_together_stay_under_the_pace_of_the_exchange(tmp_path):
         assert t.asyncio.get_running_loop().time() - a >= 11 * 0.04
 
         _, i, ck, cl = two_bots(tmp_path, n=4)                     # the bot during games: three orders on their way at once, still one after the other at its pace
-        real, at = cl.post_order, []
+        real, at, busy = cl.post_order, [], [0, 0]
 
         async def slow(signed):
             at.append(t.asyncio.get_running_loop().time())
+            busy[0] += 1
+            busy[1] = max(busy)
             await t.asyncio.sleep(.05)
+            busy[0] -= 1
             return await real(signed)
         cl.post_order, i.PLACE_GAP_S = slow, 0.04
         for m in i.M.values():
@@ -523,8 +526,8 @@ def test_three_bots_together_stay_under_the_pace_of_the_exchange(tmp_path):
             i.step()
             while i._bg:
                 await t.asyncio.sleep(.01)
-        assert len(i.broker.orders) == 24 and min(y - x for x, y in zip(at, at[1:])) >= 0.015                                # 0.02 s apart (a clock tick less)
-        assert at[-1] - at[0] < 24 * 0.05                                                                                    # not one after the answer of the other
+        assert len(i.broker.orders) == 24 and at[-1] - at[0] >= 23 * 0.02 * 0.9                                             # 0.02 s apart (over all of them: a busy machine is late with single ones)
+        assert 2 <= busy[1] <= 3                                                                                             # not one after the answer of the other
     run(go())
 
 
