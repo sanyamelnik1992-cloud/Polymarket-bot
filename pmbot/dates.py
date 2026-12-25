@@ -267,7 +267,7 @@ def family(e, cfg, now):
             continue
         s = 0 if inverted(q, f) else 1
         out.append({"id": str(m["id"]), "cid": m.get("conditionId"), "slug": m.get("slug"), "q": q, "title": title, "tok": toks[s], "s": s, "T": int(T), "fee": float((m.get("feeSchedule") or {}).get("rate") or 0),
-                    "vol": round(float(m.get("volumeNum") or 0)), "topic": topic(tags), "theme": theme(title or q)})
+                    "vol": round(float(m.get("volumeNum") or 0)), "topic": topic(tags), "theme": theme(title or q), "nr": bool(m.get("negRisk"))})
     return out
 
 

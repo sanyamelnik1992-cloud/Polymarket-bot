@@ -7,8 +7,8 @@ Being first: a few requests a second bring the last trades of every market (less
 show an ask that has fallen far under the value of the last trades and that nobody has taken yet: what is still in the book a second later is bought at once.
 python scripts/run_dips.py config/dips.toml [--seconds N]
 
-Files in out_dir: state.json, tapes.json (the last trades of all markets), positions.csv, summary.txt / .json, status.json (the line for /status), rows/<UTC date>.jsonl (.gz when the
-day is over): what was seen and done:
+Files in out_dir: state.json, tapes.json (the last trades of all markets), positions.csv, summary.txt / .json, status.json (the line for /status), buys.jsonl (every purchase at once: read by
+the version with money when there is one, reports/174), rows/<UTC date>.jsonl (.gz when the day is over): what was seen and done:
   s a signal = somebody's cheap purchase (g = its group, seen = for how many seconds we had seen that offer, null = never)    f the top of its book when we first looked
   a an offer nobody had taken, tried by us (n = shares still there a second later)    e how long such an offer stood    z the trades of all markets are known
   b a purchase    k not bought: two purchases of the event are open    x not bought within the hour
@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 import run_dates as base                                       # noqa: E402
 from pmbot import dips as P                                    # noqa: E402
+from pmbot.buys import note_buy                                # noqa: E402
 from pmbot.config import CLOB, GAMMA                           # noqa: E402
 from pmbot.dates import DAY, js, take, ts                      # noqa: E402
 
@@ -291,6 +292,8 @@ class Bot(base.Bot):
             "bid": bid, "mid": round((ask + bid) / 2, 4) if bid is not None else None, "tg": P.target(x["v"], self.cfg), "seen": round(now, 1), "left": n, "got": 0.0, "hleft": n, "held": 0.0, "tleft": n, "taker": 0.0, "how": None,
             "ap": x.get("ap"), "fell": x.get("fell"), "b0": x.get("b0")}
         self.row("b", id=m["id"], s=x["s"], g=x["g"], px=got, cost=cost, bid=bid, v=x["v"], tg=p["tg"], burst=x["burst"], after=round(now - x["t"]))
+        note_buy(self.cfg.out_dir, t=round(now, 3), id=f"{m['id']}-{x['s']}-{x['g']}-{int(now)}", g=x["g"], ev=m["ev"], cid=m["cid"], tok=tok, s=x["s"], out=p["out"], q=m["q"], ask=got[0][0],
+                 cap=round(x["v"] - (self.cfg.small if x["g"] in ("small", "first10") else self.cfg.drop), 4), rate=m["fee"], nr=m.get("nr", False), tgt=round(x["v"] - self.cfg.take, 4), end=m["T"])
         log.info("%s: %d x %s at %.3f, an hour ago %.2f, %d trades: %s", x["g"], n, p["out"], cost / n, x["v"], x["burst"], m["q"])
 
     def full_event(self, m, g):

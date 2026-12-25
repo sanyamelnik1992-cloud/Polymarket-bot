@@ -120,7 +120,7 @@ def markets(e, now):
             if outs != ["Yes", "No"] or lv is None or (f not in HIT and lv[0] is not None and lv[1] is not None and lv[0] >= lv[1]):
                 continue
         out.append({"cid": m["conditionId"], "f": f, "u": u, "day": day, "T": s[1], "toks": toks, "lo": lv[0], "hi": lv[1], "fee": float((m.get("feeSchedule") or {}).get("rate") or FEE), "slug": slug,
-                    "q": m.get("question") or "", "vol": round(float(m.get("volumeNum") or 0))})
+                    "q": m.get("question") or "", "vol": round(float(m.get("volumeNum") or 0)), "nr": bool(m.get("negRisk"))})
     return out
 
 

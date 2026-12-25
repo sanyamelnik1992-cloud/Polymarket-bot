@@ -5,7 +5,7 @@
 Sources: Gamma (the games of the day and their results), ESPN's public scoreboard (score, clock, its own live chance), the exchange's public
 order book socket and its public score socket (recorded next to ESPN's score, not traded on).
 
-Files (out_dir): state.json (games and positions), games/<UTC date>.jsonl (books, scores, orders of every watched game; packed when the day is over,
+Files (out_dir): state.json (games and positions), buys.jsonl (every virtual order the moment it leaves: read by the version with money when there is one, reports/174), games/<UTC date>.jsonl (books, scores, orders of every watched game; packed when the day is over,
 see Bot.pack), summary.txt / .json / positions.csv, status.json (the /status note). Rows of the games file: g = slug, k = "b" book of the first outcome (bids, asks,
 five levels), "s" score state, "x" the exchange's score message, "t" a public trade, "o" a virtual order, "f" its result, "r" what was offered 0-300 s
 after an order, "m" the ESPN game found, "e" the result.
@@ -30,6 +30,7 @@ import websockets
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from pmbot import hoops as H                                   # noqa: E402
+from pmbot.buys import note_buy                                # noqa: E402
 from pmbot.config import GAMMA, WS_CLOB_MARKET                 # noqa: E402
 
 log = logging.getLogger("hoops")
@@ -705,6 +706,8 @@ class Bot:
             p["orders"] += 1
             first = p["orders"] == 1
             self.row(s, "o", **leg.tag, o=side, ch=round(ch, 5), lim=limit, ask=best, seen=round(seen, 1), want=want, held=p["n"], vol=leg.vol, **x)
+            note_buy(self.cfg.out_dir, t=round(t0, 3), id=f"{leg.cid[:14]}-{side}-{int(t0 * 1000)}", g=leg.kind, ev=s, cid=leg.cid, tok=leg.toks[side], s=side, out=leg.outs[side], q=leg.m.get("q") or s, ask=best,
+                     cap=limit, rate=leg.fee, nr=bool(leg.m.get("nr")), tgt=None, end=0)
             steps = sorted([(q, 0) for q in (RACE_S if first else RACE_S[:6])] + [(self.cfg.exec_ms / 1000, 1)])
             for q, act in steps:
                 w = t0 + q - time.time()
