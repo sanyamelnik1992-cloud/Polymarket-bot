@@ -10,7 +10,15 @@ The rule, frozen on 24 Dec 2026 23:00 UTC (found on May - Sep 2026, checked on O
   spread. A market that is decided before pays out.
 Two groups are recorded beside the exam: "loud" = the same purchase with 10 trades or more in the last hour (usually news); "small" = the same rule for quiet dips of 10 to 20 cents
 (on the tapes +3.2..+4.7 cents a share in 2026, three times as many signals), with places of its own, so that it never blocks a purchase of the exam.
-"held" is a second result of the same purchase: never sold to a bid, only at our own ask or by the payout."""
+"held" is a second result of the same purchase: never sold to a bid, only at our own ask or by the payout.
+
+Being first (25 Dec 2026, before the first purchase on the server): on the tapes the FIRST buyer of such an offer earns as much as the later ones (+10.7 cents, 4 172 offers October -
+December), and only every third offer leaves something for a second one. So the bot also looks at the best prices of all markets every few seconds. Group "first", with an exam of its own:
+an ask at least 20 cents under the same value, nobody's purchase needed, in a quiet market, when
+- the last ask trade and the last bid trade are both known and at most 20 cents apart (else the value means little), and
+- the ask has just fallen: within the last hour we saw the best ask of the side at least 10 cents higher (an ask that has stood there for days is no dip),
+and it is ours only if it still stands in the book a second later. "first10" = the same for dips of 10 to 20 cents (the ask fell by 5 or more), "firstx" = 20 cents and more under a
+value that is less certain (one of the two trades missing, or the two far apart): both beside the exam."""
 import bisect
 import re
 import time
@@ -66,6 +74,12 @@ class Cfg:
     spread: float = 0.10
     last_h: float = 72.0
     event_volume: float = 2e6        # at most
+    look_s: float = 10.0             # the best prices of all markets, this often ("first"); 0 = off
+    ends_s: float = 60.0             # the same for markets within `ends` of 0 or 1
+    ends: float = 0.05
+    apart: float = 0.20              # "first": the last ask trade and the last bid trade are at most this far from each other
+    fell: float = 0.5                # "first": the best ask fell by at least this part of the dip we ask for (10 of 20 cents) within the last hour
+    again_s: float = 1.0             # "first": only what stands in the book this much later too is ours
     tape_s: float = 45.0
     list_s: float = 10800.0
     slow_s: float = 300.0
@@ -81,7 +95,8 @@ def load_cfg(path):
             raise ValueError(f"unknown key {k}: this bot is paper only")
         setattr(c, k, type(getattr(c, k))(v))
     if not (0.05 <= c.drop < 1 and 0 < c.lo < c.hi < 1 and c.quiet >= 1 and c.wait_s >= 60 and c.expire_s > c.wait_s and c.min_shares >= 5 and c.shares >= 5 and 0 <= c.back < c.drop
-            and (c.small == 0 or c.back < c.small < c.drop) and c.per_event >= 1 and c.exit_h <= c.last_h and c.tape_s >= 20):
+            and (c.small == 0 or c.back < c.small < c.drop) and c.per_event >= 1 and c.exit_h <= c.last_h and c.tape_s >= 20
+            and (c.look_s == 0 or 5 <= c.look_s <= c.ends_s) and 0 <= c.ends < 0.2 and 0 < c.apart <= 0.5 and 0 < c.fell <= 1 and 0.5 <= c.again_s <= 10):
         raise ValueError("bad limits")
     return c
 
@@ -113,7 +128,7 @@ class Tape:
         new = []
         for r in rows:
             o = int(r["outcome_index"])
-            k = hash((r.get("transaction_hash"), o, r["side"], float(r["size"]), float(r["price"])))
+            k = f"{str(r.get('transaction_hash'))[-12:]}{o}{r['side'][:1]}{float(r['size']):g}@{float(r['price']):g}"
             if o in (0, 1) and k not in self.seen:
                 self.seen[k] = int(r["timestamp"])
                 p = float(r["price"])
@@ -137,6 +152,20 @@ class Tape:
         """price of outcome 0 by the trades at least an hour before t"""
         k = [self.p[i] for i in self.old(t) if i is not None]
         return sum(k) / len(k) if k else None
+
+    def apart(self, t):
+        """distance of the last ask trade from the last bid trade that are at least an hour old; None = one of them is missing"""
+        i, k = self.old(t)
+        return None if i is None or k is None else abs(self.p[i] - self.p[k])
+
+    def dump(self):
+        return [self.t, self.p, self.n, [int(x) for x in self.a], self.seen]
+
+    @classmethod
+    def of(cls, x):
+        tp = cls()
+        tp.t, tp.p, tp.n, tp.a, tp.seen = list(x[0]), list(x[1]), list(x[2]), [bool(q) for q in x[3]], dict(x[4])
+        return tp
 
     def dip(self, i, c, drop=None):
         """(side, its value, its ask) when trade i was an offer far (c.drop, or `drop`) under the value of an hour before, else None"""
@@ -173,6 +202,12 @@ def offers(asks, v, c, drop=None):
     return a if sum(n for _, n in a) >= c.min_shares else []
 
 
+def both(a, b):
+    """what stands in both looks at a book: [(price, the smaller size)]"""
+    b = dict(b)
+    return [(p, min(n, b[p])) for p, n in a if p in b]
+
+
 def target(v, c):
     return round(min(v - c.back, c.top), 4)
 
@@ -190,8 +225,10 @@ def sell(bids, n, rate):
 # ---------------------------------------------------------------------------------------------------------------------------------
 # Results. The exam was written on 24 Dec 2026, before the first purchase.
 EXAM = {"n1": 100, "n": 200, "days": 14, "min_c": 3.0, "t": 2.5, "n2": 400}
-GROUPS = {"quiet": "по правилу (тихий рынок)", "loud": "после новостей (вне экзамена)", "small": "провалы на 10-20 центов (вне экзамена)"}
-MARK = {"quiet": "", "loud": " [новости]", "small": " [10-20 ц]"}
+GROUPS = {"first": "первым, прямо из стакана", "quiet": "вслед за чужой покупкой (тихий рынок)", "first10": "первым, провалы на 10-20 центов (вне экзамена)",
+          "firstx": "первым, старая цена ненадёжна (вне экзамена)", "small": "вслед, провалы на 10-20 центов (вне экзамена)", "loud": "после новостей (вне экзамена)"}
+MARK = {"first": " [первым]", "quiet": "", "first10": " [первым, 10-20 ц]", "firstx": " [первым, цена ненадёжна]", "small": " [10-20 ц]", "loud": " [новости]"}
+EXAMS = ("first", "quiet")                                      # each of the two is judged by the same rules, alone
 
 
 def closed(p, k="got"):
@@ -218,7 +255,7 @@ def stats(rows, k="got"):
 
 
 def exam(rows):
-    """rows = the quiet purchases in the order of purchase -> (verdict, closed ones counted, mean cents, t, days)"""
+    """rows = the purchases of a group in the order of purchase -> (verdict, closed ones counted, mean cents, t, days)"""
     e = EXAM
     for n in (e["n1"], e["n"], e["n2"]):
         done = [p for p in rows[:n] if closed(p)]
@@ -276,12 +313,14 @@ def summarize(pos, now):
                           "wallet300": {"usd": round(w[0], 2), "low": round(w[1], 2), "n": w[2], "days": round(w[3], 1)}}
     f = {}
     for p in pos.values():
-        if p["g"] == "quiet" and closed(p):
+        if p["g"] in EXAMS and closed(p):
             x = f.setdefault(p["f"], [0, 0.0])
             x[0], x[1] = x[0] + 1, x[1] + 100 * result(p)
     s["fams"] = {k: [n, round(c / n, 1)] for k, (n, c) in sorted(f.items(), key=lambda q: -q[1][0])}
-    v = exam(sorted((p for p in pos.values() if p["g"] == "quiet"), key=lambda p: p["t"]))
-    s["exam"] = {"verdict": v[0], "n": v[1], "cents": round(v[2], 2), "t": round(v[3], 1), "days": v[4]}
+    s["exam"] = {}
+    for g in EXAMS:
+        v = exam(sorted((p for p in pos.values() if p["g"] == g), key=lambda p: p["t"]))
+        s["exam"][g] = {"verdict": v[0], "n": v[1], "cents": round(v[2], 2), "t": round(v[3], 1), "days": v[4]}
     return s
 
 
@@ -299,9 +338,11 @@ def text(s, pos):
             out.append(f"  кошелёк $300, 3 % на покупку: ${w['usd']:+.2f} за {w['days']:.1f} дн., {w['n']} покупок, просадка ${w['low']:.0f}")
     if s["fams"]:
         out.append("  темы (закрыто, центов на акцию): " + ", ".join(f"{k} {n} / {c:+.1f}" for k, (n, c) in s["fams"].items()))
-    e = s["exam"]
-    out += ["", f"экзамен: {dict(running='идёт', passed='СДАН', failed='НЕ СДАН')[e['verdict']]}, закрыто {e['n']} из {EXAM['n']} за {e['days']} дн. (нужно {EXAM['days']}), {e['cents']:+.1f} цента, t {e['t']:.1f} "
-                f"(сдан при ≥ +{EXAM['min_c']:.0f} и t ≥ {EXAM['t']}; после {EXAM['n1']} покупок минус = закрываем)", ""]
+    out.append("")
+    for g in EXAMS:
+        e = s["exam"][g]
+        out.append(f"экзамен «{GROUPS[g]}»: {dict(running='идёт', passed='СДАН', failed='НЕ СДАН')[e['verdict']]}, закрыто {e['n']} из {EXAM['n']} за {e['days']} дн. (нужно {EXAM['days']}), {e['cents']:+.1f} цента, t {e['t']:.1f}")
+    out += [f"(сдан при ≥ +{EXAM['min_c']:.0f} и t ≥ {EXAM['t']}; после {EXAM['n1']} покупок минус = закрываем)", ""]
     for p in sorted(pos.values(), key=lambda p: -p["t"])[:40]:
         how = {"target": "продано по цели", "bid": "продано в стакан", "paid": "выплата"}
         r = f"{how[p['how']]} {f(p['t_out'])} ${p['got'] - p['cost']:+.2f}" if closed(p) else f"держим {p['left']}, середина {p.get('mid')}"

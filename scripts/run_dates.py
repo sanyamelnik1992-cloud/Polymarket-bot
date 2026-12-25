@@ -47,6 +47,7 @@ class Bot:
         self.listed = self.polled = 0.0
         self.f, self.day = None, None
         self.sem = asyncio.Semaphore(3)
+        self.jobs = set()                                      # purchases on their way (scripts/run_dips.py)
         if os.path.exists(self.path):
             with open(self.path) as f:
                 s = json.load(f)
@@ -317,6 +318,7 @@ class Bot:
                 self.save()
             ts = [asyncio.create_task(self.every(*x)) for x in (*self.loops(client), ("save", 60, save))]
             await self.stop.wait()
+            ts += self.jobs
             for t in ts:
                 t.cancel()
             await asyncio.gather(*ts, return_exceptions=True)
