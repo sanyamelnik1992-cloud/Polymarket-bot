@@ -1,0 +1,24 @@
+[Unit]
+Description=pmbot "Заявки заранее" LIVE (config/restbids_live.toml: resting bids under the chance of nearly decided daily markets, REAL MONEY, 5 shares, $40 of test money)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+# a Telegram /off survives a reboot and an automatic restart
+ConditionPathExists=!__REPO__/data/state/off-pmbot-restbids-live
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# REAL MONEY since 25 Dec on the owner's word of that night (reports/168): the installer started it once, a later stop or /off sticks.
+ExecStart=__REPO__/.venv/bin/python scripts/run_restbids.py --config config/restbids_live.toml --live
+CPUWeight=200
+Restart=on-failure
+RestartSec=30
+# SIGINT = pull every bid, then exit; open bets stay in the state file and are settled after the next start
+KillSignal=SIGINT
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

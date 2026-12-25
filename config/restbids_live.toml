@@ -1,0 +1,40 @@
+# "Заявки заранее" — REAL MONEY since 25 Dec on the owner's word of the night 24-25 Dec ("Как найдешь ты должен это сделать, сервер и все у тебя есть,
+# запускай все что нужно и сделай"), at the exchange minimum and inside the test budget approved for the daily markets on 24 Dec ("Да, запускай":
+# $40 in the market, the whole test at most -$40). pmbot/bot/restbids.py, reports/168: post-only bids UNDER the honest chance of the nearly decided
+# side of the 12:00 New York crypto markets, held to the end.
+# What to expect (public trades 1 Jun - 24 Dec, 8 bids of 5 shares at once): 1.4 - 1.9 bets a day, 1 lost in ~95, +$0.28 - 0.43 a day.
+# Stop: -$15 realized (code) and by hand 3 lost in the first 60 bets, or fewer than 0.7 bets a full day after 14 days.
+journal_dir = "data/journal-restbids-live"
+
+[rest]
+coins = ["btc", "eth", "sol", "xrp"]
+table = "config/restbids_table.npz"
+rungs = [[0.985, 0.998, 0.03], [0.97, 0.9995, 0.08]]     # [chance from, chance below, dollars under the chance]
+shares = 5
+start_s = 28800
+stop_s = 120
+max_orders = 8
+max_usd = 40.0               # bids and open positions together
+test_since = "2026-12-25"
+test_stop = 15.0
+test_limit = 40.0
+raise_wait_s = 10.0
+worst_s = 3.0
+px_max_age_s = 3.0
+
+[live]
+max_shares = 5
+max_resting_usd = 40.0
+reserve_usd = 60.0           # stays free for "Ступени" (the same wallet)
+max_orders_hour = 4000       # a runaway guard: 8 bids moved at most once in 10 s stay under 3 000
+ttl_s = 185                  # a bid lives ~2 minutes and is placed again: a second dead-man switch after the heartbeat
+heartbeat_s = 4.0
+cross_pause_ms = 5000
+reject_pause_s = 30.0
+
+[risk]
+state_file = "data/state/restbids_live/risk.json"
+kill_file = "STOP"
+
+[execution]
+mode = "live"
