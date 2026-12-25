@@ -211,6 +211,14 @@ def score(per, clock, home, away, **kw):
     return H.espn_games({"events": [espn_event("Duquesne Dukes", "Cleary Cougars", per=per, clock=clock, home=home, away=away, **kw)]})[0]
 
 
+async def until(cond, s=20.0):
+    """Wait until it is so, not for some milliseconds: a busy server must not fail a test."""
+    t = time.monotonic()
+    while not cond():
+        assert time.monotonic() - t < s, "it never happened"
+        await asyncio.sleep(0.003)
+
+
 def updates(bot, s, L, n=10):
     for i in range(n):
         bot.on_score(s, L, score(1, 1100 - 7 * i, 10 + i, 9), time.time())
@@ -239,11 +247,12 @@ def test_a_decided_game_is_bought_from_the_book_that_is_there_after_the_delay(tm
         await asyncio.sleep(0)
         assert bot.pos[s]["orders"] == 1 and bot.pos[s]["n"] == 0 and L.busy == {s}
         bot.on_book(change("22", "SELL", 0.96, 12))                              # 18 of the 30 shares at 0.96 are gone before our order arrives
-        await asyncio.sleep(0.05)
+        await until(lambda: bot.pos[s]["n"])
         p = bot.pos[s]
         assert (p["n"], p["side"], p["team"], p["filled"]) == (100, 1, "Duquesne Dukes", 1)       # 12 at 0.96, 60 at 0.97, 28 at 0.99 (chance >= 99.5 %)
         assert p["cost"] == pytest.approx(H.cost_of([(0.96, 12), (0.97, 60), (0.99, 28)], 0.05), abs=1e-4)
-        await asyncio.sleep(0.12)
+        await until(lambda: not bot.tasks)
+        await asyncio.sleep(0.06)
         bot.on_book(change("22", "SELL", 0.98, 40))
         await asyncio.sleep(0.02)
         assert bot.pos[s]["orders"] == 1                                         # 100 shares a game at most
@@ -277,11 +286,17 @@ def test_a_stop_in_the_middle_of_an_order_closes_the_files_in_order(tmp_path, mo
         monkeypatch.setattr(bot, "discover", nothing)
         monkeypatch.setattr(bot, "loops", lambda client: [])
         monkeypatch.setattr(asyncio.get_running_loop(), "add_signal_handler", lambda *a: None)
-        asyncio.get_running_loop().call_later(0.2, bot.stop.set)                  # the order has its shares, its race record still runs
+
+        async def halt():
+            await until(lambda: bot.pos[s]["n"])                                 # the order has its shares, its race record still runs
+            bot.stop.set()
+        h = asyncio.create_task(halt())
         await bot.run()
+        await h
         assert not bot.tasks and bot.f.closed and bot.pos[s]["n"] == 30
     asyncio.run(go())
-    assert [x[0] for x in rows(c, "r")[0]["race"]] == [0.0] and rows(c, "r")[0]["n"] == 30
+    r, = rows(c, "r")
+    assert r["race"][0][0] == 0.0 and len(r["race"]) < len(mod.RACE_S) and r["n"] == 30
 
 
 def test_no_order_without_a_score_we_can_trust(tmp_path, monkeypatch):
@@ -349,10 +364,11 @@ def test_the_market_that_disagrees_is_left_alone(tmp_path, monkeypatch):
         await asyncio.sleep(0)
         assert bot.pos[s]["orders"] == 1
         bot.on_book(book("22", [(0.95, 50)], []))                                # gone before our order: a miss, tried again later
-        await asyncio.sleep(0.12)
+        await until(lambda: not bot.tasks)
+        await asyncio.sleep(0.06)
         assert bot.pos[s]["n"] == 0 and bot.pos[s]["filled"] == 0
         bot.on_book(book("22", [(0.95, 50)], [(0.97, 30)]))
-        await asyncio.sleep(0.12)
+        await until(lambda: bot.pos[s]["n"] and not bot.tasks)
         assert bot.pos[s]["orders"] == 2 and bot.pos[s]["n"] == 30
         # the other side takes the lead for good: one side a game, nothing more is bought
         bot.on_book(book("11", [(0.95, 50)], [(0.96, 100)]))
@@ -452,7 +468,7 @@ def test_spreads_and_totals_are_bought_one_a_game_and_kind(tmp_path, monkeypatch
         bot.on_book(book("33", [(0.90, 10)], [(0.95, 30)]))                      # the other spread: an order for this kind is on its way
         await asyncio.sleep(0)
         assert L.busy == {s + "|spread", s + "|total"} and set(bot.pos) == L.busy
-        await asyncio.sleep(0.06)
+        await until(lambda: all(x["n"] for x in bot.pos.values()))
         a, b = bot.pos[s + "|spread"], bot.pos[s + "|total"]
         assert (a["n"], a["team"], a["line"], a["lead"], a["cid"], a["kind"]) == (30, "Duquesne Dukes", -7.5, 12.5, "0x51", "spread")
         assert (b["n"], b["team"], b["line"], b["lead"], b["side"]) == (40, "Under", 139.5, 19.5, 1)
@@ -461,7 +477,7 @@ def test_spreads_and_totals_are_bought_one_a_game_and_kind(tmp_path, monkeypatch
         await asyncio.sleep(0.06)
         assert a["orders"] == 1 and a["cid"] == "0x51"
         bot.on_book(change("31", "SELL", 0.96, 50))                              # more of the line we hold: up to 100 shares
-        await asyncio.sleep(0.12)
+        await until(lambda: a["n"] == 80 and not bot.tasks)
         assert a["n"] == 80 and a["orders"] == 2 and a["mark"] == 0.955
         # the lead melts: the line we do not hold is dropped, those we hold are followed to the end
         bot.on_score(s, L, score(2, 40, 70, 61), time.time())
@@ -534,19 +550,19 @@ def test_the_hot_lines_come_and_go_on_an_open_connection(tmp_path, monkeypatch):
         assert ws.sent == []                                                     # nothing to hear yet: no connection
         updates(bot, s, L)
         bot.on_score(s, L, score(2, 60, 70, 50), time.time())
-        await asyncio.sleep(0.01)
+        await until(lambda: ws.sent)
         assert ws.sent == [{"assets_ids": ["31", "33", "42"], "type": "market"}]
         await ws.q.put(json.dumps([book("33", [(0.5, 5)], [(0.999, 5)])]))
-        await asyncio.sleep(0.01)
+        await until(lambda: L.legs["0x52"].books[0]["a"])
         assert L.legs["0x52"].books[0]["a"] == {0.999: 5.0}
         bot.on_score(s, L, score(2, 40, 70, 61), time.time())
-        await asyncio.sleep(0.25)
+        await until(lambda: len(ws.sent) == 2)
         assert ws.sent[-1]["operation"] == "unsubscribe" and "33" in ws.sent[-1]["assets_ids"] and "33" not in bot.ltok
         bot.on_score(s, L, score(2, 5, 80, 61), time.time())
-        await asyncio.sleep(0.25)
+        await until(lambda: len(ws.sent) == 3)
         assert ws.sent[-1]["operation"] == "subscribe" and "33" in ws.sent[-1]["assets_ids"] and len(ws.sent) == 3
         await ws.q.put(json.dumps([book("33", [(0.6, 5)], [(0.999, 5)])]))
-        await asyncio.sleep(0.01)
+        await until(lambda: L.legs["0x52"].books[0]["b"])
         assert L.legs["0x52"].books[0]["b"] == {0.6: 5.0}
 
         async def stop(s):
