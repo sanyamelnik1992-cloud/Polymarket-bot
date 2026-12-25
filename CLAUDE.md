@@ -1704,6 +1704,9 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     24 a second during games, 6 for each of the others (`Traps.PACE`; the exchange takes 40 of a wallet). Do not lower `max_orders_hour` there: reached = the bot stops.
     25 Dec 21:00 UTC (addition 2, REAL MONEY, owner: "неделя-2 долго брат уже нужно"): during games $10 instead of $5 at 6 c and at 3 c (a ladder of $24; $60 at once and the stop at -$30 unchanged). Near the hourly
     runaway guard the traps bots wait (`TrapBroker.hot`, journal `trap_hot`) instead of stopping for good, and after "positions_full" their bids come back only with money for a whole purchase (`Traps.again`).
+    21:30 UTC (addition 3): the bot during games stays in a market until $1M was traded (`max_volume`, was $100k: 42 untouched days, 61 purchases, +200 %, t 2.7), no "tennis match completed" there either. With more than
+    2 000 markets `PollFeed.turn` asks the ones with our bids every round and a third of the others, at most 40 requests a second (the exchange allows 50). The best strangers' bots caught 7 - 21 % of the 647 sweeps of
+    six weeks: expect 15 - 20 %, not 30 %. `research-2026-12-25/inplay/audit2.py` (owner's computer) compares all public trades with our order log.
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at

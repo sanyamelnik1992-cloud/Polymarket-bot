@@ -201,6 +201,45 @@ def test_the_prices_of_many_markets_are_asked_together():
     run(go())
 
 
+def test_with_thousands_of_markets_the_ones_with_our_bids_are_asked_first(monkeypatch):
+    """PollFeed on a Saturday afternoon: 8 000 markets are 32 requests, the exchange takes 50 a second."""
+    async def go():
+        clock, asked, P = [100.0], [], {str(i): (.40, .45) for i in range(8000)}
+
+        def post(toks):
+            asked.append(list(toks))
+            return {t: P[t] for t in toks}
+        ours = {f"m{i}" for i in range(0, 8000, 5)} | {"gone"}
+        f = bf.PollFeed(lambda i, b, a: None, .5, post, lambda: clock[0], first=lambda: ours)
+        f.want({f"m{i}": (str(i), f"n{i}") for i in range(8000)})
+        for k in range(1, 4):
+            asked.clear()
+            n = await f.round()
+            got = {t for x in asked for t in x}
+            assert n == len(asked) == 15 and len(got) == sum(map(len, asked)) == 1600 + 2134 and {str(i) for i in range(0, 8000, 5)} <= got
+            clock[0] += .5
+            assert len(f.top) == min(8000, 1600 + 2134 * k)                         # after three rounds every market was asked
+        old = min(f.seen.values())
+        await f.round()
+        assert min(f.seen.values()) > old                                           # the ones that waited longest are next
+        f.want({f"m{i}": (str(i), f"n{i}") for i in range(2000)})
+        asked.clear()
+        assert await f.round() == 8 and sum(map(len, asked)) == 2000                # few markets: all of them every round
+
+        slept = []
+
+        async def nap(s):
+            slept.append(round(s, 3))
+            f.stop = True
+        async def many():
+            return 32
+        f.round = many
+        monkeypatch.setattr(bf.asyncio, "sleep", nap)
+        await f.run()
+        assert slept[-1] == .8                                                      # 32 requests: not faster than 40 a second
+    run(go())
+
+
 def test_the_answer_of_the_price_list(monkeypatch):
     class S:
         def post(self, url, json, timeout, headers):

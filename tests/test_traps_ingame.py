@@ -372,7 +372,8 @@ def test_the_live_limits(tmp_path):
     p = tb.load_config(INGAME)
     assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 60, 30, 60, 120)
     assert c.traps.rungs == [[.12, 4.0], [.06, 10.0], [.03, 10.0]] and c.traps.poll_s + c.traps.pull_s <= 1.2 and {q for q, _ in c.traps.rungs} < {q for q, _ in p.traps.rungs} and c.traps.back == .9         # reports/181: without the bids at 30 and 20 cents; the paper twin keeps them
-    assert (c.traps.gap, c.traps.back_h, c.traps.max_volume) == (p.traps.gap, p.traps.back_h, p.traps.max_volume) and set(c.traps.tags) <= set(p.traps.tags)
+    assert (c.traps.gap, c.traps.back_h) == (p.traps.gap, p.traps.back_h) and set(c.traps.tags) <= set(p.traps.tags)
+    assert (c.traps.max_volume, p.traps.max_volume) == (1e6, 1e5) and c.traps.skip_types == ["tennis_completed_match"]         # reports/179: the big markets passed their own test
     assert c.state_file != p.state_file and c.journal_dir == "data/journal-traps-ingame-live"
     src = open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()                                             # the bot's own pace never reaches the runaway guard, at which new bids wait
     assert tb.HOT * c.live.max_orders_hour > 3600 / float(re.search(r"PLACE_GAP_S = ([0-9.]+)", src).group(1)) / tb.Traps.PACE["ingame"]
@@ -559,13 +560,14 @@ def test_near_the_hourly_guard_the_bot_waits_and_is_not_stopped(tmp_path, monkey
             m["start"], m["end"] = ck.t - 60, ck.t + 86000
         await settle(b, ck)
         assert len(b.broker.placed_t) == len(b.broker.orders) == 6 and not b._hot
+        assert b.at_work() == {"0xc1"}                             # its price is asked every round
         for _ in range(6):                                         # the price jumps to and fro: pulled, placed again
             b.feed.set("0xc1", .01, .99)
             await settle(b, ck, n=3)
             b.feed.set("0xc1", .50, .52)
             await settle(b, ck, n=5)
         n = len(b.broker.placed_t)
-        assert 20 <= n < 27 and b._hot and not b.broker.fatal and [e["on"] for e in j.of("trap_hot")] == [True] and not b.broker.orders
+        assert 20 <= n < 27 and b._hot and not b.broker.fatal and [e["on"] for e in j.of("trap_hot")] == [True] and not b.broker.orders and not b.at_work()
         ck.t += 3601                                               # an hour later they no longer count
         await settle(b, ck, n=5)
         assert not b._hot and len(b.broker.orders) == 6 and not b.broker.fatal and [e["on"] for e in j.of("trap_hot")] == [True, False]
@@ -591,3 +593,25 @@ def test_after_the_money_is_out_the_bids_come_back_with_room_for_a_whole_purchas
         await settle(b, ck, n=2)
         assert not b.why and bids(b)
     run(go())
+
+
+def test_a_kind_of_market_can_be_left_out_during_games_too(tmp_path):
+    """"Will the match be completed": the price falls only on real news (reports/179)."""
+    async def go():
+        b, ck, j = make(tmp_path, n=3, skip_types=["tennis_completed_match"])
+        b.M["0xc2"]["typ"] = "tennis_completed_match"
+        b.rank()
+        await settle(b, ck)
+        assert {k[0] for k in b.order} == {"0xc1", "0xc3"} == {b.tok[o.token][0] for o in b.broker.orders.values()}
+        b.M["0xc3"]["typ"] = "tennis_completed_match"
+        b.rank()
+        await settle(b, ck)
+        assert {b.tok[o.token][0] for o in b.broker.orders.values()} == {"0xc1"}
+    run(go())
+
+
+def test_a_market_stays_in_the_list_until_a_million_was_traded():
+    page = {"events": [game("nfl-a-b", ("games", "nfl"), start="2026-12-25T11:00:00Z", ms=[gm(i, start="2026-12-25 11:00:00+00", volumeNum=v) for i, v in enumerate((90_000, 400_000, 1_200_000), 1)])], "next_cursor": None}
+    c = tb.load_config(LIVE, live_flag=True).traps
+    assert [m["slug"] for m in T.fetch_ingame(lambda url, q: page, NOW, c.back_h, c.max_volume, c.tags, pause=0)] == ["m1", "m2"]
+

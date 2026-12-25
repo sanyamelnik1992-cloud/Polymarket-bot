@@ -24,7 +24,7 @@ BEST = re.compile(r'"asset_id":"(\d+)"[^{}]*?"best_bid":"([\d.]*)","best_ask":"(
 def post_books(tokens):
     """The books of up to 250 tokens as they stand now -> [(token, best bid, best ask)]."""
     import requests
-    r = requests.post(CLOB + "/books", json=[{"token_id": t} for t in tokens], timeout=30, headers={"User-Agent": "pmbot-research/0.1"})
+    r = requests.post(CLOB + "/books", json=[{"token_id": t} for t in tokens], timeout=30, headers={"User-Agent": "research-client/1.0"})
     r.raise_for_status()
     return [(b["asset_id"], *tops(b)) for b in r.json()]
 
@@ -207,12 +207,12 @@ def post_prices(tokens):
 
 class PollFeed:
     """The interface of BookFeed for markets whose quotes never stand still: 270 markets of two games sent 1 800 changes a second (25 Dec 2026, a third of a core; a Saturday has 3 000 of them).
-    Here the best prices of all of them are asked every `every` seconds, 250 markets a request (the exchange allows 50 requests a second; 3 000 markets twice a second are 24). No trades: not for a
-    paper bot."""
-    CHUNK, LOST_S = 250, 15.0
+    Here the best prices are asked every `every` seconds, 250 markets a request. The exchange allows 50 requests a second, and 26 Dec 2026 has 8 000 markets in play at 15:00 UTC (32 requests): with
+    more than ALL markets the ones of `first()` (our bids rest there) are asked every round, of the others the third that waited longest. No trades: not for a paper bot."""
+    CHUNK, LOST_S, ALL, PER_S = 250, 15.0, 2000, 40.0
 
-    def __init__(self, on_best, every=1.5, post=post_prices, mono=time.monotonic, parallel=4):
-        self.on_best, self.every, self._post, self.mono = on_best, every, post, mono
+    def __init__(self, on_best, every=1.5, post=post_prices, mono=time.monotonic, parallel=4, first=None):
+        self.on_best, self.every, self._post, self.mono, self.first = on_best, every, post, mono, first
         self.ids, self.top, self.seen = {}, {}, {}             # id -> tokens; -> (bid, ask) of the YES token; -> when it was heard of last
         self.stats, self.stop, self.heard = collections.Counter(), False, mono()
         self._sem = asyncio.Semaphore(parallel)
@@ -251,19 +251,30 @@ class PollFeed:
                 self.seen[i] = now
                 self._set(i, *d[t])
 
+    def turn(self):
+        """The markets of this round."""
+        if self.first is None or len(self.ids) <= self.ALL:
+            return list(self.ids)
+        hot = {i for i in self.first() if i in self.ids}
+        rest = sorted((i for i in self.ids if i not in hot), key=lambda i: self.seen.get(i, -1.0))
+        return [*hot, *rest[:-(-len(rest) // 3)]]
+
     async def round(self):
-        every = [(i, t[0]) for i, t in self.ids.items()]
-        await asyncio.gather(*(self._ask(every[k:k + self.CHUNK]) for k in range(0, len(every), self.CHUNK)))
+        """-> the number of requests."""
+        every = [(i, self.ids[i][0]) for i in self.turn()]
+        parts = [every[k:k + self.CHUNK] for k in range(0, len(every), self.CHUNK)]
+        await asyncio.gather(*(self._ask(p) for p in parts))
         for i in [i for i, t in self.seen.items() if self.mono() - t > self.LOST_S]:
             del self.seen[i]
             self._set(i, 0.0, 1.0)                             # no answer about it for a while: no bid rests blindly
+        return len(parts)
 
     async def run(self):
         while not self.stop:
-            t = self.mono()
+            t, n = self.mono(), 0
             try:
-                await self.round()
+                n = await self.round()
             except Exception as e:  # noqa: BLE001  (a round that broke must not end the feed: without it every bid is pulled)
                 self.stats["round_error"] += 1
                 log.warning("prices: %s", repr(e)[:200])
-            await asyncio.sleep(max(0.1, self.every - (self.mono() - t)))
+            await asyncio.sleep(max(0.1, max(self.every, n / self.PER_S) - (self.mono() - t)))

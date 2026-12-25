@@ -11,7 +11,9 @@ journal_dir = "data/journal-traps-ingame-live"
 what = "ingame"
 tags = ["games"]             # every sport but fights and mlb (pmbot/traps.py): esports, soccer, nba, tennis passed their tests one by one, the others together on 66 days nobody had looked at (+204 %, t 5.7)
 back_h = 14.0
-max_volume = 100000.0
+max_volume = 1000000.0       # was $100k until 25 Dec 21:30 UTC: 42 untouched days of markets that had traded more: 61 purchases, +200 % of the money, t by game 2.7 (two registered looks, reports/179); three real wallets with
+                             # this trade earned +96 % there
+skip_types = ["tennis_completed_match"]      # "will the match be completed": the price falls only on real news (all three purchases of the history lost)
 rungs = [[0.12, 4.0], [0.06, 10.0], [0.03, 10.0]]     # price, dollars (at least 5 shares): $24 if one sweep takes them all. No bids at 30 and 20 cents (reports/181): on twelve weeks they brought 19 and 41 cents
                              # a dollar (these three 82, 183, 222) with 43 % of the money, and took the places of the cheap ones; the paper twin keeps them
                              # The two cheap ones were $5 until 25 Dec 21:15 UTC. Owner: "неделя-2 долго брат уже нужно" (and before "запускай больше акций"). 84 days: the added dollars earn more than the first ones (only deep

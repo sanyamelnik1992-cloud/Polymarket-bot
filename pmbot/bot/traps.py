@@ -167,8 +167,8 @@ def load_config(path, live_flag=False):
         raise ValueError("traps.poll_s 0.5 - 3: only the live bot of the bids during games (a paper one needs the trades)")
     if c.together and (c.what == "ingame" or not c.yields_to or not 1000 <= c.together <= 20000 or not 0 < c.portion <= 1):
         raise ValueError("traps.together (quiet, games): 1000 - 20000 bids, with yields_to and portion 0 - 1")
-    if c.skip_types and (c.what != "games" or not all(isinstance(x, str) and x for x in c.skip_types)):
-        raise ValueError("traps.skip_types: names of kinds of markets, only with what = \"games\"")
+    if c.skip_types and (c.what == "quiet" or not all(isinstance(x, str) and x for x in c.skip_types)):
+        raise ValueError("traps.skip_types: names of kinds of markets, only with what = \"games\" or \"ingame\"")
     if c.end_days < 2 or c.min_volume < 0 or c.hold_h <= 0 or not c.max_bids or not c.max_event:
         raise ValueError("traps: end_days >= 2, hold_h > 0")
     if c.what == "ingame":
@@ -753,7 +753,7 @@ class Traps:
             self.broker.on_full = lambda n: self.tell("full", n)
         if c.orders_file and cfg.mode == "live" and getattr(journal, "dir", None):
             self.broker.oplog = OrderLog(journal.dir, clock)
-        self.feed = feed or (PollFeed(self.on_best, c.poll_s) if c.poll_s else BookFeed(self.on_best, self.on_trade))
+        self.feed = feed or (PollFeed(self.on_best, c.poll_s, first=self.at_work) if c.poll_s else BookFeed(self.on_best, self.on_trade))
         self.M, self.F, self.f_t = {}, {}, 0.0                 # condition id -> market; -> (read when, its orders of the last 14 days); the last full refresh
         self.sides, self.order = {}, []                        # (condition id, 0 / 1) -> Side; the chosen ones, best first
         self.expect = 0.0                                      # purchases a day the model expects of the bids that count
@@ -820,6 +820,10 @@ class Traps:
 
     def open_cost(self):
         return sum(p["n"] * p["price"] for p in self.pos.values())
+
+    def at_work(self):
+        """The markets whose best price matters this moment: a bid or an ask of ours rests there, or shares of ours wait for their price."""
+        return {self.tok[o.token][0] for o in self.broker.orders.values() if o.token in self.tok} | {p["cid"] for p in self.pos.values()}
 
     def room(self):
         """Dollars of new positions allowed now."""
@@ -903,7 +907,7 @@ class Traps:
         n, keys = collections.Counter(), []
         for m in sorted(self.M.values(), key=lambda m: (-m["vol"], m["cid"])):         # the busiest markets first: when there is no place for all, those are swept most often
             for s in (0, 1):
-                if n[m["ev"]] < self.c.max_event and "start" in m and m["min"] <= self.c.shares and m["vol"] >= self.c.min_volume:
+                if n[m["ev"]] < self.c.max_event and "start" in m and m["min"] <= self.c.shares and m["vol"] >= self.c.min_volume and m["typ"] not in self.c.skip_types:
                     n[m["ev"]] += 1
                     keys += self.ladder(m["cid"], s)
         def may(k):
