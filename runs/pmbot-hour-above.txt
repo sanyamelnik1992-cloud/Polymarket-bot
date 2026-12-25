@@ -1,28 +1,28 @@
 run: /home/pmbot/Polymarket-bot/data/journal-hour-above/20261224-080509
-mode: paper  duration: 1016.3 min  events: {'start': 1, 'gc_freeze': 2, 'hour_event': 36, 'lock_state': 2961, 'fill': 63, 'lock_entry': 63, 'quote_trace': 114, 'status': 2032, 'hour_mark': 245, 'lock_miss': 51, 'provisional': 56, 'settle': 56}
+mode: paper  duration: 1076.8 min  events: {'start': 1, 'gc_freeze': 2, 'hour_event': 38, 'lock_state': 2976, 'fill': 65, 'lock_entry': 65, 'quote_trace': 118, 'status': 2153, 'hour_mark': 252, 'lock_miss': 53, 'provisional': 58, 'settle': 56}
 
-lock orders: sent 114  filled 63  ask gone 51  errors 0
+lock orders: sent 118  filled 65  ask gone 53  errors 0
   signal -> exchange answer, ms: median 301  p90 334  max 559
   decision -> order sent, ms: median 2  p90 10  max 44
-  GC pause per 30 s, ms: median 0  p90 3  max 146
+  GC pause per 30 s, ms: median 0  p90 2  max 146
   fill price minus the ask we saw, cents: mean -0.11  worst +1.0
   misses came 539-3595 s before the end; model p 0.000-0.000
 
 fair entries by edge, c: orders / filled / settled / won (expected at the paid prices) / pnl
        15-20:    1 /    0 (  0 %) /    0 /    0 (   0.0) /    +0.00
-        >=35:  113 /   63 ( 56 %) /   62 /   35 (  29.3) /   +40.32
+        >=35:  117 /   65 ( 56 %) /   62 /   35 (  29.3) /   +40.32
 
 fair entries by ask size, shares: orders / filled / settled / won (expected at the paid prices) / pnl
-        0-10:   32 /   13 ( 41 %) /   13 /    6 (   5.1) /    -1.11
-       10-50:   22 /   13 ( 59 %) /   13 /   11 (   7.3) /   +33.63
-      50-200:   60 /   37 ( 62 %) /   36 /   18 (  16.9) /    +7.81
+        0-10:   34 /   13 ( 38 %) /   13 /    6 (   5.1) /    -1.11
+       10-50:   23 /   14 ( 61 %) /   13 /   11 (   7.3) /   +33.63
+      50-200:   61 /   38 ( 62 %) /   36 /   18 (  16.9) /    +7.81
 
 fair entries by signal age, ms: orders / filled / settled / won (expected at the paid prices) / pnl
-           ?:  114 /   63 ( 55 %) /   62 /   35 (  29.3) /   +40.32
+           ?:  118 /   65 ( 55 %) /   62 /   35 (  29.3) /   +40.32
 
 fair entries by what woke the decision (section 17): orders / filled / settled / won (expected at the paid prices) / pnl
-        book:   44 /   28 ( 64 %) /   28 /   14 (  14.0) /    +0.51
-       timer:   70 /   35 ( 50 %) /   34 /   21 (  15.4) /   +39.81
+        book:   45 /   28 ( 62 %) /   28 /   14 (  14.0) /    +0.51
+       timer:   73 /   37 ( 51 %) /   34 /   21 (  15.4) /   +39.81
 
 окна, где модель была уверена (p >= 0.99): вход 31; без входа:
      8  сигнал был, но уже открыт вход (одно окно за раз)
@@ -36,7 +36,7 @@ fair entries by what woke the decision (section 17): orders / filled / settled /
     max_open: eth@1540-1798135200 D p None ask 0.45
     max_open: eth@1550-1798135200 D p None ask 0.51
 
-fills: 63  shares: 545  notional: $256.95
+fills: 65  shares: 565  notional: $268.55
            fills  shares  notional  avg_price   med_rel
 asset                                                  
 btc@48000      1   10.00     3.700      0.370   336.283
@@ -46,8 +46,8 @@ btc@48600      6   60.00    15.600      0.260   268.943
 btc@48800      4   40.00    16.400      0.410    68.934
 btc@49000      3   26.00    10.730      0.435   834.219
 btc@49200      5   30.00    15.250      0.518  1053.133
-btc@49400      6   60.00    26.640      0.444  1054.906
-btc@49600      2   20.00    15.200      0.760   653.839
+btc@49400      7   70.00    33.840      0.483   645.848
+btc@49600      3   30.00    19.600      0.653  1061.944
 btc@49800      3   20.00    11.700      0.620  1127.122
 btc@50000      2    9.44     7.337      0.750  1212.761
 btc@50200      1   10.00     7.800      0.780  1144.118
