@@ -1,6 +1,7 @@
 # "Ловушки" on paper (pmbot/bot/traps.py, reports/174): a bid 20 cents under the best bid in EVERY quiet and finance market, on the real books and the real trades. Every purchase
 # is journalled with the place its bid would have in a list with at most 4 bids of one event (`rank`): what a live bot with 1 000 bids would have got = rank < 1000.
-# Purchases in events with less than $20 000 traded carry fam = "small" and no rank: they did not pass their test and do not count in the exam.
+# Purchases in events with less than $20 000 traded carry fam = "small" and no rank: they did not pass their test and do not count in the exam. The same for "crypto" and "season"
+# (sports and esports markets that are not one game): they earned on the history but missed the bar, here they get a second, separate look (reports/174, 25 Dec).
 journal_dir = "data/journal-traps"
 
 [traps]
@@ -16,6 +17,7 @@ max_event = 100000
 max_event_positions = 100000
 min_volume = 2000.0
 min_event = 2000.0
+extra = true
 end_days = 7.0
 hold_h = 72.0
 max_positions_usd = 100000.0

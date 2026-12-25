@@ -85,6 +85,7 @@ class TrapCfg:
     cut_s: float = 600.0             # games: every bid is gone and every purchase is sold so many seconds before the listed start
     rank_event: int = LIVE_EVENT     # paper: the cap of bids an event in the list a purchase is placed in (`rank`)
     parallel: int = 2                # paper: orders on their way at the same time
+    extra: bool = False              # paper: also crypto and season markets (T.family), marked and outside the exam
     orders_file: bool = False        # live: placed and cancelled bids go into files of their own (OrderLog), not into the journal
 
 
@@ -128,6 +129,8 @@ def load_config(path, live_flag=False):
         for k, cap in CAPS.get(c.what, {}).items():
             if not 0 < getattr(c, k) <= cap:
                 raise ValueError(f"traps.{k} = {getattr(c, k)} is outside 0 .. {cap}")
+        if c.extra:
+            raise ValueError("traps.extra: crypto and season markets did not pass their test, no real money there")
         if c.what == "quiet" and c.min_event < T.MIN_EVENT:
             raise ValueError(f"traps.min_event = {c.min_event}: events under {T.MIN_EVENT:.0f} dollars did not pass their test, no real money there")
     if not 0.10 <= c.depth <= 0.40 or not 0 < c.near < c.depth / 2 or c.far <= 0 or not 0.05 <= c.lo < c.hi <= 0.95 or c.shares < 5 or c.shares != int(c.shares):
@@ -716,7 +719,7 @@ class Traps:
         for cid, m in self.M.items():
             if cid in held or cid in self.done or crowded[m["ev"]] >= self.c.max_event_positions or m["min"] > self.c.shares or (games and now >= m["end"]):
                 continue
-            if m["evol"] < T.MIN_EVENT and not games:
+            if not games and (m["evol"] < T.MIN_EVENT or m["fam"] in ("crypto", "season")):
                 small |= {(cid, 0), (cid, 1)}
             t = self.feed.top.get(cid) or (m["bid"], m["ask"])
             f = None if games else T.features(self.F.get(cid.lower(), (0, ()))[1], now)
@@ -1088,7 +1091,7 @@ class Traps:
                         p["end"] = ends.get(p["cid"], p["end"])        # the listed start moves
                     self.done = {c: t for c, t in self.done.items() if t > now - 2 * 86400}
                 else:
-                    U = await asyncio.to_thread(T.fetch_universe, self._get, now, self.c.end_days, self.c.min_volume, self.c.min_event)
+                    U = await asyncio.to_thread(T.fetch_universe, self._get, now, self.c.end_days, self.c.min_volume, self.c.min_event, 0.2, self.c.extra)
                 held = {p["cid"] for p in self.pos.values()}
                 for d in (self.ref, self.score, self.place) if self.c.what == "games" else ():      # 14 000 new markets every day
                     for k in [k for k in d if k[0] not in self.M and k not in self.sides]:
@@ -1112,7 +1115,7 @@ class Traps:
                 n = self.rank()
                 self.save()
                 self.journal.log("trap_rank", markets=len(U), sides=n, chosen=len(self.order), read=len(miss),
-                                 top=[(self.key(k[0])[:50], k[1], round(self.score[k], 4)) for k in self.order[:8]], expect=round(self.expect, 2), small=sum(m["evol"] < T.MIN_EVENT for m in U) if self.c.what == "quiet" else 0,
+                                 top=[(self.key(k[0])[:50], k[1], round(self.score[k], 4)) for k in self.order[:8]], expect=round(self.expect, 2), small=sum(m["evol"] < T.MIN_EVENT for m in U) if self.c.what == "quiet" else 0, extra=sum(m["fam"] in ("crypto", "season") for m in U),
                                  finance=sum(m["fam"] == "finance" for m in U))
             except Exception as e:  # noqa: BLE001
                 self.stats["universe_error"] += 1

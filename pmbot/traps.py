@@ -19,6 +19,7 @@ NOT = frozenset("""sports games esports crypto crypto-prices up-or-down weather 
 elon-tweets tweets-markets mention-markets fed-rates""".split())
 FINANCE = frozenset("finance stocks commodities equities fed-rates".split())
 NOT_FINANCE = NOT - FINANCE - {"weather"}
+SEASON, COINS = frozenset("sports esports soccer nfl nba tennis".split()), frozenset("crypto crypto-prices bitcoin ethereum solana".split())
 MIN_EVENT = 20000.0        # dollars traded in the whole event so far; events of $2 000 - 20 000 were tested apart: 32 purchases in 84 days, not proven
 WINDOW_S = 14 * 86400
 # 1, ln(1 + orders with a range >= 10 c), ln(1 + >= 5 c), ln(1 + orders), ln(1 + dollars) / 10, spread (at most 0.3) x 5, ln(1 + hours since the last trade) / 3, best bid,
@@ -60,15 +61,20 @@ def market_of(m, e, tags):
         return None
 
 
-def family(tags):
-    """"quiet", "finance" or None = not ours."""
+def family(tags, extra=False):
+    """"quiet", "finance" or None = not ours. `extra` (paper only): "crypto" and "season" (sports and esports markets that are not one game): they earned on both periods of the
+    history, but their proof missed the bar (30 - 83 purchases each), so they are watched without money."""
     t = set(tags)
     if t & CORE and not t & NOT:
         return "quiet"
-    return "finance" if t & FINANCE and not t & NOT_FINANCE else None
+    if t & FINANCE and not t & NOT_FINANCE:
+        return "finance"
+    if not extra or t & {"games", "up-or-down", "elon-tweets", "tweets-markets", "mention-markets"}:
+        return None
+    return "season" if t & SEASON else "crypto" if t & COINS else None
 
 
-def fetch_universe(get, now, end_days=7.0, min_volume=2000.0, min_event=MIN_EVENT, pause=0.2):
+def fetch_universe(get, now, end_days=7.0, min_volume=2000.0, min_event=MIN_EVENT, pause=0.2, extra=False):
     """Every open quiet or finance market that ends at least `end_days` from now, has traded `min_volume` dollars and stands in an event with `min_event` dollars.
     `get(url, params)` -> json."""
     out, cur = [], None
@@ -80,11 +86,13 @@ def fetch_universe(get, now, end_days=7.0, min_volume=2000.0, min_event=MIN_EVEN
         r = get(GAMMA + "/events/keyset", q)
         for e in r["events"]:
             tags = [t.get("slug") for t in e.get("tags") or []]
-            if not family(tags):
+            fam = family(tags, extra)
+            if not fam:
                 continue
             for m in e.get("markets") or []:
                 x = market_of(m, e, tags)
                 if x and x["end"] >= now + end_days * 86400 and x["vol"] >= min_volume and x["evol"] >= min_event:
+                    x["fam"] = fam
                     out.append(x)
         cur = r.get("next_cursor")
         if not cur or not r["events"]:

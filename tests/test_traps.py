@@ -48,6 +48,10 @@ def test_only_quiet_open_markets_that_end_later():
     assert asked[1]["after_cursor"] == "x" and asked[0]["end_date_min"] == "2027-01-01T12:00:00Z" and asked[0]["volume_min"] == 20000
     asked.clear()
     assert [m["slug"] for m in T.fetch_universe(get, NOW, min_event=2000.0, pause=0)] == ["m1", "m6", "m9", "m10", "m11"] and asked[0]["volume_min"] == 2000      # paper
+    asked.clear()                                                              # the paper twin also watches crypto and season markets
+    assert [(m["slug"], m["fam"]) for m in T.fetch_universe(get, NOW, pause=0, extra=True)] == [("m1", "quiet"), ("m4", "season"), ("m5", "crypto"), ("m6", "quiet"), ("m9", "finance"),
+                                                                                                 ("m11", "finance"), ("m12", "crypto")]
+    assert T.family(["sports", "games", "nba"], True) is None and T.family(["crypto", "up-or-down"], True) is None and T.family(["weather"], True) is None and T.family(["nba"]) is None
     m = U[0]
     assert m["tok"] == ["y1", "n1"] and m["fee"] == .04 and m["min"] == 5 and m["end"] == T.parse_ts("2027-03-31T00:00:00Z")
 
@@ -397,7 +401,7 @@ def test_the_whole_run_starts_works_and_leaves_nothing(tmp_path, monkeypatch):
         cl.open["other bot"] = {"asset_id": "btc", "price": "0.95", "size": "5.00", "side": "BUY"}
         b.left = ["y1"]
         b._get = None
-        monkeypatch.setattr(T, "fetch_universe", lambda get, now, d, v, e: list(b2.values()))
+        monkeypatch.setattr(T, "fetch_universe", lambda get, now, d, v, e, pause, extra: list(b2.values()))
         monkeypatch.setattr(T, "fetch_orders", lambda get, cids, now, since=None: {})
         b2, b.M = dict(b.M), {}
 
@@ -626,7 +630,7 @@ def test_live_config_is_a_small_test_and_paper_is_paper(tmp_path):
     text = open(LIVE).read()
     for a, bad in (("shares = 10", "shares = 15"), ("max_shares = 10", "max_shares = 5"), ("max_bids = 1000", "max_bids = 1001"), ("min_event = 20000.0", "min_event = 2000.0"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
                    ("depth = 0.20", "depth = 0.05"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("ttl_s = 3600", "ttl_s = 90000"), ("hold_h = 72.0", "hold_h = 72.0\ntypo = 1"),
-                   ("max_event = 4", "max_event = 9"), ("max_positions_usd = 40.0", "max_positions_usd = nan")):
+                   ("max_event = 4", "max_event = 9"), ("max_positions_usd = 40.0", "max_positions_usd = nan"), ("min_event = 20000.0", "min_event = 20000.0\nextra = true")):
         f = tmp_path / "bad.toml"
         assert a in text
         f.write_text(text.replace(a, bad, 1))
@@ -1269,4 +1273,20 @@ def test_the_library_is_not_asked_again_what_we_know():
         finally:
             pc.fetch_market_info = real
     assert "order_metadata" in inspect.getsource(__import__("polymarket._internal.actions.orders.limit", fromlist=["x"]))
+    run(go())
+
+
+def test_watched_families_are_outside_the_exam(tmp_path):
+    """Crypto and season markets on paper: they get bids and purchases under their own name, no place in the list of the exam and no share in what it expects."""
+    async def go():
+        b, ck, j = make(tmp_path, n=3)
+        assert tb.load_config(PAPER).traps.extra and not tb.load_config(LIVE, live_flag=True).traps.extra
+        b.M["0xc2"]["fam"], b.M["0xc3"]["fam"] = "crypto", "season"
+        b.rank()
+        assert len(b.order) == 6 and {k for k in b.place} == {("0xc1", 0), ("0xc1", 1)} and b.expect == pytest.approx(b.score[("0xc1", 0)] + b.score[("0xc1", 1)])
+        await steps(b)
+        b.broker.on_trade("y2", .10, 50, "SELL") if hasattr(b.broker, "on_trade") else None
+        oid = next(k for k, o in b.broker.orders.items() if o.key == "m2" and o.side == "U")
+        b.on_fill({"order_id": oid, "token": "y2", "key": "m2", "side": "U", "price": .30, "size": 5.0}) if "0xc2|0" not in b.pos else None
+        assert b.pos["0xc2|0"]["fam"] == "crypto" and b.pos["0xc2|0"]["rank"] is None and j.of("fill")[-1]["fam"] == "crypto"
     run(go())
