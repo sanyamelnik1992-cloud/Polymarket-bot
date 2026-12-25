@@ -1,0 +1,24 @@
+[Unit]
+Description=pmbot "Резкий провал" LIVE (config/dips_live.toml: repeats the purchases of the paper bot pmbot-dips, REAL MONEY, about 5 shares, a $20 test)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+# a Telegram /off survives a reboot and an automatic restart
+ConditionPathExists=!__REPO__/data/state/off-pmbot-dips-live
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# REAL MONEY, NOT STARTED: only installed. A human starts it after the exam of the paper bot (reports/171, 174), with mirror.test_since = that day.
+ExecStart=__REPO__/.venv/bin/python scripts/run_mirror.py --config config/dips_live.toml --live
+CPUWeight=200
+Restart=on-failure
+RestartSec=30
+# SIGINT = an order on its way gets its answer, then exit; what is held stays in the state file and is sold or settled after the next start
+KillSignal=SIGINT
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

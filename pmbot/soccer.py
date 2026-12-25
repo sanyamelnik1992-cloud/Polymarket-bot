@@ -200,7 +200,7 @@ def total_of(m):
         return None
     fs = m.get("feeSchedule") or {}
     return {"cid": m.get("conditionId"), "kind": "total", "line": float(r.group(1)), "toks": [str(t) for t in toks], "outs": outs,
-            "fee": float(fs.get("rate")) if fs.get("rate") is not None else 0.05, "vol": float(m.get("volumeNum") or 0)}
+            "fee": float(fs.get("rate")) if fs.get("rate") is not None else 0.05, "vol": float(m.get("volumeNum") or 0), "nr": bool(m.get("negRisk")), "q": m.get("question") or ""}
 
 
 def goals_of(score):

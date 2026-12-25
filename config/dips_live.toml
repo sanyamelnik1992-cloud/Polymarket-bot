@@ -1,0 +1,31 @@
+# "Резкий провал" with REAL MONEY (reports/174): buys what the paper bot pmbot-dips has just bought. NOT STARTED: only after the paper exam (reports/171) and on the owner's word;
+# `test_since` = the day of the start. The loader refuses more than 10 shares, $40 in the market and a test loss of $40.
+journal_dir = "data/journal-dips-live"
+
+[mirror]
+dir = "data/dips"               # the paper bot writes a line per purchase into buys.jsonl there
+groups = ["first", "quiet"]     # the two groups with an exam; a group that fails it comes out
+shares = 5                      # the exchange minimum
+min_shares = 5
+usd = 5.0                       # at most for a purchase, before the fee
+max_usd = 40.0                  # open positions and orders together
+open_max = 12
+per_event = 1
+max_age_s = 5                   # an older line of the paper bot is not repeated
+test_since = "2027-01-05"       # a new date = a new test: a human decision
+test_stop = 20.0                # the most this test can lose: what is open counts as lost already
+reserve_usd = 60.0              # of the wallet stays free for the other bots
+orders_hour = 30
+sells = true                    # as the result "taker" of the paper bot: to any bid from 5 cents under the old value on ...
+exit_h = 24                     # ... after a day to the bids, once the spread is 10 cents or less
+spread = 0.10
+last_h = 72                     # ... after three days at any spread
+slip = 0.05
+exit_every_s = 20
+
+[risk]
+state_file = "data/state/dips_live/risk.json"
+kill_file = "STOP"
+
+[execution]
+mode = "live"

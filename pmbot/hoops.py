@@ -289,7 +289,7 @@ def game_of(event, lg):
                 home = outs.index(t["name"])
         return {"slug": event.get("slug"), "lg": lg.name, "cid": m.get("conditionId"), "toks": [str(t) for t in toks], "outs": [str(o) for o in outs],
                 "start": start, "home": home, "fee": float(fs.get("rate")) if fs.get("rate") is not None else 0.05, "delay": m.get("secondsDelay"),
-                "vol": float(m.get("volumeNum") or 0), "ids": ids_of(event)}
+                "vol": float(m.get("volumeNum") or 0), "nr": bool(m.get("negRisk")), "q": m.get("question") or "", "ids": ids_of(event)}
     return None
 
 
@@ -322,7 +322,7 @@ def lines_of(event, game):
             continue
         fs = m.get("feeSchedule") or {}
         out.append({"cid": m.get("conditionId"), "kind": kind, "line": line, "team": team, "toks": [str(t) for t in toks], "outs": [str(o) for o in outs],
-                    "fee": float(fs.get("rate")) if fs.get("rate") is not None else 0.05, "vol": float(m.get("volumeNum") or 0)})
+                    "fee": float(fs.get("rate")) if fs.get("rate") is not None else 0.05, "vol": float(m.get("volumeNum") or 0), "nr": bool(m.get("negRisk")), "q": m.get("question") or ""})
     return out
 
 

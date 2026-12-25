@@ -118,7 +118,7 @@ def markets(e, cfg, now):
         if m.get("closed") or m.get("acceptingOrders") is False or len(toks) != 2 or not m.get("conditionId") or not end or end < now + cfg.end_h * HOUR:
             continue
         out.append({"cid": m["conditionId"], "id": str(m["id"]), "ev": str(e["id"]), "slug": slug, "f": f, "q": m.get("question") or "", "outs": js(m.get("outcomes")), "toks": toks, "T": int(end),
-                    "fee": float((m.get("feeSchedule") or {}).get("rate") or 0)})
+                    "fee": float((m.get("feeSchedule") or {}).get("rate") or 0), "nr": bool(m.get("negRisk") or e.get("negRisk"))})
     return out
 
 

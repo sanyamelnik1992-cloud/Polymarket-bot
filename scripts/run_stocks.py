@@ -26,6 +26,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from pmbot import stocks as S                                  # noqa: E402
+from pmbot.buys import note_buy                                # noqa: E402
 from pmbot.config import CLOB, GAMMA                           # noqa: E402
 from pmbot.dates import js, take                               # noqa: E402
 
@@ -361,6 +362,8 @@ class Bot:
         self.pos[key] = {"cid": k["cid"], "g": g, "t": round(now, 1), "day": k["day"], "T": k["T"], "left": round(k["T"] - now), "f": k["f"], "u": k["u"], "side": side, "out": out, "lo": k["lo"], "hi": k["hi"], "dir": way, "q": k["q"],
                               "slug": k["slug"], "ask": round(sum(p * v for p, v in got) / n, 4), "n": n, "cost": round(cost, 5), "fee": round(fee, 5), "rate": k["fee"], "ch": round(ch, 5), "bid": bid,
                               "depth": round(sum(v for _, v in off), 1), "off": [(p, round(v, 1)) for p, v in off[:12]], "pay": None}
+        note_buy(self.cfg.out_dir, t=round(now, 3), id=f"{k['cid'][:14]}-{side}-{g}", g=g, ev=f"{k['u']}|{k['day']}|{way}", cid=k["cid"], tok=k["toks"][side], s=side, out=out, q=k["q"], ask=got[0][0], cap=off[-1][0], rate=k["fee"],
+                 nr=bool(k.get("nr")), tgt=None, end=k["T"])
         self.row("b", c=k["cid"][:14], g=g, u=k["u"], f=k["f"], o=out, n=n, px=got, ch=round(ch, 5), left=round(k["T"] - now), depth=self.pos[key]["depth"], bid=bid, q=k["q"])
         log.info("%s: %d x %s at %.3f, chance %.2f %%, %d min left: %s", g, n, out, self.pos[key]["ask"], 100 * ch, (k["T"] - now) / 60, k["q"])
 

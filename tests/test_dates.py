@@ -10,6 +10,7 @@ import httpx
 import pytest
 
 from pmbot import dates as D
+from pmbot.buys import read_buy
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 DAY = 86400
@@ -185,6 +186,8 @@ def test_a_purchase_and_a_sale(tmp_path):
             p = b.pos["100|trade"]
             assert set(b.pos) == {"100|trade"} and (p["n"], p["day"], p["signal"], p["ask"], p["s"]) == (50, 0.95, 0.80, 0.80, 1)
             assert p["cost"] == pytest.approx(30 * 0.80 + 20 * 0.84 + 0.05 * (30 * 0.16 + 20 * 0.84 * 0.16)) and p["bid"] == 0.70
+            x = json.loads((tmp_path / "d" / "buys.jsonl").read_text())           # one line for the version with money (reports/174)
+            assert read_buy(json.dumps(dict(x, tok="7"))) and [x[z] for z in ("ask", "cap", "tgt", "g", "s", "out", "tok", "ev", "id")] == [0.80, 0.8499, 0.93, "trade", 1, "No", "n0", p["theme"], "100|trade"]
             await b.poll(cl)
             assert len(b.pos) == 1                                                # once a question
             b.mk["100"]["seen"] = now - 61                                        # an ask that stands for a minute: the group "book"

@@ -23,6 +23,7 @@ import httpx
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from pmbot import dates as D                                   # noqa: E402
+from pmbot.buys import note_buy                                # noqa: E402
 from pmbot.config import CLOB, GAMMA                           # noqa: E402
 
 log = logging.getLogger("dates")
@@ -260,6 +261,8 @@ class Bot:
             self.pos[k] = {"id": i, "cid": m["cid"], "slug": m["slug"], "q": m["q"], "tok": m["tok"], "s": m["s"], "T": m["T"], "topic": m["topic"], "theme": m["theme"], "group": g, "t": round(now, 1),
                            "signal_t": s[0] if s else None, "signal": s[1] if s else None, "day": day, "ask": a[0][0], "bid0": bid, "bid": bid, "n": n, "cost": round(sum(p * x for p, x in got) + fee, 5), "fee": round(fee, 5)}
             self.row("b", id=i, g=g, n=n, px=got, cost=self.pos[k]["cost"], day=day, bid=bid, signal=s, left=round((m["T"] - now) / D.DAY, 1))
+            note_buy(c.out_dir, t=round(now, 3), id=k, g=g, ev=m["theme"] or i, cid=m["cid"], tok=m["tok"], s=m["s"], out="No" if m["s"] else "Yes", q=m["q"], ask=a[0][0], cap=round(c.hi - 1e-4, 4),
+                     rate=m["fee"], nr=m["nr"], tgt=c.target, end=m["T"])                  # (one open position a theme, like the wallet of the summary)
             log.info("%s: %d x %s at %.3f, a day ago %.2f: %s", g, n, "No" if m["s"] else "Yes", self.pos[k]["cost"] / n, day, m["q"])
 
     def close(self, p, t, got, how, **kw):

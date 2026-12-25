@@ -12,6 +12,7 @@ import numpy as np
 import pytest
 
 from pmbot import stocks as S
+from pmbot.buys import read_buy
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 MODEL = os.path.join(ROOT, "config", "stocks_model.npz")
@@ -218,6 +219,8 @@ def test_a_day_of_the_bot(world):
     p = b.pos["0xa|main"]
     assert (p["n"], p["out"], p["ask"], p["dir"], p["depth"], p["day"]) == (20, "Yes", 0.982, 1, 58.0, "2030-01-05") and p["ch"] > 0.999 and p["cost"] == pytest.approx(8 * 0.97 + 12 * 0.99 + p["fee"])
     assert len(b.pos) == 1 and "/books" in w.calls and w.calls.count("candleSnapshot") == 2
+    x = json.loads(open(os.path.join(c.out_dir, "buys.jsonl")).read())             # one line for the version with money (reports/174)
+    assert read_buy(json.dumps(dict(x, tok="7"))) and [x[k] for k in ("ask", "cap", "tgt", "g", "s", "ev", "tok", "end")] == [0.97, 0.99, None, "main", 0, "aapl|2030-01-05|1", "a0", w.T]
     drive(w, b, b.poll)
     assert len(b.pos) == 1 and b.offer[("0xa", 0)]["polls"] == 2                 # one purchase a market; the offer is still counted
     w.asks["a0"], w.asks["c1"] = [["0.80", "7"], ["0.97", "100"]], [["0.98", "4"]]

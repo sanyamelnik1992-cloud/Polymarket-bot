@@ -108,6 +108,7 @@ BOTS = {
     "pmbot-daily-long": ("📅", "Дневные рынки · заранее", "бумага: те же почти решённые ставки за 8–2 часа до конца, со своей таблицей шансов (отчёт 166)"),
     "pmbot-hour-above": ("⏰", "Часовой порог", "бумага: часовые рынки «BTC / ETH выше X» по 0.20–0.79, если сторона хотя бы на 3 цента дешевле шанса по истории (отчёт 164)"),
     "pmbot-hour-above-live": ("⏰", "Часовой порог", "часовые рынки «BTC / ETH выше X»: сторона, которая хотя бы на 3 цента дешевле своего шанса по истории"),
+    "pmbot-dips-live": ("🕳", "Резкий провал", "в тихом рынке сторона вдруг подешевела на 20+ центов: повторяет покупки бумажного бота, продаёт сразу, когда за неё снова дают почти старую цену"),
     "pmbot-lock-touch": ("📍", "Касание", "рынки «достигнет ли цена X»: сразу после касания уровня на Binance покупка «ДА» ниже 0.99, гонка за секунды (paper, отчёт 120)"),
     "pmbot-above": ("🎯", "Дневной порог", "дневные рынки «BTC / ETH выше X»: уже решённая сторона за последние 2 часа по 0.95–0.99, отрыв ≥ 3 сигм (paper, отчёт 109)"),
     "pmbot-lock-fair": ("⚡", "Перехватчик · 5 мин", "закрыт 24 ноя: дешёвые цены забирают быстрее нас (отчёты 86, 87)"),
@@ -182,6 +183,10 @@ def limits(unit):
     if rest:                                                          # reports/168: resting bids with their own test money
         return (f"{rest['shares']:g} {_shares_word(rest['shares'])} на заявку · заявки и позиции вместе до {rest['max_usd']:g}$ · "
                 f"тест остановится при −{rest['test_stop']:g}$")
+    mir = c.get("mirror")
+    if mir:                                                           # reports/174: repeats the purchases of a paper bot with its own test money
+        return (f"около {mir['shares']:g} {_shares_word(mir['shares'])} на покупку, до {mir['usd']:g}$ · в рынке до {mir['max_usd']:g}$ · "
+                f"тест остановится при −{mir['test_stop']:g}$")
     lk, rk = c.get("lock") or {}, c.get("risk") or {}
     pyth = price_feed(c) == "pyth"
     most = ((c.get("execution") or {}).get("pyth_max_shares") or 0) if pyth else 0     # reports/159: the smaller size while on Pyth

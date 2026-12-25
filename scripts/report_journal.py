@@ -384,6 +384,47 @@ def bids_report(d, ev):
               f"осталось {(e.get('left_s') or 0) / 3600:.1f} ч  {'открыта' if w is None else 'выиграла' if w['winner'] == e['side'] else 'ПРОИГРАЛА'}")
 
 
+def mirror_report(d, ev):
+    """reports/174: a bot that repeats the purchases of a paper bot with real money (pmbot/bot/mirror.py), over ALL runs of this journal folder: how many of them
+    it could repeat, at which prices next to the paper ones, and what became of them. True = this journal is such a bot's (its keys are questions, not windows)."""
+    if not any(e["type"] == "start" and e.get("mirror") for e in ev):
+        return False
+    seen, fills, done, bad, lag = Counter(), [], {}, Counter(), []
+    for run in sorted(glob.glob(os.path.join(os.path.dirname(os.path.normpath(d)), "*", "events.jsonl"))):
+        with open(run, errors="ignore") as f:
+            for line in f:
+                try:
+                    e = json.loads(line)
+                except ValueError:
+                    continue                                   # the last line of a killed process
+                k = e["type"]
+                if k == "mirror_seen":
+                    seen[e["why"]] += 1
+                elif k == "fill":
+                    fills.append(e)
+                    lag.append(e.get("ms") or 0)
+                elif k == "settle":
+                    done[e["id"]] = e
+                elif k in ("mirror_error", "order_failed", "order_rejected", "order_unclear", "order_suppressed", "sale_failed", "sale_rejected"):
+                    bad[f"{k} {e.get('where') or e.get('code') or e.get('why') or e.get('reason') or e.get('err') or ''}".strip()[:60]] += 1
+    total, sent, st = sum(seen.values()), seen.pop("sent", 0), list(done.values())
+    lost = sum(e["pnl"] < 0 for e in st)
+    print(f"\nкопия бумажного бота (все запуски): его покупок {total}, отправлено заявок {sent}, исполнено {len(fills)}" + (f" ({100 * len(fills) / sent:.0f} %)" if sent else "")
+          + (f"; не повторены: {dict(seen.most_common())}" if seen else ""))
+    if fills:
+        worse = [100 * (e["price"] - e["ask"]) for e in fills if e.get("ask")]
+        print(f"  цена против лучшей бумажной: в среднем {np.mean(worse):+.1f} ц, медиана {np.median(worse):+.1f} ц; ответ биржи {np.median(lag):.0f} мс")
+    print(f"  закрыто {len(st)}, в минус {lost}, итог {sum(e['pnl'] for e in st):+.2f}$"
+          + (f", на акцию {100 * sum(e['pnl'] for e in st) / sum(e['shares'] for e in st):+.1f} ц" if st else ""))
+    if bad:
+        print(f"  отказы и ошибки: {dict(bad.most_common(8))}")
+    for e in fills[-25:]:
+        w = done.get(e.get("id"))
+        print(f"  {time.strftime('%d %b %H:%M', time.gmtime(e['t']))}  {e['size']:.4g} x {e['price']:.3f} (бумага {e.get('ask') or 0:.3f})  "
+              + (f"{w['pnl']:+.2f}$ {w['winner']}, {w['held_h']:g} ч" if w else "открыта") + f"  {e.get('g', '')}  {e['key'][:80]} · {e['side']}")
+    return True
+
+
 def maker_report(ev):
     """Paper maker (reports/89): quotes, fills by our edge at the fill (fair value - price), the side's fair value 5 / 30 s later
     (markout: > 0 = the fill was not picked off), the outcome per share and the windows."""
@@ -529,6 +570,8 @@ def main(d):
     start = next((e for e in ev if e["type"] == "start"), None)
     t0, t1 = ev[0]["t"], ev[-1]["t"]
     print(f"run: {d}\nmode: {start and start.get('mode')}  duration: {(t1 - t0) / 60:.1f} min  events: {dict(kinds)}")
+    if mirror_report(d, ev):
+        return
     st = pd.DataFrame([e for e in ev if e["type"] == "settle"])
     fills = pd.DataFrame([e for e in ev if e["type"] == "fill"])
     quotes = pd.DataFrame([e for e in ev if e["type"] == "quote"])
