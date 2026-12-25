@@ -181,8 +181,9 @@ class Clock:
 def make(tmp_path, live=False, n=3, client=None, clock=None, **kw):
     """A bot with n markets at 0.50 / 0.52, ranked, its books known for a while."""
     cfg = tb.load_config(LIVE if live else PAPER, live_flag=live)
-    for k, v in {"ramp_from": 1000, "shares": 5, **kw}.items():                # the arithmetic of most tests is that of 5 shares; the live lot of 10 has its own ones
+    for k, v in {"ramp_from": 1000, "shares": 5, "rungs": [], "max_event": 4, "hold_h": 72.0, **kw}.items():      # the arithmetic of most tests is that of one bid of 5 shares; the ladder has its own ones
         setattr(cfg.traps, k, v)
+    cfg.live.ttl_s = 3600
     cfg.state_file, cfg.kill_file, cfg.journal_dir = str(tmp_path / "s" / "risk.json"), str(tmp_path / "STOP"), str(tmp_path / "j")
     ck, j = clock or Clock(), J()
     if live:
@@ -539,7 +540,6 @@ def test_the_sale_is_an_ask_of_ours_and_its_fill_is_not_a_purchase(tmp_path):
         oid = next(k for k, o in b.broker.orders.items() if o.side == "U")
         cl.open.pop(oid)
         b.broker.handle_trade(trade("t1", "MATCHED", (oid, 5, .30, WALLET, "y1")))
-        assert "сработала ловушка" in j.of("probe")[0]["text"] and "по 0.30, продаём по 0.50" in j.of("probe")[0]["text"]
         await steps(b)
         assert not cl.open                                                     # the other side was pulled
         p = b.pos["0xc1|0"]
@@ -549,6 +549,10 @@ def test_the_sale_is_an_ask_of_ours_and_its_fill_is_not_a_purchase(tmp_path):
             status = 400
         cl.place_error = No("not enough balance / allowance")                  # not in the wallet yet
         await b.tend(p)
+        assert not j.of("probe")                                               # the rest of the sweep may still be on its way: told after a second
+        ck.t += 1
+        await b.tend(p)
+        assert "сработала ловушка" in j.of("probe")[0]["text"] and "по 0.30 (1.50$), продаём по 0.50" in j.of("probe")[0]["text"]
         assert not p["ask"] and b.broker.cap is None and p["next"] > ck.t
         cl.place_error = None
         ck.t += 5
@@ -618,19 +622,19 @@ def test_unknown_orders_on_our_tokens_are_cancelled_others_never(tmp_path):
 
 def test_live_config_is_a_small_test_and_paper_is_paper(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
-    assert (c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.traps.max_bids, c.traps.max_event, c.traps.min_event) == (10, 40, 15, 40, 1000, 4, 20000)
+    assert (c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.traps.max_bids, c.traps.max_event, c.traps.min_event) == (5, 40, 15, 40, 4500, 8, 20000)
     p = tb.load_config(PAPER)
     assert p.mode == "paper" and p.state_file != c.state_file and p.journal_dir != c.journal_dir
-    same = "depth near far calm_s lo hi min_volume end_days hold_h".split()
+    same = "depth near far calm_s lo hi min_volume end_days".split()
     assert p.traps.shares == 5 and all(getattr(p.traps, k) == getattr(c.traps, k) for k in same)       # the paper bot tests the rule of the live one
     with pytest.raises(ValueError):
         tb.load_config(LIVE)
     with pytest.raises(ValueError):
         tb.load_config(PAPER, live_flag=True)
     text = open(LIVE).read()
-    for a, bad in (("shares = 10", "shares = 15"), ("max_shares = 10", "max_shares = 5"), ("max_bids = 1000", "max_bids = 1001"), ("min_event = 20000.0", "min_event = 2000.0"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
-                   ("depth = 0.20", "depth = 0.05"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("ttl_s = 3600", "ttl_s = 90000"), ("hold_h = 72.0", "hold_h = 72.0\ntypo = 1"),
-                   ("max_event = 4", "max_event = 9"), ("max_positions_usd = 40.0", "max_positions_usd = nan"), ("min_event = 20000.0", "min_event = 20000.0\nextra = true")):
+    for a, bad in (("\nshares = 5 ", "\nshares = 15 "), ("max_shares = 500", "max_shares = 1500"), ("max_bids = 4500", "max_bids = 4501"), ("min_event = 20000.0", "min_event = 2000.0"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
+                   ("depth = 0.20", "depth = 0.05"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("ttl_s = 7200", "ttl_s = 90000"), ("hold_h = 24.0", "typo = 1\nhold_h = 24.0"),
+                   ("max_event = 8", "max_event = 9"), ("max_positions_usd = 40.0", "max_positions_usd = nan"), ("min_event = 20000.0", "min_event = 20000.0\nextra = true")):
         f = tmp_path / "bad.toml"
         assert a in text
         f.write_text(text.replace(a, bad, 1))
@@ -717,9 +721,9 @@ def test_units_are_known_everywhere():
     assert ops.bot_paths(u) == ("data/journal-traps-live", "data/state/traps_live/risk.json", "live")
     assert ops.bot_paths(p) == ("data/journal-traps", "data/state/traps/risk.json", "paper")
     assert ops.bot_paths("pmbot-traps-games") == ("data/journal-traps-games", "data/state/traps_games/risk.json", "paper") and "--live" not in svc("pmbot-traps-games")
-    assert ops.unit_is_live("pmbot-traps-games-live") and "--live" in svc("pmbot-traps-games-live") and "3000 заявок" in notify.limits("pmbot-traps-games-live")
+    assert ops.unit_is_live("pmbot-traps-games-live") and "--live" in svc("pmbot-traps-games-live") and "5500 заявок" in notify.limits("pmbot-traps-games-live")
     lim = notify.limits(u)
-    assert "10 акций" in lim and "1000 заявок" in lim and "40$" in lim and "15$" in lim
+    assert "лесенка из 5 заявок по 2.5–10$" in lim and "4500 заявок" in lim and "не больше 40$ (один обвал может добавить до 37.5$)" in lim and "−15$" in lim
     assert notify.limits(p) is not None
 
 
@@ -730,6 +734,7 @@ def test_a_result_is_told_in_plain_words(tmp_path):
         oid = next(k for k, o in b.broker.orders.items() if o.side == "D")
         b.broker.handle_trade(trade("t1", "MATCHED", (oid, 5, .28, WALLET, "n1")))
         ck.t += 7200
+        await b.tend(b.pos["0xc1|1"])
         b.sold(b.pos["0xc1|1"], 5, .48, 0.0, "ask")
         s = {**j.of("settle")[0], "mode": "live"}
         m = notify.event_message("settle", s, unit="pmbot-traps-live", mode="live")
@@ -900,11 +905,11 @@ def test_the_list_of_games_moves_the_sale_with_the_start(tmp_path):
 def test_the_live_games_keep_their_limits(tmp_path):
     f = os.path.join(ROOT, "config", "traps_games_live.toml")
     c = tb.load_config(f, live_flag=True)
-    assert (c.traps.what, c.traps.shares, c.traps.max_bids, c.traps.max_positions_usd, c.traps.test_stop, c.traps.max_event_positions, c.live.reserve_usd) == ("games", 10, 3000, 40, 15, 2, 120)
+    assert (c.traps.what, c.traps.shares, c.traps.max_bids, c.traps.max_positions_usd, c.traps.test_stop, c.traps.max_event_positions, c.live.reserve_usd) == ("games", 5, 5500, 40, 15, 2, 120)
     assert c.state_file != tb.load_config(LIVE, live_flag=True).state_file and c.journal_dir == "data/journal-traps-games-live"
     br = tb.TrapBroker(c.live, client=Client(), geoblock_get=OK_GEO, env=ENV)
     assert br.expiry(NOW, NOW + 1000) == NOW + 1060 and br.expiry(NOW, tb.FAR_END) == NOW + 7200     # the exchange takes an order off a minute before its time
-    for a, b in (("max_bids = 3000", "max_bids = 3001"), ("\nshares = 10\n", "\nshares = 15\n"), ("max_positions_usd = 40.0", "max_positions_usd = 80.0"), ("test_stop = 15.0", "test_stop = 30.0"),
+    for a, b in (("max_bids = 5500", "max_bids = 5501"), ("\nshares = 5 ", "\nshares = 15 "), ("max_positions_usd = 40.0", "max_positions_usd = 80.0"), ("test_stop = 15.0", "test_stop = 30.0"),
                  ("max_event = 40", "max_event = 41"), ("max_event_positions = 2", "max_event_positions = 3"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("cut_s = 600.0", "cut_s = 60.0")):
         text = open(f).read()
         assert text.count(a) == 1, a
@@ -1055,7 +1060,7 @@ def test_a_stop_and_a_start_take_every_order_off_the_exchange(tmp_path):
 
 
 def test_after_a_mass_removal_the_bids_come_back_at_once(tmp_path):
-    """17:00 UTC: "Заявки заранее" stops, its heartbeat ends and the exchange takes ALL orders of the key off. Not a thousand questions first, the bids first."""
+    """The program "Заявки заранее" is down for more than ten seconds, its heartbeat ends and the exchange takes ALL orders of the key off. Not a thousand questions first, the bids first."""
     async def go():
         b, ck, j = make(tmp_path, live=True, n=30)
         br, cl = b.broker, b.broker.client
@@ -1221,7 +1226,7 @@ def test_the_orders_have_a_file_of_their_own(tmp_path):
         f = sorted(run.glob("orders-*.csv"))
         h = [time.strftime("%Y%m%d%H", time.gmtime(ck.t - k)) for k in (3600, 0)]
         assert [x.name for x in f] == [f"orders-{x}.csv" for x in h]
-        assert [x.split(",")[0::2][:2] for x in f[0].read_text().splitlines()] == [["P", a], ["P", c], ["C", a]] and f[0].read_text().splitlines()[0].endswith(",m1,U,0.3,10," + str(int(ck.t)))
+        assert [x.split(",")[0::2][:2] for x in f[0].read_text().splitlines()] == [["P", a], ["P", c], ["C", a]] and f[0].read_text().splitlines()[0].endswith(",m1,U,0.3,10," + str(int(ck.t) + 3600))
         text = (run / "events.jsonl").read_text()
         assert "order_placed" not in text and text.count("order_cancelled") == 1 and "matched orders" in text
         assert not (old / "orders-2026122015.csv").exists() and (old / "events.jsonl").exists()
@@ -1290,3 +1295,126 @@ def test_watched_families_are_outside_the_exam(tmp_path):
         b.on_fill({"order_id": oid, "token": "y2", "key": "m2", "side": "U", "price": .30, "size": 5.0}) if "0xc2|0" not in b.pos else None
         assert b.pos["0xc2|0"]["fam"] == "crypto" and b.pos["0xc2|0"]["rank"] is None and j.of("fill")[-1]["fam"] == "crypto"
     run(go())
+
+
+# ------------------------------------------------------------------------------------------------ the ladder
+RUNGS = [[.20, 2.5], [.30, 5.0], [.40, 10.0], [.50, 10.0], [.60, 10.0]]
+
+
+def ladder(tmp_path, live=False, n=1, at=(.62, .64), rungs=RUNGS, **kw):
+    b, ck, j = make(tmp_path, live=live, n=n, rungs=rungs, **kw)
+    b.cfg.live.max_shares, b.cfg.live.max_resting_usd = 500, 1e6
+    b.rungs = [tuple(r) for r in rungs]
+    b.broker.MAX_PER_TOKEN = len(rungs)
+    b.sides.clear()
+    for c in b.M:
+        b.feed.set(c, *at)
+    b.rank()
+    ck.t += 5
+    return b, ck, j
+
+
+def rung_bids(b, side="U"):
+    return sorted(((round(o.price, 2), o.size) for k, o in b.broker.orders.items() if k not in b.broker.sells and o.side == side), reverse=True)
+
+
+def test_a_ladder_is_deeper_and_bigger_bids(tmp_path):
+    async def go():
+        b, ck, j = ladder(tmp_path)
+        await steps(b, 6)
+        assert rung_bids(b) == [(.42, 5), (.32, 15), (.22, 45), (.12, 83), (.02, 500)]         # 2.5, 5, 10, 10 dollars; at two cents the cap of 500 shares
+        assert rung_bids(b, "D") == [(.16, 15), (.06, 83)]                                    # the best NO bid is 0.36: no room for the deeper ones
+        assert b.order == [("0xc1", 0), ("0xc1", 0, 1), ("0xc1", 0, 2), ("0xc1", 0, 3), ("0xc1", 0, 4), ("0xc1", 1), ("0xc1", 1, 1)] and b.expect == pytest.approx(sum(b.score.values()))
+        b.feed.set("0xc1", .59, .64)                                                          # three cents down: the first two bids stand too close (17 and 27 cents), the deeper ones may stay
+        await steps(b)
+        assert rung_bids(b) == [(.32, 15), (.22, 45), (.12, 83), (.02, 500)]
+        ck.t += 3.1
+        await steps(b, 4)
+        assert rung_bids(b)[:2] == [(.39, 6), (.32, 15)]
+        b.feed.set("0xc1", .58, .64)
+        await steps(b)
+        ck.t += 3.1
+        await steps(b, 4)
+        assert rung_bids(b) == [(.39, 6), (.28, 17), (.22, 45), (.12, 83), (.02, 500)]         # 19 cents is close enough for the first, 26 too close for the second
+    run(go())
+
+
+def test_a_sweep_through_the_ladder_is_one_position(tmp_path):
+    async def go():
+        b, ck, j = ladder(tmp_path, live=True, n=2)
+        await steps(b, 12)
+        cl, by = b.broker.client, {round(o.price, 2): k for k, o in b.broker.orders.items() if o.key == "m1" and o.side == "U"}
+        assert len(by) == 5
+        b.broker.handle_trade(trade("t1", "MATCHED", (by[.22], 45, .22, WALLET, "y1"), (by[.42], 5, .42, WALLET, "y1"), (by[.32], 15, .32, WALLET, "y1")))
+        p = b.pos["0xc1|0"]
+        assert b.bets == 1 and p["n"] == 65 and p["paid"] == pytest.approx(5 * .42 + 15 * .32 + 45 * .22) and p["target"] == .62 and p["deep"] == .40
+        assert [(f["depth"], f["first"]) for f in j.of("fill")] == [(.40, True), (.20, False), (.30, False)]
+        for k in (by[.42], by[.32], by[.22]):
+            cl.open.pop(k)
+        await steps(b, 4)
+        assert not [o for o in b.broker.orders.values() if o.key == "m1"] and len(rung_bids(b)) == 5                    # the rest of the market is pulled, the other market stays
+        ck.t += 2
+        await b.tend(p)
+        assert len(j.of("probe")) == 1 and "65 шт" in j.of("probe")[0]["text"] and "16.80$" in j.of("probe")[0]["text"]
+        a = cl.open[p["ask"]]
+        assert a["side"] == "SELL" and a["size"] == "65.00" and a["price"] == "0.63"                                    # a cent over the best bid, which is back at 0.62
+        b.broker.handle_trade(trade("t2", "MATCHED", (p["ask"], 65, .63, WALLET, "y1")))
+        s = j.of("settle")[0]
+        assert s["pnl"] == pytest.approx(65 * .63 - 16.8) and s["deep"] == .40 and not b.pos
+    run(go())
+
+
+def test_a_fill_before_the_answer_finds_its_rung(tmp_path):
+    async def go():
+        b, ck, j = ladder(tmp_path, live=True)
+        cl = b.broker.client
+        real = cl.post_order
+
+        async def post(signed):                                 # the stream is faster than the answer to the order
+            r = await real(signed)
+            if signed["price"] == "0.12" and not b.pos:
+                b.broker.handle_trade(trade("t1", "MATCHED", (r.order_id, 83, .12, WALLET, "y1")))
+                cl.open.pop(r.order_id)
+            return r
+        cl.post_order = post
+        await steps(b, 12)
+        p = b.pos["0xc1|0"]
+        assert p["deep"] == .50 and p["target"] == .62 and p["n"] == 83
+    run(go())
+
+
+def test_the_ladder_keeps_to_its_places_and_its_money(tmp_path):
+    async def go():
+        b, ck, j = ladder(tmp_path, live=True, n=30, max_bids=40, max_sides=9, max_event=8)
+        assert len(b.order) == 40 and len({k[:2] for k in b.order}) == 8                      # the best nine sides would be 45 bids: 40 places
+        b.c.max_bids = 20
+        b.rank()
+        assert len(b.order) == 20
+        b.c.max_sides, b.c.max_bids, b.broker.MAX_ORDERS = 1000, 1000, 1000
+        b.rank()
+        await steps(b, 60)
+        assert len(b.broker.orders) == 30 * 7
+        n = 0
+        while b.why != "positions_full":
+            n += 1
+            by = {round(o.price, 2): k for k, o in b.broker.orders.items() if o.key == f"m{n}" and o.side == "U"}
+            b.broker.handle_trade(trade(f"t{n}", "MATCHED", *[(by[q], s, q, WALLET, f"y{n}") for q, s in ((.42, 5), (.32, 15), (.22, 45))]))
+            for q in (.42, .32, .22):
+                b.broker.client.open.pop(by[q])
+            await steps(b, 3)
+        assert n == 3 and b.open_cost() == pytest.approx(3 * 16.8, abs=.01) and not bids(b)             # the limit of $40 is passed by at most one ladder
+    run(go())
+
+
+def test_the_limits_of_a_real_ladder(tmp_path):
+    for name, usd in (("traps_live.toml", 37.5), ("traps_games_live.toml", 27.5)):
+        f = os.path.join(ROOT, "config", name)
+        c = tb.load_config(f, live_flag=True)
+        text = open(f).read()
+        line = next(x for x in text.splitlines() if x.startswith("rungs = "))
+        assert sum(u for _, u in c.traps.rungs) == usd and c.traps.rungs[0][0] == c.traps.depth == .20 and c.traps.shares == 5 and c.live.max_shares == 500
+        assert (c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == (40, 15, 40, 120)
+        for bad in ("rungs = [[0.20, 2.5], [0.30, 5.0], [0.40, 50.0]]", "rungs = [[0.20, 2.5], [0.40, 5.0], [0.30, 5.0]]", "rungs = [[0.25, 2.5], [0.30, 5.0]]", "rungs = [[0.20, 2.5], [0.80, 5.0]]", "rungs = [[0.20, 0.5]]"):
+            (tmp_path / "x.toml").write_text(text.replace(line, bad))
+            with pytest.raises(ValueError):
+                tb.load_config(str(tmp_path / "x.toml"), live_flag=True)

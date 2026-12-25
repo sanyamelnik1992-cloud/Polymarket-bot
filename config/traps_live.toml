@@ -11,16 +11,18 @@ far = 0.03
 calm_s = 120.0
 lo = 0.10
 hi = 0.90
-shares = 10
-max_bids = 1000
-max_event = 4
-ramp_from = 200              # after a start 200 bids, then 100 more every minute: 8 minutes to all 1 000 (the first day: 60 + 12, the exchange took all 1 000 without a refusal);
-ramp_per_min = 100.0         # "open order limit reached" = what rests then is the most
+shares = 5                   # the smallest bid (the exchange's minimum)
+rungs = [[0.20, 2.5], [0.30, 5.0], [0.40, 10.0], [0.50, 10.0], [0.60, 10.0]]      # depth under the best bid, dollars: five bids in a market side, $37.50 if one sweep takes them all
+max_sides = 1500
+max_bids = 4500
+max_event = 8                # market sides of one event
+ramp_from = 500              # after a start 500 bids, then 300 more every minute; "open order limit reached" = what rests then is the most
+ramp_per_min = 300.0
 max_event_positions = 3
 min_volume = 2000.0
 min_event = 20000.0          # dollars traded in the whole event so far: the smaller ones did not pass their test
 end_days = 7.0
-hold_h = 72.0
+hold_h = 24.0                # as good as 72 hours on the history, and the money is free again sooner
 max_positions_usd = 40.0
 test_since = "2026-12-25"
 test_stop = 15.0
@@ -28,12 +30,12 @@ test_limit = 40.0
 orders_file = true           # placed and cancelled bids: orders-*.csv beside the journal, kept for three days
 
 [live]
-max_shares = 10
-max_resting_usd = 6000.0     # the sum of all bids: bounded by the number of bids, not by the wallet (see above)
+max_shares = 500             # one bid: ten dollars at two cents
+max_resting_usd = 40000.0    # the sum of all bids: bounded by the number of bids, not by the wallet (see above)
 reserve_usd = 120.0          # stays free for "Ступени" and "Заявки заранее" (the same wallet)
-max_orders_hour = 6000       # a runaway guard: 1 000 bids renewed every ~36 minutes are 1 700 an hour, the moves come on top (~500)
-ttl_s = 3600                 # a bid expires by itself an hour after it was placed: the dead-man switch of this bot
-reconcile_every_s = 20.0
+max_orders_hour = 15000      # a runaway guard: 4 000 bids renewed every 72 minutes are 3 400 an hour, the moves come on top
+ttl_s = 7200                 # a bid expires by itself two hours after it was placed: the dead-man switch of this bot
+reconcile_every_s = 60.0     # the list of all open orders of the wallet is many pages long
 
 [risk]
 state_file = "data/state/traps_live/risk.json"
