@@ -137,8 +137,8 @@ def load_config(path, live_flag=False):
         raise ValueError("traps: depth 0.10 - 0.40, near < depth / 2, 0.05 <= lo < hi <= 0.95, whole shares >= 5")
     if c.what not in ("quiet", "games") or not 1 <= c.ahead_h <= 96 or not 300 <= c.cut_s <= 3600 or not 1 <= c.parallel <= 40:
         raise ValueError("traps: what = quiet | games, ahead_h 1 - 96, cut_s 300 - 3600, parallel 1 - 40")
-    if c.end_days < 2 or c.min_volume < 0 or c.hold_h <= 0 or not c.max_bids or not c.max_event:
-        raise ValueError("traps: end_days >= 2, hold_h > 0")
+    if c.end_days < 1 or c.min_volume < 0 or c.hold_h <= 0 or not c.max_bids or not c.max_event:      # the last day of a market earns nothing (reports/176)
+        raise ValueError("traps: end_days >= 1, hold_h > 0")
     if lc.max_shares != c.shares or lc.ttl_s < 600 or lc.ttl_s > 7200 or (mode == "live" and lc.reserve_usd < 100):
         raise ValueError("live: max_shares = traps.shares, ttl_s 600 - 7200, reserve_usd >= 100")
     return Config(c, lc, mode, d["journal_dir"], risk["state_file"], risk["kill_file"])
@@ -1144,7 +1144,7 @@ class Traps:
             return
         await self.broker.start()
         await self.broker.clear_leftovers(self.left)
-        self.journal.log("start", mode=self.cfg.mode, depth=self.c.depth, shares=self.c.shares, max_bids=self.c.max_bids, max_positions_usd=self.c.max_positions_usd,
+        self.journal.log("start", mode=self.cfg.mode, what=self.c.what, depth=self.c.depth, shares=self.c.shares, max_bids=self.c.max_bids, max_positions_usd=self.c.max_positions_usd,
                          test_stop=self.c.test_stop, open=len(self.pos), total=round(self.realized, 4))
         self.M = {p["cid"]: {"cid": p["cid"], "tok": self._pair(p), "slug": p["slug"], "ev": p["ev"], "title": p["title"], "names": ["Yes", "No"], "end": p["end"], "vol": 0.0,
                              "bid": 0.0, "ask": 1.0, "tick": 0.01, "min": 5.0, "fee": p["fee"], "fam": p.get("fam"), "evol": T.MIN_EVENT} for p in self.pos.values() if p.get("other")}

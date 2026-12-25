@@ -1753,6 +1753,19 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     late ESPN's goals arrive (`d` rows, line "счёт опаздывает" of the summary) and marks bets made after a goal nobody had told us of (`unseen`). ESPN does not cover every league: such games are skipped.
   - The exchange's score socket names a game by `gameId` / event `id`, mostly without a slug (25 Dec): `hoops.ids_of` + `Bot.game_of`.
   - Exam: 10 lost among the first 300 bets -> closed at once; after 300 <= 4 lost and >= $1 a day for a $300 wallet -> passed; else 600 with <= 10 lost. Do not tune it before that.
+- **`reports/174_far_bids_quiet_markets.md` + `reports/176_traps_check_and_next_steps.md` (25 Dec; REAL MONEY since 25 Dec 12:17 UTC, started by another session on the owner's word)**: "Ловушки", live unit
+  `pmbot-traps-live` = `config/traps_live.toml` + paper twin `pmbot-traps` = `pmbot/bot/traps.py`: post-only bids of 10 shares (5 until 25 Dec 15:28 UTC, on the owner's word to that session) 20 c under the best bid in quiet and finance markets
+  (<= 1 000 bids, 4 an event, $40 in positions, test stop -$15), what is bought is offered at the old best bid, after 72 h sold to the best bid. Volumes of the exchange count SHARES, not dollars.
+  - `reports/175_far_bids_before_games.md` (same session, REAL MONEY since 25 Dec 15:28 UTC): the same rule on sports and esports markets BEFORE the game (`what = "games"`): `pmbot-traps-games-live` =
+    `config/traps_games_live.toml` (10 shares, <= 3 000 bids, 40 a game, own $40 / -$15), paper twin `pmbot-traps-games`; every bid is gone ten minutes before the listed start.
+  - Report 176 = an independent check with own code on data 174 did not use: real books of Oct 2025 - Mar 2026 366 proven purchases / +12.1 c a share / 14 % lost; all public orders 1 Oct - 24 Dec 2026 937 / +11.9 c /
+    16 % (the tape finds too many purchases: 72 % of them are confirmed by books). The best 1 000 bids: 4.3 purchases and $2.4 a day. 269 wallets that bought at the bottom of 5+ such falls: 80 % in the plus since October;
+    one lives on it with 15 shares (+$864 in 86 days).
+  - Better use of the same limits: markets 1 - 7 days before the end earn the same (246 / +12.7 c; under one day they do not): $3.4 a day; the best 500 sides at 10 shares $5.1; 250 sides x 15 / 20 / 30 / 40 c
+    $5.4. Not useful: waiting before a bid is pulled, a richer ranking, other exits. $50 a day = 250 sides x 100 shares x 4 depths, up to ~$1 000 in positions.
+  - A step up only on the owner's word and after 40 closed live purchases at the current step with >= +5 c a share, >= half of the purchases the ranking promised (`trap_report` in the hourly run text) and a worst day
+    <= 2x the table; < +3 c or < a quarter of the purchases -> stop growing. `python reports/176_tools/today.py <since> [days]` = what the bot should have bought.
+  - The exchange's `/v2/trades` ignores `start` and `end` for a list of markets (25 Dec): stop reading at the first older row.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport
   (T-group tenths else body whole C, SPECI excluded, local date, round half up, F = C*9/5+32): `pmbot/weather/rules.py`
