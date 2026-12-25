@@ -18,8 +18,8 @@ poll_s = 1.5                 # the best prices of all markets in play are asked 
 pull_s = 3.0                 # the quotes flicker: a bid goes when the best bid was too near for three seconds, with the asking 3 - 5 (on the tapes five seconds cost 3 % of the income, and save half of all orders)
 back = 0.9                   # sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the market
 min_volume = 5.0             # markets where somebody has traded at all: an NBA game has 500, two of three without one trade. The busiest come first when places are short
-ramp_from = 1000
-ramp_per_min = 600.0
+ramp_from = 2000
+ramp_per_min = 1400.0        # the pace of the orders themselves: 24 a second (Traps.PACE)
 shares = 5
 max_bids = 6000              # the two ladders make room for them (their `together`): 12 000 of all three. The exchange has shown to take 9 909, its limit is not known (a refusal: trap_cap)
 max_event = 400              # market sides of one game
@@ -36,7 +36,7 @@ orders_file = true
 max_shares = 200             # one bid: eight dollars at four cents
 max_resting_usd = 40000.0    # the sum of all bids: bounded by their number, not by the wallet (the exchange counts the balance for each market separately). 25 Dec, 18:52 UTC: 5 000 stopped the bot at 1 490 bids
 reserve_usd = 120.0          # stays free for the other live bots of this wallet
-max_orders_hour = 40000      # a runaway guard: the price crosses the 20 cents above a bid again and again
+max_orders_hour = 60000      # a runaway guard (reached = the bot stops): the price crosses the 20 cents above a bid again and again. 25 Dec, two NBA games: 6 000 an hour for 1 400 bids, so ~27 000 for 6 000
 ttl_s = 3600                 # a bid expires by itself an hour after it was placed
 reconcile_every_s = 60.0
 

@@ -493,7 +493,7 @@ def test_three_bots_together_stay_under_the_pace_of_the_exchange(tmp_path):
     assert tb.Traps.PLACE_GAP_S == 0.0                             # switched off for the other tests
     src = open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()
     gap = float(re.search(r"PLACE_GAP_S = ([0-9.]+)", src).group(1))
-    assert 3 / gap <= 36
+    assert sum(1 / gap / tb.Traps.PACE[x] for x in ("ingame", "quiet", "games")) <= 36 and 1 / gap / tb.Traps.PACE["ingame"] > 20
 
     async def go():
         b, ck, j = t.make(tmp_path, live=True, n=12)
@@ -503,7 +503,26 @@ def test_three_bots_together_stay_under_the_pace_of_the_exchange(tmp_path):
         while len(b.broker.orders) < 12:
             await t.asyncio.sleep(.01)
             b.step()
-        assert t.asyncio.get_running_loop().time() - a >= 11 * 0.02
+        assert t.asyncio.get_running_loop().time() - a >= 11 * 0.04
+
+        _, i, ck, cl = two_bots(tmp_path, n=4)                     # the bot during games: three orders on their way at once, still one after the other at its pace
+        real, at = cl.post_order, []
+
+        async def slow(signed):
+            at.append(t.asyncio.get_running_loop().time())
+            await t.asyncio.sleep(.05)
+            return await real(signed)
+        cl.post_order, i.PLACE_GAP_S = slow, 0.04
+        for m in i.M.values():
+            m["start"], m["end"] = ck.t - 60, ck.t + 86000
+        for _ in range(8):
+            ck.t += 1.1
+            i.dirty |= set(i.sides)
+            i.step()
+            while i._bg:
+                await t.asyncio.sleep(.01)
+        assert len(i.broker.orders) == 24 and min(y - x for x, y in zip(at, at[1:])) >= 0.015                                # 0.02 s apart (a clock tick less)
+        assert at[-1] - at[0] < 24 * 0.05                                                                                    # not one after the answer of the other
     run(go())
 
 

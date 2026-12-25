@@ -723,7 +723,8 @@ class Side:
 
 class Traps:
     PULL_AGAIN_S = 1.0
-    PLACE_GAP_S = 0.085        # live: at most ~12 bids a second from one bot. The exchange takes 40 orders a second from a wallet, and three bots of this kind fill their lists at the same time after an update
+    PLACE_GAP_S = 0.085        # live: ~12 bids a second for each of the three bots of this kind, which fill their lists at the same time after an update (the exchange takes 40 orders a second from a
+    PACE = {"ingame": 0.5, "quiet": 2.0, "games": 2.0}      # wallet); so divided that the bids during games, worth the most, go in at 24 a second and those of the two ladders at 6 each
 
     def __init__(self, cfg, journal, broker=None, clock=time.time, get=get_json, feed=None):
         self.cfg, self.c, self.journal, self.clock, self._get = cfg, cfg.traps, journal, clock, get
@@ -750,7 +751,7 @@ class Traps:
         self.why, self.stats, self.wake = "", collections.Counter(), asyncio.Event()
         self._stop, self._kill, self._bg = False, (0.0, False), set()
         self.done = {}                                         # games: condition id -> start of a market where something was bought: never again
-        self._sem = asyncio.Semaphore(1 if cfg.mode == "live" else c.parallel)      # one real order at a time = at most ~20 a second: the exchange allows 40 to the whole wallet, "Ступени" need theirs
+        self._sem = asyncio.Semaphore((3 if c.what == "ingame" else 1) if cfg.mode == "live" else c.parallel)      # real orders on their way at once (an answer takes 50 - 90 ms); how many a second: PACE
         self.t0, self.sellable = clock(), None
         self.was = {}                                          # ingame, `cheap`: (condition id, side) -> its last best bids [(since, price)]
         self._of, self._free_at, self._quiet = None, 0.0, 0.0
@@ -1127,7 +1128,7 @@ class Traps:
         if self.todo and not self.why and now >= self._quiet and not self.broker.full() and self.broker.health()[0]:
             n, most = 0, int(self.c.ramp_from + self.c.ramp_per_min * (now - self.t0) / 60)
             for k in self.order[:most] if len(self.todo) > 500 else sorted((k for k in self.todo if self.idx.get(k, most) < most), key=self.idx.__getitem__):
-                if n >= 6 or len(self._bg) > 40 or k not in self._chosen:
+                if n >= 6 or len(self._bg) > 20 * (1 + (self.c.what == "ingame")) or k not in self._chosen:
                     break
                 if k not in self.todo:
                     continue
@@ -1183,8 +1184,9 @@ class Traps:
         try:
             async with self._sem:
                 if self.cfg.mode == "live":
-                    await asyncio.sleep(max(0.0, self._free_at - time.monotonic()))
-                    self._free_at = time.monotonic() + self.PLACE_GAP_S
+                    t = max(time.monotonic(), self._free_at)
+                    self._free_at = t + self.PLACE_GAP_S * self.PACE[self.c.what]
+                    await asyncio.sleep(max(0.0, t - time.monotonic()))
                 self.broker.note_market(x.tok, cid)
                 end = self.M[cid]["end"] if self.c.what != "quiet" and cid in self.M else FAR_END
                 oid = await self.broker.place_bid(x.tok, self.key(cid), "UD"[k[1]], price, self.lot(k, price), end)
