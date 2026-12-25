@@ -1,35 +1,47 @@
 run: /home/pmbot/Polymarket-bot/data/journal-hour-above/20261225-121826
-mode: paper  duration: 44.5 min  events: {'start': 1, 'gc_freeze': 2, 'hour_event': 4, 'lock_state': 76, 'status': 89, 'provisional': 1, 'fill': 4, 'lock_entry': 4, 'quote_trace': 6, 'hour_mark': 8, 'lock_miss': 2}
+mode: paper  duration: 105.0 min  events: {'start': 1, 'gc_freeze': 2, 'hour_event': 6, 'lock_state': 128, 'status': 210, 'provisional': 9, 'fill': 9, 'lock_entry': 9, 'quote_trace': 21, 'hour_mark': 33, 'lock_miss': 12, 'settle': 1}
 
-lock orders: sent 6  filled 4  ask gone 2  errors 0
-  signal -> exchange answer, ms: median 302  p90 303  max 303
-  decision -> order sent, ms: median 2  p90 2  max 2
-  GC pause per 30 s, ms: median 0  p90 1  max 44
+lock orders: sent 21  filled 9  ask gone 12  errors 0
+  signal -> exchange answer, ms: median 302  p90 316  max 408
+  decision -> order sent, ms: median 2  p90 5  max 9
+  GC pause per 30 s, ms: median 0  p90 2  max 44
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
-  misses came 3511-3544 s before the end; model p 0.000-0.000
+  misses came 1771-3588 s before the end; model p 0.000-0.000
 
 fair entries by edge, c: orders / filled / settled / won (expected at the paid prices) / pnl
-        >=35:    6 /    4 ( 67 %) /    0 /    0 (   0.0) /    +0.00
+        >=35:   21 /    9 ( 43 %) /    0 /    0 (   0.0) /    +0.00
 
 fair entries by ask size, shares: orders / filled / settled / won (expected at the paid prices) / pnl
-        0-10:    2 /    1 ( 50 %) /    0 /    0 (   0.0) /    +0.00
-       10-50:    1 /    1 (100 %) /    0 /    0 (   0.0) /    +0.00
-      50-200:    3 /    2 ( 67 %) /    0 /    0 (   0.0) /    +0.00
+        0-10:    4 /    1 ( 25 %) /    0 /    0 (   0.0) /    +0.00
+       10-50:    5 /    2 ( 40 %) /    0 /    0 (   0.0) /    +0.00
+      50-200:   12 /    6 ( 50 %) /    0 /    0 (   0.0) /    +0.00
 
 fair entries by signal age, ms: orders / filled / settled / won (expected at the paid prices) / pnl
-           ?:    6 /    4 ( 67 %) /    0 /    0 (   0.0) /    +0.00
+           ?:   21 /    9 ( 43 %) /    0 /    0 (   0.0) /    +0.00
 
 fair entries by what woke the decision (section 17): orders / filled / settled / won (expected at the paid prices) / pnl
-        book:    5 /    3 ( 60 %) /    0 /    0 (   0.0) /    +0.00
-       timer:    1 /    1 (100 %) /    0 /    0 (   0.0) /    +0.00
+        book:    9 /    4 ( 44 %) /    0 /    0 (   0.0) /    +0.00
+       timer:   12 /    5 ( 42 %) /    0 /    0 (   0.0) /    +0.00
 
-окна, где модель была уверена (p >= 0.99): вход 3; без входа:
+окна, где модель была уверена (p >= 0.99): вход 6; без входа:
+     1  заявка ушла, продажи уже не было
 
-fills: 4  shares: 36  notional: $9.24
-           fills  shares  notional  avg_price  med_rel
-asset                                                 
-btc@50000      1    10.0      2.00       0.20   58.470
-btc@50200      1     6.0      2.34       0.39    8.898
-eth@1590       1    10.0      2.90       0.29  104.760
-eth@1600       1    10.0      2.00       0.20   57.990
-no settled windows yet
+fills: 9  shares: 86  notional: $29.34
+           fills  shares  notional  avg_price   med_rel
+asset                                                  
+btc@49400      1    10.0      2.10      0.210  1872.645
+btc@49600      1    10.0      4.60      0.460   914.970
+btc@49800      1    10.0      7.50      0.750   946.247
+btc@50000      2    20.0      4.70      0.235    43.475
+btc@50200      1     6.0      2.34      0.390     8.898
+eth@1580       1    10.0      3.20      0.320   934.463
+eth@1590       1    10.0      2.90      0.290   104.760
+eth@1600       1    10.0      2.00      0.200    57.990
+
+settled windows:
+           windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best  roi
+asset                                                                               
+btc@50400        1  2.655 -2.655         -2.655     0.0       0.0 -2.655 -2.655 -1.0
+
+TOTAL pnl $-2.65 (ex-rebate $-2.65) on cost $2.65 -> ROI -100.00%; windows 1, t-stat +nan
+max drawdown $0.00; hedged windows (both sides filled): 0
