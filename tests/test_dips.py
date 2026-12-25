@@ -186,6 +186,13 @@ def world(tmp_path, monkeypatch):
     return R, c, w, clock, b, go
 
 
+def half_hour(b, go, clock):
+    """The best prices are looked at for half an hour (and once more)."""
+    for _ in range(4):
+        go(b.look)
+        clock["now"] += 600
+
+
 def rows(c, k=None):
     d = os.path.join(c.out_dir, "rows")
     x = [json.loads(z) for f in sorted(os.listdir(d)) for z in open(os.path.join(d, f))]
@@ -338,8 +345,9 @@ def test_being_first(world):
     go(b.fill)
     assert b.fair("0xa", t)[0] == pytest.approx(0.58) and b.fair("0xa", t)[1] == pytest.approx(0.04) and len(rows(c, "z")) == 1
     go(b.look)
-    assert not b.offered and b.calm == {("0xa", 0): (clock["now"], 0.55), ("0xa", 1): (clock["now"], 0.50)}
-    clock["now"] += 10
+    assert not b.offered and b.low == {("0xa", 0): [clock["now"], 0.55, None, clock["now"]], ("0xa", 1): [clock["now"], 0.50, None, clock["now"]]}
+    half_hour(b, go, clock)
+    assert not b.offered and b.lowest(("0xa", 0), clock["now"]) == 0.55
     w.prices["y"] = (0.30, 0.35)                                                   # the ask falls 20 cents, nobody has bought
     w.next["y"] = [book([(0.30, 50)], [(0.35, 30), (0.37, 20), (0.45, 9)]), book([(0.31, 5)], [(0.35, 10), (0.37, 25), (0.38, 1)])]
     go(b.look)
@@ -376,9 +384,9 @@ def test_the_other_side_and_small_ones_first(world):
     w.trades = [tr(t - 9000, 0.60), tr(t - 8000, 0.56, 0, "SELL")]
     go(b.listing)
     go(b.fill)
-    go(b.look)
-    assert b.calm == {("0xa", 0): (clock["now"], 1.0), ("0xa", 1): (clock["now"], 1.0)}                       # an empty book
-    clock["now"] += 10
+    w.prices["y"] = (0, 0.99)                                                      # nobody bids: No is not for sale
+    half_hour(b, go, clock)
+    assert (b.lowest(("0xa", 0), clock["now"]), b.lowest(("0xa", 1), clock["now"])) == (0.99, 1.0)
     w.prices["y"] = (0.73, 0.90)                                                   # somebody bids 0.73 for Yes: No costs 0.27, its value is 0.42
     w.books["n"] = book([(0.10, 9)], [(0.27, 40)])
     go(b.look)
@@ -393,54 +401,89 @@ def test_the_other_side_and_small_ones_first(world):
 
 def test_when_not_to_be_first(world):
     R, c, w, clock, b, go = world
-    t = int(clock["now"])
     go(b.listing)
     dip, quiet = (0.30, 0.35), (0.50, 0.55)
     w.books["y"] = book([(0.30, 50)], [(0.35, 30)])
-    two = [tr(t - 9000, 0.60), tr(t - 8000, 0.56, 0, "SELL")]
+    two = lambda t: [tr(t - 9000, 0.60), tr(t - 8000, 0.56, 0, "SELL")]          # noqa: E731
 
-    def start(trades, before):
-        for x in (b.tape, b.val, b.calm, b.offered, b.pos, b.free):
+    def start(trades, before, *more):
+        """a new market with these trades; half an hour of the prices `before`, a look at each of `more`, then the dip"""
+        for x in (b.tape, b.val, b.low, b.offered, b.pos, b.free):
             x.clear()
-        w.trades = trades
+        b.mk["0xa"]["T"] = int(clock["now"]) + 90 * 86400
+        w.trades = trades(int(clock["now"]))
         go(b.fill)
-        for q in (before, dip):
+        w.prices["y"] = before
+        half_hour(b, go, clock)
+        for q in (*more, dip):
             w.prices["y"] = q
-            clock["now"] += 10
             go(b.look)
+            clock["now"] += 10
         return [x["g"] for x in b.pos.values()]
     assert start(two, dip) == [] and b.offered[("0xa", 0)][4] is None              # it stood there when we came
     assert start(two, (0.30, 0.44)) == [] and b.offered[("0xa", 0)][4] is None     # an offer already
     assert start(two, quiet) == ["first"]
-    assert start([tr(t - 9000, 0.60), tr(t - 8000, 0.50, 0, "SELL")], (0.30, 0.46)) == ["first"]               # 20 cents under 0.55, eleven of them just now
-    assert start(two + [tr(t - 60 * k, 0.60) for k in range(1, 11)], quiet) == []                              # news
-    assert start([tr(t - 600, 0.60)], quiet) == start([], quiet) == []             # nothing that is an hour old
+    assert start(two, quiet, (0.50, 0.41)) == ["first10", "first"]                 # it falls in two steps
+    assert start(two, quiet, (0.50, 0.49), (0.50, 0.455), (0.50, 0.44)) == ["first10", "first"] and b.offered[("0xa", 0)][4] == 0.49         # 9 cents under the value is no offer yet
+    assert start(two, quiet, *[(0.50, 0.44)] * 15) == ["first10"] and b.offered[("0xa", 0)][4] == 0.55           # it has stood at 0.44 for more than two minutes: only 9 cents more
+    assert start(two, quiet, *[(0.50, 0.46)] * 15) == ["first10", "first"]         # ... eleven
+    assert start(lambda t: [tr(t - 9000, 0.60), tr(t - 8000, 0.50, 0, "SELL")], (0.30, 0.46)) == ["first"]      # 20 cents under 0.55, eleven of them just now
+    assert start(lambda t: two(t) + [tr(t - 60 * k, 0.60) for k in range(1, 11)], quiet) == []                  # news
+    assert start(lambda t: [tr(t - 600, 0.60)], quiet) == start(lambda t: [], quiet) == []                      # nothing that is an hour old
     n = len(rows(c, "a"))
-    assert start([tr(t - 9000, 0.75), tr(t - 8000, 0.41, 0, "SELL")], quiet) == ["firstx"]                     # the two old trades lie 34 cents apart
-    assert start([tr(t - 9000, 0.60)], quiet) == ["firstx"] and len(rows(c, "a")) == n + 2                     # one of the two is missing
+    assert start(lambda t: [tr(t - 9000, 0.75), tr(t - 8000, 0.41, 0, "SELL")], quiet) == ["firstx"]            # the two old trades lie 34 cents apart
+    assert start(lambda t: [tr(t - 9000, 0.60)], quiet) == ["firstx"] and len(rows(c, "a")) == n + 2            # one of the two is missing
     w.next["y"] = [w.books["y"], book([(0.30, 50)], [(0.35, 4), (0.45, 9)])]       # almost gone a second later
     assert start(two, quiet) == [] and rows(c, "a")[-1]["n"] == 0
     w.books["y"] = book([(0.30, 50)], [(0.35, 30)])
-    clock["now"] += 200
     go(b.look)
-    assert not b.pos                                                               # tried again after five minutes
-    clock["now"] += 200
+    assert not b.pos and len(rows(c, "a")) == n + 3                                # tried again half a minute later
+    clock["now"] += 30
     go(b.look)
-    assert [x["g"] for x in b.pos.values()] == ["first"]
+    assert [x["g"] for x in b.pos.values()] == ["first"] and len(rows(c, "a")) == n + 4
     b.free.clear()
     b.pos = {str(k): position(k, ev="1", left=20, seen=0, tok="z", tg=0.9, g="first") for k in range(2)}
-    clock["now"] += 200
+    clock["now"] += 10
     go(b.look)
     assert len(b.pos) == 2 and len(rows(c, "k")) == 1                              # two open ones of the event
     b.pos.clear()
     b.free.clear()
-    clock["now"] += 3700
-    go(b.look)
-    assert not b.pos and b.offered                                                 # it has stood there for an hour now
     b.mk["0xa"]["T"] = int(clock["now"]) + 23 * 3600
     n = w.calls.count("/prices")
     go(b.look)
     assert w.calls.count("/prices") == n                                           # the last day
+
+
+def test_a_book_that_flickers_is_no_dip(world):
+    """Market makers take their quotes away and bring them back: what was offered as cheaply in the last half hour is nothing new."""
+    R, c, w, clock, b, go = world
+    t = int(clock["now"])
+    w.trades = [tr(t - 9000, 0.60), tr(t - 8000, 0.56, 0, "SELL")]
+    w.books["y"] = book([(0.30, 50)], [(0.35, 30)])
+    go(b.listing)
+    go(b.fill)
+
+    def look(q, wait=10):
+        w.prices["y"] = q
+        go(b.look)
+        clock["now"] += wait
+    cheap, away = (0.30, 0.35), (0.10, 0.90)
+    look(cheap)                                                                    # it stood there when we came
+    for _ in range(70):                                                            # ... and for 35 minutes it goes away for a moment, again and again
+        look(away)
+        look(cheap, 20)
+    assert not b.pos and b.lowest(("0xa", 0), clock["now"]) == 0.35 and b.n["offers"] >= 1
+    for _ in range(130):                                                           # now it is gone for good
+        look(away, 30)
+    assert b.lowest(("0xa", 0), clock["now"]) == 0.90 and not b.offered
+    clock["now"] += 700                                                            # we were blind for some minutes: we do not know what happened meanwhile
+    look(cheap)
+    assert not b.pos and b.offered[("0xa", 0)][4] is None
+    for _ in range(130):
+        look(away, 30)
+    look(cheap)
+    p, = b.pos.values()
+    assert p["g"] == "first" and p["fell"] == pytest.approx(0.55)
 
 
 def test_what_is_asked_and_how_often(world):
@@ -463,9 +506,9 @@ def test_what_is_asked_and_how_often(world):
         clock["now"] += 10
         assert w.calls.count("/prices") == n + 1 and [x["side"] for x in w.asked] == sides
     w.fail = {"/prices"}
-    b.calm.clear()
+    b.low.clear()
     go(b.look)
-    assert not b.calm and not b.offered                                            # no answer is not an empty book
+    assert not b.low and not b.offered                                            # no answer is not an empty book
 
 
 def test_the_trades_survive_a_restart(world):
@@ -506,6 +549,38 @@ def test_holes_and_failures(world):
     assert b.n["holes"] == 1 and not b.tape                                        # too much for one round: the tapes start over
     w.fail = {"/events/keyset"}
     assert go(b.listing) is False and len(b.mk) == 1
+
+
+def test_a_cut_list_is_not_believed_at_once(world):
+    R, c, w, clock, b, go = world
+    go(b.listing)
+    ev, w.ev = w.ev, []
+    for _ in range(3):
+        assert go(b.listing) is False and list(b.mk) == ["0xa"]                    # asked again five minutes later each time
+    w.ev = ev
+    assert go(b.listing) and b.cut == 0
+    w.ev = []
+    assert [go(b.listing) for _ in range(4)] == [False, False, False, True] and not b.mk and b.cut == 0         # so it is really over
+
+
+def test_an_exchange_that_stands_still(world):
+    """After an hour of empty books nothing that comes back is a fall."""
+    R, c, w, clock, b, go = world
+    t = int(clock["now"])
+    w.trades = [tr(t - 9000, 0.60), tr(t - 8000, 0.56, 0, "SELL")]
+    w.books["y"] = book([(0.30, 50)], [(0.35, 30)])
+    go(b.listing)
+    go(b.fill)
+    w.prices["y"] = (0.30, 0.35)                                                   # it stands there when we come
+    half_hour(b, go, clock)
+    assert b.lowest(("0xa", 0), clock["now"]) == 0.35
+    w.prices.clear()
+    half_hour(b, go, clock)
+    half_hour(b, go, clock)
+    assert not b.low                                                               # no prices at all
+    w.prices["y"] = (0.30, 0.35)
+    go(b.look)
+    assert not b.pos and b.offered[("0xa", 0)][4] is None
 
 
 def test_unit_file_registration_and_export(tmp_path):

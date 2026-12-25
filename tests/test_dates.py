@@ -136,6 +136,7 @@ class World:
     def __init__(self, now):
         self.now, self.ask, self.bid, self.trades, self.done, self.fail = now, [["0.80", "30"], ["0.84", "100"]], "0.70", [trade(int(now - DAY - 500), 0.95)], None, set()
         self.calls = []
+        self.ev = [event(now, ("Will X resign by {d}?", 20), ("Will Y resign by {d}?", 30))]
 
     def __call__(self, r):
         u = r.url.path
@@ -143,7 +144,7 @@ class World:
         if u in self.fail:
             return httpx.Response(500, text="no")
         if u == "/events/keyset":
-            return httpx.Response(200, json={"events": [event(self.now, ("Will X resign by {d}?", 20), ("Will Y resign by {d}?", 30))], "next_cursor": None})
+            return httpx.Response(200, json={"events": self.ev, "next_cursor": None})
         if u == "/prices":
             q = json.loads(r.content)
             out = {}
@@ -250,6 +251,10 @@ def test_what_fails_changes_nothing(tmp_path, monkeypatch):
             await b.listing(cl)
             w.fail = {"/events/keyset"}
             assert await b.listing(cl) is False and len(b.mk) == 2                # the old list stays
+            w.fail, ev, w.ev = set(), w.ev, []
+            assert [await b.listing(cl) for _ in range(3)] == [False] * 3 and len(b.mk) == 2 and b.cut == 3      # a cut answer ...
+            w.ev = ev
+            assert await b.listing(cl) and len(b.mk) == 2 and b.cut == 0
             w.fail = {"/v2/trades"}
             await b.poll(cl)
             assert not b.pos and b.n["cand"] == 0                                 # no trades, no signal

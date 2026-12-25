@@ -45,6 +45,7 @@ class Bot:
         self.stop = asyncio.Event()
         self.n = {"polls": 0, "errors": 0, "prices": 0, "band": 0, "cand": 0}
         self.listed = self.polled = 0.0
+        self.cut = 0                                           # so many lists in a row were less than half as long as the present one
         self.f, self.day = None, None
         self.sem = asyncio.Semaphore(3)
         self.jobs = set()                                      # purchases on their way (scripts/run_dips.py)
@@ -145,7 +146,11 @@ class Bot:
             if not ev or not cur:
                 break
             await asyncio.sleep(0.2)                               # let the polls through
-        self.mk, self.listed = new, time.time()
+        if len(new) < len(self.mk) / 2 and self.cut < 3:           # a cut answer? believed only when it comes four times in a row
+            self.cut += 1
+            log.warning("list: %d questions instead of %d", len(new), len(self.mk))
+            return False
+        self.mk, self.listed, self.cut = new, time.time(), 0
         for i in list(self.tape):
             if i not in new and not self.held(i):
                 del self.tape[i]

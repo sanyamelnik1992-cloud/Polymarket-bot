@@ -16,7 +16,8 @@ Being first (25 Dec 2026, before the first purchase on the server): on the tapes
 December), and only every third offer leaves something for a second one. So the bot also looks at the best prices of all markets every few seconds. Group "first", with an exam of its own:
 an ask at least 20 cents under the same value, nobody's purchase needed, in a quiet market, when
 - the last ask trade and the last bid trade are both known and at most 20 cents apart (else the value means little), and
-- the ask has just fallen: within the last hour we saw the best ask of the side at least 10 cents higher (an ask that has stood there for days is no dip),
+- the ask has just fallen: in the half hour before the fall (we look every few seconds; it may take two minutes) the best ask of the side was always at least 10 cents higher. An ask
+  that has stood there for days is no dip, nor is one that goes away for a moment and comes back, as the quotes of the market makers do;
 and it is ours only if it still stands in the book a second later. "first10" = the same for dips of 10 to 20 cents (the ask fell by 5 or more), "firstx" = 20 cents and more under a
 value that is less certain (one of the two trades missing, or the two far apart): both beside the exam."""
 import bisect
@@ -78,7 +79,7 @@ class Cfg:
     ends_s: float = 60.0             # the same for markets within `ends` of 0 or 1
     ends: float = 0.05
     apart: float = 0.20              # "first": the last ask trade and the last bid trade are at most this far from each other
-    fell: float = 0.5                # "first": the best ask fell by at least this part of the dip we ask for (10 of 20 cents) within the last hour
+    fell: float = 0.5                # "first": the best ask is lower than all of the last half hour by at least this part of the dip we ask for (10 of 20 cents)
     again_s: float = 1.0             # "first": only what stands in the book this much later too is ours
     tape_s: float = 45.0
     list_s: float = 10800.0
