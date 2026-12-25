@@ -12,6 +12,8 @@ max_usd = 40.0                  # open positions and orders together
 open_max = 20                   # on the tapes 20 small positions earned a third more than 12 with the same limits (reports/175 section 3)
 per_event = 1
 max_age_s = 5                   # an older line of the paper bot is not repeated
+max_spread = 0.05               # on the real books of last winter nearly all of the profit was in narrow ones (reports/171 section 11): +8 c a share, in wider ones about zero
+max_apart = 0.20                # ... and in values whose two old trades agree
 test_since = "2027-01-05"       # a new date = a new test: a human decision
 test_stop = 20.0                # the most this test can lose: what is open counts as lost already
 reserve_usd = 60.0              # of the wallet stays free for the other bots

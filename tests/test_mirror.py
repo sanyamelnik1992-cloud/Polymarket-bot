@@ -95,8 +95,9 @@ def make(tmp_path, broker=None, clock=None, **kw):
 
 
 def row(i=1, t=T0, **kw):
+    kw = {"bid": round((kw.get("ask") or .30) - .02, 4), **kw}
     return {**{"t": t, "id": f"m{i}", "g": "first", "ev": f"e{i}", "cid": f"c{i}", "tok": TOK, "s": 0, "out": "Yes", "q": f"Will {i} happen?", "ask": .30, "cap": .45, "rate": .05, "nr": False, "tgt": .60,
-               "end": T0 + 9e6}, **kw}
+               "end": T0 + 9e6, "ap": .10}, **kw}
 
 
 def state(m):
@@ -112,7 +113,7 @@ def test_a_purchase_is_noted_and_read_back(tmp_path):
     assert a == row() and b["tgt"] is None and b["q"] == "Wird es „kalt“?"
     buys.note_buy(str(tmp_path / "missing"), **row())                       # a fault there costs the paper bot nothing
     buys.note_buy(str(tmp_path), bad=object())
-    for bad in ({"ask": 0}, {"ask": .5}, {"cap": 1.0}, {"s": 2}, {"rate": .5}, {"cid": ""}, {"tok": "0xab"}, {"tgt": .45}, {"tgt": 1.0}, {"t": float("nan")}, {"cap": None}):
+    for bad in ({"ask": 0}, {"ask": .5}, {"cap": 1.0}, {"s": 2}, {"rate": .5}, {"cid": ""}, {"tok": "0xab"}, {"tgt": .45}, {"tgt": 1.0}, {"t": float("nan")}, {"cap": None}, {"bid": 1.2}, {"ap": -.1}, {"ap": "x"}):
         with pytest.raises(ValueError):
             buys.read_buy(json.dumps(row(**bad)))
     for bad in ("", "[]", "{", '{"t":1}'):
@@ -182,6 +183,8 @@ def test_what_is_not_repeated(tmp_path):
     assert why(a, row(5)) == "wallet"
     a.free = None
     assert why(a, row(6)) == "wallet"                                       # not known = not bought
+    for i, bad, name in ((20, {"bid": .24}, "spread"), (21, {"bid": None}, "spread"), (22, {"ap": .25}, "old_trades"), (23, {"ap": None}, "old_trades")):
+        assert why(a, row(i, **bad)) == name                               # on real books only the others earned (reports/171 section 11)
     a.free, a.c.open_max = 300.0, 1
     assert why(a, row(7)) == "open_max"
     a.c.open_max, a.c.orders_hour = 12, 1
@@ -639,7 +642,7 @@ def test_a_live_config_is_a_small_test(tmp_path):
     text = open(CFG).read()
     for a, bad in (("shares = 5 ", "shares = 20 "), ("usd = 5.0 ", "usd = 20.0 "), ("max_usd = 40.0", "max_usd = 80.0"), ("test_stop = 20.0", "test_stop = 60.0"), ("reserve_usd = 60.0", "reserve_usd = 5.0"),
                    ("open_max = 20", "open_max = 50"), ("max_age_s = 5 ", "max_age_s = 600 "), ('test_since = "2027-01-05"', 'test_since = "soon"'), ('test_since = "2027-01-05"', ""), ("min_shares = 5", "min_shares = 1"),
-                   ("per_event = 1", "per_event = 5"), ("exit_h = 24", "exit_h = 99"), ("slip = 0.05", "slipp = 0.05"), ('kill_file = "STOP"', ""), ('mode = "live"', 'mode = "paper"')):
+                   ("per_event = 1", "per_event = 5"), ("exit_h = 24", "exit_h = 99"), ("max_spread = 0.05", "max_spread = 5"), ("slip = 0.05", "slipp = 0.05"), ('kill_file = "STOP"', ""), ('mode = "live"', 'mode = "paper"')):
         assert text.count(a) >= 1, a
         p = tmp_path / "x.toml"
         p.write_text(text.replace(a, bad, 1))
