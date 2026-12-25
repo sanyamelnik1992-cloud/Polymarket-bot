@@ -152,6 +152,104 @@ def test_an_old_answer_does_not_overwrite_the_stream():
     run(go())
 
 
+def test_the_prices_of_many_markets_are_asked_together():
+    """PollFeed: every best price each round, 250 markets a request, told only when it changed; a market without an answer for 15 s counts as empty."""
+    async def go():
+        clock, asked, seen, P = [100.0], [], {}, {str(i): (.40, .45) for i in range(600)}
+
+        def post(toks):
+            asked.append(len(toks))
+            if post.down:
+                raise OSError("no line")
+            return {t: P[t] for t in toks if t != "7"}
+        post.down = False
+        f = bf.PollFeed(lambda i, b, a: seen.setdefault(i, []).append((b, a)), 1.5, post, lambda: clock[0])
+        assert f.age() == 0
+        f.want({f"m{i}": (str(i), f"n{i}") for i in range(600)})
+        await f.round()
+        assert sorted(asked) == [100, 250, 250] and f.top["m3"] == (.40, .45) and "m7" not in f.top and f.age() == 0
+        P["3"] = (.10, .20)
+        clock[0] += 1.5
+        await f.round()
+        assert seen["m3"] == [(.40, .45), (.10, .20)] and seen["m4"] == [(.40, .45)] and f.stats["changes"] == 600           # 599 at first, one more now
+        f.want({"m3": ("3", "n3"), "m4": ("4", "n4")})
+        assert set(f.top) == {"m3", "m4"}
+        post.down = True
+        clock[0] += 5
+        await f.round()
+        assert f.age() == 5 and f.stats["lost"] == 1 and len(seen["m3"]) == 2                                                    # a lost answer alone changes nothing
+        clock[0] += 11
+        await f.round()
+        assert seen["m3"][-1] == seen["m4"][-1] == (0.0, 1.0) and f.age() == 16                                                  # too long: no bid rests blindly
+        post.down = False
+        await f.round()
+        assert f.top == {"m3": (.10, .20), "m4": (.40, .45)} and f.age() == 0
+        f.want({})
+        clock[0] += 60
+        assert f.age() == 0 and not f.top
+        f.want({"m5": ("5", "n5")})
+        assert f.age() == 0                                                                                                     # the silence begins with the first market
+
+        n, f.every = [0], 0.0
+        async def broken():
+            n[0] += 1
+            f.stop = n[0] == 2
+            raise ValueError("x")
+        f.round = broken
+        await f.run()
+        assert n[0] == 2 and f.stats["round_error"] == 2                                                                          # a broken round does not end the feed
+    run(go())
+
+
+def test_with_thousands_of_markets_the_ones_with_our_bids_are_asked_first(monkeypatch):
+    """PollFeed on a Saturday afternoon: 8 000 markets are 32 requests, the exchange takes 50 a second."""
+    async def go():
+        clock, asked, P = [100.0], [], {str(i): (.40, .45) for i in range(8000)}
+
+        def post(toks):
+            asked.append(list(toks))
+            return {t: P[t] for t in toks}
+        ours = {f"m{i}" for i in range(0, 8000, 5)} | {"gone"}
+        f = bf.PollFeed(lambda i, b, a: None, .5, post, lambda: clock[0], first=lambda: ours)
+        f.want({f"m{i}": (str(i), f"n{i}") for i in range(8000)})
+        for k in range(1, 4):
+            asked.clear()
+            n = await f.round()
+            got = {t for x in asked for t in x}
+            assert n == len(asked) == 15 and len(got) == sum(map(len, asked)) == 1600 + 2134 and {str(i) for i in range(0, 8000, 5)} <= got
+            clock[0] += .5
+            assert len(f.top) == min(8000, 1600 + 2134 * k)                         # after three rounds every market was asked
+        old = min(f.seen.values())
+        await f.round()
+        assert min(f.seen.values()) > old                                           # the ones that waited longest are next
+        f.want({f"m{i}": (str(i), f"n{i}") for i in range(2000)})
+        asked.clear()
+        assert await f.round() == 8 and sum(map(len, asked)) == 2000                # few markets: all of them every round
+
+        slept = []
+
+        async def nap(s):
+            slept.append(round(s, 3))
+            f.stop = True
+        async def many():
+            return 32
+        f.round = many
+        monkeypatch.setattr(bf.asyncio, "sleep", nap)
+        await f.run()
+        assert slept[-1] == .8                                                      # 32 requests: not faster than 40 a second
+    run(go())
+
+
+def test_the_answer_of_the_price_list(monkeypatch):
+    class S:
+        def post(self, url, json, timeout, headers):
+            S.sent = (url, json)
+            return type("R", (), {"raise_for_status": lambda s: None, "json": lambda s: {"1": {"BUY": "0.36", "SELL": "0.38"}, "2": {"SELL": "0.17"}}})()
+    monkeypatch.setattr(bf._LOCAL, "s", S(), raising=False)
+    assert bf.post_prices(["1", "2", "3"]) == {"1": (.36, .38), "2": (0.0, .17), "3": (0.0, 1.0)}                                  # BUY = the best bid, SELL = the best ask
+    assert S.sent[0].endswith("/prices") and len(S.sent[1]) == 6 and S.sent[1][0] == {"token_id": "1", "side": "BUY"}
+
+
 # ------------------------------------------------------------------------------------------------ the bot
 class Feed:
     def __init__(self, bot):
@@ -183,7 +281,7 @@ class Clock:
 def make(tmp_path, live=False, n=3, client=None, clock=None, **kw):
     """A bot with n markets at 0.50 / 0.52, ranked, its books known for a while."""
     cfg = tb.load_config(LIVE if live else PAPER, live_flag=live)
-    for k, v in {"ramp_from": 1000, "shares": 5, "rungs": [], "max_event": 4, "hold_h": 72.0, **kw}.items():      # the arithmetic of most tests is that of one bid of 5 shares; the ladder has its own ones
+    for k, v in {"ramp_from": 1000, "shares": 5, "rungs": [], "max_event": 4, "hold_h": 72.0, "together": 0, "yields_to": "", **kw}.items():      # the arithmetic of most tests is that of one bid of 5 shares; the ladder has its own ones
         setattr(cfg.traps, k, v)
     cfg.live.ttl_s = 3600
     cfg.state_file, cfg.kill_file, cfg.journal_dir = str(tmp_path / "s" / "risk.json"), str(tmp_path / "STOP"), str(tmp_path / "j")
@@ -631,7 +729,7 @@ def test_unknown_orders_on_our_tokens_are_cancelled_others_never(tmp_path):
 
 def test_live_config_is_a_small_test_and_paper_is_paper(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
-    assert (c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.traps.max_bids, c.traps.max_event, c.traps.min_event) == (5, 40, 15, 40, 3300, 8, 20000)
+    assert (c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.traps.max_bids, c.traps.max_event, c.traps.min_event) == (5, 40, 15, 40, 5500, 8, 20000)
     p = tb.load_config(PAPER)
     assert p.mode == "paper" and p.state_file != c.state_file and p.journal_dir != c.journal_dir
     same = "depth near far calm_s lo hi min_volume end_days".split()
@@ -641,7 +739,7 @@ def test_live_config_is_a_small_test_and_paper_is_paper(tmp_path):
     with pytest.raises(ValueError):
         tb.load_config(PAPER, live_flag=True)
     text = open(LIVE).read()
-    for a, bad in (("\nshares = 5 ", "\nshares = 15 "), ("max_shares = 500", "max_shares = 1500"), ("max_bids = 3300", "max_bids = 4501"), ("min_event = 20000.0", "min_event = 2000.0"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
+    for a, bad in (("\nshares = 5 ", "\nshares = 15 "), ("max_shares = 500", "max_shares = 1500"), ("max_bids = 5500", "max_bids = 5501"), ("min_event = 20000.0", "min_event = 2000.0"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
                    ("depth = 0.20", "depth = 0.05"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("ttl_s = 7200", "ttl_s = 90000"), ("hold_h = 24.0", "typo = 1\nhold_h = 24.0"),
                    ("max_event = 8", "max_event = 9"), ("max_positions_usd = 40.0", "max_positions_usd = nan"), ("min_event = 20000.0", "min_event = 20000.0\nextra = true")):
         f = tmp_path / "bad.toml"
@@ -730,9 +828,9 @@ def test_units_are_known_everywhere():
     assert ops.bot_paths(u) == ("data/journal-traps-live", "data/state/traps_live/risk.json", "live")
     assert ops.bot_paths(p) == ("data/journal-traps", "data/state/traps/risk.json", "paper")
     assert ops.bot_paths("pmbot-traps-games") == ("data/journal-traps-games", "data/state/traps_games/risk.json", "paper") and "--live" not in svc("pmbot-traps-games")
-    assert ops.unit_is_live("pmbot-traps-games-live") and "--live" in svc("pmbot-traps-games-live") and "3300 заявок" in notify.limits("pmbot-traps-games-live")
+    assert ops.unit_is_live("pmbot-traps-games-live") and "--live" in svc("pmbot-traps-games-live") and "по 2 дешёвые заявки на 10$, до 9000 заявок · купленного не больше 40$ (один обвал может добавить до 20$)" in notify.limits("pmbot-traps-games-live")
     lim = notify.limits(u)
-    assert "лесенка из 5 заявок по 2.5–10$" in lim and "3300 заявок" in lim and "не больше 40$ (один обвал может добавить до 37.5$)" in lim and "−15$" in lim
+    assert "лесенка из 5 заявок по 2.5–10$" in lim and "5500 заявок" in lim and "не больше 40$ (один обвал может добавить до 37.5$)" in lim and "−15$" in lim
     assert notify.limits(p) is not None
 
 
@@ -936,11 +1034,11 @@ def test_no_bid_in_a_market_about_one_player(tmp_path):
 def test_the_live_games_keep_their_limits(tmp_path):
     f = os.path.join(ROOT, "config", "traps_games_live.toml")
     c = tb.load_config(f, live_flag=True)
-    assert (c.traps.what, c.traps.shares, c.traps.max_bids, c.traps.max_positions_usd, c.traps.test_stop, c.traps.max_event_positions, c.live.reserve_usd) == ("games", 5, 3300, 40, 15, 2, 120)
+    assert (c.traps.what, c.traps.shares, c.traps.max_bids, c.traps.max_positions_usd, c.traps.test_stop, c.traps.max_event_positions, c.live.reserve_usd) == ("games", 5, 9000, 40, 15, 2, 120)
     assert c.state_file != tb.load_config(LIVE, live_flag=True).state_file and c.journal_dir == "data/journal-traps-games-live"
     br = tb.TrapBroker(c.live, client=Client(), geoblock_get=OK_GEO, env=ENV)
     assert br.expiry(NOW, NOW + 1000) == NOW + 1060 and br.expiry(NOW, tb.FAR_END) == NOW + 7200     # the exchange takes an order off a minute before its time
-    for a, b in (("max_bids = 3300", "max_bids = 5501"), ("\nshares = 5 ", "\nshares = 15 "), ("max_positions_usd = 40.0", "max_positions_usd = 80.0"), ("test_stop = 15.0", "test_stop = 30.0"),
+    for a, b in (("max_bids = 9000", "max_bids = 9001"), ("\nshares = 5 ", "\nshares = 15 "), ("max_positions_usd = 40.0", "max_positions_usd = 80.0"), ("test_stop = 15.0", "test_stop = 30.0"),
                  ("max_event = 40", "max_event = 41"), ("max_event_positions = 2", "max_event_positions = 3"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("cut_s = 600.0", "cut_s = 60.0")):
         text = open(f).read()
         assert text.count(a) == 1, a
@@ -1438,7 +1536,10 @@ def test_the_ladder_keeps_to_its_places_and_its_money(tmp_path):
 
 
 def test_the_limits_of_a_real_ladder(tmp_path):
-    for name, usd in (("traps_live.toml", 37.5), ("traps_games_live.toml", 27.5)):
+    g = tb.load_config(os.path.join(ROOT, "config", "traps_games_live.toml"), live_flag=True)                       # reports/179: before games two cheap bids instead of the ladder
+    assert not g.traps.rungs and g.traps.cheap == [[.15, 10.0], [.05, 10.0]] and g.traps.gap == .25 and g.live.max_shares == 500
+    assert (g.traps.max_positions_usd, g.traps.test_stop, g.traps.test_limit, g.live.reserve_usd) == (40, 15, 40, 120)
+    for name, usd in (("traps_live.toml", 37.5),):
         f = os.path.join(ROOT, "config", name)
         c = tb.load_config(f, live_flag=True)
         text = open(f).read()
@@ -1449,6 +1550,133 @@ def test_the_limits_of_a_real_ladder(tmp_path):
             (tmp_path / "x.toml").write_text(text.replace(line, bad))
             with pytest.raises(ValueError):
                 tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
+
+
+CHEAP = dict(cheap=[[.15, 10.0], [.05, 10.0]], gap=.25)
+
+
+def cheap(tmp_path, live=False, n=1, at=(.62, .64), **kw):
+    b, ck, j = make(tmp_path, live=live, n=n, **{**CHEAP, **kw})
+    b.cfg.live.max_shares, b.cfg.live.max_resting_usd = 500, 1e6
+    b.broker.MAX_PER_TOKEN = len(b.rungs)
+    b.sides.clear()
+    for c in b.M:
+        b.feed.set(c, *at)
+    b.rank()
+    ck.t += 60
+    return b, ck, j
+
+
+def test_cheap_bids_stand_at_their_own_price(tmp_path):
+    """reports/179: two bids at 15 and 5 cents that never move; each rests only while the best bid of its side is 25 cents above it."""
+    async def go():
+        b, ck, j = cheap(tmp_path)
+        assert b.hang == 0 and b.order == [("0xc1", 0), ("0xc1", 0, 1), ("0xc1", 1, 1)]      # the best NO bid is 0.36: no place at 0.15
+        await steps(b, 4)
+        assert rung_bids(b) == [(.15, 66), (.05, 200)] and rung_bids(b, "D") == [(.05, 200)]
+        for q in (.50, .45, .70, .41, .39):                                                   # the price walks: they stay
+            b.feed.set("0xc1", q, q + .02)
+            await steps(b)
+            ck.t += 200
+            b.dirty |= set(b.sides)
+            await steps(b)
+        assert rung_bids(b) == [(.15, 66), (.05, 200)] and b.broker.stats["cancels"] == 0
+        b.feed.set("0xc1", .37, .39)                                                          # 22 cents above the first one: too near
+        await steps(b)
+        assert rung_bids(b) == [(.05, 200)]
+        ck.t += 60
+        b.rank()
+        await steps(b, 4)
+        assert rung_bids(b) == [(.05, 200)] and rung_bids(b, "D") == [(.15, 66), (.05, 200)]  # NO stands at 0.61 now
+        b.feed.set("0xc1", .92, .94)
+        await steps(b)
+        ck.t += 60
+        b.feed.set("0xc1", .93, .95)                                                          # out of 10 - 90 cents
+        await steps(b)
+        assert not bids(b)
+    run(go())
+
+
+def test_what_a_cheap_bid_bought_is_offered_at_the_old_price(tmp_path):
+    async def go():
+        b, ck, j = cheap(tmp_path, live=True, n=2)
+        await steps(b, 12)
+        cl, by = b.broker.client, {round(o.price, 2): k for k, o in b.broker.orders.items() if o.key == "m1" and o.side == "U"}
+        assert sorted(by) == [.05, .15]
+        b.feed.set("0xc1", .03, .64)                                                          # the book is empty, the news of the purchase comes a moment later
+        ck.t += .4
+        b.broker.handle_trade(trade("t1", "MATCHED", (by[.05], 80, .05, WALLET, "y1"), (by[.15], 66, .15, WALLET, "y1")))
+        p = b.pos["0xc1|0"]
+        assert p["n"] == 146 and p["paid"] == pytest.approx(80 * .05 + 66 * .15) and p["target"] == .62 and p["deep"] == pytest.approx(.57)
+        for k in by.values():
+            cl.open.pop(k, None)
+        b.feed.set("0xc1", .60, .64)
+        await steps(b, 4)
+        assert not [o for o in b.broker.orders.values() if o.key == "m1"] and len(rung_bids(b)) == 2                    # one purchase a market
+        ck.t += 2
+        await b.tend(p)
+        assert cl.open[p["ask"]]["price"] == "0.62" and cl.open[p["ask"]]["size"] == "146.00"
+    run(go())
+
+
+def test_the_old_price_is_known_when_the_news_is_late(tmp_path):
+    """The stream was away and the purchase is found a minute later: the ask must not stand at the price after the sweep."""
+    async def go():
+        b, ck, j = cheap(tmp_path, live=True)
+        await steps(b, 12)
+        by = {round(o.price, 2): k for k, o in b.broker.orders.items() if o.side == "U"}
+        b.step = lambda: 0                                                                    # busy with something else
+        b.feed.set("0xc1", .04, .64)
+        ck.t += 60
+        b.feed.set("0xc1", .06, .64)
+        ck.t += 60
+        assert b.before("0xc1", 0) == .06
+        b.broker.handle_trade(trade("t1", "MATCHED", (by[.05], 200, .05, WALLET, "y1")))
+        assert b.pos["0xc1|0"]["target"] == .62
+    run(go())
+
+
+def test_cheap_bids_beside_a_ladder(tmp_path):
+    async def go():
+        b, ck, j = cheap(tmp_path, rungs=[[.20, 2.5], [.30, 5.0]], live=True)
+        assert b.hang == 2 and len(b.order) == 4 + 3
+        await steps(b, 12)
+        assert rung_bids(b) == [(.42, 5), (.32, 15), (.15, 66), (.05, 200)] and rung_bids(b, "D") == [(.16, 15), (.06, 83), (.05, 200)]
+        by = {round(o.price, 2): k for k, o in b.broker.orders.items() if o.side == "U"}
+        b.broker.handle_trade(trade("t1", "MATCHED", (by[.42], 5, .42, WALLET, "y1"), (by[.32], 15, .32, WALLET, "y1"), (by[.15], 66, .15, WALLET, "y1")))
+        p = b.pos["0xc1|0"]
+        assert p["target"] == .62 and [round(f["depth"], 2) for f in j.of("fill")] == [.20, .30, .47]
+    run(go())
+
+
+def test_the_broker_knows_how_many_bids_a_side_may_have(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(tb, "PaperTraps", lambda cfg, **kw: seen.append(kw["per_token"]) or types.SimpleNamespace())
+    cfg = tb.load_config(PAPER)
+    for r, c in (([], []), ([[.20, 2.5], [.30, 5.0]], []), ([], CHEAP["cheap"]), ([[.20, 2.5], [.30, 5.0]], CHEAP["cheap"])):
+        cfg.traps.rungs, cfg.traps.cheap, cfg.journal_dir, cfg.state_file = r, c, str(tmp_path / "j"), str(tmp_path / "risk.json")
+        tb.Traps(cfg, J(), get=None)
+    assert seen == [1, 2, 2, 4]
+
+
+def test_the_limits_of_cheap_bids(tmp_path):
+    f = os.path.join(ROOT, "config", "traps_live.toml")
+    text = open(f).read()
+    line = next(x for x in text.splitlines() if x.startswith("rungs = "))
+
+    def load(new):
+        (tmp_path / "x.toml").write_text(text.replace(line, new).replace("max_resting_usd = 45000.0", "max_resting_usd = 60000.0"))
+        return tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
+    c = load("rungs = []\ncheap = [[0.15, 10.0], [0.05, 10.0]]\ngap = 0.25")
+    assert c.traps.cheap == [[.15, 10.0], [.05, 10.0]] and not c.traps.rungs
+    load("rungs = [[0.20, 2.5], [0.30, 5.0]]\ncheap = [[0.15, 10.0], [0.05, 10.0]]\ngap = 0.25")
+    for bad in ("rungs = []\ncheap = [[0.15, 20.0], [0.05, 20.0]]\ngap = 0.25", "rungs = [[0.20, 2.5], [0.30, 20.0]]\ncheap = [[0.15, 10.0], [0.05, 10.0]]\ngap = 0.25", "rungs = []\ncheap = [[0.05, 10.0], [0.15, 10.0]]\ngap = 0.25",
+                "rungs = []\ncheap = [[0.30, 10.0]]\ngap = 0.25", "rungs = []\ncheap = [[0.15, 10.0]]\ngap = 0.10", "rungs = []\ncheap = [[0.15, 0.5]]\ngap = 0.25"):
+        with pytest.raises(ValueError):
+            load(bad)
+    with pytest.raises(ValueError):                                                           # a bid during a game has `rungs` of its own
+        (tmp_path / "y.toml").write_text(open(os.path.join(ROOT, "config", "traps_ingame.toml")).read().replace("gap = 0.20", "gap = 0.20\ncheap = [[0.05, 5.0]]"))
+        tb.load_config(str(tmp_path / "y.toml"))
 
 
 def test_one_refusal_for_money_is_the_matter_of_one_market(tmp_path):

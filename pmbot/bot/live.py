@@ -535,7 +535,7 @@ class TakerLiveBroker:
             sold, usd = usd, sold
         if sold <= 0:
             self.last_reject = f"pending:{getattr(resp, 'status', None) or 'no_fill'}"
-            self.pending_id = resp.order_id                # reports/179: the caller can follow it over the account stream
+            self.pending_id = resp.order_id                # reports/184: the caller can follow it over the account stream
             self.log("sale_pending", key=key, side=side, order_id=resp.order_id, status=getattr(resp, "status", None), latency_ms=lat)
             return None
         self.log("sale_filled", key=key, side=side, order_id=resp.order_id, shares=sold, usd=usd, swapped=swapped,

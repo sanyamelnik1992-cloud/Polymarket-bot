@@ -216,7 +216,7 @@ def test_a_purchase_and_the_sale_at_our_price(world):
     go(b.poll)
     p, = b.pos.values()
     assert (p["n"], p["ask"], p["tg"], p["spread"], p["g"]) == (50, 0.36, 0.55, 0.06, "quiet") and p["cost"] == pytest.approx(8 * 0.36 + 42 * 0.38 + 0.05 * (8 * 0.36 * 0.64 + 42 * 0.38 * 0.62))
-    x = json.loads(open(os.path.join(c.out_dir, "buys.jsonl")).read())             # one line for the version with money (reports/179)
+    x = json.loads(open(os.path.join(c.out_dir, "buys.jsonl")).read())             # one line for the version with money (reports/184)
     assert read_buy(json.dumps(dict(x, tok="7"))) and [x[k] for k in ("ask", "cap", "tgt", "g", "s", "out", "tok", "rate", "nr", "t", "bid", "ap")] == [0.36, 0.38, 0.53, "quiet", 0, "Yes", "y", 0.05, False, round(clock["now"], 3), 0.30, 0.04]
     w.trades.append(tr(clock["now"] + 5, 0.34))                                   # cheap again: we already hold it
     clock["now"] += 45

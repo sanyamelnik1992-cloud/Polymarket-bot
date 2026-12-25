@@ -1,4 +1,4 @@
-"""Real money behind a paper bot that has passed its exam (reports/179): this process buys for real what the paper bot has just bought.
+"""Real money behind a paper bot that has passed its exam (reports/184): this process buys for real what the paper bot has just bought.
 
 The paper bot (pmbot-dips, ...) writes a line per purchase into <its folder>/buys.jsonl (pmbot/buys.py). It has no keys, is not changed by the real purchases, and its exam goes on:
 it stays the yardstick of the real one. This process reads the new lines and sends ONE order for each that its limits allow: fill-and-kill, some dollars at the paper bot's price, never

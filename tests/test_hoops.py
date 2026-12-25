@@ -265,7 +265,7 @@ def test_a_decided_game_is_bought_from_the_book_that_is_there_after_the_delay(tm
     o, f, r = rows(c, "o"), rows(c, "f"), rows(c, "r")
     assert o[0]["ask"] == 0.96 and o[0]["left"] == 100 and o[0]["lead"] == 15 and o[0]["phase"] == "play" and o[0]["ch"] > 0.995
     assert f[0]["px"] == [[0.96, 12], [0.97, 60], [0.99, 28]] and [x[0] for x in r[0]["race"]] == list(mod.RACE_S) and r[0]["race"][0][1:3] == [0.95, 0.96]
-    x = read_buy((tmp_path / "hoops" / "buys.jsonl").read_text())                # one line for the version with money, written when the order left (reports/179)
+    x = read_buy((tmp_path / "hoops" / "buys.jsonl").read_text())                # one line for the version with money, written when the order left (reports/184)
     assert [x[k] for k in ("ask", "cap", "tgt", "g", "s", "out", "tok", "ev")] == [0.96, o[0]["lim"], None, "game", 1, "Duquesne Dukes", "22", o[0]["g"]] and x["t"] == pytest.approx(bot.pos[o[0]["g"]]["t"], abs=0.1)
     st = json.loads((tmp_path / "hoops" / "status.json").read_text())
     assert "ставок 1, матчей идёт 1" in st["note"] and "ждут исхода 1" in (tmp_path / "hoops" / "summary.txt").read_text()

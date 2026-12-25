@@ -1,13 +1,14 @@
 # "Ловушки: спорт" with REAL MONEY (pmbot/bot/traps.py, what = "games", reports/175). Started on the owner's word of 25 Dec 2026: "если ты уверен и все проверил я даю тебе разрешение запускать все на деньги, делай, запускай больше акций".
-# Bids 20 cents under the best bid in the markets of sports and esports games of the next 48 hours (no fights), 10 shares each. Every bid is gone ten minutes before the listed start and
-# expires then by itself; what was bought is offered at the old best bid and sold at the best bid ten minutes before the start. One purchase a market, two a game.
+# Two bids at fixed low prices (15 and 5 cents) in the markets of sports and esports games of the next 48 hours (no fights), each only while the best bid of its side is 25 cents above it (reports/179; until then
+# four bids that hung 20 - 50 cents under the best bid). Every bid is gone ten minutes before the listed start and expires then by itself; what was bought is offered at the old best bid and sold at the best bid
+# ten minutes before the start. One purchase a market, two a game.
 journal_dir = "data/journal-traps-games-live"
 
 [traps]
 what = "games"
 ahead_h = 48.0
 cut_s = 600.0
-skip_types = ["points", "rebounds", "assists", "threes", "steals", "blocks"]      # markets about one player: before a game their price falls on news (the player is out) and does not come back. Twelve weeks of
+skip_types = ["points", "rebounds", "assists", "threes", "steals", "blocks", "tennis_completed_match"]      # markets about one player: before a game their price falls on news (the player is out) and does not come back. Twelve weeks of
                              # public trades, reports/181: these +0 % on the money, all the others +77 %; without them the same income, and the test ends by bad luck in 12 % of the cases instead of 19 %
 depth = 0.20
 near = 0.02
@@ -16,9 +17,15 @@ calm_s = 120.0
 lo = 0.10
 hi = 0.90
 shares = 5                   # the smallest bid (the exchange's minimum)
-rungs = [[0.20, 2.5], [0.30, 5.0], [0.40, 10.0], [0.50, 10.0]]      # depth under the best bid, dollars: four bids in a market side, $27.50 if one sweep takes them all
-max_sides = 2000
-max_bids = 3300              # with the other ladder and the 6 000 bids during a game 12 600: the exchange has taken 9 909 of one wallet, its limit is not known (a refusal: trap_cap)
+rungs = []                   # nothing hangs under the best bid any more
+cheap = [[0.15, 10.0], [0.05, 10.0]]      # price, dollars: $20 if one sweep takes both (were $27.50)
+gap = 0.25
+max_sides = 7500             # a side has room for one or two of these bids (the ladder: up to four, then 2 000 were enough)
+max_bids = 9000              # at most; what this bot really has: `portion` of what the bids during games leave of `together`. 84 days of public trades, by the ranking of this bot: the best 5 500 bids
+                             # catch 68 % of the income, 7 000 95 %, 9 000 97 % (reports/179)
+together = 20000             # all bids of the three traps bots of this wallet. The exchange has taken 11 650 (25 Dec, 20:10 UTC), its limit is not known; a refusal (trap_full): this bot and "Ловушки" go down together
+yields_to = "data/state/traps_ingame_live/wants.json"      # a bid during a game earns five times as much an hour as one that waits before a game: that bot takes its places first
+portion = 0.62
 max_event = 40               # market sides of one game at the same time: without a cap one big game could hold 1 100 of them, and a game that begins earlier than listed would fill many at once. On the history the cap costs nothing at 3 000 bids
 ramp_from = 1000             # after a start 1 000 bids, then 600 more every minute (25 Dec: ~4 000 of both bots went in without one refusal); "open order limit reached" = what rests then is the most
 ramp_per_min = 600.0
@@ -34,9 +41,9 @@ orders_file = true           # placed and cancelled bids: orders-*.csv beside th
 
 [live]
 max_shares = 500             # one bid: ten dollars at two cents
-max_resting_usd = 40000.0    # the sum of all bids: bounded by the number of bids, not by the wallet (the exchange counts the balance for each market separately)
+max_resting_usd = 95000.0    # the sum of all bids: bounded by the number of bids, not by the wallet (the exchange counts the balance for each market separately)
 reserve_usd = 120.0          # stays free for the other live bots of this wallet
-max_orders_hour = 20000      # a runaway guard: 5 500 bids need about 12 000 an hour (1.5 moves a bid + a renewal every 72 minutes)
+max_orders_hour = 30000      # a runaway guard: 9 000 bids are 7 500 renewals an hour (one every 72 minutes), the moves come on top
 ttl_s = 7200                 # a bid expires by itself two hours after it was placed, and always ten minutes before the game
 reconcile_every_s = 90.0     # the list of all open orders of the wallet is several pages long
 

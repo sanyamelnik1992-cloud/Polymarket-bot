@@ -1730,6 +1730,23 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     the orders an hour stay the same; (3) `traps.skip_types` in `traps_games_live.toml`: no bid before a game in markets about one player (news about the line-up, +0 % against +77 % of the others). With (1) and (2)
     the chance that bad luck ends the test within 14 days falls from 28 - 62 % to 9 - 12 %. The paper twins keep the old rules, they are the check. One sweep through the whole quiet ladder can lose $38 at once.
     Wins in games are paid out by the exchange within minutes.
+  - `reports/179_two_cheap_bids_and_room.md` (25 Dec 19:30 UTC, REAL MONEY, dollar limits as before): before games two bids at fixed prices, 15 c $10 + 5 c $10 (`traps.cheap`, each only while the best bid is 25 c
+    above it, sold at the old best bid), instead of the ladder: 66 untouched days +243 % of the money against +63 % with half the places. During games 12 / 6 / 3 c stay (three other ladders were 8 - 12 % better there,
+    the bar was 15 %). A forgotten `max_resting_usd` of 5 000 had held the in-game bot at ~1 000 bids: 40 000 now, the loader refuses less than the bids are worth. The three live bots share 20 000 places (12 000 until 20:30 UTC; the exchange took 11 608 without a refusal; pre-game 9 000 at most = 97 % of its history income, 5 500 = 68 %)
+    (`together`, `yields_to`, `portion`; files `data/state/traps_ingame_live/wants.json` and `full.json`): the bids during games first, and when the exchange takes no more orders the two others go down, nobody is cut
+    for six hours. The live in-game bot asks all best prices twice a second (`PollFeed`, `poll_s`; 2 % of a core, the stream of one NBA game took 14 - 30 %), its paper twin follows the stream. Pace of orders:
+    24 a second during games, 6 for each of the others (`Traps.PACE`; the exchange takes 40 of a wallet). Do not lower `max_orders_hour` there: reached = the bot stops.
+    25 Dec 21:00 UTC (addition 2, REAL MONEY, owner: "неделя-2 долго брат уже нужно"): during games $10 instead of $5 at 6 c and at 3 c (a ladder of $24; $60 at once and the stop at -$30 unchanged). Near the hourly
+    runaway guard the traps bots wait (`TrapBroker.hot`, journal `trap_hot`) instead of stopping for good, and after "positions_full" their bids come back only with money for a whole purchase (`Traps.again`).
+    21:30 UTC (addition 3): the bot during games stays in a market until $1M was traded (`max_volume`, was $100k: 42 untouched days, 61 purchases, +200 %, t 2.7), no "tennis match completed" there either. With more than
+    2 000 markets `PollFeed.turn` asks the ones with our bids every round and a third of the others, at most 40 requests a second (the exchange allows 50). The best strangers' bots caught 7 - 21 % of the 647 sweeps of
+    six weeks: expect 15 - 20 %, not 30 %. `research-2026-12-25/inplay/audit2.py` (owner's computer) compares all public trades with our order log.
+  - `reports/182_short_updown_traps.md` (26 Dec, owner: "все верно ... я даю тебе все возможности так что думай и делай и зарабтывай!"): a FOURTH live unit of this kind, REAL MONEY, `pmbot-traps-updown-live` =
+    `config/traps_updown_live.toml`: the bids of the bot during games in the short Up / Down markets (5m, 15m, 1h, 4h) of nine thin assets (`traps.assets`, `T.fetch_updown`; BTC, ETH, SOL failed and the loader refuses
+    them live). Registered test on 32 untouched days: 415 sweeps $1 018 -> +$3 334 (t 4.9, 26 days in plus), late purchases zero. 12 / 6 / 3 c at $10 each, $60 at once, stop -$30 (CAPS "updown"), prices asked every
+    0.25 s, pulled after 0.3 s and 10 s before the window ends. Its bids stand beside the common 20 000 of the others. Review at 30 closed purchases: >= +20 % of the money -> 20 / 20 / 10, below zero -> stop and
+    examine. Rejected: a pause after a price spike (`Heat - Celtics` loss of 25 Dec): such purchases lose more often and still earn in both halves of 84 days. Temperature markets (local morning only) passed a test
+    of their own by a hair ($9 - 13 a day with the volume counted): not live.
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at
@@ -1808,22 +1825,22 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     late ESPN's goals arrive (`d` rows, line "счёт опаздывает" of the summary) and marks bets made after a goal nobody had told us of (`unseen`). ESPN does not cover every league: such games are skipped.
   - The exchange's score socket names a game by `gameId` / event `id`, mostly without a slug (25 Dec): `hoops.ids_of` + `Bot.game_of`.
   - Exam: 10 lost among the first 300 bets -> closed at once; after 300 <= 4 lost and >= $1 a day for a $300 wallet -> passed; else 600 with <= 10 lost. Do not tune it before that.
-- **`reports/179_live_copy_of_a_paper_bot.md` (25 Dec; PREPARED IN THE BRANCH, NOT STARTED)**: the live version of the five new paper bots is one process, `pmbot/bot/mirror.py` + `scripts/run_mirror.py`:
+- **`reports/184_live_copy_of_a_paper_bot.md` (25 Dec; PREPARED IN THE BRANCH, NOT STARTED)**: the live version of the five new paper bots is one process, `pmbot/bot/mirror.py` + `scripts/run_mirror.py`:
   the paper bot writes a line per purchase (`pmbot/buys.py` -> `<out_dir>/buys.jsonl`; dips, dates, hoops, soccer, stocks), the follower sends ONE FAK buy at the highest price of the rule or better and sells by
   FAK into the bids (`tgt`, `exit_h`, `last_h` = the third result `taker` of reports/171), else it waits for the payout. No order of it ever rests; no approvals, no cancels; the paper exam goes on unchanged.
   - First config `config/dips_live.toml`, unit `pmbot-dips-live` (only installed): ~5 shares, $5 a purchase, $40 in the market, 20 positions, one an event, the whole test -$20 (what is open counts as lost already, so at
     most $20 are in the market until there is a profit), $60 of the wallet stay free, own state file, no peers. `CAPS` refuse more than 10 shares / $10 / $40 / a loss of $40: growing it is the owner's decision.
-  - On the tapes (`reports/179_tools/stage.py`, an upper bound): +$4.4..+7.0 a day at ~$36 in the market, never at -$20 in 30 days from any start; if half of the purchases have no advantage +$1.5..+3 a day and
+  - On the tapes (`reports/184_tools/stage.py`, an upper bound): +$4.4..+7.0 a day at ~$36 in the market, never at -$20 in 30 days from any start; if half of the purchases have no advantage +$1.5..+3 a day and
     7-23 % of the starts end at the limit; without any advantage the test costs $20. A deeper dip pays more a dollar, but a minimum of 25-50 cents does not raise the sum a day: the rule stays.
   - Three exchange contracts: new markets (all crypto ones, the daily ranges too) are on `exchange_v3`, where the wallet has bought and sold; 44 % of the markets of the dip rule are still on the old neg-risk contract:
     the bot asks the exchange for both approvals before its first order there and leaves such markets out when one is missing. Giving an approval is the owner's.
   - Propose it after the first 100 closed paper purchases (groups first + quiet) with >= +3 c a share by `taker`; at the start `test_since` = that day and entries in START_ONCE + AUTOSTART. Off: -$20 by itself,
     < 1/3 of 60 orders filled, or > 5 c a share worse than the paper on the same 40 closed purchases.
-- **`reports/180_traps_check_and_next_steps.md` (25 Dec afternoon; the first check of the quiet "Ловушки" with own code, when it had one bid of 10 shares; the ladder came later, `reports/178`)**: real books of
+- **`reports/185_traps_check_and_next_steps.md` (25 Dec afternoon; the first check of the quiet "Ловушки" with own code, when it had one bid of 10 shares; the ladder came later, `reports/178`)**: real books of
   Oct 2025 - Mar 2026 366 proven purchases / +12.1 c a share / 14 % lost; all public orders 1 Oct - 24 Dec 2026 937 / +11.9 c / 16 % (the tape finds too many purchases: 72 % of them are confirmed by books).
   - 269 wallets that bought at the bottom of 5+ such falls: 80 % in the plus since October; one lives on it with 15 shares (+$864 in 86 days).
   - Markets 1 - 7 days before the end earn the same (246 / +12.7 c; under one day they do not). Not useful: waiting before a bid is pulled, a richer ranking, other exits. $50 a day = 250 sides x 100 shares x 4
-    depths, up to ~$1 000 in positions. `python reports/180_tools/today.py <since> [days]` = what the bot should have bought.
+    depths, up to ~$1 000 in positions. `python reports/185_tools/today.py <since> [days]` = what the bot should have bought.
   - Volumes of the exchange count SHARES, not dollars. `/v2/trades` ignores `start` and `end` for a list of markets (25 Dec): stop reading at the first older row.
 - **Weather (temperature) markets, `reports/78_weather_start.md` (16 Nov, owner: "давай начнем работу с погодой")**: ~90
   "Highest temperature in CITY on DATE" events a day, 11 buckets, resolved by the ROUTINE METAR reports of one airport

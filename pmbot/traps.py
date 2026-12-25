@@ -170,6 +170,41 @@ def _ingame_of(get, now, back_h, max_volume, tag, pause):
         time.sleep(pause)
 
 
+# ---- the short "Up or Down" markets (reports/182): the exchange lists them a day ahead and names them by the second their window opens: hype-updown-5m-1798237500
+UPDOWN_S = {"5m": 300, "15m": 900, "1h": 3600, "4h": 14400}
+UPDOWN_THIN = frozenset("xau xag wti natgas zec hype bnb doge xrp".split())       # the ones that passed; BTC, ETH and SOL did not (a book that empties there is news)
+
+
+def updown_slugs(now, assets, periods, ahead_s=900.0):
+    """{slug: (asset, period, start of the window)} of every window that is open or opens within `ahead_s` seconds. The four-hour ones follow New York time (1, 5, 9 ... UTC in winter, 0, 4, 8
+    ... in summer): both are asked for, the exchange has one of them."""
+    out = {}
+    for p in periods:
+        n = UPDOWN_S[p]
+        for shift in (0, 3600) if p == "4h" else (0,):
+            t = int((now - shift) // n) * n + shift
+            while t <= now or t < now + ahead_s:
+                out.update({f"{a}-updown-{p}-{t}": (a, p, t) for a in assets})
+                t += n
+    return out
+
+
+def fetch_updown(get, now, assets, periods, ahead_s=900.0, chunk=50):
+    """The markets of those windows -> records like fetch_ingame(): `start` = the moment our bids may go in (`ahead_s` before the window opens), `end` = the end of the window, `typ` = its length,
+    `fam` = the asset, `ev` = the market itself."""
+    want, out = updown_slugs(now, assets, periods, ahead_s), []
+    names = sorted(want)
+    for k in range(0, len(names), chunk):
+        r = get(GAMMA + "/markets", {"slug": names[k:k + chunk], "limit": 100})
+        for m in r if isinstance(r, list) else r.get("data") or r.get("markets") or []:
+            a, p, t = want.get(m.get("slug"), ("", "", 0))
+            x = market_of(m, {"slug": m["slug"]}, ()) if a else None
+            if x and [n.lower() for n in x["names"]] == ["up", "down"]:
+                x.update(start=t - ahead_s, end=t + UPDOWN_S[p], typ=p, fam=a, ev=m["slug"])
+                out.append(x)
+    return out
+
+
 def expected_game(m, hours, best):
     """Purchases a day a bid 20 c under `best` can expect in a market of fetch_games(), `hours` before its start."""
     x = G_CONST + next(w for h, w in G_HOURS if hours <= h) + G_SPORT.get(m["fam"], 0.0) + G_TYPE.get(m["typ"], 0.0) + G_BEST * (best - 0.5)
