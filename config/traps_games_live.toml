@@ -8,6 +8,8 @@ journal_dir = "data/journal-traps-games-live"
 what = "games"
 ahead_h = 48.0
 cut_s = 600.0
+skip_types = ["points", "rebounds", "assists", "threes", "steals", "blocks"]      # markets about one player: before a game their price falls on news (the player is out) and does not come back. Twelve weeks of
+                             # public trades, reports/181: these +0 % on the money, all the others +77 %; without them the same income, and the test ends by bad luck in 12 % of the cases instead of 19 %
 depth = 0.20
 near = 0.02
 far = 0.03
@@ -20,7 +22,7 @@ cheap = [[0.15, 10.0], [0.05, 10.0]]      # price, dollars: $20 if one sweep tak
 gap = 0.25
 max_sides = 4500             # a side has room for one or two of these bids (the ladder: up to four, then 2 000 were enough)
 max_bids = 5500              # at most; what this bot really has: `portion` of what the bids during games leave of `together`
-together = 12000             # all bids of the three traps bots of this wallet. The exchange has taken 9 909, its limit is not known; a refusal: trap_cap, the refused bot goes down by itself
+together = 12000             # all bids of the three traps bots of this wallet. The exchange has taken 9 909, its limit is not known; a refusal (trap_full): this bot and "Ловушки" go down together
 yields_to = "data/state/traps_ingame_live/wants.json"      # a bid during a game earns five times as much an hour as one that waits before a game: that bot takes its places first
 portion = 0.55
 max_event = 40               # market sides of one game at the same time: without a cap one big game could hold 1 100 of them, and a game that begins earlier than listed would fill many at once. On the history the cap costs nothing at 3 000 bids

@@ -313,16 +313,16 @@ def test_two_bots_of_one_wallet_follow_each_other_in_a_market(tmp_path):
         ck.t = NOW + 7201                                          # the game begins
         await both(g, i, ck, n=5)
         mine = set(i.broker.orders)
-        assert len(mine) == 12 and mine == set(cl.open) and not g.broker.orders
+        assert len(mine) == 12 and mine == set(cl.open) and not g.broker.orders      # 12, 6 and 3 cents on both sides of two markets
         for _ in range(4):                                         # the bot of the hours before looks at its orders again and again: these are none of its own
             ck.t += 90
             await g.broker.reconcile()
             await i.broker.reconcile()
         assert set(cl.open) == mine and not g.journal.of("trap_stray") and not i.journal.of("trap_stray")
-        o = next(o for o in mine if i.broker.orders[o].token == "y1" and i.broker.orders[o].price == .20)
+        o = next(o for o in mine if i.broker.orders[o].token == "y1" and i.broker.orders[o].price == .12)
         cl.open.pop(o)
         for b in (g, i):                                           # both hear of every trade of the wallet
-            b.broker.handle_trade(t.trade("t1", "MATCHED", (o, 15, .20, t.WALLET, "y1")))
+            b.broker.handle_trade(t.trade("t1", "MATCHED", (o, 8, .12, t.WALLET, "y1")))
         assert not g.pos and len(i.pos) == 1 and not g.broker.taker.sales
         assert await g.broker.quiesce() == 0 and set(cl.open) == mine - {o}         # its stop leaves them alone too
         await i.broker.quiesce()
@@ -348,7 +348,7 @@ def test_before_the_start_a_lost_order_is_still_ours(tmp_path):
         ck.t = NOW + 7300                                          # during the game: only a purchase at one of our prices can be ours
         i.broker.handle_trade(t.trade("t2", "MATCHED", ("x1", 5, .33, t.WALLET, "y1")))
         assert not i.pos
-        i.broker.handle_trade(t.trade("t3", "MATCHED", ("x2", 8, .10, t.WALLET, "y1")))
+        i.broker.handle_trade(t.trade("t3", "MATCHED", ("x2", 8, .12, t.WALLET, "y1")))
         assert i.pos["0xc1|0"]["n"] == 8
     run(go())
 
@@ -371,11 +371,13 @@ def test_the_live_limits(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
     p = tb.load_config(INGAME)
     assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 60, 30, 60, 120)
-    assert sum(u for _, u in c.traps.rungs) == 16 and c.traps.back == .9 and [q for q, _ in c.traps.rungs] == [.20, .10, .04] and (c.traps.gap, c.traps.back_h, c.traps.max_volume) == (p.traps.gap, p.traps.back_h, p.traps.max_volume) and set(c.traps.tags) <= set(p.traps.tags)
+    assert c.traps.rungs == [[.12, 4.0], [.06, 5.0], [.03, 5.0]] and c.traps.poll_s + c.traps.pull_s <= 1.2 and {q for q, _ in c.traps.rungs} < {q for q, _ in p.traps.rungs} and c.traps.back == .9         # reports/181: without the bids at 30 and 20 cents; the paper twin keeps them
+    assert (c.traps.gap, c.traps.back_h, c.traps.max_volume) == (p.traps.gap, p.traps.back_h, p.traps.max_volume) and set(c.traps.tags) <= set(p.traps.tags)
     assert c.state_file != p.state_file and c.journal_dir == "data/journal-traps-ingame-live"
     text = open(LIVE).read()
-    for a, b in (("max_bids = 6000", "max_bids = 6001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 60.0", "max_positions_usd = 61.0"), ("test_stop = 30.0", "test_stop = 31.0"), ("test_limit = 60.0", "test_limit = 61.0"),
-                 ("max_event = 400 ", "max_event = 401 "), ("max_event_positions = 6", "max_event_positions = 7"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("[0.20, 3.0]", "[0.20, 5.0]"), ("gap = 0.20", "gap = 0.15"), ("max_resting_usd = 40000.0", "max_resting_usd = 5000.0"), ("poll_s = 1.5", "poll_s = 0.1"), ("poll_s = 1.5", "poll_s = 5.0")):
+    for a, b in (("max_bids = 5000", "max_bids = 6001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 60.0", "max_positions_usd = 61.0"), ("test_stop = 30.0", "test_stop = 31.0"), ("test_limit = 60.0", "test_limit = 61.0"),
+                 ("max_event = 400 ", "max_event = 401 "), ("max_event_positions = 6", "max_event_positions = 7"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("[0.12, 4.0]", "[0.12, 8.0]"), ("gap = 0.20", "gap = 0.15"),
+                 ("max_resting_usd = 40000.0", "max_resting_usd = 5000.0"), ("poll_s = 0.5", "poll_s = 0.1"), ("poll_s = 0.5", "poll_s = 5.0")):
         assert text.count(a) == 1, a
         (tmp_path / "x.toml").write_text(text.replace(a, b))
         with pytest.raises(ValueError):
@@ -383,7 +385,7 @@ def test_the_live_limits(tmp_path):
     with pytest.raises(ValueError):
         tb.load_config(LIVE)
     a, b = (tb.Traps(x, J(), broker=tb.PaperTraps(x.live, journal=J(), clock=Clock()), clock=Clock(), get=None) for x in (c, p))
-    assert isinstance(a.feed, tb.PollFeed) and a.feed.every == 1.5 and isinstance(b.feed, tb.BookFeed)            # paper needs the public trades: it follows the stream
+    assert isinstance(a.feed, tb.PollFeed) and a.feed.every == 0.5 and isinstance(b.feed, tb.BookFeed)            # paper needs the public trades: it follows the stream
     text = open(INGAME).read()
     assert text.count("gap = 0.20") == 1
     (tmp_path / "x.toml").write_text(text.replace("gap = 0.20", "gap = 0.20\npoll_s = 1.5"))
@@ -538,4 +540,4 @@ def test_the_units_are_known_everywhere():
     assert "--config config/traps_ingame_live.toml --live" in svc(u) and "EnvironmentFile" in svc(u) and "--live" not in svc(p) and "EnvironmentFile" not in svc(p)
     assert ops.bot_paths(u) == ("data/journal-traps-ingame-live", "data/state/traps_ingame_live/risk.json", "live") and ops.bot_paths(p)[2] == "paper"
     lim = notify.limits(u)
-    assert "лесенка из 3 заявок по 3–8$" in lim and "6000 заявок" in lim and "не больше 60$ (один обвал может добавить до 16$)" in lim and "−30$" in lim
+    assert "лесенка из 3 заявок по 4–5$" in lim and "5000 заявок" in lim and "не больше 60$ (один обвал может добавить до 14$)" in lim and "−30$" in lim

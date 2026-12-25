@@ -327,6 +327,35 @@ def test_the_test_stops_for_good_at_its_loss(tmp_path):
     assert not rb.RestBids(b.cfg, J(), clock=ck).stopped
 
 
+def test_the_hourly_report_lists_the_bets_of_all_runs(tmp_path, capsys):
+    """runs/pmbot-restbids-live.txt (scripts/report_journal.py) broke off at the first fill: these fills carry no exchange time, these results no rebate."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("rj", os.path.join(ROOT, "scripts", "report_journal.py"))
+    rj = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rj)
+    a, b = "btc@90000-1798131600", "eth#1500_1550-1798131600"
+    first = [{"t": 1798100000, "type": "start", "mode": "live"}, {"t": 1798100001, "type": "rb_day"}, {"t": 1798100002, "type": "order_placed"},
+             {"t": 1798100003, "type": "fill", "key": a, "side": "U", "price": .95, "size": 3, "chance": .985, "left_s": 7200, "first": True},
+             {"t": 1798100004, "type": "fill", "key": a, "side": "U", "price": .95, "size": 2, "chance": .985, "left_s": 7200, "first": False},
+             {"t": 1798100005, "type": "rb_error", "where": "plan", "error": "x"}]
+    second = [{"t": 1798110000, "type": "start", "mode": "live"}, {"t": 1798110001, "type": "rb_day"},
+              {"t": 1798110003, "type": "fill", "key": b, "side": "D", "price": .9, "size": 5, "chance": None, "left_s": 3600, "first": True},
+              {"t": 1798132000, "type": "settle", "key": a, "winner": "U", "up": 5, "down": 0, "cost": 4.75, "pnl": .25},
+              {"t": 1798132001, "type": "settle", "key": b, "winner": "U", "up": 0, "down": 5, "cost": 4.5, "pnl": -4.5}]
+    for name, ev in (("20261224-080000", first), ("20261224-110000", second)):
+        os.makedirs(tmp_path / name)
+        (tmp_path / name / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in ev) + '{"cut')         # a killed process
+    rj.bids_report(str(tmp_path / "20261224-110000"), second)
+    out = capsys.readouterr().out
+    assert "поставлено 1" in out and "ставок 2, закрыто 2, проиграно 1, итог -4.25$" in out and "rb_error plan" in out
+    assert out.count("btc@90000") == 2 and out.count("выиграла") == 2 and "ПРОИГРАЛА" in out
+    (tmp_path / "20261224-110000" / "events.jsonl").write_text("".join(json.dumps(e) + "\n" for e in second))
+    rj.main(str(tmp_path / "20261224-110000"))                         # the general part no longer needs `ts` and `rebate`
+    assert "TOTAL pnl $-4.25" in capsys.readouterr().out
+    rj.bids_report(str(tmp_path / "20261224-110000"), [{"type": "start"}])
+    assert capsys.readouterr().out == ""                               # other bots: nothing
+
+
 def test_result_comes_from_the_closed_market_only():
     def ev(closed, prices):
         return {"slug": "s", "endDate": "2026-12-25T17:00:00Z", "markets": [

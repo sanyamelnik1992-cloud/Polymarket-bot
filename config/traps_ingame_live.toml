@@ -12,16 +12,18 @@ what = "ingame"
 tags = ["games"]             # every sport but fights and mlb (pmbot/traps.py): esports, soccer, nba, tennis passed their tests one by one, the others together on 66 days nobody had looked at (+204 %, t 5.7)
 back_h = 14.0
 max_volume = 100000.0
-rungs = [[0.20, 3.0], [0.10, 5.0], [0.04, 8.0]]      # price, dollars (at least 5 shares): $16 if one sweep takes them all. Three bids earn what five did (reports/179): more markets for the same number of bids
+rungs = [[0.12, 4.0], [0.06, 5.0], [0.03, 5.0]]      # price, dollars (at least 5 shares): $14 if one sweep takes them all. No bids at 30 and 20 cents (reports/181): on twelve weeks they brought 19 and 41 cents
+                             # a dollar (these three 82, 183, 222) with 43 % of the money, and took the places of the cheap ones; the paper twin keeps them
 gap = 0.20
-poll_s = 1.5                 # the best prices of all markets in play are asked every second and a half: following every change of 270 markets took a third of a core, a Saturday has ten times as many
-pull_s = 3.0                 # the quotes flicker: a bid goes when the best bid was too near for three seconds, with the asking 3 - 5 (on the tapes five seconds cost 3 % of the income, and save half of all orders)
+poll_s = 0.5                 # the best prices of all markets in play are asked twice a second: following every change of two NBA games took 14 - 30 % of a core, a Saturday has many times as many markets (reports/179)
+pull_s = 0.6                 # a bid goes when the best bid was too near for 0.6 seconds, with the asking about one. Four seconds (reports/178) save a fifth of the orders, but what is bought in those three seconds loses: -22 % on
+                             # twelve weeks, every month (reports/181), and doubles the chance that the test ends by bad luck
 back = 0.9                   # sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the market
 min_volume = 5.0             # markets where somebody has traded at all: an NBA game has 500, two of three without one trade. The busiest come first when places are short
 ramp_from = 2000
 ramp_per_min = 1400.0        # the pace of the orders themselves: 24 a second (Traps.PACE)
 shares = 5
-max_bids = 6000              # the two ladders make room for them (their `together`): 12 000 of all three. The exchange has shown to take 9 909, its limit is not known (a refusal: trap_cap)
+max_bids = 5000              # the two ladders make room for them (their `together`): 12 000 of all three. The exchange has shown to take 9 909, its limit is not known (a refusal: trap_full). 6 000 earn the same (reports/181)
 max_event = 400              # market sides of one game
 max_event_positions = 6      # on the history a game had 1.3 purchases
 max_positions_usd = 60.0

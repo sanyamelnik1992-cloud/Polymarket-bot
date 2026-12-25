@@ -89,6 +89,7 @@ class TrapCfg:
     what: str = "quiet"              # "quiet" = quiet and finance markets; "games" = sports and esports before the game
     ahead_h: float = 48.0            # games: markets of the games that begin within so many hours
     cut_s: float = 600.0             # games: every bid is gone and every purchase is sold so many seconds before the listed start
+    skip_types: list = field(default_factory=list)      # games: kinds of markets without a bid (the exchange's `sportsMarketType`), reports/181
     rank_event: int = LIVE_EVENT     # paper: the cap of bids an event in the list a purchase is placed in (`rank`)
     parallel: int = 2                # paper: orders on their way at the same time
     extra: bool = False              # paper: also crypto and season markets (T.family), marked and outside the exam
@@ -164,6 +165,8 @@ def load_config(path, live_flag=False):
         raise ValueError("traps.poll_s 0.5 - 3: only the live bot of the bids during games (a paper one needs the trades)")
     if c.together and (c.what == "ingame" or not c.yields_to or not 1000 <= c.together <= 20000 or not 0 < c.portion <= 1):
         raise ValueError("traps.together (quiet, games): 1000 - 20000 bids, with yields_to and portion 0 - 1")
+    if c.skip_types and (c.what != "games" or not all(isinstance(x, str) and x for x in c.skip_types)):
+        raise ValueError("traps.skip_types: names of kinds of markets, only with what = \"games\"")
     if c.end_days < 2 or c.min_volume < 0 or c.hold_h <= 0 or not c.max_bids or not c.max_event:
         raise ValueError("traps: end_days >= 2, hold_h > 0")
     if c.what == "ingame":
@@ -965,7 +968,7 @@ class Traps:
         crowded = collections.Counter(p["ev"] for p in self.pos.values())
         held = {p["cid"] for p in self.pos.values()}
         for cid, m in self.M.items():
-            if cid in held or cid in self.done or crowded[m["ev"]] >= self.c.max_event_positions or m["min"] > self.c.shares or (games and now >= m["end"]):
+            if cid in held or cid in self.done or crowded[m["ev"]] >= self.c.max_event_positions or m["min"] > self.c.shares or (games and (now >= m["end"] or m["typ"] in self.c.skip_types)):
                 continue
             if not games and (m["evol"] < T.MIN_EVENT or m["fam"] in ("crypto", "season")):
                 small |= {(cid, 0), (cid, 1)}
