@@ -190,7 +190,7 @@ def limits(unit):
         size, more = f"{tr['shares']:g} {_shares_word(tr['shares'])} на заявку", ""
         if tr.get("rungs"):                                          # a ladder: deeper and bigger bids in every market side
             u = [x[1] for x in tr["rungs"]]
-            size = f"лесенка из {len(u)} заявок по {min(u):g}–{max(u):g}$"
+            size = f"лесенка из {len(u)} заявок по {min(u):g}" + (f"–{max(u):g}$" if max(u) > min(u) else "$")
             more = f" (один обвал может добавить до {sum(u):g}$)"
         return (f"{size}, до {tr['max_bids']:g} заявок · купленного не больше {tr['max_positions_usd']:g}${more} · "
                 f"тест остановится при −{tr['test_stop']:g}$")
