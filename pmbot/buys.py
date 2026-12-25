@@ -1,4 +1,4 @@
-"""The purchases of a paper bot as lines of a file, for the process that repeats them with real money (pmbot/bot/mirror.py, reports/174).
+"""The purchases of a paper bot as lines of a file, for the process that repeats them with real money (pmbot/bot/mirror.py, reports/175).
 
 The paper bot has no keys and does not know whether anybody reads the file; a fault here must never cost it a purchase, so note_buy never raises."""
 import json

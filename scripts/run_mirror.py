@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Real money behind a paper bot (pmbot/bot/mirror.py, reports/174): buys what the paper bot has just bought, with limits of its own.
+"""Real money behind a paper bot (pmbot/bot/mirror.py, reports/175): buys what the paper bot has just bought, with limits of its own.
 
   live:   python scripts/run_mirror.py --config config/dips_live.toml --live     (REAL MONEY)
   paper:  the same config with --paper: no keys, no orders, the real books; its own journal and state (".paper" is added to both)
