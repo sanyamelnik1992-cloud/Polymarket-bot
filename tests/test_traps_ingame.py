@@ -47,6 +47,7 @@ def test_only_games_that_are_being_played():
     pages = [{"events": [game("cs2-a-b", ("games", "esports"), start="2026-12-25T11:00:00Z", ms=[gm(1, start="2026-12-25 11:00:00+00"), gm(2, start="2026-12-25 11:00:00+00", closed=True),
                                                                                                    gm(3, start="2026-12-25 11:00:00+00", volumeNum=150000)]),
                          game("cs2-c-d", ("games", "esports"), start="2026-12-25T11:00:00Z", ended=True, ms=[gm(4, start="2026-12-25 11:00:00+00")]),      # over, but its market is still open: the winner can be swept too
+                         game("mlb-c-d", ("games", "mlb"), start="2026-12-25T11:00:00Z", ms=[gm(9, start="2026-12-25 11:00:00+00")]),      # the one sport that lost
                          game("ufc-c-d", ("games", "ufc"), start="2026-12-25T11:00:00Z", ms=[gm(8, start="2026-12-25 11:00:00+00")]),
                          game("cs2-e-f", ("esports",), start="2026-12-25T11:00:00Z", ms=[gm(5, start="2026-12-25 11:00:00+00")]),
                          game("cs2-g-h", ("games", "esports"), start="2026-12-25T11:00:00Z", ms=[gm(6, start="2026-12-24 02:00:00+00"), gm(7, start="2026-12-25 18:00:00+00")])], "next_cursor": None}]
@@ -67,24 +68,24 @@ def test_a_bid_rests_only_while_the_price_is_far_above_it(tmp_path):
         assert not bids(b)                                         # three seconds of a standing book first
         await settle(b, ck)
         assert prices(b) == [.30, .20, .12, .06, .03] and prices(b, "D") == [.20, .12, .06, .03]          # 0.48 - 0.30 is under 20 cents
-        assert {round(o.price, 2): o.size for o in b.broker.orders.values() if o.side == "U"} == {.30: 6, .20: 15, .12: 41, .06: 83, .03: 100}
+        assert {round(o.price, 2): o.size for o in b.broker.orders.values() if o.side == "U"} == {.30: 5, .20: 10, .12: 41, .06: 166, .03: 666}
         b.feed.set("0xc1", .49, .52)
         await steps(b)
         assert prices(b) == [.30, .20, .12, .06, .03] and not b.broker.stats["cancels"]                   # 19 cents: may stay
         b.feed.set("0xc1", .33, .36)
         await steps(b)
-        ck.t += .5
-        b.feed.set("0xc1", .49, .52)                               # half a second later the quotes are back: nothing was pulled for that
+        ck.t += 3.5
+        b.feed.set("0xc1", .49, .52)                               # three and a half seconds later the quotes are back: nothing was pulled for that
         await settle(b, ck)
         assert prices(b) == [.30, .20, .12, .06, .03] and not b.broker.stats["cancels"]
-        b.feed.set("0xc1", .33, .36)                               # the price walks down: pulled after a second
+        b.feed.set("0xc1", .33, .36)                               # the price walks down: pulled after four seconds
         await steps(b)
         assert len(prices(b)) == 5
-        ck.t += 1.0
+        ck.t += 4.0
         await steps(b)
         assert prices(b) == [.12, .06, .03]
         b.feed.set("0xc1", .10, .13)
-        await settle(b, ck, n=2)
+        await settle(b, ck, n=5)
         assert prices(b) == []
         b.on_trade("0xc1", 0, "SELL", .01, 500, 0)                 # the end of the losing side reaches nobody
         assert not b.pos
@@ -100,7 +101,7 @@ def test_a_run_through_the_book_is_bought_once_and_held_to_the_end(tmp_path):
         for q, n in ((.50, 100), (.25, 40), (.10, 30), (.05, 20)):              # one order, level after level
             b.on_trade("0xc1", 0, "SELL", q, n, 0)
         p = b.pos["0xc1|0"]
-        assert p["n"] == 6 + 15 + 35 and p["paid"] == pytest.approx(6 * .30 + 15 * .20 + 35 * .12) and p["target"] == 1.0      # of 30 at 0.10 the 20 c bid took 15, the 12 c bid the rest
+        assert p["n"] == 5 + 10 + 40 and p["paid"] == pytest.approx(5 * .30 + 10 * .20 + 40 * .12) and p["target"] == 1.0 and p["old"] == .50      # of 30 at 0.10 the 20 c bid took 10, the 12 c bid the rest
         await settle(b, ck)
         assert prices(b) == [.06, .03]                             # every rung that bought something is done, the ones nobody reached still wait
         b.feed.set("0xc1", .48, .50)
@@ -108,11 +109,11 @@ def test_a_run_through_the_book_is_bought_once_and_held_to_the_end(tmp_path):
         assert prices(b) == [.06, .03] and not b.broker.sells      # no second purchase, no sale
         for _ in range(3):
             await b.tend(p)
-        assert not b.broker.sells and p["n"] == 56 and b.bets == 1
+        assert not b.broker.sells and p["n"] == 55 and b.bets == 1
         b._get = lambda url, q: [{"closed": True, "umaResolutionStatus": "resolved", "outcomePrices": json.dumps(["1", "0"])}]
         b.nap = lambda s: setattr(b, "_stop", True) or t.asyncio.sleep(0)
         await b.result_loop()
-        assert not b.pos and b.realized == pytest.approx(56 - p["paid"]) and j.of("settle")[0]["how"] == "result"
+        assert not b.pos and b.realized == pytest.approx(55 - p["paid"]) and j.of("settle")[0]["how"] == "result"
         b._stop = False
         b2 = tb.Traps(b.cfg, J(), broker=tb.PaperTraps(b.cfg.live, clock=ck), clock=ck, get=None)
         assert len([k for k in b2.done if k.startswith("0xc1|0|")]) == 3                                  # remembered over a restart
@@ -126,12 +127,81 @@ def test_a_bid_on_its_way_out_can_still_be_hit(tmp_path):
         await settle(b, ck)
         b.feed.set("0xc1", .20, .23)
         b.step()
-        ck.t += 1.0
+        ck.t += 4.0
         b.step()                                                   # the pull is on its way
         b.on_trade("0xc1", 0, "SELL", .15, 50, 0)
-        assert b.pos["0xc1|0"]["n"] == 6 + 15 and [f["pull_ms"] for f in j.of("fill")] == [0, 0]
+        assert b.pos["0xc1|0"]["n"] == 5 + 10 and [f["pull_ms"] for f in j.of("fill")] == [0, 0]
         await steps(b)
         assert prices(b) == []
+    run(go())
+
+
+def test_the_price_before_the_sweep_is_remembered(tmp_path):
+    async def go():
+        b, ck, j = make(tmp_path)
+        assert b.before("0xc1", 0) == .50 and b.before("0xc1", 1) == .48 and b.before("0xnone", 0) == 0.0
+        ck.t += 60
+        b.feed.set("0xc1", .55, .57)
+        ck.t += 1
+        b.feed.set("0xc1", .07, .57)                               # the sweep: the book is empty now, the news of our purchase comes a moment later
+        assert b.before("0xc1", 0) == .55 and b.before("0xc1", 1) == .48
+        ck.t += 4.5
+        assert b.before("0xc1", 0) == .55
+        ck.t += 1
+        assert b.before("0xc1", 0) == .07
+        for k in range(200):                                       # quotes that flicker for hours do not pile up
+            ck.t += 1
+            b.feed.set("0xc1", .30 + .01 * (k % 2), .57)
+        assert len(b.was[("0xc1", 0)]) <= 8 and b.before("0xc1", 0) == .31
+    run(go())
+
+
+def test_what_came_back_is_sold_at_once_the_rest_is_held(tmp_path):
+    """reports/178: the quotes stand again where they were before the sweep -> the shares go to the bids; after a goal they do not come back -> held to the end."""
+    async def go():
+        b, ck, j = make(tmp_path, n=2, back=.9)
+        await settle(b, ck)
+        for c in ("0xc1", "0xc2"):
+            b.on_trade(c, 0, "SELL", .10, 200, 0)
+            b.feed.set(c, .08, .60)
+        p, q = b.pos["0xc1|0"], b.pos["0xc2|0"]
+        assert p["n"] == q["n"] == 5 + 10 + 41 and p["old"] == .50
+        await b.tend(p)
+        assert p["n"] == 56                                        # 0.08 is not the old price
+        b.feed.set("0xc1", .44, .60)
+        await b.tend(p)
+        assert p["n"] == 56                                        # 88 % of it
+        b.feed.set("0xc1", .47, .60)
+        await b.tend(p)
+        assert "0xc1|0" not in b.pos and b.realized == pytest.approx(56 * .47 - p["paid"] - p["fee"] * .47 * .53 * 56) and j.of("trap_sale")[0]["how"] == "back"
+        await settle(b, ck)
+        assert prices(b) == [.06, .06, .03, .03]                   # sold, but the three prices have had their purchase
+        for _ in range(3):
+            ck.t += 600
+            await b.tend(q)
+        assert q["n"] == 56 and len(b.pos) == 1
+    run(go())
+
+
+def test_a_refused_sale_waits_and_never_goes_under_the_limit(tmp_path):
+    async def go():
+        b, ck, j = make(tmp_path, back=.9)
+        await settle(b, ck)
+        b.on_trade("0xc1", 0, "SELL", .10, 200, 0)
+        p, asked = b.pos["0xc1|0"], []
+
+        async def fak(token, key, side, floor, shares):
+            asked.append((ck.t, floor, shares))
+            return None if len(asked) < 3 else {"price": .455, "size": 20.0}
+        b.broker.fak_sell = fak
+        b.feed.set("0xc1", .46, .60)
+        t0 = ck.t
+        for _ in range(60):
+            ck.t += 1
+            await b.tend(p)
+        assert [round(a - t0) for a, _, _ in asked[:3]] == [1, 6, 16] and {f for _, f, _ in asked} == {.45} and [n for _, _, n in asked[:4]] == [56, 56, 56, 36]      # fresh shares cannot be sold for some seconds
+        assert not b.pos and p["bought"] == 56 and p["got"] > 0 and b.realized > 0                       # 20 + 20 + 16
+        b.feed.set("0xc1", .60, .62)
     run(go())
 
 
@@ -183,8 +253,8 @@ def test_the_settings(tmp_path):
     c = tb.load_config(INGAME)
     assert c.mode == "paper" and c.traps.what == "ingame" and c.traps.gap == .20 and [q for q, _ in c.traps.rungs] == [.30, .20, .12, .06, .03] and c.traps.max_volume == 100000
     text = open(INGAME).read()
-    for a, b in (("gap = 0.20", "gap = 0.05"), ("[0.20, 3.0]", "[0.40, 3.0]"), ("[0.30, 2.0]", "[0.70, 2.0]"), ('mode = "paper"', 'mode = "live"')):
-        assert a in text
+    for a, b in (("gap = 0.20", "gap = 0.05"), ("[0.20, 2.0]", "[0.40, 2.0]"), ("[0.30, 1.5]", "[0.70, 1.5]"), ("pull_s = 4.0", "pull_s = 40.0"), ("gap = 0.20", "gap = 0.20\nback = 0.3"), ('mode = "paper"', 'mode = "live"')):
+        assert a in text, a
         (tmp_path / "x.toml").write_text(text.replace(a, b))
         with pytest.raises(ValueError):
             tb.load_config(str(tmp_path / "x.toml"), live_flag='"live"' in b)
@@ -298,11 +368,11 @@ def test_after_a_crash_the_games_bot_leaves_the_running_games_alone(tmp_path):
 def test_the_live_limits(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
     p = tb.load_config(INGAME)
-    assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 40, 15, 40, 120)
-    assert sum(u for _, u in c.traps.rungs) == 5.5 and [q for q, _ in c.traps.rungs] == [q for q, _ in p.traps.rungs] and (c.traps.gap, c.traps.back_h, c.traps.max_volume) == (p.traps.gap, p.traps.back_h, p.traps.max_volume) and set(c.traps.tags) <= set(p.traps.tags)
+    assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 60, 30, 60, 120)
+    assert sum(u for _, u in c.traps.rungs) == 17.5 and c.traps.back == .9 and [q for q, _ in c.traps.rungs] == [q for q, _ in p.traps.rungs] and (c.traps.gap, c.traps.back_h, c.traps.max_volume) == (p.traps.gap, p.traps.back_h, p.traps.max_volume) and set(c.traps.tags) <= set(p.traps.tags)
     assert c.state_file != p.state_file and c.journal_dir == "data/journal-traps-ingame-live"
     text = open(LIVE).read()
-    for a, b in (("max_bids = 3000", "max_bids = 3001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"), ("test_limit = 40.0", "test_limit = 41.0"),
+    for a, b in (("max_bids = 6000", "max_bids = 6001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 60.0", "max_positions_usd = 61.0"), ("test_stop = 30.0", "test_stop = 31.0"), ("test_limit = 60.0", "test_limit = 61.0"),
                  ("max_event = 400 ", "max_event = 401 "), ("max_event_positions = 6", "max_event_positions = 7"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("[0.30, 1.5]", "[0.30, 2.5]"), ("gap = 0.20", "gap = 0.15")):
         assert text.count(a) == 1, a
         (tmp_path / "x.toml").write_text(text.replace(a, b))
@@ -310,6 +380,25 @@ def test_the_live_limits(tmp_path):
             tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
     with pytest.raises(ValueError):
         tb.load_config(LIVE)
+
+
+def test_three_bots_together_stay_under_the_pace_of_the_exchange(tmp_path):
+    """The exchange takes 40 orders a second from a wallet; after an update three bots of this kind fill their lists at the same moment, and "Ступени" need room."""
+    assert tb.Traps.PLACE_GAP_S == 0.0                             # switched off for the other tests
+    src = open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()
+    gap = float(re.search(r"PLACE_GAP_S = ([0-9.]+)", src).group(1))
+    assert 3 / gap <= 36
+
+    async def go():
+        b, ck, j = t.make(tmp_path, live=True, n=12)
+        b.PLACE_GAP_S = 0.02
+        a = t.asyncio.get_running_loop().time()
+        await steps(b, 60)
+        while len(b.broker.orders) < 12:
+            await t.asyncio.sleep(.01)
+            b.step()
+        assert t.asyncio.get_running_loop().time() - a >= 11 * 0.02
+    run(go())
 
 
 def test_the_units_are_known_everywhere():
@@ -324,4 +413,4 @@ def test_the_units_are_known_everywhere():
     assert "--config config/traps_ingame_live.toml --live" in svc(u) and "EnvironmentFile" in svc(u) and "--live" not in svc(p) and "EnvironmentFile" not in svc(p)
     assert ops.bot_paths(u) == ("data/journal-traps-ingame-live", "data/state/traps_ingame_live/risk.json", "live") and ops.bot_paths(p)[2] == "paper"
     lim = notify.limits(u)
-    assert "лесенка из 5 заявок по 1–1.5$" in lim and "3000 заявок" in lim and "не больше 40$ (один обвал может добавить до 5.5$)" in lim and "−15$" in lim
+    assert "лесенка из 5 заявок по 1.5–5$" in lim and "6000 заявок" in lim and "не больше 60$ (один обвал может добавить до 17.5$)" in lim and "−30$" in lim

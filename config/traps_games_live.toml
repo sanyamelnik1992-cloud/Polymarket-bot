@@ -16,7 +16,7 @@ hi = 0.90
 shares = 5                   # the smallest bid (the exchange's minimum)
 rungs = [[0.20, 2.5], [0.30, 5.0], [0.40, 10.0], [0.50, 10.0]]      # depth under the best bid, dollars: four bids in a market side, $27.50 if one sweep takes them all
 max_sides = 2000
-max_bids = 3300              # see traps_live.toml: 9 600 bids of three bots together
+max_bids = 3300              # with the other ladder and the 6 000 bids during a game 12 600: the exchange has taken 9 909 of one wallet, its limit is not known (a refusal: trap_cap)
 max_event = 40               # market sides of one game at the same time: without a cap one big game could hold 1 100 of them, and a game that begins earlier than listed would fill many at once. On the history the cap costs nothing at 3 000 bids
 ramp_from = 1000             # after a start 1 000 bids, then 600 more every minute (25 Dec: ~4 000 of both bots went in without one refusal); "open order limit reached" = what rests then is the most
 ramp_per_min = 600.0

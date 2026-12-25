@@ -19,6 +19,8 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 PAPER, LIVE = (os.path.join(ROOT, "config", f) for f in ("traps.toml", "traps_live.toml"))
 NOW = 1798200000.0
 
+tb.Traps.PLACE_GAP_S = 0.0            # the pace of real orders (its own test sets it)
+
 
 def run(coro):
     return asyncio.run(coro)
