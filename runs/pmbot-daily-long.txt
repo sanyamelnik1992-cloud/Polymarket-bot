@@ -1,6 +1,26 @@
-run: /home/pmbot/Polymarket-bot/data/journal-daily-long/20261225-080456
-mode: paper  duration: 238.6 min  events: {'start': 1, 'gc_freeze': 2, 'day_event': 16, 'status': 477, 'lock_state': 8300}
+run: /home/pmbot/Polymarket-bot/data/journal-daily-long/20261225-121823
+mode: paper  duration: 44.6 min  events: {'start': 1, 'gc_freeze': 2, 'day_event': 16, 'lock_state': 4953, 'status': 89, 'fill': 1, 'lock_entry': 1}
 
-окна, где модель была уверена (p >= 0.99): вход 0; без входа:
-    73  фильтр Binance (движение против нас / скачок / пауза)
-no fills
+lock orders: sent 1  filled 1  ask gone 0  errors 0
+  signal -> exchange answer, ms: median 317  p90 317  max 317
+  decision -> order sent, ms: median 34  p90 34  max 34
+  GC pause per 30 s, ms: median 0  p90 3  max 70
+  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+
+fair entries by edge, c: orders / filled / settled / won (expected at the paid prices) / pnl
+        >=35:    1 /    1 (100 %) /    0 /    0 (   0.0) /    +0.00
+
+fair entries by ask size, shares: orders / filled / settled / won (expected at the paid prices) / pnl
+      50-200:    1 /    1 (100 %) /    0 /    0 (   0.0) /    +0.00
+
+fair entries by signal age, ms: orders / filled / settled / won (expected at the paid prices) / pnl
+           ?:    1 /    1 (100 %) /    0 /    0 (   0.0) /    +0.00
+
+окна, где модель была уверена (p >= 0.99): вход 1; без входа:
+    79  фильтр Binance (движение против нас / скачок / пауза)
+
+fills: 1  shares: 10  notional: $9.90
+          fills  shares  notional  avg_price    med_rel
+asset                                                  
+eth@1500      1    10.0       9.9       0.99  72135.756
+no settled windows yet
