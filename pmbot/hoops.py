@@ -1,4 +1,4 @@
-"""Almost decided college basketball games, "Почти решённый матч" (reports/168): PAPER only, no orders, no keys.
+"""Almost decided college basketball games, "Почти решённый матч" (reports/173): PAPER only, no orders, no keys.
 
 The rule under test. In the men's and women's college basketball moneylines (Gamma series 10470 and 10471, 70-250 games a day from
 November to March) the favourite near the end of a game is sold too cheaply. The chance of the leader comes from the score, the time left
@@ -108,7 +108,7 @@ def probit(p):
 
 class Model:
     """P(the home side wins) from its lead, the seconds of play left and its strength (probit of its chance before the tip-off).
-    Tables (reports/168_tools/games/own_fit.py): cen = centres of the bins of seconds left, B = [const, a point of the lead, strength] in each,
+    Tables (reports/173_tools/games/own_fit.py): cen = centres of the bins of seconds left, B = [const, a point of the lead, strength] in each,
     cx / cy = |logit| -> how often the favoured side loses after all."""
 
     def __init__(self, path):
@@ -124,7 +124,7 @@ class Model:
 
 
 class LineModel:
-    """P(the final margin of the home side / the final total ends above a line). Gradient-boosted trees (reports/168_tools/lines/fitl.py, fitted on the
+    """P(the final margin of the home side / the final total ends above a line). Gradient-boosted trees (reports/173_tools/lines/fitl.py, fitted on the
     men's seasons 2023-24 and 2024-25, checked on 6 300 games of 2025-26: chances of 0.98-0.985 lost 1.7 %, 0.985-0.99 1.1 %, 0.99-0.995 0.5 %)
     kept as plain arrays, so the server needs no scikit-learn.
     margin: X = [lead of the home side - line, seconds left, strength of the home side, lead of the home side, overtime]
@@ -502,7 +502,7 @@ def text(s, cfg):
         for k, name in (("game", "победитель матча"), ("lines", "разница и сумма очков")):
             if k in s["exam"]:
                 n, lost, v = s["exam"][k]
-                L.append(f"экзамен «{name}» (правила от 24 Dec 2026, отчёт 168): {n} ставок, проиграно {lost}: {v or 'идёт'}")
+                L.append(f"экзамен «{name}» (правила от 24 Dec 2026, отчёт 173): {n} ставок, проиграно {lost}: {v or 'идёт'}")
         for k, name in (("kind", "рынок"), ("league", "лига"), ("phase", "момент"), ("day", "день")):
             for x, t in s["by"][k].items():
                 L.append(f"  {name} {KINDS.get(x, x)}: {t['games']} / {t['lost']} проиграно / {t['pnl']:+.2f}$ / {t['c_share']:+.2f} c")

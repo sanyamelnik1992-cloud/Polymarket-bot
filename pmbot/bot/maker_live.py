@@ -112,6 +112,7 @@ class MakerLiveBroker:
     """Post-only GTD bids of the live maker, with its own hard limits. See the module docstring."""
     mode = "live"
     PRICE_LO, PRICE_HI = 0.05, 0.95
+    MAX_PER_TOKEN, MAX_ORDERS = 1, 2     # the maker: one bid a token, two in all (restbids.RestBroker sets its own)
 
     def __init__(self, lc: MakerLiveCfg, on_fill=None, on_unfill=None, journal=None, client=None,
                  geoblock_get=requests.get, env=os.environ, clock=time.time, mono=time.monotonic):
@@ -452,6 +453,13 @@ class MakerLiveBroker:
                 xs.clear()
         return out
 
+    def expiry(self, wall, end):
+        """GTD expiration of a new order: a maker's bid may live to the end of its window."""
+        return int(max(wall + self.lc.ttl_s, end + 60))
+
+    async def send(self, **order):
+        return await self.client.place_limit_order(**order)
+
     async def place(self, token, key, side, price, size, now_ms, expiration_s=None, queue_ahead=None, end_s=None):
         """One post-only GTD BUY, or None (refused by our limits or by the exchange: nothing rests then)."""
         lc = self.lc
@@ -469,7 +477,7 @@ class MakerLiveBroker:
             return self.refuse("price", token, price=price)
         if size < 5 - 1e-9 or size > lc.max_shares + 1e-9 or abs(size - round(size)) > 1e-9:
             return self.refuse("size", token, size=size)
-        if any(o.token == token for o in self.orders.values()) or len(self.orders) >= 2:
+        if sum(o.token == token for o in self.orders.values()) >= self.MAX_PER_TOKEN or len(self.orders) >= self.MAX_ORDERS:
             return self.refuse("one_per_token", token, n=len(self.orders))
         if self.open_usd() + price * size > lc.max_resting_usd + 1e-9:
             return self.refuse("max_resting_usd", token, open=round(self.open_usd(), 2), add=round(price * size, 2))
@@ -481,13 +489,12 @@ class MakerLiveBroker:
             return None
         wall = self.clock()
         end = float(end_s) if end_s else wall
-        exp = int(max(wall + lc.ttl_s, end + 60))
+        exp = self.expiry(wall, end)
         self.placed_t.append(now)
         self.tokens[token] = (key, side, end)
         t0 = time.perf_counter()
         try:
-            resp = await self.client.place_limit_order(asset_id=token, side="BUY", price=f"{price:.2f}",
-                                                       size=f"{size:.2f}", post_only=True, expiration=exp)
+            resp = await self.send(asset_id=token, side="BUY", price=f"{price:.2f}", size=f"{size:.2f}", post_only=True, expiration=exp)
         except Exception as e:  # noqa: BLE001
             if getattr(e, "status", None) == 400 and UNKNOWN_PLACE in str(e).lower():
                 # NEX "could not process order": an internal error, the docs say check the order's state before a retry. Not a

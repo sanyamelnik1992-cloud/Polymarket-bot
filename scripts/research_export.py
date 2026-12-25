@@ -11,7 +11,7 @@ server report (branch server-reports, deploy/push_reports.sh), so they can be an
   DATA_DIR/latprobe-nex/     -> OUT_DIR/latprobe-nex/     the same for the run on the NEX engine (reports/153)
   DATA_DIR/hoops/            -> OUT_DIR/hoops/            summary.txt, summary.json, positions.csv; games/<UTC date>.pub.jsonl.gz of the days
                                                           that are over (the exchange's public books and trades and our paper orders; no
-                                                          wallets; the score rows of ESPN stay on the server) (reports/168)
+                                                          wallets; the score rows of ESPN stay on the server) (reports/173)
   DATA_DIR/soccer/           -> OUT_DIR/soccer/           the same files of the soccer totals (reports/172); the score rows stay on the server too
   DATA_DIR/dates/            -> OUT_DIR/dates/            summary.txt, summary.json, positions.csv; rows/<UTC date>.jsonl.gz of the days that
                                                           are over (public books, our paper purchases; no wallets) (reports/169)

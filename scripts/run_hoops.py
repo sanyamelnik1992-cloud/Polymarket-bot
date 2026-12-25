@@ -1,4 +1,4 @@
-"""Paper logger of the almost decided college basketball games (pmbot/hoops.py, reports/168): NO orders, no keys, public data only.
+"""Paper logger of the almost decided college basketball games (pmbot/hoops.py, reports/173): NO orders, no keys, public data only.
 
     python scripts/run_hoops.py config/hoops.toml [--seconds N]
 

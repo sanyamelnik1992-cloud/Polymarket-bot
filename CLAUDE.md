@@ -1680,7 +1680,11 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     bn_agree_na, listed in the hourly report). A coin without a tick for some seconds is not an outage while another coin of the connection ticks.
   - ON since 24 Dec: `min_signal_p` 0.93 (live) + `big_shares_p` 0.95 (5 shares on 0.93-0.95) + `bn_agree` 0.90 in `lock15_live.toml`, its twins and `lock_1h_tier.toml`. On the buys since 16 Nov at 5 shares: 135 / 3
     lost / +$1.02 a day against 119 / 5 / +$0.46 of today's rule (fitted; expect about half of the gain). Back to 0.95 at 2 losses in the first 20 buys of the tier.
-- **`reports/168_almost_decided_games.md` (24 Dec; PAPER, in the branch: main only on the owner's word, wanted on the server before 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
+- **`reports/168_resting_bids.md` (25 Dec, another session of the owner / brother; REAL MONEY on the owner's words of that night, in main `f0f5251f`)**: "Заявки заранее", live unit
+  `pmbot-restbids-live` = `config/restbids_live.toml` = `pmbot/bot/restbids.py` (`RestBroker` on `MakerLiveBroker`): post-only bids of 5 shares 3 c and 8 c under the chance by history on the nearly decided side of
+  the 12:00 New York markets of BTC / ETH / SOL / XRP, from 8 h (09:00 UTC) to 2 min before the end, held to the payout; <= $40 in bids and positions, the test stops for good at -$15. Expected ~$0.3-0.45 a day: a
+  test whether real orders get such fills. By hand: stop at 3 lost in the first 60 bets, close below 0.7 bets a day after 14 full days. `pmbot-daily-live` is off since the evening of 24 Dec.
+- **`reports/173_almost_decided_games.md` (24 Dec; PAPER, in the branch: main only on the owner's word, wanted on the server before 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at
   0.95-0.995 with >= 0.5 c; the chance from score, time left and the price before the tip-off (models fitted on 2023-24 and 2024-25 only), for the winner's market the lower of ours and ESPN's.
   - Public trades, the score 60 s old, one bet a game and kind: winner men 1 456 / 11 lost / +1.3 c and 213 / 2 / +1.9 (seasons 2025-26, 2026-27 to 23 Dec), women 2 217 / 3 / +2.0 and 171 / 0 / +2.3,
@@ -1740,7 +1744,7 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Checked beside it and left: No at 0.20-0.65 is 2-5 c too cheap in politics, culture, tweets, mentions, but the money is locked for 4-51 days and a day swings by 10 % of the wallet; ladders ("by date", "above K")
     contradict each other by <= 2 c.
 - **`reports/172_soccer_goals.md` (25 Dec; PAPER, in the branch: main only on the owner's word, the first full games are on 26 Dec from 12:30 UTC)**: "Сколько голов". Soccer, second half, only the "O/U" goals markets of the
-  whole game: the two price rules of reports/168 (chance >= 98 % / 99 %) with a chance from minute, goals, red cards and an Elo from results (no prices in it), AND a fitting offer of the same side must have stood there
+  whole game: the two price rules of reports/173 (chance >= 98 % / 99 %) with a chance from minute, goals, red cards and an Elo from results (no prices in it), AND a fitting offer of the same side must have stood there
   60-900 s before too (after a goal the market moves at once, the score arrives later). One bet a game; it is always "Under".
   - Public trades, score 10 s old: October - 23 December (fitted there) 917 / 9 lost (8.3 promised) / +1.64 c a share (t 5.1); August - September, rule frozen and looked at once, 337 / 3 (3.0) / +1.69 c (t 3.3). First offer to
     another: 634 / 6 / +1.70, 233 / 1 / +2.17. A score 60 s old changes nothing, 120 s old does (15 lost against 7.4 promised; 7 against 2.5). $300 at 5 % a bet +$3.4 / +$1.4 a day, as second buyer +$1.8 / +$1.2.

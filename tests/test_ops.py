@@ -169,11 +169,12 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
               "pmbot-lock-1h-early-live", "pmbot-lock-4h-early-live", "pmbot-lock-1d-early-live",   # 14 Dec (reports/139): REAL MONEY, 5 shares
               "pmbot-lock-4h-early", "pmbot-lock-1d-early",   # 3 Dec (reports/113): the same rule on the 4h / daily Up/Down markets, paper
               "pmbot-daily", "pmbot-daily-live", "pmbot-daily-wide", "pmbot-daily-long",   # 24 Dec (reports/162): both 12:00 ET families priced by history, paper twin + REAL MONEY unit
+              "pmbot-restbids-live",   # 25 Dec (reports/168): "Заявки заранее", resting bids on the daily markets, REAL MONEY, 5 shares, a $40 test
               "pmbot-hour-above",    # 24 Dec (reports/164): "Часовой порог", the hourly BTC / ETH ladders priced by history, paper
               "pmbot-lock-1h-tier",  # 5 Dec (reports/121): "Ступени · 1 час", the live 15m Ступени rule on the hourly markets, paper
               "pmbot-lock-15-early-stop",  # 4 Dec (reports/114 section 8): the twin of the live early 15m rule + the sale on a reversal, paper
               "pmbot-release-rec",   # 5 Dec (reports/119): recording of the FOMC / CPI releases, no orders
-              "pmbot-hoops",         # 24 Dec (reports/168): the almost decided college basketball games, paper log, no orders, no keys
+              "pmbot-hoops",         # 24 Dec (reports/173): the almost decided college basketball games, paper log, no orders, no keys
               "pmbot-dates",         # 24 Dec (reports/169): the questions with a date, paper bot, no orders, no keys
               "pmbot-stocks",        # 24 Dec (reports/170): US stocks on the last session of their market, paper bot, no orders, no keys
               "pmbot-dips",          # 24 Dec (reports/171): the sudden dips in quiet markets, paper bot, no orders, no keys
