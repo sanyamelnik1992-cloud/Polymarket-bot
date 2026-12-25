@@ -1,3 +1,30 @@
-run: /home/pmbot/Polymarket-bot/data/journal-hour-above/20261225-164850
-mode: paper  duration: 15.0 min  events: {'start': 1, 'gc_freeze': 2, 'hour_event': 4, 'lock_state': 76, 'status': 30, 'provisional': 2}
-no fills
+run: /home/pmbot/Polymarket-bot/data/journal-hour-above/20261225-175040
+mode: paper  duration: 12.5 min  events: {'start': 1, 'gc_freeze': 2, 'hour_event': 4, 'lock_state': 90, 'status': 25, 'lock_miss': 1, 'quote_trace': 3, 'fill': 2, 'lock_entry': 2, 'hour_mark': 4}
+
+lock orders: sent 3  filled 2  ask gone 1  errors 0
+  signal -> exchange answer, ms: median 300  p90 301  max 301
+  decision -> order sent, ms: median 2  p90 33  max 33
+  GC pause per 30 s, ms: median 0  p90 2  max 86
+  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
+  misses came 3595-3595 s before the end; model p 0.000-0.000
+
+fair entries by edge, c: orders / filled / settled / won (expected at the paid prices) / pnl
+        >=35:    3 /    2 ( 67 %) /    0 /    0 (   0.0) /    +0.00
+
+fair entries by ask size, shares: orders / filled / settled / won (expected at the paid prices) / pnl
+        0-10:    1 /    0 (  0 %) /    0 /    0 (   0.0) /    +0.00
+      50-200:    2 /    2 (100 %) /    0 /    0 (   0.0) /    +0.00
+
+fair entries by signal age, ms: orders / filled / settled / won (expected at the paid prices) / pnl
+           ?:    3 /    2 ( 67 %) /    0 /    0 (   0.0) /    +0.00
+
+fair entries by what woke the decision (section 17): orders / filled / settled / won (expected at the paid prices) / pnl
+        book:    2 /    1 ( 50 %) /    0 /    0 (   0.0) /    +0.00
+       timer:    1 /    1 (100 %) /    0 /    0 (   0.0) /    +0.00
+
+fills: 2  shares: 20  notional: $8.30
+           fills  shares  notional  avg_price  med_rel
+asset                                                 
+btc@49400      1    10.0       4.4       0.44    6.982
+eth@1570       1    10.0       3.9       0.39    6.911
+no settled windows yet
