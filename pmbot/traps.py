@@ -4,6 +4,8 @@ Quiet = politics, tech / AI, culture, world, business ... with a scheduled end a
 test; no sports, coins, weather, "how many tweets" (tested: not good enough). Only events with $20 000 or more traded: the smaller ones hardly ever fire. Somebody sells
 more than such a book holds, the price falls 20 cents within one order and mostly comes back: a bid that waits there buys at that price.
 
+Games (25 Dec, a test of its own): every market of a sports or esports game before it begins, no fights; the bids go ten minutes before the start (fetch_games, expected_game).
+
 Which bids: the exchange takes only so many orders from one wallet, so they are ranked by the fills a day they can expect, a Poisson model of what the tape knew the
 evening before (WEIGHTS: fitted on 1 Oct - 25 Nov 2026, judged on 26 Nov - 23 Dec). By far the best sign: the market was swept in the last 14 days."""
 import json
@@ -22,6 +24,19 @@ WINDOW_S = 14 * 86400
 # 1, ln(1 + orders with a range >= 10 c), ln(1 + >= 5 c), ln(1 + orders), ln(1 + dollars) / 10, spread (at most 0.3) x 5, ln(1 + hours since the last trade) / 3, best bid,
 # 4 (best bid - 0.5)^2: everything of the last 14 days; depth 20 c (research-2026-12-25/sweeps/ms/ranklive.py)
 WEIGHTS = (-5.93, 0.25, 0.55, 0.20, -1.58, 1.01, -1.08, 2.30, -1.88)
+
+
+# ---- games: the study's own words for sport and market type; the rank = a Poisson model of hours to the start, sport, type, dollars so far, price (ms/srank3.py: fitted on
+# the 11 days of 2 Oct - 21 Nov; on the 6 later days it expected 86 purchases, 113 came)
+FIGHTS = frozenset("mma ufc boxing".split())       # their listed start is the first fight of the evening
+SPORTS = (("soccer", "soccer"), ("nfl", "nfl"), ("cfb", "cfb"), ("nba", "nba"), ("cbb", "cbb"), ("ncaa-basketball", "cbb"), ("nhl", "nhl"), ("tennis", "tennis"),
+          ("esports", "esports"), ("basketball", "basketball"))
+LEAGUES = frozenset("nfl cfb nba cbb nhl cwbb mlb".split())
+G_CONST, G_TRADED, G_USD, G_BEST = -7.615 + 0.276, 0.876, -0.081 / 5, 0.507
+G_HOURS = ((1, 0.0), (3, -0.264), (6, -0.997), (12, -1.304), (24, -1.344), (1e9, -2.09))
+G_SPORT = {"esports": 1.823, "tennis": 1.213, "nba": 0.940, "soccer": -1.068, "nfl": -0.221, "cfb": -1.163, "cbb": -0.066, "mlb": 0.362, "nhl": 0.002, "basketball": 0.118}
+G_TYPE = {"moneyline": 1.365, "child_moneyline": 1.594, "points": 1.278, "rebounds": 1.022, "assists": 0.311, "threes": 0.329, "totals": -0.230, "spreads": 0.211,
+          "map_handicap": 0.734}
 
 
 def parse_ts(s):
@@ -75,6 +90,45 @@ def fetch_universe(get, now, end_days=7.0, min_volume=2000.0, min_event=MIN_EVEN
         if not cur or not r["events"]:
             return out
         time.sleep(pause)
+
+
+def sport_of(slug, tags):
+    lg = slug.split("-")[0]
+    return lg if lg in LEAGUES else next((v for k, v in SPORTS if k in tags), "other")
+
+
+def fetch_games(get, now, ahead_h=48.0, cut_s=600.0, pause=0.1):
+    """Every open market of the games that begin within `ahead_h` hours -> the records of market_of(); `end` = the moment our bids must be gone (`cut_s` before the listed
+    start), `start`, `typ`; `fam` = the sport, `ev` = the game (one game has several event pages). A game the exchange already calls live is left out, whatever its listed start."""
+    out, cur, iso = [], None, lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+    while True:
+        q = {"closed": "false", "limit": 50, "tag_slug": "games", "start_time_min": iso(now), "start_time_max": iso(now + ahead_h * 3600)}
+        if cur:
+            q["after_cursor"] = cur
+        r = get(GAMMA + "/events/keyset", q)
+        for e in r["events"]:
+            tags = {t.get("slug") for t in e.get("tags") or []}
+            if tags & FIGHTS or e.get("live") or e.get("ended"):
+                continue
+            for m in e.get("markets") or []:
+                x = market_of({**m, "endDate": m.get("endDate") or e.get("startTime")}, e, ())
+                try:
+                    start = parse_ts(m.get("gameStartTime") or e["startTime"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if x and now + cut_s < start < now + ahead_h * 3600:
+                    x.update(end=start - cut_s, start=start, typ=m.get("sportsMarketType") or "", fam=sport_of(e["slug"], tags), ev=str(e.get("gameId") or e["slug"]))
+                    out.append(x)
+        cur = r.get("next_cursor")
+        if not cur or not r["events"]:
+            return out
+        time.sleep(pause)
+
+
+def expected_game(m, hours, best):
+    """Purchases a day a bid 20 c under `best` can expect in a market of fetch_games(), `hours` before its start."""
+    x = G_CONST + next(w for h, w in G_HOURS if hours <= h) + G_SPORT.get(m["fam"], 0.0) + G_TYPE.get(m["typ"], 0.0) + G_BEST * (best - 0.5)
+    return math.exp(x + (G_TRADED + G_USD * math.log1p(m["vol"]) if m["vol"] > 0 else 0.0))
 
 
 def orders_of(rows):

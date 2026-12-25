@@ -701,7 +701,7 @@ def test_units_are_known_everywhere():
     assert "--live" not in svc(p) and "EnvironmentFile" not in svc(p) and "--config config/traps.toml" in svc(p)       # the paper twin has no keys at all
     inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
     once, auto = (re.search(rf'(?m)^{k}="([^"]*)"', inst).group(1).split() for k in ("START_ONCE", "AUTOSTART"))
-    for x in (u, p):
+    for x in (u, p, "pmbot-traps-games"):
         assert f"ConditionPathExists=!__REPO__/data/state/off-{x}\n" in svc(x) and x in ops.BOT_UNITS
         assert x in [y.split("@")[0] for y in once] and x in auto
         for f in ("install_units.sh", "autoupdate.sh"):
@@ -709,6 +709,7 @@ def test_units_are_known_everywhere():
     assert ops.unit_is_live(u) and not ops.unit_is_live(p)
     assert ops.bot_paths(u) == ("data/journal-traps-live", "data/state/traps_live/risk.json", "live")
     assert ops.bot_paths(p) == ("data/journal-traps", "data/state/traps/risk.json", "paper")
+    assert ops.bot_paths("pmbot-traps-games") == ("data/journal-traps-games", "data/state/traps_games/risk.json", "paper") and "--live" not in svc("pmbot-traps-games")
     lim = notify.limits(u)
     assert "5 акций" in lim and "1000 заявок" in lim and "40$" in lim and "15$" in lim
     assert notify.limits(p) is not None
@@ -741,3 +742,159 @@ def test_nothing_is_bought_that_cannot_be_sold(tmp_path):
         await steps(b)
         assert not cl.open and b.why == "cannot_sell"
     run(go())
+
+
+# ------------------------------------------------------------------------------------------------ games
+GAMES = os.path.join(ROOT, "config", "traps_games.toml")
+
+
+def game(slug="nba-a-b", tags=("sports", "nba", "games"), start="2026-12-25T18:00:00Z", ms=None, **kw):
+    return {"slug": slug, "tags": [{"slug": t} for t in tags], "startTime": start, "volume": 9000, "gameId": 77, "markets": ms or [], **kw}
+
+
+def gm(i, start="2026-12-25 18:00:00+00", **kw):
+    return gamma_market(i, **{"gameStartTime": start, "sportsMarketType": "moneyline", "endDate": None, **kw})
+
+
+def test_games_are_the_open_markets_before_the_start():
+    pages = [{"events": [game(ms=[gm(1), gm(2, closed=True), gm(3, start="2026-12-25 12:05:00+00")]), game("nba-a-b-more", ms=[gm(4, volumeNum=0)]),
+                         game("ufc-x-y", ("sports", "ufc", "games"), ms=[gm(5)]), game("cs2-c-d", ("games", "esports"), ms=[gm(6)], gameId=None, live=True)], "next_cursor": "x"},
+             {"events": [game("epl-e-f", ("games", "soccer"), ms=[gm(7, start="2026-12-28 18:00:00+00"), gm(8, start=None)], gameId=78), game("x", ("games",), start=None, ms=[gm(9, start=None)])],
+              "next_cursor": None}]
+    asked = []
+
+    def get(url, q):
+        asked.append(q)
+        return pages[len(asked) - 1]
+    U = T.fetch_games(get, NOW, pause=0)                                                              # NOW = 25 Dec 12:00 UTC
+    assert [(m["slug"], m["fam"], m["ev"]) for m in U] == [("m1", "nba", "77"), ("m4", "nba", "77"), ("m8", "soccer", "78")]
+    assert asked[0]["tag_slug"] == "games" and asked[0]["start_time_min"] == "2026-12-25T12:00:00Z" and asked[0]["start_time_max"] == "2026-12-27T12:00:00Z"
+    assert U[0]["start"] == T.parse_ts("2026-12-25T18:00:00Z") and U[0]["end"] == U[0]["start"] - 600 and U[0]["typ"] == "moneyline"
+
+
+def test_bids_close_to_the_game_come_first():
+    m = {"fam": "nba", "typ": "moneyline", "vol": 1000.0}
+    assert T.expected_game(m, .5, .5) == pytest.approx(0.01398, abs=2e-5)                             # pins the weights of the study
+    assert T.expected_game(m, .5, .5) > T.expected_game(m, 2, .5) > T.expected_game(m, 5, .5) > T.expected_game(m, 40, .5) > 0
+    assert T.expected_game({**m, "fam": "esports"}, 5, .5) > 2 * T.expected_game(m, 5, .5) and T.expected_game({**m, "vol": 0.0}, 5, .5) < T.expected_game(m, 5, .5)
+    assert [T.sport_of(s, t) for s, t in (("nba-a", ()), ("cs2-a", ("esports",)), ("utr-a", ("games", "tennis")), ("kbl-a", ("basketball",)), ("x", ()))] \
+        == ["nba", "esports", "tennis", "basketball", "other"]
+
+
+def make_games(tmp_path, n=2, start_in=7200.0, broker=None, **kw):
+    cfg = tb.load_config(GAMES)
+    for k, v in kw.items():
+        setattr(cfg.traps, k, v)
+    cfg.state_file, cfg.kill_file, cfg.journal_dir = str(tmp_path / "s" / "risk.json"), str(tmp_path / "STOP"), str(tmp_path / "j")
+    ck, j = Clock(), J()
+    br = broker or tb.PaperTraps(cfg.live, journal=j, delay_s=0, clock=ck)
+    if broker:
+        br.clock = ck
+    b = tb.Traps(cfg, j, broker=br, clock=ck, get=None)
+    b.feed = Feed(b)
+    for i in range(1, n + 1):
+        m = T.market_of(gm(i, endDate="2026-12-25T18:00:00Z"), {"slug": f"e{i}", "volume": 900}, [])
+        b.M[f"0xc{i}"] = {**m, "start": NOW + start_in, "end": NOW + start_in - 600, "typ": "moneyline", "fam": "nba", "ev": "g1"}
+    b.tok = {t: (c, s) for c, m in b.M.items() for s, t in enumerate(m["tok"])}
+    for c in b.M:
+        b.feed.set(c, .50, .52)
+    b.rank()
+    ck.t += 5
+    return b, ck, j
+
+
+def test_the_bids_are_gone_before_the_game(tmp_path):
+    async def go():
+        b, ck, j = make_games(tmp_path)
+        await steps(b)
+        assert len(bids(b)) == 4 and b.place[("0xc1", 0)] < 4 and all(o.exp == pytest.approx(NOW + 6600) for o in b.broker.orders.values())      # they expire at the cut by themselves
+        ck.t = NOW + 6000                                                                             # older than 0.6 of the life of an order, but it lasts to the end: no renewal
+        b.dirty |= set(b.sides)
+        await steps(b)
+        assert len(bids(b)) == 4 and b.broker.stats["cancels"] == 0
+        b.M["0xc2"]["end"] = NOW + 5900                                                               # the start was moved: earlier than now
+        b.dirty |= set(b.sides)
+        await steps(b)
+        assert {k for k, _ in bids(b)} == {"m1"}
+        b.M["0xc2"]["end"] = NOW + 6100                                                               # a bid that would live for less than 150 s is not placed
+        b.dirty |= set(b.sides)
+        await steps(b)
+        assert {k for k, _ in bids(b)} == {"m1"}
+        ck.t = NOW + 6601
+        b.dirty |= set(b.sides)
+        await steps(b)
+        assert not bids(b)
+        b.rank()
+        assert not b.order
+    run(go())
+
+
+def test_a_purchase_is_sold_before_the_game_and_never_repeated(tmp_path):
+    async def go():
+        b, ck, j = make_games(tmp_path)
+        await steps(b)
+        b.on_trade("0xc1", 0, "SELL", .29, 50, 0)
+        await steps(b)
+        p = b.pos["0xc1|0"]
+        assert p["n"] == 5 and p["target"] == .50 and p["fam"] == "nba" and {k for k, _ in bids(b)} == {"m2"}
+        await b.tend(p)
+        assert [(o.price, o.size) for k, o in b.broker.orders.items() if k in b.broker.sells] == [(.51, 5)]      # the best bid is still 0.50: a cent above it
+        b.feed.set("0xc1", .40, .44)
+        ck.t = p["end"] + 1                                                                           # nobody took our ask: out at the best bid, minus the fee
+        await b.tend(p)
+        ck.t += 1
+        await b.tend(p)
+        assert not b.pos and b.realized == pytest.approx(5 * (.40 - .30) - .04 * .4 * .6 * 5) and j.of("settle")[-1]["how"] == "time"
+        ck.t = NOW + 100
+        b.rank()
+        ck.t += 5
+        await steps(b)
+        assert {k for k, _ in bids(b)} == {"m2"} and "0xc1" in b.done                                 # one purchase a market
+        c = tb.Traps(b.cfg, j, broker=b.broker, clock=ck, get=None)
+        assert c.done == b.done                                                                       # also after a restart
+    run(go())
+
+
+def test_enough_of_one_game(tmp_path):
+    async def go():
+        b, ck, j = make_games(tmp_path, n=4, max_event_positions=2)
+        await steps(b)
+        assert len(bids(b)) == 8
+        b.on_trade("0xc1", 0, "SELL", .29, 50, 0)
+        await steps(b)
+        assert {k for k, _ in bids(b)} == {"m2", "m3", "m4"}
+        b.on_trade("0xc2", 0, "SELL", .29, 50, 0)
+        b.dirty |= set(b.sides)
+        await steps(b)
+        assert not bids(b)
+    run(go())
+
+
+def test_the_list_of_games_moves_the_sale_with_the_start(tmp_path):
+    async def go():
+        b, ck, j = make_games(tmp_path)
+        await steps(b)
+        b.on_trade("0xc1", 0, "SELL", .29, 50, 0)
+        page = {"events": [game(start="2026-12-25T20:00:00Z", ms=[gm(1, start="2026-12-25 20:00:00+00"), gm(2, start="2026-12-25 20:00:00+00")])], "next_cursor": None}
+        b._get = lambda url, q: page
+        t = asyncio.create_task(b.universe_loop())
+        for _ in range(200):
+            await asyncio.sleep(.005)
+            if j.of("trap_rank"):
+                break
+        b._stop = True
+        await t
+        assert b.pos["0xc1|0"]["end"] == T.parse_ts("2026-12-25T20:00:00Z") - 600 and b.M["0xc2"]["start"] == T.parse_ts("2026-12-25T20:00:00Z")
+        assert not j.of("feed_error") and not j.of("trap_error")
+    run(go())
+
+
+def test_a_real_bid_expires_at_the_cut_and_games_are_paper_only(tmp_path):
+    c = tb.load_config(LIVE, live_flag=True)
+    br = tb.TrapBroker(c.live, client=Client(), geoblock_get=OK_GEO, env=ENV)
+    assert br.expiry(NOW, NOW + 1000) == NOW + 1060 and br.expiry(NOW, tb.FAR_END) == NOW + 3600     # the exchange takes an order off a minute before its time
+    text = open(LIVE).read().replace("[traps]\n", '[traps]\nwhat = "games"\n')
+    f = tmp_path / "g.toml"
+    f.write_text(text)
+    with pytest.raises(ValueError, match="paper only"):
+        tb.load_config(str(f), live_flag=True)
