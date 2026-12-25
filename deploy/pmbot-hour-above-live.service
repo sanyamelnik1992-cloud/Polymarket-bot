@@ -1,0 +1,23 @@
+[Unit]
+Description=pmbot "Часовой порог" LIVE (config/hour_above_live.toml: the hourly BTC / ETH "above K" ladders priced by Binance history, REAL MONEY, 5 shares, $40 of its own test money)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# REAL MONEY, only installed (reports/164 section 7): it starts on the owner's word after the exam of its paper bot.
+ExecStart=__REPO__/.venv/bin/python scripts/run_lock.py --config config/hour_above_live.toml --live
+# Half of the cheap offers live less than half a second: it needs its CPU at once, but the 15m bots come first (they have 500)
+CPUWeight=200
+Restart=on-failure
+RestartSec=30
+KillSignal=SIGINT
+# open entries stay in the state file and are settled after the next start
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

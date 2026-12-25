@@ -107,6 +107,7 @@ BOTS = {
     "pmbot-daily-wide": ("📅", "Дневные рынки · шире", "бумага: ещё и фавориты по 0.70–0.95, если они хотя бы на 8 центов дешевле шанса по истории (отчёт 163)"),
     "pmbot-daily-long": ("📅", "Дневные рынки · заранее", "бумага: те же почти решённые ставки за 8–2 часа до конца, со своей таблицей шансов (отчёт 166)"),
     "pmbot-hour-above": ("⏰", "Часовой порог", "бумага: часовые рынки «BTC / ETH выше X» по 0.20–0.79, если сторона хотя бы на 3 цента дешевле шанса по истории (отчёт 164)"),
+    "pmbot-hour-above-live": ("⏰", "Часовой порог", "часовые рынки «BTC / ETH выше X»: сторона, которая хотя бы на 3 цента дешевле своего шанса по истории"),
     "pmbot-lock-touch": ("📍", "Касание", "рынки «достигнет ли цена X»: сразу после касания уровня на Binance покупка «ДА» ниже 0.99, гонка за секунды (paper, отчёт 120)"),
     "pmbot-above": ("🎯", "Дневной порог", "дневные рынки «BTC / ETH выше X»: уже решённая сторона за последние 2 часа по 0.95–0.99, отрыв ≥ 3 сигм (paper, отчёт 109)"),
     "pmbot-lock-fair": ("⚡", "Перехватчик · 5 мин", "закрыт 24 ноя: дешёвые цены забирают быстрее нас (отчёты 86, 87)"),
@@ -130,7 +131,7 @@ TWINS = {"pmbot-lock-tier": "pmbot-lock-live", "pmbot-lock-99": "pmbot-lock-99-l
          "pmbot-5m-e": "pmbot-5m-live"}
 # Live units whose closed windows come as ONE summary an hour instead of a message each (the Перехватчик closes dozens of
 # windows a day, half of them lost). 22 Nov the owner saw only the stop message and no trade at all (reports/83 section 13).
-QUIET_SETTLES = {"pmbot-lock-fair-live"}
+QUIET_SETTLES = {"pmbot-lock-fair-live", "pmbot-hour-above-live"}
 # Live units whose closed windows are NOT sent one by one nor as an hourly summary: their own periodic report carries them (the
 # maker's `mm_report` every 30 minutes, reports/95 section 10; owner 26 Nov: "добавь какой то отчет по мейкеру в тг")
 REPORTED_UNITS = {"pmbot-maker-live"}
@@ -167,6 +168,8 @@ def price_feed(conf):
     return "chainlink" if key else ""
 
 
+# Live units with their own test money (reports/162, 164): their stops do not touch the other bots
+OWN_BUDGET_UNITS = ("pmbot-daily-live", "pmbot-hour-above-live")
 # These zones resolve by the Binance candle: they never wait for a Chainlink key (reports/109, 120, 121, 162)
 BINANCE_ZONES = ("above", "range", "touch", "daily", "hour")
 
@@ -219,8 +222,8 @@ def limits(unit):
             parts.append(("план " if rk.get("peer_budget") == "enforce" else "") + text)
         if pyth:
             parts.append("цены Pyth")
-    if lk.get("zone") == "daily" and rk.get("peer_open_limit"):       # reports/162: its own test money
-        parts += [f"в рынке до {rk['peer_open_limit']:g}$", f"тест остановится при −{rk.get('capital_limit') or 0:g}$"]
+    if lk.get("zone") in ("daily", "hour") and rk.get("peer_open_limit"):       # reports/162, 164: its own test money
+        parts += [f"в рынке до {rk['peer_open_limit']:g}$", f"тест остановится при −{rk.get('capital_limit') or rk.get('peer_loss_limit') or 0:g}$"]
     n_windows = rk.get("max_open_entries")
     if n_windows:
         parts.append("одно окно" if n_windows == 1 else f"до {n_windows:g} окон одновременно")
@@ -838,9 +841,10 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
                 f"{rec.get('price', 0):.2f}\nИтог окна теперь {money(rec.get('worst'), True)}"
                 + (f" … {money(rec.get('best'), True)}" if abs((rec.get("best") or 0) - (rec.get("worst") or 0)) > 0.05 else "")
                 + (" 💰" if live else " (paper)"))
-    if kind == "capital_stop" and unit == "pmbot-daily-live":        # reports/162: the test money of this one unit is spent
+    if kind == "capital_stop" and unit in OWN_BUDGET_UNITS:          # reports/162: the test money of this one unit is spent
+        base = "потерял" if rec.get("basis") == "start" else "ушёл ниже своего лучшего итога дня на"
         return (f"🛑 {who}: <b>деньги теста закончились</b>\n"
-                f"Бот ушёл на {rec.get('drawdown', 0):.2f}$ ниже своего лучшего итога дня (лимит −{rec.get('limit', 0):g}$, "
+                f"Бот {base} {rec.get('drawdown', 0):.2f}$ (лимит −{rec.get('limit', 0):g}$, "
                 f"с {esc(rec.get('since', ''))}) и больше не покупает: ни в 00:00 UTC, ни после перезапуска. Открытые позиции доживают "
                 f"как обычно. Остальных ботов это не касается. Продолжать или нет — решает владелец.")
     if kind == "nr_off":                      # reports/162: the wallet never let the exchange's second contract take its dollars
@@ -869,7 +873,7 @@ def event_message(kind, rec, unit=None, prefix="pmbot", mode="paper", per_window
     if kind == "cl_back":                     # reports/158
         mins = (rec.get("after_s") or 0) / 60
         return f"👀 Цены Chainlink снова идут (не было ~{mins:.0f} мин). Боты торгуют по своим правилам."
-    if kind == "peer_stop" and unit == "pmbot-daily-live":           # reports/162: its own day limit, no peers
+    if kind == "peer_stop" and unit in OWN_BUDGET_UNITS:             # reports/162: its own day limit, no peers
         return (f"🧯 {who}: дневной предохранитель теста\n"
                 f"За сегодня {money(rec.get('wallet_day'), True)} (лимит −{rec.get('limit', 0):.0f}$). Новых входов нет до 00:00 UTC, "
                 f"открытые позиции доживают как обычно. Остальных ботов это не касается.")

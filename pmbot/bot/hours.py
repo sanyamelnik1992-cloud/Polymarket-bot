@@ -1,5 +1,5 @@
-"""The hourly ladders "Bitcoin / Ethereum above K at <hour> New York time" priced by history ("Часовой порог", reports/164): PAPER only.
-lock.zone = "hour", scripts/run_lock.py -> HourBot.
+"""The hourly ladders "Bitcoin / Ethereum above K at <hour> New York time" priced by history ("Часовой порог", reports/164). lock.zone = "hour",
+scripts/run_lock.py -> HourBot. Paper; real money only inside the caps of lock._check_hour (section 7), started on the owner's word alone.
 
 Every hour Polymarket opens, per coin, 16-20 markets "Bitcoin above 48,800 on December 23, 3PM ET?" (BTC strikes $200 apart, ETH $10; listed 110 min
 before the end): Yes iff the Binance candle that closes at that full hour closes ABOVE K (73 080 of 73 080 markets of 29 Sep - 22 Dec agree with the
@@ -20,6 +20,7 @@ Keys "btc@48800-<start>", start = end - 3600; U = Yes, D = No."""
 import asyncio
 import logging
 import math
+import os
 import time
 from bisect import bisect_right
 from datetime import datetime
@@ -27,11 +28,14 @@ from zoneinfo import ZoneInfo
 
 import numpy as np
 
+from ..fees import fee_per_share
 from ..gamma import fetch_event
 from . import quote_trace
 from .above import (AboveBot, AboveWindow, COIN_NAME, EVENT_REFRESH_S, FEE_RATE, GAMMA_POLL_S, MONTHS, SETTLE_GIVE_UP_S, SLOW_MAX_AGE_S, above_key,
                     fetch_minute_closes, fetch_resolution_close, parse_above_event, parse_key)
-from .daily import table_sigma
+from .daily import STOP_WAIT_S, DailyBot, DailyLiveTaker, table_sigma
+from .day_budget import buy_reserve
+from .lock import LiveTaker, LockBot
 from .state import now_ms
 
 log = logging.getLogger("pmbot.hours")
@@ -41,6 +45,9 @@ HOUR_ASSETS = ("btc", "eth")          # the coins with hourly ladders (series 11
 US_HOURS = (8, 9, 10)                 # hours starting then in New York move 1.5-2 times as far (US data, the stock market's open)
 MIN_SHARES = 5                        # the exchange's minimum order
 MARK_S = (10, 60, 300, 900)           # hour_mark: our side's book this long after a fill
+PREWARM_S = 601                       # live: the exchange client forgets a market after 600 s (live.py prewarm), an hourly ladder is open for 55 min
+UNKNOWN_EVERY_S = 30                  # live: how often an order without an answer is looked up in the exchange's list of our trades ...
+UNKNOWN_WAIT_S = 90                   # ... from this long after it on (a trade is listed at once, the taker hold is 0.15 s)
 _NY = ZoneInfo("America/New_York")
 
 
@@ -146,17 +153,41 @@ def decide_hour(c, table, end, K, us, now_ms_, S, sigma, ask_yes, ask_no, held=N
     return {"side": side, "p": round(fair, 6), "ask": ask[0], "z": ctx["z"], "limit": cap}, ctx, caps
 
 
+# ------------------------------------------------------------------------------------------------ live broker
+class HourLiveTaker(DailyLiveTaker):
+    """The live FAK taker with the 0.01 fee. These ladders are paid through the exchange's first contract, so nothing is asked about the second one."""
+
+    async def start(self):
+        return await LiveTaker.start(self)
+
+    async def bought(self, token, condition_id):
+        """Read-only: (shares, dollars) of `token` this wallet bought as a taker by the exchange's own list of its trades, failed ones left out. No other
+        bot of the wallet trades these ladders."""
+        shares = usd = 0.0
+        async for t in self.b.client.list_account_trades(asset_id=token, market=condition_id).iter_items():
+            if str(t.asset_id) == str(token) and (t.side, t.trader_side) == ("BUY", "TAKER") and t.status != "FAILED":
+                shares += float(t.size)
+                usd += float(t.size) * float(t.price)
+        return shares, usd
+
+
 # ------------------------------------------------------------------------------------------------ bot
 class HourWindow(AboveWindow):
     """One strike of one hour (key and sides as AboveWindow)."""
 
 
 class HourBot(AboveBot):
-    """lock.zone = "hour" (module doc). Paper only (load_lock_config refuses live). From AboveBot: the 6 h sigma, the paper taker with the 0.01 fee,
-    the pause between two orders of a market, results (Yes iff close > K), status and run."""
+    """lock.zone = "hour" (module doc). From AboveBot: the 6 h sigma, the paper taker with the 0.01 fee, results (Yes iff close > K), status and run;
+    from LockBot and DailyBot the live order path: the money is reserved in the state file before an order leaves, and the rule is asked once more on
+    the newest prices right before it does."""
+    _save_state = DailyBot._save_state               # with the window length and the orders without an answer
+    _check_history = DailyBot._check_history
 
     def __init__(self, cfg, journal, broker=None):
-        super().__init__(cfg, journal, broker=broker)
+        self.live = cfg.execution.mode == "live"
+        if broker is None and self.live:
+            broker = HourLiveTaker(cfg.risk.max_usd_per_entry, journal)
+        super().__init__(cfg, journal, broker=broker)                    # paper (broker None): AboveBot takes AbovePaperTaker
         self.table = HourTable(cfg.lock.day_table)
         self._wake = asyncio.Event()                                     # a cheap ask wakes the decision loop at once (LockBot._on_book, _caps)
         self.st.on_book = self._on_book
@@ -186,8 +217,9 @@ class HourBot(AboveBot):
         return [e, e + HOUR] if e - now < 900 else [e]
 
     def _tradable(self, m):
+        """The end must be a full hour and the fee the one the rule counts with (live: known)."""
         try:
-            return m["end"] % HOUR == 0 and (m["fee_rate"] is None or float(m["fee_rate"]) <= FEE_RATE + 1e-9)
+            return m["end"] % HOUR == 0 and (not self.live if m["fee_rate"] is None else float(m["fee_rate"]) <= FEE_RATE + 1e-9)
         except (TypeError, ValueError):
             return False
 
@@ -242,7 +274,7 @@ class HourBot(AboveBot):
                 self._caps.pop(w.token_up, None)
                 self._caps.pop(w.token_down, None)
                 self.st.drop_window(key)
-            if rel > 900 and key not in self.entries:
+            if rel > 900 and key not in self.entries and key not in self._unconfirmed:
                 for d in (self.meta, self.next_try, self.last_why, self.marks):
                     d.pop(key, None)
         for s in [s for s, t in self.events_t.items() if now - t > 6 * HOUR]:
@@ -250,6 +282,29 @@ class HourBot(AboveBot):
             self.event_ks.pop(s, None)
 
     # ---------------------------------------------------------------- decisions
+    def can_enter(self):
+        ok, why = super().can_enter()
+        return (False, "test_over") if ok and self.live and self._test_over() else (ok, why)
+
+    def _test_over(self):
+        """Live: the test costs at most risk.peer_loss_limit below its START. (A limit that trails the best day ends a rule with this much swing in
+        26-88 % of the simulated months although its edge is real, reports/164 section 7.) When not even the cheapest order fits any more, nothing is
+        bought until a human changes the config, and that is said once (capital_stop -> Telegram)."""
+        r = self.cfg.risk
+        if r.capital_limit:
+            return False                                                 # a trailing limit is watched by LockBot._capital_alert
+        total = math.fsum(v for d, v in self.risk["realized_by_day"].items() if d >= r.capital_since)
+        if r.peer_loss_limit + total >= buy_reserve(MIN_SHARES, self.cfg.lock.a_min):
+            return False
+        if not getattr(self, "_capital_noted", False):
+            self._capital_noted = True
+            mark = os.path.join(os.path.dirname(r.state_file), f".capital_stop-{r.capital_since}-{r.peer_loss_limit:g}")
+            if not os.path.exists(mark):
+                self.j.log("capital_stop", limit=r.peer_loss_limit, since=r.capital_since, drawdown=round(-total, 2), basis="start")
+                with open(mark, "w") as f:
+                    f.write(self.today() + "\n")
+        return True
+
     def _signal(self, w, now, held=None):
         px = self.st.prices[w.asset]
         age = now - px.bn_last_rx
@@ -261,10 +316,17 @@ class HourBot(AboveBot):
         sig, ctx, caps = decide_hour(self.cfg.lock, self.table, w.end, w.k, us, now, px.bn_mid(), self.sigma(w.asset, now / 1000),
                                      self._book_ask(w.token_up), self._book_ask(w.token_down), held)
         ctx["bn_age_ms"] = age
+        if sig and self.live:                                            # one order a market: not for a crumb of an offer
+            b = self.st.books[w.token_up if sig["side"] == "U" else w.token_down]
+            ctx["depth"] = round(math.fsum(q for px, q in b.asks.items() if px <= sig["limit"] + 1e-9), 2)
+            if ctx["depth"] < MIN_SHARES:
+                return None, {**ctx, "why": "thin"}, caps
         return sig, ctx, caps
 
     async def decide_once(self, now):
         c, r = self.cfg.lock, self.cfg.risk
+        for k in [k for k in self.pending if k not in self.busy and self.end_of(k) * 1000 <= now]:
+            self.pending.pop(k, None)                                    # an order without an answer: its hour is over (unknown_loop keeps asking)
         ok, why_risk = self.can_enter()
         cands = []
         for key, w in list(self.st.windows.items()):
@@ -306,14 +368,34 @@ class HourBot(AboveBot):
             self._bg.add(t)
             t.add_done_callback(self._bg.discard)
 
-    async def _execute(self, w, sig, shares, ctx):
+    def _recheck_buy(self, w, sig, limit, ctx):
+        """Live, right before the order is posted: the same rule on the newest prices. It can only stop the order, never widen its cap."""
+        if self.st.windows.get(w.key) is not w:
+            return "signal:window_gone"
+        es = self.entries.get(w.key) or []
+        fresh, info, _ = self._signal(w, now_ms(), es[0]["side"] if es else None)
+        if not fresh:
+            return "signal:" + str(info.get("why"))
+        ctx.update(verified_p=fresh["p"], verified_ask=fresh["ask"], verified_limit=fresh["limit"])
+        if fresh["side"] != sig["side"]:
+            return "signal:side"
+        return "signal:limit" if limit > fresh["limit"] + 1e-9 or fresh["ask"] > limit + 1e-9 else None
+
+    async def _execute(self, w, sig, shares, ctx, *, verify_signal=True):
         n0 = len(self.entries.get(w.key, []))
-        await super()._execute(w, sig, shares, ctx)
+        await LockBot._execute(self, w, sig, shares, ctx, verify_signal=verify_signal)
         es = self.entries.get(w.key, [])
         if len(es) > n0:
+            self.next_try[w.key] = max(self.next_try.get(w.key, 0), now_ms() + int(self.cfg.lock.fair_gap_s * 1000))      # the next order here: later
             t = asyncio.get_running_loop().create_task(self._mark(w, sig["side"], es[-1]["price"], es[-1]["shares"]))
             self._bg.add(t)
             t.add_done_callback(self._bg.discard)
+
+    def _others_ask(self, token):
+        """The best ask without what the paper bot itself took: its purchase leaves the real book as it was, a real one would have emptied it."""
+        tk = getattr(self.broker, "taken", {}).get(token) or {}
+        left = [px for px, size in self.st.books[token].asks.items() if not (px in tk and abs(tk[px][0] - size) < 1e-9 and tk[px][1] >= size - 1e-6)]
+        return min(left) if left else None
 
     async def _mark(self, w, side, price, shares):
         """What the market pays for our side later (hour_mark): a verdict on the price long before hundreds of outcomes are in."""
@@ -328,7 +410,93 @@ class HourBot(AboveBot):
                 continue
             py = self.table.p_yes(w.k, px, sg, max(w.end - now / 1000, 1.0), us_hour(w.end))
             self.j.log("hour_mark", key=w.key, side=side, off=off, price=price, shares=shares, bid=max(b.bids), ask=min(b.asks),
-                       fair=round(py if side == "U" else 1 - py, 5))
+                       ask_net=self._others_ask(token), fair=round(py if side == "U" else 1 - py, 5))
+
+    # ---------------------------------------------------------------- live upkeep
+    async def prewarm_loop(self):
+        """Live: keep every market of the zone in the exchange client's memory (one at a time, again once it forgot it after PREWARM_S), so that an order
+        does not wait for the look-up."""
+        due = {}
+        while self.alive():
+            for key, w in list(self.st.windows.items()):
+                if time.time() < due.get(key, 0) or w.end - time.time() < 120:
+                    continue
+                ok = await self.broker.prewarm(w.token_up) is not None
+                due[key] = time.time() + (PREWARM_S if ok else 30)
+            for k in [k for k in due if k not in self.st.windows]:
+                del due[k]
+            await asyncio.sleep(1)
+
+    async def unknown_loop(self):
+        """Live: an order whose answer never came keeps its dollars reserved (LockBot). For a handful of orders a day that is the end of it; here, at
+        dozens a day, every such order would take $1-4 out of the test for good (5 of ~100 live orders since 14 Dec, four of them while the exchange
+        had halted trading). So the exchange's own list of our trades decides: bought = an ordinary position; nothing, twice in a row = the money is
+        free again. The market gets no second order either way, and a list that cannot be read changes nothing."""
+        seen, empty = {}, {}                                             # window key -> first seen by this process / how often nothing was found
+        while self.alive():
+            await asyncio.sleep(UNKNOWN_EVERY_S)
+            for d in (seen, empty):
+                for k in [k for k in d if k not in self._unconfirmed]:
+                    del d[k]
+            for key in [k for k in self._unconfirmed if k not in self.busy]:
+                age = time.time() - seen.setdefault(key, time.time())
+                if age < UNKNOWN_WAIT_S or age > 3600 and int(age / UNKNOWN_EVERY_S) % 20:         # after an hour without a clear answer: every 10 min
+                    continue
+                try:
+                    if not await self._resolve_unknown(key, release=empty.get(key, 0) >= 1):
+                        empty[key] = empty.get(key, 0) + 1
+                except Exception as e:  # noqa: BLE001
+                    log.warning("unknown order %s: %s", key, e)
+                    self.j.log("unknown_check_error", key=key, err=type(e).__name__)
+
+    async def _resolve_unknown(self, key, release=False):
+        """Look the unanswered order of this market up. True = settled (bought, or nothing bought and `release`), False = nothing found yet."""
+        m = self.meta.get(key)
+        if not m:                                                        # a restart after the end: ask for the ladder again
+            a, _, start = parse_key(key)
+            ms = parse_above_event(await asyncio.to_thread(fetch_event, hour_slug(a, start + HOUR)))
+            m = next((x for x in ms if above_key(a, x["k"], start) == key), None)
+            if not m:
+                raise LookupError("market not found")
+        got = {s: await self.broker.bought(token, m["condition_id"]) for s, token in (("U", m["token_yes"]), ("D", m["token_no"]))}
+        if key not in self._unconfirmed:
+            return True
+        new = []
+        for side, (shares, usd) in got.items():
+            have = [e for e in self.entries.get(key, []) if e["side"] == side]
+            shares -= sum(e["shares"] for e in have)
+            if shares > 0.01:                                            # the order was a dollar budget: it never cost more than what was reserved
+                usd = min(max(0.0, usd - sum(e["cost"] for e in have)), self._unconfirmed[key])
+                new.append({"side": side, "shares": round(shares, 4), "price": round(usd / shares, 4), "cost": round(usd, 6),
+                            "fee": round(shares * fee_per_share(usd / shares, FEE_RATE), 6), "t": time.time(), "limit": None, "p": None})
+        if not new and not release:
+            return False
+        if new:
+            self.entries.setdefault(key, []).extend(new)
+        self.pending.pop(key, None)
+        self._unconfirmed.pop(key, None)
+        self._save_state()
+        for e in new:
+            self.j.log("fill", key=key, side=e["side"], price=e["price"], size=e["shares"], ts=now_ms(), fee=e["fee"], order_id="list", mode=self.broker.mode)
+        self.j.log("unknown_resolved", key=key, bought={e["side"]: e["shares"] for e in new}, usd=round(sum(e["cost"] for e in new), 4))
+        return True
+
+    # ---------------------------------------------------------------- run
+    async def run(self):
+        extra = []
+        if self.live:
+            self._check_history()
+            self._accept_restart()
+            extra = [asyncio.create_task(x) for x in (self.prewarm_loop(), self.warm_loop(), self.unknown_loop())]
+        try:
+            await super().run()
+        finally:
+            for t in extra:
+                t.cancel()
+            t0 = time.time()
+            while self.busy and time.time() - t0 < STOP_WAIT_S:          # the answer of an order in flight belongs into the state file
+                await asyncio.sleep(0.1)
+            self._save_state()
 
     # ---------------------------------------------------------------- settlement
     async def settle_loop(self):
