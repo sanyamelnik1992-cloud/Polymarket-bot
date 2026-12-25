@@ -19,7 +19,7 @@ ramp_per_min = 100.0         # "open order limit reached" = what rests then is t
 max_event_positions = 3
 min_volume = 2000.0
 min_event = 20000.0          # dollars traded in the whole event so far: the smaller ones did not pass their test
-end_days = 7.0
+end_days = 1.0               # was 7: markets 1 - 7 days before the end earn the same, the last day does not (reports/176)
 hold_h = 72.0
 max_positions_usd = 40.0
 test_since = "2026-12-25"
