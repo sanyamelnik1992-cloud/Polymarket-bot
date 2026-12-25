@@ -1,0 +1,41 @@
+# "Ловушки: спорт" on paper (pmbot/bot/traps.py, what = "games"): the same bid 20 cents under the best bid, before sports and esports games: every open market of every game that
+# begins within 48 hours, no fights. The bids go ten minutes before the listed start, what was bought is offered at the old best bid and sold at the best bid when the ten minutes begin.
+# One purchase a market. `rank` of a purchase = the place of its bid among all of them: what a live bot with 3 000 bids would have got = rank < 3000.
+journal_dir = "data/journal-traps-games"
+
+[traps]
+what = "games"
+ahead_h = 48.0
+cut_s = 600.0
+depth = 0.20
+near = 0.02
+far = 0.03
+calm_s = 120.0
+lo = 0.10
+hi = 0.90
+shares = 5
+max_bids = 100000
+max_event = 100000
+rank_event = 100000
+max_event_positions = 100000
+min_volume = 0.0
+min_event = 0.0
+hold_h = 72.0
+max_positions_usd = 100000.0
+test_since = "2026-12-25"
+test_stop = 100000.0
+test_limit = 100000.0
+universe_every_s = 300.0
+parallel = 20
+
+[live]
+max_shares = 5
+ttl_s = 7200
+reserve_usd = 0.0
+
+[risk]
+state_file = "data/state/traps_games/risk.json"
+kill_file = "STOP"
+
+[execution]
+mode = "paper"

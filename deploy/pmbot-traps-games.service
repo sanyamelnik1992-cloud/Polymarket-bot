@@ -1,0 +1,24 @@
+[Unit]
+Description=pmbot "Ловушки: спорт" on paper (config/traps_games.toml: a bid 20 cents under the best bid in every market of the games of the next 48 hours, gone before the start, no orders, no keys)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+# a Telegram /off survives a reboot and an automatic restart
+ConditionPathExists=!__REPO__/data/state/off-pmbot-traps-games
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+# paper: no keys on purpose (reports/175). The installer starts it once, a later stop or /off sticks.
+ExecStart=__REPO__/.venv/bin/python scripts/run_traps.py --config config/traps_games.toml
+CPUWeight=30
+Nice=10
+Restart=on-failure
+RestartSec=30
+# SIGINT = pull every order, then exit; what was bought stays in the state file and is offered again after the next start
+KillSignal=SIGINT
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target
