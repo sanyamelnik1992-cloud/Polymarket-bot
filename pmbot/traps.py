@@ -133,6 +133,42 @@ def fetch_games(get, now, ahead_h=48.0, cut_s=600.0, pause=0.1):
         time.sleep(pause)
 
 
+def fetch_ingame(get, now, back_h=14.0, max_volume=100000.0, tags=("esports",), pause=0.1):
+    """Every open market of the games that are being played: listed start within the last `back_h` hours (or the next two minutes), less than `max_volume` dollars traded so far; also after
+    the final whistle, until the exchange closes the market -> records like fetch_games(); `end` = a day after the start (the exchange closes the market itself)."""
+    out = {}
+    for tag in tags:
+        for x in _ingame_of(get, now, back_h, max_volume, tag, pause):
+            out.setdefault(x["cid"], x)                        # a game can have several of the tags
+    return list(out.values())
+
+
+def _ingame_of(get, now, back_h, max_volume, tag, pause):
+    out, cur, iso = [], None, lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+    while True:
+        q = {"closed": "false", "limit": 50, "tag_slug": tag, "start_time_min": iso(now - back_h * 3600), "start_time_max": iso(now + 120)}
+        if cur:
+            q["after_cursor"] = cur
+        r = get(GAMMA + "/events/keyset", q)
+        for e in r["events"]:
+            tags = {t.get("slug") for t in e.get("tags") or []}
+            if "games" not in tags or tags & FIGHTS:
+                continue
+            for m in e.get("markets") or []:
+                x = market_of({**m, "endDate": m.get("endDate") or e.get("startTime")}, e, ())
+                try:
+                    start = parse_ts(m.get("gameStartTime") or e["startTime"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if x and x["vol"] < max_volume and now - back_h * 3600 <= start <= now + 120:
+                    x.update(end=start + 86400, start=start, typ=m.get("sportsMarketType") or "", fam=sport_of(e["slug"], tags), ev=str(e.get("gameId") or e["slug"]))
+                    out.append(x)
+        cur = r.get("next_cursor")
+        if not cur or not r["events"]:
+            return out
+        time.sleep(pause)
+
+
 def expected_game(m, hours, best):
     """Purchases a day a bid 20 c under `best` can expect in a market of fetch_games(), `hours` before its start."""
     x = G_CONST + next(w for h, w in G_HOURS if hours <= h) + G_SPORT.get(m["fam"], 0.0) + G_TYPE.get(m["typ"], 0.0) + G_BEST * (best - 0.5)

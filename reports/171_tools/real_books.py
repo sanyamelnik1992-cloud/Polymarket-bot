@@ -2,7 +2,7 @@
 """The rule of pmbot/dips.py on real books of October 2025 - March 2026 (reports/171 section 11): EVERY cheap offer, taken by somebody or not, which the tapes of closed markets cannot show.
 
 python real_books.py BOOKS TAPES [TAPES ...]
-   BOOKS = folder of reports/176_tools/books_get.py (best bid and ask of every change; Hugging Face vpcapitano/polymarket-genesis-liquidity, CC-BY-4.0)
+   BOOKS = folder of reports/180_tools/books_get.py (best bid and ask of every change; Hugging Face vpcapitano/polymarket-genesis-liquidity, CC-BY-4.0)
    TAPES = folders of tapes.py (every taker trade of the closed markets)
 
 Group "first": the best ask of a side falls to 10 cents or more under its old value in a quiet market; a look every 10 s (random phase), bought 1.3 s after the look if the offer still stands.
@@ -26,7 +26,7 @@ from multiprocessing import Pool
 
 import numpy as np
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "176_tools"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "180_tools"))
 import books as K                                              # noqa: E402   (it puts this folder first again: `replay` below is the one next to this file)
 from common import t_by                                        # noqa: E402
 from replay import C, DAY, FAMILY, P, RATE, at                 # noqa: E402

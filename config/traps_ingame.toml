@@ -1,0 +1,35 @@
+# "Ловушки: во время матча" on paper (pmbot/bot/traps.py, what = "ingame"; reports/177): bids at fixed low prices in the markets of esports games that are being played, on both sides, each
+# resting only while the best bid of its side stands 20 cents or more above it. So only one careless market order that runs through the book can fill it; when the price walks down the bid is
+# pulled. What was bought is held to the end of the market. History (untouched 30 days 24 Nov - 23 Dec 2026): 9 purchases a day, $41 of them, +109 %, $44.65 a day, t by game 3.3.
+journal_dir = "data/journal-traps-ingame"
+
+[traps]
+what = "ingame"
+tags = ["esports", "soccer", "nba", "tennis"]
+back_h = 14.0
+max_volume = 100000.0
+rungs = [[0.30, 2.0], [0.20, 3.0], [0.12, 5.0], [0.06, 5.0], [0.03, 3.0]]      # price, dollars
+gap = 0.20
+pull_s = 1.0                 # the quotes flicker: a bid goes when the best bid was too near for a second
+shares = 5
+max_bids = 20000
+max_event = 3000             # market sides of one game (an NBA game has 1 000 of them)
+max_event_positions = 100000
+max_positions_usd = 100000.0
+test_since = "2026-12-25"
+test_stop = 100000.0
+test_limit = 100000.0
+universe_every_s = 60.0
+parallel = 20
+
+[live]
+max_shares = 200
+ttl_s = 3600
+reserve_usd = 0.0
+
+[risk]
+state_file = "data/state/traps_ingame/risk.json"
+kill_file = "STOP"
+
+[execution]
+mode = "paper"

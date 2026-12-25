@@ -1,5 +1,5 @@
 [Unit]
-Description=pmbot "Ловушки" LIVE (config/traps_live.toml: bids 20 cents under the best bid in quiet markets, REAL MONEY, 10 shares, open positions up to $40)
+Description=pmbot "Ловушки" LIVE (config/traps_live.toml: a ladder of bids 20 - 60 cents under the best bid in quiet markets, REAL MONEY, 2.50 - 10 dollars a bid, open positions up to $40)
 After=network-online.target
 Wants=network-online.target
 StartLimitIntervalSec=600
@@ -18,7 +18,8 @@ Restart=on-failure
 RestartSec=30
 # SIGINT = pull every order, then exit; what was bought stays in the state file and is offered again after the next start
 KillSignal=SIGINT
-TimeoutStopSec=90
+# 5 500 bids go in ~160 s at the pace the exchange allows two bots of one wallet
+TimeoutStopSec=300
 
 [Install]
 WantedBy=multi-user.target

@@ -3,7 +3,7 @@
   paper:  python scripts/run_traps.py --config config/traps.toml                      (no keys, no orders)
   live:   python scripts/run_traps.py --config config/traps_live.toml --live          (REAL MONEY)
   games:  the same with config/traps_games.toml (paper) and config/traps_games_live.toml --live (REAL MONEY)
-  play:   config/traps_play.toml (paper): bids of 5 and 10 cents in games that are being played (pmbot/bot/traps_play.py, reports/177)
+  during a game (reports/177): config/traps_ingame.toml (paper) and config/traps_ingame_live.toml --live (REAL MONEY)
 
 Stop with Ctrl+C / SIGTERM: every order of the bot is pulled, open positions stay in the state file and are sold after the next start.
 The kill file STOP pulls the bids and keeps selling what was bought.
@@ -15,18 +15,10 @@ import os
 import signal
 import sys
 import time
-import tomllib
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from pmbot.bot.journal import Journal  # noqa: E402
-from pmbot.bot import traps, traps_play  # noqa: E402
-
-
-def kind(path):
-    """[traps] what = "quiet" | "games" | "play" -> (the word, the bot, its loader)."""
-    with open(path, "rb") as f:
-        what = (tomllib.load(f).get("traps") or {}).get("what", "quiet")
-    return (what, traps_play.PlayTraps, traps_play.load_config) if what == "play" else (what, traps.Traps, traps.load_config)
+from pmbot.bot.traps import Traps, load_config  # noqa: E402
 
 
 def main():
@@ -35,13 +27,12 @@ def main():
     ap.add_argument("--live", action="store_true", help="REAL MONEY (execution.mode = 'live' + the env gates of pmbot/bot/live.py)")
     ap.add_argument("--minutes", type=float, default=None)
     args = ap.parse_args()
-    what, bot_class, load_config = kind(args.config)
     cfg = load_config(args.config, live_flag=args.live)
     run_dir = os.path.join(cfg.journal_dir, time.strftime("%Y%m%d-%H%M%S"))
     alerts = None
     if cfg.mode == "live":
         from pmbot.bot.alerts import TelegramAlerts
-        alerts = TelegramAlerts(prefix="traps-live" if what == "quiet" else f"traps-{what}-live", config_path=args.config, mode="live")
+        alerts = TelegramAlerts(prefix={"games": "traps-games-live", "ingame": "traps-ingame-live"}.get(cfg.traps.what, "traps-live"), config_path=args.config, mode="live")
     journal = Journal(run_dir, alerts=alerts)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
                         handlers=[logging.StreamHandler(), logging.FileHandler(os.path.join(run_dir, "bot.log"))])
@@ -49,7 +40,7 @@ def main():
         logging.getLogger(n).setLevel(logging.WARNING)
 
     async def runner():
-        bot = bot_class(cfg, journal)
+        bot = Traps(cfg, journal)
         loop = asyncio.get_running_loop()
         for sig in (signal.SIGINT, signal.SIGTERM):
             loop.add_signal_handler(sig, lambda: setattr(bot, "_stop", True))
@@ -57,7 +48,7 @@ def main():
             loop.call_later(args.minutes * 60, lambda: setattr(bot, "_stop", True))
         await bot.run()
 
-    logging.info("traps %s (%s) journal=%s", what, cfg.mode, run_dir)
+    logging.info("traps (%s) journal=%s", cfg.mode, run_dir)
     try:
         asyncio.run(runner())
     except Exception as e:
