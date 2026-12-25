@@ -498,6 +498,7 @@ class Traps:
         self.expect = 0.0                                      # purchases a day the model expects of the bids that count
         self.score, self.place, self.ref, self.dirty = {}, {}, {}, set()     # ref: (condition id, 0 / 1) -> (best bid, since when it is about there)
         self._chosen, self._cap = set(), None
+        self.idx, self.todo = {}, set()                        # place of a side in `order`; chosen sides without a bid: with 12 000 sides the whole list is too long for every pass
         self.tok = {}                                          # token -> (condition id, 0 / 1) of every market we know
         self.pos, self.by_day, self.realized, self.bets, self.lost, self.stopped = {}, {}, 0.0, 0, 0, ""
         self.left = []                                         # tokens an earlier run may have left orders on
@@ -611,6 +612,8 @@ class Traps:
             if k not in self.sides:
                 self.sides[k] = Side(k[0], k[1], self.M[k[0]]["tok"][k[1]])
             self.dirty.add(k)
+        self.idx = {k: i for i, k in enumerate(self.order)}
+        self.todo = {k for k in self.order if not self.sides[k].oid and not self.sides[k].busy}
         for k in [k for k in self.sides if k not in chosen]:
             self.dirty.add(k)                                  # its bid is pulled, then the side is forgotten
         self.follow()
@@ -702,31 +705,41 @@ class Traps:
             if x.oid and not self.broker.is_resting(x.oid):    # filled, expired, or removed by the exchange
                 x.oid = x.price = x.hi_t = None
                 x.retry_at = now + 2.0
+                self.todo.add(k)
             if x.oid:
                 w = self.want(k, now)
                 if w is None or abs(w - x.price) > 1e-9 or (now - x.t > renew and not self.lasts(x, now)):
                     pull.append(k)
                 elif x.hi_t is None:
                     self.dirty.discard(k)
-            elif k not in self._chosen:
-                del self.sides[k]
-                self.dirty.discard(k)
+            else:
+                self.dirty.discard(k)                          # nothing rests here: `todo` brings the bid
+                if k not in self._chosen:
+                    del self.sides[k]
         if pull:
             for k in pull:
                 self.sides[k].busy = True
             self.spawn(self._pull(pull))
-        if not self.why and self.broker.health()[0]:
+        if self.todo and not self.why and self.broker.health()[0]:
             n, most = 0, int(self.c.ramp_from + self.c.ramp_per_min * (now - self.t0) / 60)
-            for k in self.order[:most]:
-                x = self.sides.get(k)
+            for k in self.order[:most] if len(self.todo) > 500 else sorted((k for k in self.todo if self.idx.get(k, most) < most), key=self.idx.__getitem__):
                 if n >= 6 or len(self._bg) > 40 or k not in self._chosen:
                     break
-                if x is None or x.oid or x.busy or now < x.retry_at:
+                if k not in self.todo:
+                    continue
+                x = self.sides.get(k)
+                if x is None or x.oid or x.busy:               # a busy one comes back when its order is done
+                    self.todo.discard(k)
+                    continue
+                if now < x.retry_at:
                     continue
                 w = self.want(k, now)
-                if w is not None:
-                    x.busy, n = True, n + 1
-                    self.spawn(self._place(k, w))
+                if w is None:
+                    x.retry_at = now + 1.0
+                    continue
+                x.busy, n = True, n + 1
+                self.todo.discard(k)
+                self.spawn(self._place(k, w))
         return len(pull)
 
     def lasts(self, x, now):
@@ -753,6 +766,7 @@ class Traps:
             x.busy = False
             if not self.broker.is_resting(oid):
                 x.oid = x.price = x.hi_t = None
+                self.todo.add(k)
             self.dirty.add(k)
         self.wake.set()
 
@@ -771,6 +785,7 @@ class Traps:
             self.stats["placed"] += 1
         else:
             x.retry_at = self.clock() + 20.0
+            self.todo.add(k)
         self.dirty.add(k)
         self.wake.set()
 

@@ -898,3 +898,47 @@ def test_a_real_bid_expires_at_the_cut_and_games_are_paper_only(tmp_path):
     f.write_text(text)
     with pytest.raises(ValueError, match="paper only"):
         tb.load_config(str(f), live_flag=True)
+
+
+def test_every_side_without_a_bid_is_remembered(tmp_path):
+    """Books, ranks, pauses and purchases at random: a chosen side whose bid is missing is always in `todo`, and in the end every bid rests again."""
+    import random
+
+    async def go():
+        for seed in range(4):
+            rnd = random.Random(seed)
+            b, ck, j = make(tmp_path / str(seed), n=40, max_bids=60)
+            for i in range(300):
+                ck.t += rnd.choice((.1, .5, 2, 7, 40))
+                for _ in range(rnd.randrange(6)):
+                    c, m = f"0xc{rnd.randrange(1, 41)}", rnd.uniform(.05, .95)
+                    b.feed.set(c, round(m, 2), round(min(1.0, m + .02), 2))
+                if rnd.random() < .1:
+                    b.on_trade(f"0xc{rnd.randrange(1, 41)}", rnd.randrange(2), "SELL", .02, rnd.choice((2, 50)), 0)
+                if rnd.random() < .05:
+                    b.rank()
+                if rnd.random() < .03:
+                    b.feed.silent = 0.0 if b.feed.silent else 99.0
+                if rnd.random() < .05:
+                    for oid in rnd.sample(list(b.broker.orders), min(5, len(b.broker.orders))):
+                        b.broker._drop(oid)                    # the exchange took them away
+                if rnd.random() < .5:
+                    b.dirty |= set(b.sides)                    # the scan of every five seconds
+                b.step()
+                for _ in range(rnd.randrange(4)):
+                    await asyncio.sleep(0)
+                for k in b._chosen:
+                    x = b.sides.get(k)
+                    assert x is None or x.busy or x.oid or k in b.todo, (seed, i, k)
+            b.feed.silent = 0.0
+            for m in b.M:
+                b.feed.set(m, .50, .52)
+            b.rank()
+            ck.t += 130
+            for _ in range(80):
+                ck.t += 1.5
+                b.dirty |= set(b.sides)
+                await steps(b, 1)
+            held = {p["cid"] for p in b.pos.values()}
+            assert {k for k in b.order if k[0] not in held} == {k for k, x in b.sides.items() if x.oid and k[0] not in held}
+    run(go())
