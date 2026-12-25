@@ -1,0 +1,50 @@
+# "Часовой порог" — REAL MONEY, PREPARED ON 25 DEC AND NOT STARTED (reports/164 section 7). It starts only on the owner's word after the exam of its
+# paper bot (config/hour_above.toml); set risk.capital_since to the day of the start then. pmbot/bot/hours.py: the hourly "Bitcoin / Ethereum above K
+# at <hour> New York time" markets: buy the side whose ask stands at least 3 c after the fee below its chance by three years of Binance history, asks
+# 0.21-0.79, hold it to the full hour.
+# The first stage is a measurement on the exchange's smallest order: 5 shares, one order a market, at most $12 in the market. On the public trades of
+# 1 Jun - 23 Dec this stage made +$1.7 .. +$4.3 a day (only the trades the five fastest wallets left .. every trade), a day swings by ~$10, the worst day
+# was -$21 .. -$38. The test ends for good $40 below its start; that happens in 14-22 % of the first two weeks and 17-34 % of the first months even if
+# the idea is right. A win is ~+$2.5, a loss ~-$2.5, and only about half of the bets win.
+# [lock] is the paper bot's but for the size, the number of orders a market and a_min (5 shares under 0.21 are less than the exchange's $1); a test
+# checks it.
+journal_dir = "data/journal-hour-above-live"
+
+[lock]
+assets = ["btc", "eth"]
+zone = "hour"
+duration = 3600
+rel_lo = -3300
+rel_hi = 180
+a_min = 0.21
+a_max = 0.79
+fair_edge = 0.03
+day_table = "config/hourly_tables.npz"
+slow_sigma_h = 6
+shares = 5
+max_entries_per_window = 1
+fair_gap_s = 10
+tick_ms = 200
+retry_ms = 1000
+bn_max_age_ms = 3000
+book_max_age_ms = 6000
+
+[risk]
+max_usd_per_entry = 5.0
+max_open_usd = 12.0
+max_open_entries = 0
+daily_loss_limit = 15.0
+state_file = "data/state/hour_above_live/risk.json"  # its own directory: never shares the reservation lock with the 15m bots
+kill_file = "STOP"
+resume_next_day = true
+hold_streak = 2              # two stop days in a row: a human starts it again
+peer_state_files = []        # its own budget, apart from the fleet's
+peer_budget = "enforce"
+peer_loss_limit = 40.0       # the whole test: never more than this below its START ...
+capital_limit = 0.0          # ... (0: the limit does not trail the best day; a trailing one stops a rule with this swing in most months)
+peer_open_limit = 12.0       # the most money in the market at once
+capital_since = "2026-12-29" # nothing is bought before this UTC day
+max_request_shares = 5
+
+[execution]
+mode = "live"

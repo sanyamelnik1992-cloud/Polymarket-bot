@@ -1655,8 +1655,12 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - `pmbot-findaily` failed its own rule (38 lost of the first 100, limit 9; 135 entries / -40.9 % a dollar): retired 24 Dec.
 - **`reports/164_hourly_above_paper.md` (24 Dec; PAPER)**: hourly "<coin> above K" ladders of BTC (20 strikes, $200) and ETH (16, $10), decided by one Binance minute close (73 080 of 73 080 right),
   takers held 150 ms (`itode`; the daily ladders have no hold). Asks 0.20-0.79 at least 3 c under the chance by history earned +5.3 c (t 6.9) / +3.5 c (t 3.9) a share, but half of those offers live < 0.44 s and the
-  first taker empties them (five wallets take 70-77 %). `pmbot-hour-above` = `config/hour_above.toml` = `pmbot/bot/hours.py` (`lock.zone = "hour"`, live refused) measures how many we get. Exam: after 14 days
+  first taker empties them (five wallets take 70-77 %). `pmbot-hour-above` = `config/hour_above.toml` = `pmbot/bot/hours.py` (`lock.zone = "hour"`) measures how many we get. Exam: after 14 days
   < 1/3 of the orders filled -> close; after 100 entries < +1 c a share -> close; money not before 300 entries. Rejected: resting bids, 0.79-0.95, 0.95-0.99 (zero since October), mismatches between strikes.
+  - PREPARED IN THE BRANCH, NOT STARTED (section 7, 25 Dec): `pmbot-hour-above-live` = `config/hour_above_live.toml` (5 shares, one order a market, $12 in the market, day stop $15). On the tape +$1.7..+$4.3 a
+    day, a day swings by ~$10. Its test money counts from the START (`peer_loss_limit` 40, `capital_limit` 0): a limit trailing the best day ends even a right rule in 61-66 % of the months. Orders without an
+    answer are looked up in the exchange's list of our trades (`HourBot.unknown_loop`) instead of blocking their dollars for good. The loader refuses anything larger. Start only on the owner's word, with
+    `capital_since` = that day.
 - **`reports/165_gpu_index_and_perps.md` (24 Dec; research + PAPER, no money)**: Polymarket Perps (api.perpetuals.polymarket.com, public data without keys).
   - The one candidate: the GPU rental perpetuals (H100, B300, B200; H200 since 18 Dec) follow an index that is the mean of 24 hourly prints, so its drift is partly known and the price follows late. Rule
     frozen 24 Dec 01:43 UTC: at hh:04 UTC index against 3 h ago, +-0.2 % -> long / short, else keep; 1x, a third each. 1-24 Dec after spread, fee and funding +20.6 % (t 4.2, worst day -0.7 %, 1-2 h later

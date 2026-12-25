@@ -2,6 +2,7 @@
 
 usage: python scripts/report_journal.py JOURNAL_RUN_DIR
 """
+import glob
 import json
 import os
 import sys
@@ -287,6 +288,61 @@ def second_opinion_report(ev):
             print(f"    bn_agree: {k} {e.get('side')} p {e.get('p')} ask {e.get('ask')} p_bn {e.get('p_bn')} rel {e.get('rel')}")
 
 
+def hour_report(d, ev):
+    """reports/164 section 6: the exam of "Часовой порог" over ALL runs of this journal folder: share of the orders filled, result a share, and what
+    the market paid for our side 10 s .. 15 min after the purchase (hour_mark), which says long before the results whether the price was good."""
+    if not any(e["type"] == "hour_event" for e in ev):
+        return
+    ent, miss, marks, won = [], 0, [], {}
+    for run in sorted(glob.glob(os.path.join(os.path.dirname(os.path.normpath(d)), "*", "events.jsonl"))):
+        with open(run, errors="ignore") as f:
+            for line in f:
+                if any(x in line for x in ('"lock_entry"', '"lock_miss"', '"hour_mark"', '"settle"')):
+                    try:
+                        e = json.loads(line)
+                    except ValueError:
+                        continue                               # the last line of a killed process
+                    if e["type"] == "lock_entry":
+                        ent.append(e)
+                    elif e["type"] == "lock_miss":
+                        miss += 1
+                    elif e["type"] == "hour_mark":
+                        ask = e.get("ask_net", e["ask"])       # without the paper bot's own purchase, which the real book does not know of
+                        if ask is not None:
+                            marks.append({**e, "ask": ask})
+                    elif e["type"] == "settle":
+                        won[e["key"]] = e
+    if not ent:
+        return
+    print(f"\nэкзамен «Часового порога» (все запуски): заявок {len(ent) + miss}, исполнено {len(ent)} ({100 * len(ent) / (len(ent) + miss):.0f} %)")
+
+    def result(es):
+        """Closed purchases of `es`: (number, shares, dollars, t by coin-hour)."""
+        n = [e for e in es if e["key"] in won]
+        by = {}
+        for k in {e["key"] for e in n}:
+            asset, start = k.split("@")[0], k.rsplit("-", 1)[1]
+            by[(asset, start)] = by.get((asset, start), 0.0) + won[k]["pnl"]
+        x = np.array(list(by.values()))
+        t = x.mean() / x.std(ddof=1) * np.sqrt(len(x)) if len(x) > 2 and x.std(ddof=1) > 0 else float("nan")
+        return len(n), sum(e["shares"] for e in n), float(x.sum()) if len(x) else 0.0, t
+
+    half = sorted(e["t"] for e in ent)[len(ent) // 2]
+    for name, es in (("все покупки", ent), ("первая половина", [e for e in ent if e["t"] < half]), ("вторая половина", [e for e in ent if e["t"] >= half])):
+        n, sh, usd, t = result(es)
+        if n:
+            print(f"  {name:16s} с итогом {n:4d}: акций {sh:6.0f}, {usd:+8.2f}$, на акцию {100 * usd / sh:+5.1f} c, t по часам {t:+.1f}")
+    print("  цена нашей стороны позже, центов к цене покупки: середина книги / за сколько её сразу купят (покупок)")
+    for name, sel in (("все", lambda w: True), ("книга до 3 c", lambda w: w <= .0301)):         # in a wider book the middle is no price
+        cells = []
+        for off in sorted({m["off"] for m in marks}):
+            ms = [(50 * (m["bid"] + m["ask"]) - 100 * m["price"], 100 * (m["bid"] - m["price"])) for m in marks if m["off"] == off and sel(m["ask"] - m["bid"])]
+            if ms:
+                cells.append(f"{off} с {np.mean([x[0] for x in ms]):+.1f} / {np.mean([x[1] for x in ms]):+.1f} ({len(ms)})")
+        if cells:
+            print(f"    {name:12s} " + "   ".join(cells))
+
+
 def maker_report(ev):
     """Paper maker (reports/89): quotes, fills by our edge at the fill (fair value - price), the side's fair value 5 / 30 s later
     (markout: > 0 = the fill was not picked off), the outcome per share and the windows."""
@@ -450,6 +506,7 @@ def main(d):
     second_opinion_report(ev)
     stop_report(ev)
     excess_report(ev)
+    hour_report(d, ev)
     maker_report(ev)
     maker_live_report(ev)
     if fills.empty:

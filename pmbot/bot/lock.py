@@ -444,10 +444,14 @@ def _check_daily(c, r, e):
                          "never make the 15m bots wait)")
 
 
-def _check_hour(c, e):
-    """lock.zone = "hour" (pmbot/bot/hours.py HourBot, reports/164): the hourly "above K" ladders of BTC and ETH priced by history, PAPER only."""
-    if e.mode != "paper":
-        raise ValueError("lock.zone = 'hour' is paper only (reports/164)")
+HOUR_LIVE_SHARES = 5         # reports/164 section 7: the first live stage of the hourly ladders is a measurement on the exchange's smallest order
+HOUR_LIVE_OPEN = 20.0        # ... at most this much in the market at once (the simulated stage: $12)
+HOUR_LIVE_LOSS = 40.0        # ... and the whole test never costs more than this
+
+
+def _check_hour(c, r, e):
+    """lock.zone = "hour" (pmbot/bot/hours.py HourBot, reports/164): the hourly "above K" ladders of BTC and ETH priced by history. Real money only
+    inside the caps of the first stage; starting it is the owner's decision."""
     if c.duration != 3600 or not -3300 <= c.rel_lo < c.rel_hi <= 180:
         raise ValueError("lock.zone = 'hour': duration 3600, -3300 <= rel_lo < rel_hi <= 180 (the table covers 60 .. 2 min before the end)")
     if not (0.02 <= c.a_min < c.a_max <= 0.99 and 0.01 <= c.fair_edge <= 0.2 and c.day_table and c.slow_sigma_h == 6):
@@ -459,6 +463,25 @@ def _check_hour(c, e):
     if c.tiers or c.hedge_p or c.big_shares or c.asset_shares or c.entry != "taker" or c.stop_price or e.excess_sell or \
             not 1 <= c.max_entries_per_window <= 5 or not 5 <= c.fair_gap_s <= 600:
         raise ValueError("lock.zone = 'hour': 1-5 taker orders a market at least 5 s apart, held to the end")
+    if e.mode != "live":
+        return
+    if not (c.shares <= HOUR_LIVE_SHARES and r.max_request_shares == HOUR_LIVE_SHARES and c.max_entries_per_window == 1
+            and r.max_usd_per_entry <= HOUR_LIVE_SHARES and r.max_open_usd <= HOUR_LIVE_OPEN and c.fair_edge >= 0.03
+            and c.a_min * c.shares >= MIN_BUY_USD - 1e-9 and c.a_min >= 0.2 and c.a_max <= 0.8):
+        raise ValueError(f"lock.zone = 'hour' live: {HOUR_LIVE_SHARES} shares (max_request_shares too), one order a market, max_usd_per_entry <= "
+                         f"{HOUR_LIVE_SHARES}, max_open_usd <= {HOUR_LIVE_OPEN:g}, fair_edge >= 0.03, asks 0.20-0.80 and a_min x shares >= "
+                         f"{MIN_BUY_USD} (the exchange refuses a BUY under $1)")
+    if not (r.peer_budget == "enforce" and not r.peer_state_files and r.capital_since and 0 < r.peer_loss_limit <= HOUR_LIVE_LOSS
+            and 0 <= r.capital_limit <= HOUR_LIVE_LOSS and 0 < r.peer_open_limit <= HOUR_LIVE_OPEN and r.daily_loss_limit <= HOUR_LIVE_LOSS):
+        raise ValueError("lock.zone = 'hour' live: its own enforced budget: peer_budget = 'enforce', no peer_state_files, capital_since, "
+                         f"peer_loss_limit (from the start of the test) / capital_limit / daily_loss_limit <= {HOUR_LIVE_LOSS:g}, "
+                         f"0 < peer_open_limit <= {HOUR_LIVE_OPEN:g}")
+    if os.path.dirname(os.path.normpath(r.state_file)) in ("", ".", os.path.join("data", "state")):
+        raise ValueError("lock.zone = 'hour' live: risk.state_file needs its own directory (day_budget locks per directory: this bot must "
+                         "never make the 15m bots wait)")
+
+
+OWN_BUDGET_ZONES = ("daily", "hour")     # live units with their own test money instead of the fleet's shared budget (reports/162, 164)
 
 
 def load_lock_config(path=None, overrides=None):
@@ -526,7 +549,7 @@ def load_lock_config(path=None, overrides=None):
     elif c.zone == "daily":
         _check_daily(c, r, e)
     elif c.zone == "hour":
-        _check_hour(c, e)
+        _check_hour(c, r, e)
     elif c.duration == 86400 and c.zone != "early":
         raise ValueError("lock.duration = 86400 is for the daily 'above' markets (lock.zone = 'above') or the daily Up/Down markets "
                          "(lock.zone = 'early', paper, reports/113)")
@@ -602,7 +625,7 @@ def load_lock_config(path=None, overrides=None):
         raise ValueError("lock.shares must be >= 1")
     if c.duration not in DURATIONS:
         raise ValueError(f"lock.duration must be one of {sorted(DURATIONS)}")
-    if e.mode == "live" and c.duration not in LIVE_DURATIONS and c.zone != "daily":     # zone "daily" has its own live caps (_check_daily)
+    if e.mode == "live" and c.duration not in LIVE_DURATIONS and c.zone not in OWN_BUDGET_ZONES:     # those have their own live caps (_check_daily, _check_hour)
         # reports/107-108, 113: the 1h / 4h / 1d markets were measured on paper first. reports/139 (owner 14 Dec: "запускай все их тогда
         # на реальные деньги"): real money trades them as a MEASUREMENT - the early rule only, one entry a window, at most
         # LIVE_LONG_SHARES shares and two open windows (10 since reports/154). Anything bigger is the owner's decision
@@ -670,7 +693,7 @@ def load_lock_config(path=None, overrides=None):
     if r.hold_streak < 0:
         raise ValueError("risk.hold_streak must be >= 0")
     if not math.isfinite(r.peer_loss_limit) or r.peer_loss_limit < 0 or (
-            r.peer_loss_limit > 0 and not r.peer_state_files and c.zone != "daily"):       # zone "daily": its own budget, no peers (reports/162)
+            r.peer_loss_limit > 0 and not r.peer_state_files and c.zone not in OWN_BUDGET_ZONES):       # their own budget, no peers (reports/162)
         raise ValueError("risk.peer_loss_limit must be >= 0 and needs risk.peer_state_files")
     if r.peer_budget not in ("off", "observe", "enforce"):
         raise ValueError("risk.peer_budget must be off, observe or enforce")

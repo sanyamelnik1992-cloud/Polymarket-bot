@@ -1,7 +1,9 @@
-"""lock.zone = "hour" (reports/164, pmbot/bot/hours.py): the hourly "above K" ladders of BTC and ETH priced by history. Paper only, offline: synthetic
-books, temporary state files. Every time is relative to one fixed synthetic hour."""
+"""lock.zone = "hour" (reports/164, pmbot/bot/hours.py): the hourly "above K" ladders of BTC and ETH priced by history. Offline: synthetic books,
+temporary state files (the live order path: test_hours_live.py). Every time is relative to one fixed synthetic hour."""
 import asyncio
+import json
 import math
+import os
 import time
 from pathlib import Path
 
@@ -290,6 +292,21 @@ def test_mark_and_settlement(tmp_path, clock, monkeypatch):
     asyncio.run(go())
 
 
+def test_the_later_price_leaves_our_own_paper_purchase_out(tmp_path, clock):
+    """Paper buys nothing from the real book: the ask it "bought" still stands there and would pull the middle of the book down."""
+    async def go():
+        bot = make(tmp_path, clock)
+        w = market(bot, 100.0, yes=0.40, size=8.0)
+        bot.st.books[w.token_up].asks[0.52] = 30.0
+        await decide(bot, clock)
+        assert bot.entries[w.key][0]["shares"] == 8.0 and min(bot.st.books[w.token_up].asks) == 0.40 and bot._others_ask(w.token_up) == 0.52
+        bot.st.books[w.token_up].asks[0.40] = 20.0                               # a new offer at the same price: not ours
+        assert bot._others_ask(w.token_up) == 0.40
+        bot.st.books[w.token_up].asks.clear()
+        assert bot._others_ask(w.token_up) is None
+    asyncio.run(go())
+
+
 def test_discovery_and_window_life(tmp_path, clock, monkeypatch):
     async def go():
         bot = make(tmp_path, clock)
@@ -315,7 +332,7 @@ def test_discovery_and_window_life(tmp_path, clock, monkeypatch):
 
 
 # ------------------------------------------------------------------------------------------------ config and registration
-def test_config_is_paper_only_and_checked(tmp_path):
+def test_paper_config_cannot_go_live_as_it_is_and_is_checked(tmp_path):
     c = cfg(tmp_path)
     assert c.execution.mode == "paper" and c.lock.zone == "hour" and c.risk.max_open_usd == 40 and c.lock.shares == 10
     for sec, bad in (("execution", {"mode": "live"}), ("lock", {"assets": ["btc", "sol"]}), ("lock", {"duration": 86400}), ("lock", {"rel_lo": -4000}),
@@ -331,3 +348,34 @@ def test_unit_is_registered():
     assert "pmbot-hour-above" in inst and "pmbot-hour-above" in upd
     unit = (ROOT / "deploy" / "pmbot-hour-above.service").read_text()
     assert "config/hour_above.toml" in unit and "--live" not in unit
+
+
+def test_exam_lines_of_the_hourly_report(tmp_path, capsys):
+    """runs/pmbot-hour-above.txt (scripts/report_journal.py): the exam of reports/164 section 6 over all runs, not only the newest."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("rj", os.path.join(ROOT, "scripts", "report_journal.py"))
+    rj = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(rj)
+    runs = {"20261224-100000": [
+        {"t": 1, "type": "lock_entry", "key": f"btc@100-{START}", "side": "U", "price": 0.40, "shares": 10.0, "ask": 0.40, "bid": 0.38},
+        {"t": 2, "type": "lock_miss", "key": f"btc@101-{START}", "side": "U"},
+        {"t": 3, "type": "hour_mark", "key": f"btc@100-{START}", "side": "U", "off": 60, "price": 0.40, "shares": 10.0, "bid": 0.42, "ask": 0.44},
+        {"t": 4, "type": "settle", "key": f"btc@100-{START}", "pnl": 5.9, "up": 10, "down": 0, "cost": 4.0, "rebate": 0.0}],
+        "20261224-120000": [
+        {"t": 10, "type": "start", "mode": "paper"}, {"t": 11, "type": "hour_event", "slug": "x"},
+        {"t": 12, "type": "lock_entry", "key": f"eth@50-{START + 3600}", "side": "D", "price": 0.60, "shares": 10.0, "ask": 0.60, "bid": 0.50},
+        {"t": 13, "type": "hour_mark", "key": f"eth@50-{START + 3600}", "side": "D", "off": 60, "price": 0.60, "shares": 10.0, "bid": 0.50, "ask": 0.55, "ask_net": 0.60},
+        {"t": 13.5, "type": "hour_mark", "key": f"eth@50-{START + 3600}", "side": "D", "off": 300, "price": 0.60, "shares": 10.0, "bid": 0.5, "ask": 0.6, "ask_net": None},
+        {"t": 14, "type": "settle", "key": f"eth@50-{START + 3600}", "pnl": -6.1, "up": 0, "down": 10, "cost": 6.0, "rebate": 0.0}]}
+    for name, rows in runs.items():
+        (tmp_path / name).mkdir()
+        # as pmbot/bot/journal.py writes them, and a last line cut short by a killed process
+        (tmp_path / name / "events.jsonl").write_text("\n".join(json.dumps(r, separators=(",", ":")) for r in rows) + '\n{"type":"hour_mark","key":"b')
+    rows = runs["20261224-120000"]
+    rj.hour_report(str(tmp_path / "20261224-120000"), rows)
+    out = capsys.readouterr().out
+    assert "заявок 3, исполнено 2 (67 %)" in out and "с итогом    2: акций     20,    -0.20$, на акцию  -1.0 c" in out
+    assert "все          60 с -1.0 / -4.0 (2)" in out                                     # +3 and -5 to the middle, +2 and -10 to the bid
+    assert "книга до 3 c 60 с +3.0 / +2.0 (1)" in out and "300 с" not in out            # nobody else sold then: no price
+    rj.hour_report(str(tmp_path / "20261224-120000"), [{"type": "start"}])                # not an hourly bot: nothing
+    assert capsys.readouterr().out == ""
