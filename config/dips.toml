@@ -2,6 +2,7 @@
 # Unit pmbot-dips, started once. The rule was frozen on 24 Dec 2026: do not tune it during the exam.
 out_dir = "data/dips"
 drop = 0.20                   # an ask at least 20 cents under the value of an hour ago
+small = 0.10                  # quiet dips of 10 to 20 cents: bought apart (group "small"), outside the exam; 0 = off
 lo = 0.05
 hi = 0.95
 quiet = 10                    # fewer trades than this in the last hour; with more the purchase goes to the group "loud", outside the exam

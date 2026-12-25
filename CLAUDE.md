@@ -1720,6 +1720,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - Own code on the taker trades of closed markets, bought at the next buyer's price: fitted May - Sep 2026 2 938 / +11.4 c a share (t 28, 29 % in the red), Oct - 23 Dec 1 010 / +9.5 (t 10.9), ended before May 2026
     1 821 / +8.1 (t 14.2); every month since Nov 2024 and every family positive. 10-20 trades in the hour +3..+5.5 c, more than 20 -2..+4 (news). Not a race: 30 min later +10.7 / +7.2 / +7.1; the first later offer
     taken by another +11.2 / +8.2 / +7.5. The quiet condition was chosen with all three samples in view.
+  - Frozen rule on markets outside the study (25 Dec): sports without games +11.2 c (612) / -0.4 (91, October - December: the losses came on the days of play-off games) / +9.3 (353, before May), crypto without
+    prices +12.9 (42) / +10.2 (11) / +14.2 (122). Sports stay out. Quiet dips of 10-20 c also return (+3.5..+4.7 c in 2026, +0.5..+3.2 before): bought apart on
+    paper (group "small", outside the exam, places of its own). A bid resting 20 c under the price loses; dips before the start of games: nothing (46 / +1.5 c / t 0.5).
+  - Markets still OPEN on 25 Dec (the study had closed ones only): October - 24 December 727 / +9.8 c (t 12), 15 min later +8.7, first to another +9.6: no selection by closing.
   - $300 at 3 % a purchase: +$7..+19 a day if every offer were ours, +$4..+7 if the first always goes to another, deepest fall -$54; $1 000 +$11..+33 / +$7..+13. An upper bound: real books after a dip are thin and wide.
   - `pmbot-dips` = `config/dips.toml` + `scripts/run_dips.py` (on the runner of pmbot-dates) + `pmbot/dips.py` (`ops.RESEARCH_UNITS`, no keys, no orders): every 45 s all new trades of the exchange (`/v2/trades` without a
     market: newest first, 2-3 s behind; one address is cached for 5 min, so `limit` changes every round), purchases from the real book. "loud" dips and "never sold to a bid" are recorded beside the exam.
