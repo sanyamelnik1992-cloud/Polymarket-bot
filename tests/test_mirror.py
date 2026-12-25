@@ -638,7 +638,7 @@ def test_a_live_config_is_a_small_test(tmp_path):
     assert (c.mirror.shares, c.mirror.usd, c.mirror.max_usd, c.mirror.test_stop, c.kill_file) == (5, 5.0, 40.0, 20.0, "STOP")
     text = open(CFG).read()
     for a, bad in (("shares = 5 ", "shares = 20 "), ("usd = 5.0 ", "usd = 20.0 "), ("max_usd = 40.0", "max_usd = 80.0"), ("test_stop = 20.0", "test_stop = 60.0"), ("reserve_usd = 60.0", "reserve_usd = 5.0"),
-                   ("open_max = 12", "open_max = 50"), ("max_age_s = 5 ", "max_age_s = 600 "), ('test_since = "2027-01-05"', 'test_since = "soon"'), ('test_since = "2027-01-05"', ""), ("min_shares = 5", "min_shares = 1"),
+                   ("open_max = 20", "open_max = 50"), ("max_age_s = 5 ", "max_age_s = 600 "), ('test_since = "2027-01-05"', 'test_since = "soon"'), ('test_since = "2027-01-05"', ""), ("min_shares = 5", "min_shares = 1"),
                    ("per_event = 1", "per_event = 5"), ("exit_h = 24", "exit_h = 99"), ("slip = 0.05", "slipp = 0.05"), ('kill_file = "STOP"', ""), ('mode = "live"', 'mode = "paper"')):
         assert text.count(a) >= 1, a
         p = tmp_path / "x.toml"

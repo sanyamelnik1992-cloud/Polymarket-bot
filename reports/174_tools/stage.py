@@ -112,7 +112,7 @@ if __name__ == "__main__":
             show(f"== {who}, {name}", purchases(q, w))
             for part in (0.5, 0.0):                              # what if real orders get only a part of it
                 show(f"-- the same if {1 - part:.0%} of them have no advantage", purchases(q, w, part), short=True)
-            for m, e in ((12, 2), (20, 1)):
+            for m, e in ((20, 2), (12, 1)):
                 C.open_max, C.per_event = m, e
                 show(f"-- up to {m} positions, {e} an event", purchases(q, w), short=True)
-            C.open_max, C.per_event = 12, 1
+            C.open_max, C.per_event = 20, 1
