@@ -215,7 +215,10 @@ def test_a_total_is_bought_when_the_offer_was_there_a_minute_before(tmp_path, mo
         assert not bot.pos and len(L.legs["0x55"].seen[1]) == 1
         a, k = second(30)
         say(3800 + 60 * 29, *a, **k)                                                             # a minute later it still stands there
-        await asyncio.sleep(0.01)
+        for _ in range(4000):                                                                    # not a fixed time: a busy server must not fail a test
+            if bot.pos.get(f"{SLUG}|total", {}).get("n"):
+                break
+            await asyncio.sleep(0.003)
         p = bot.pos[f"{SLUG}|total"]
         assert (p["n"], p["side"], p["team"], p["line"], p["kind"], p["minute"], p["goals"]) == (30, 1, "Under", 5.5, "total", 29.0, 2)
         assert p["cost"] == pytest.approx(30 * (0.98 + 0.05 * 0.98 * 0.02), abs=1e-4)
