@@ -1751,6 +1751,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     ETH and SOL join (`T.UPDOWN_FAST`: the loader takes them live only with the fast pull; BTC stays out). Real books ETH + SOL + XRP 5m, 28 Nov - 20 Dec, $10 a bid (upper bound): gone after 0.12 s 3.7 purchases a day,
     $19 in, +$70; after 0.6 s 22.9, $98 in, +$41 (without 20 Dec +$25 on $13 against -$1 on $88): late purchases tie up the money and earn nothing. The limits in dollars are unchanged. The hourly report prints the
     speed (price heard / decision to pull); 95 % over 100 ms or many silences of the stream = back to `poll_s = 0.25`, without ETH and SOL.
+  - `reports/186_quiet_two_cheap_bids.md` (26 Dec): quiet and finance markets, `traps_live.toml`: two bids at fixed prices, 15 c and 5 c at $15 each (`cheap`, gap 25 c, best bid up to 95 c, 3 days and more to the
+    end, 3 000 places) instead of the ladder. Tape 15 Oct - 24 Dec with the live ranking: +$28.2 a day on $10.2 (t 4.2) against +$20.9 on $27.3 with 5 500 places; real books of last winter +243 % against +66 %, per
+    1 000 bids a day +$83 against +$50. Limits in dollars unchanged ($40 at once, -$15), one sweep can add $30. Review at 20 closed purchases: >= +50 % -> bigger, below zero -> the ladder again. The other columns (days to
+    the end, volumes, age) do not improve the ranking: WEIGHTS stay.
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at
