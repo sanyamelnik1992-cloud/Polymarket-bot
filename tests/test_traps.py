@@ -1728,3 +1728,38 @@ def test_too_many_cancels_at_once_are_tried_again_in_silence(tmp_path):
         await br.quiesce()
         assert not cl.open and len(j.of("trap_rate")) == 3 and not j.of("api_error") and not j.of("mm_live_error") and naps.count(2.0) == 3
     run(go())
+
+
+def test_a_cancel_lost_with_the_connection_is_sent_again_at_once(tmp_path):
+    """The exchange closes a connection after 10 000 requests: a pulled bid must not wait a second for its next try (during a game it has less than one)."""
+    async def go(carried_out, tries):
+        b, ck, j = make(tmp_path / f"{carried_out}{tries}", live=True, n=3)
+        await steps(b, 10)
+        cl, br = b.broker.client, b.broker
+        oids, real, n, naps = list(cl.open), cl.cancel_orders, [0], []
+        assert len(oids) == 6
+
+        class TransportError(Exception):
+            pass
+
+        async def cancel(order_ids):
+            n[0] += 1
+            if n[0] <= tries:
+                if carried_out:                                                # done, only the answer was lost: the next try is told that the order is gone
+                    await real(order_ids=order_ids)
+                raise TransportError("<ConnectionTerminated error_code:0, last_stream_id:19999, additional_data:None>")
+            return await real(order_ids=order_ids)
+
+        async def nap(s):
+            naps.append(s)
+        cl.cancel_orders, br._sleep = cancel, nap
+        if tries > 5:
+            with pytest.raises(TransportError):
+                await br.cancel(oids[:2])
+            assert n[0] == 6 and len(br.orders) == 6                           # no line at all: the bot asks again later, the orders are still believed resting
+            return
+        late = await br.cancel(oids[:2])
+        assert n[0] == tries + 1 and naps == [0.05] * tries and set(cl.open) == set(br.orders) == set(oids[2:])
+        assert late == (set(oids[:2]) if carried_out else set()) and not j.of("fill") and len(j.of("api_error")) == tries
+    for x in ((False, 1), (True, 1), (False, 3), (False, 9)):
+        run(go(*x))

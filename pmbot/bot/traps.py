@@ -522,9 +522,10 @@ class TrapBroker(MakerLiveBroker):
                     late |= await super().cancel(oids[k:k + CHUNK], now_ms)
                     break
                 except Exception as e:  # noqa: BLE001
-                    if not left or type(e).__name__ != "RateLimitError":
+                    lost = type(e).__name__ == "TransportError"     # the exchange closes a connection after 10 000 requests, the ones under way are lost: at once again, a pulled bid has less than a second
+                    if not left or not lost and type(e).__name__ != "RateLimitError":
                         raise
-                    await self._sleep(float(getattr(e, "retry_after", None) or 2.0))
+                    await self._sleep(0.05 if lost else float(getattr(e, "retry_after", None) or 2.0))
         return late
 
     async def cancel_ids(self, ids):
