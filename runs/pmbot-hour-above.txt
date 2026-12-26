@@ -1,38 +1,51 @@
 run: /home/pmbot/Polymarket-bot/data/journal-hour-above/20261225-224947
-mode: paper  duration: 13.1 min  events: {'start': 1, 'gc_freeze': 2, 'hour_event': 4, 'lock_state': 113, 'status': 26, 'fill': 5, 'lock_entry': 5, 'provisional': 6, 'quote_trace': 5, 'hour_mark': 10}
+mode: paper  duration: 72.5 min  events: {'start': 1, 'gc_freeze': 2, 'hour_event': 6, 'lock_state': 257, 'status': 145, 'fill': 6, 'lock_entry': 6, 'provisional': 9, 'quote_trace': 6, 'hour_mark': 22, 'settle': 6}
 
-lock orders: sent 5  filled 5  ask gone 0  errors 0
+lock orders: sent 6  filled 6  ask gone 0  errors 0
   signal -> exchange answer, ms: median 301  p90 302  max 302
   decision -> order sent, ms: median 2  p90 13  max 13
-  GC pause per 30 s, ms: median 0  p90 22  max 66
+  GC pause per 30 s, ms: median 0  p90 0  max 66
   fill price minus the ask we saw, cents: mean +0.00  worst +0.0
 
 fair entries by edge, c: orders / filled / settled / won (expected at the paid prices) / pnl
-        >=35:    5 /    5 (100 %) /    0 /    0 (   0.0) /    +0.00
+        >=35:    6 /    6 (100 %) /    0 /    0 (   0.0) /    +0.00
 
 fair entries by ask size, shares: orders / filled / settled / won (expected at the paid prices) / pnl
         0-10:    4 /    4 (100 %) /    0 /    0 (   0.0) /    +0.00
+       10-50:    1 /    1 (100 %) /    0 /    0 (   0.0) /    +0.00
       50-200:    1 /    1 (100 %) /    0 /    0 (   0.0) /    +0.00
 
 fair entries by signal age, ms: orders / filled / settled / won (expected at the paid prices) / pnl
-           ?:    5 /    5 (100 %) /    0 /    0 (   0.0) /    +0.00
+           ?:    6 /    6 (100 %) /    0 /    0 (   0.0) /    +0.00
 
 fair entries by what woke the decision (section 17): orders / filled / settled / won (expected at the paid prices) / pnl
         book:    3 /    3 (100 %) /    0 /    0 (   0.0) /    +0.00
-       timer:    2 /    2 (100 %) /    0 /    0 (   0.0) /    +0.00
+       timer:    3 /    3 (100 %) /    0 /    0 (   0.0) /    +0.00
 
-экзамен «Часового порога» (все запуски): заявок 244, исполнено 138 (57 %)
-  все покупки      с итогом  127: акций   1083,   +56.06$, на акцию  +5.2 c, t по часам +1.3
+экзамен «Часового порога» (все запуски): заявок 245, исполнено 139 (57 %)
+  все покупки      с итогом  133: акций   1133,   +38.56$, на акцию  +3.4 c, t по часам +0.8
   первая половина  с итогом   69: акций    583,   +35.43$, на акцию  +6.1 c, t по часам +1.1
-  вторая половина  с итогом   58: акций    500,   +20.63$, на акцию  +4.1 c, t по часам +0.7
+  вторая половина  с итогом   64: акций    550,    +3.13$, на акцию  +0.6 c, t по часам +0.1
   цена нашей стороны позже, центов к цене покупки: середина книги / за сколько её сразу купят (покупок)
-    все          10 с -2.3 / -8.2 (138)   60 с -1.8 / -6.7 (138)   300 с -2.1 / -7.5 (131)   900 с +2.6 / -3.0 (118)
+    все          10 с -2.3 / -8.2 (139)   60 с -1.8 / -6.7 (139)   300 с -1.8 / -7.3 (136)   900 с +2.7 / -3.0 (123)
     книга до 3 c 10 с -1.3 / -2.5 (6)   60 с +11.3 / +10.0 (5)   300 с -3.5 / -4.9 (5)   900 с -3.4 / -4.3 (6)
 
-fills: 5  shares: 26  notional: $9.24
+fills: 6  shares: 36  notional: $12.14
            fills  shares  notional  avg_price  med_rel
 asset                                                 
-btc@49800      2    10.0      3.10       0.31   28.846
-btc@50000      2    10.0      3.68       0.36   10.864
-eth@1590       1     6.0      2.46       0.41    6.720
-no settled windows yet
+btc@49800      3    20.0      6.00      0.303   27.921
+btc@50000      2    10.0      3.68      0.360   10.864
+eth@1590       1     6.0      2.46      0.410    6.720
+
+settled windows:
+           windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best    roi
+asset                                                                                 
+btc@49800        1  2.955  3.045          3.045     0.0       1.0  3.045  3.045  1.030
+btc@50000        1  7.917 -7.917         -7.917     0.0       0.0 -7.917 -7.917 -1.000
+btc@50200        1  2.747 -2.747         -2.747     0.0       0.0 -2.747 -2.747 -1.000
+btc@50400        1  7.817  2.183          2.183     0.0       1.0  2.183  2.183  0.279
+eth@1590         1  7.917 -7.917         -7.917     0.0       0.0 -7.917 -7.917 -1.000
+eth@1600         1  4.147 -4.147         -4.147     0.0       0.0 -4.147 -4.147 -1.000
+
+TOTAL pnl $-17.50 (ex-rebate $-17.50) on cost $33.50 -> ROI -52.24%; windows 6, t-stat -1.50
+max drawdown $-20.54; hedged windows (both sides filled): 0
