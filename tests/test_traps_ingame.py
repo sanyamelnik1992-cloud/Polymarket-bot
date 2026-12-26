@@ -964,8 +964,8 @@ def test_one_bad_look_does_not_end_the_late_loop(tmp_path):
 
 def test_both_sports_bots_know_of_each_other():
     c = {n: tb.load_config(os.path.join(t.ROOT, "config", f"traps_{n}_live.toml"), live_flag=True) for n in ("ingame", "games")}
-    pairs = "data/state/pairs_live/risk.json"                                  # "Пары" (reports/194) buys and sells in the same markets
-    assert c["ingame"].traps.neighbours == [c["games"].state_file, pairs] and c["games"].traps.neighbours == [c["ingame"].state_file, pairs]
+    more = ["data/state/traps_mid_live/risk.json", "data/state/pairs_live/risk.json"]          # "Ловушки: средние" (reports/195) and "Пары" (reports/194) buy and sell in the same markets
+    assert c["ingame"].traps.neighbours == [c["games"].state_file, *more] and c["games"].traps.neighbours == [c["ingame"].state_file, *more]
 
 
 def test_the_bids_during_games_come_first_for_the_money(tmp_path):

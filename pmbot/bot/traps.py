@@ -124,6 +124,7 @@ class TrapCfg:
     yields_to: str = ""              # its places first (it writes how many it needs into this file), and this one has
     portion: float = 0.5             # so much of what is left
     orders_file: bool = False        # live: placed and cancelled bids go into files of their own (OrderLog), not into the journal
+    role: str = ""                   # ingame: "mid" = a second ladder during games beside the first one, dearer bids with their own money, limits and pace (reports/195)
 
 
 @dataclass
@@ -150,13 +151,16 @@ CAPS = {"quiet": {"shares": 10.0, "max_bids": 5500, "max_event": 8, "max_event_p
         # 25 Dec, night: the same bids in the short "Up or Down" markets (`assets`, reports/182). The owner: "я даю тебе все возможности так что думай и делай и зарабтывай!"
         "updown": {"shares": 5.0, "max_bids": 1200, "max_event": 2, "max_event_positions": 2, "max_positions_usd": 60.0, "test_stop": 30.0, "test_limit": 60.0, "ladder_usd": 30.0},
         # the same night, the same words: the same bids in all the other kinds of markets that end within a week (`kinds`, reports/183)
-        "wide": {"shares": 5.0, "max_bids": 5000, "max_event": 60, "max_event_positions": 3, "max_positions_usd": 60.0, "test_stop": 30.0, "test_limit": 60.0, "ladder_usd": 30.0}}
+        "wide": {"shares": 5.0, "max_bids": 5000, "max_event": 60, "max_event_positions": 3, "max_positions_usd": 60.0, "test_stop": 30.0, "test_limit": 60.0, "ladder_usd": 30.0},
+        # 26 Dec: a second ladder during games (`role`, reports/195), instead of the money of "Пары" ($40, -$15), which was never started. The owner: "возможно надйешь еще что то новое и еще запустишь,
+        # что бы зарабатывали как можно больше брат!"
+        "mid": {"shares": 5.0, "max_bids": 3000, "max_event": 400, "max_event_positions": 4, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0, "ladder_usd": 10.0}}
 WHAT = ("quiet", "games", "ingame")
 
 
 def name_of(c):
     """The bot a config is for: a key of CAPS and of Traps.PACE."""
-    return "updown" if c.assets else "wide" if c.kinds else c.what
+    return c.role or ("updown" if c.assets else "wide" if c.kinds else c.what)
 
 
 def caps_of(c):
@@ -208,6 +212,8 @@ def load_config(path, live_flag=False):
             raise ValueError(f"traps.kinds: only with what = \"ingame\" and without `assets`, of {[k for k, _ in T.KINDS]}")
         if mode == "live" and (set(c.kinds) - T.KINDS_LIVE or not c.neighbours or not c.yields_to):
             raise ValueError(f"traps.kinds: {sorted(set(c.kinds) - T.KINDS_LIVE)} did not pass the test of reports/183, no real money there; a live bot needs `neighbours` and `yields_to`")
+    if c.role and (c.role != "mid" or c.what != "ingame" or c.assets or c.kinds or c.unheld or (mode == "live" and (not c.neighbours or not c.yields_to or c.gap < 0.30 - 1e-9))):
+        raise ValueError('traps.role: "mid", only with what = "ingame", without `assets`, `kinds` and the NBA (unheld = 0); a live bot needs `neighbours`, `yields_to` and gap 0.30')
     if c.together and (c.what == "ingame" or not c.yields_to or not 1000 <= c.together <= 25000 or not 0 < c.portion <= 1):
         raise ValueError("traps.together (quiet, games): 1000 - 25000 bids, with yields_to and portion 0 - 1")
     if c.skip_types and (c.what == "quiet" or not all(isinstance(x, str) and x for x in c.skip_types)):
@@ -255,7 +261,7 @@ def load_config(path, live_flag=False):
     usd = [float(u) for _, u in [*c.rungs, *c.cheap]]
     if mode == "live" and usd and lc.max_resting_usd < c.max_bids * sum(usd) / len(usd):
         raise ValueError(f"live.max_resting_usd = {lc.max_resting_usd:g}: {c.max_bids} bids are worth about {c.max_bids * sum(usd) / len(usd):.0f} dollars, the bot would stop short of them")
-    least = 60 if c.what == "ingame" and not c.assets and not c.kinds else 100      # the bids during games come first for the money as they do for the places
+    least = 60 if name_of(c) == "ingame" else 100      # the bids during games come first for the money as they do for the places
     if lc.ttl_s < 600 or lc.ttl_s > 7200 or (mode == "live" and lc.reserve_usd < least):
         raise ValueError(f"live: ttl_s 600 - 7200, reserve_usd >= {least}")
     return Config(c, lc, mode, d["journal_dir"], risk["state_file"], risk["kill_file"])
@@ -868,8 +874,8 @@ class Side:
 class Traps:
     PULL_AGAIN_S = 1.0
     PLACE_GAP_S = 0.085        # live: ~12 bids a second for each of the three bots of this kind, which fill their lists at the same time after an update (the exchange takes 40 orders a second from a
-    PACE = {"ingame": 0.5, "quiet": 2.5, "games": 2.5, "updown": 4.0, "wide": 4.0}      # wallet); so divided that the bids during games, worth the most, go in at 24 a second, those of the two
-                               # ladders at 4.7 each, those of the short Up / Down markets (they need about one) and those of the other kinds of markets at 3: 39 in all
+    PACE = {"ingame": 0.5, "quiet": 2.5, "games": 2.5, "mid": 2.0, "updown": 4.0, "wide": 4.0}      # wallet); so divided that the bids during games, worth the most, go in at 24 a second, those of
+                               # the two ladders at 4.7 each and those of the second ladder during games at 5.9: 39 in all. "updown" and "wide" (3 each) are off since 26 Dec, there is no room for them beside "mid"
 
     def __init__(self, cfg, journal, broker=None, clock=time.time, get=get_json, feed=None):
         self.cfg, self.c, self.journal, self.clock, self._get = cfg, cfg.traps, journal, clock, get
@@ -1161,7 +1167,7 @@ class Traps:
                 break
             self.order.append(k)
         if self.cfg.mode == "live":                            # those of the short markets and of the other kinds stand beside the common number
-            self.tell("wants" + (f"-{name_of(self.c)}" if self.c.assets or self.c.kinds else ""))
+            self.tell("wants" + (f"-{name_of(self.c)}" if name_of(self.c) != "ingame" else ""))
         for k in self.order:
             if k not in self.sides:
                 self.sides[k] = Side(k[0], k[1], self.M[k[0]]["tok"][k[1]], self.rungs[k[2] if len(k) > 2 else 0][0], 0.0, 0.0)
@@ -1170,7 +1176,7 @@ class Traps:
 
     def tell(self, name="wants", n=None):
         """What the traps bots of this wallet tell each other, in the state directory of the bot "during games": `wants` = the bids it needs places for (the others make room, `yields_to`);
-        `wants-updown`, `wants-wide` = the same of the bots beside it, counted only when the exchange is full; `full` = the open orders of the wallet when the exchange took no more, told by
+        `wants-mid`, `wants-updown`, `wants-wide` = the same of the bots beside it, counted only when the exchange is full; `full` = the open orders of the wallet when the exchange took no more, told by
         whoever was refused."""
         f = os.path.join(os.path.dirname(self.c.yields_to or self.cfg.state_file), name + ".json")
         os.makedirs(os.path.dirname(f), exist_ok=True)

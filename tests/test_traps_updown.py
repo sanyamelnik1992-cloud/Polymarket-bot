@@ -277,7 +277,7 @@ def test_the_live_limits(tmp_path):
     assert not {c.state_file, c.journal_dir} & {x for o in others for x in (o.state_file, o.journal_dir)} and c.traps.yields_to == os.path.dirname(others[2].state_file) + "/wants.json"
     src = open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()
     gap = float(re.search(r"PLACE_GAP_S = ([0-9.]+)", src).group(1))
-    assert tb.HOT * c.live.max_orders_hour > 3600 / gap / tb.Traps.PACE["updown"] and sum(1 / gap / x for x in tb.Traps.PACE.values()) < 40          # all four bots together under the pace of the exchange
+    assert tb.HOT * c.live.max_orders_hour > 3600 / gap / tb.Traps.PACE["updown"] and sum(1 / gap / x for k, x in tb.Traps.PACE.items() if k != "mid") < 40          # "mid" runs instead of "updown" and "wide" (reports/195); all four bots together under the pace of the exchange
     text = open(LIVE).read()
     for a, b in (("max_bids = 1000", "max_bids = 1201"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 60.0", "max_positions_usd = 61.0"), ("test_stop = 30.0", "test_stop = 31.0"), ("test_limit = 60.0", "test_limit = 61.0"),
                  ("max_event = 2 ", "max_event = 3 "), ("max_event_positions = 2", "max_event_positions = 3"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("[0.12, 10.0]", "[0.12, 11.0]"), ("gap = 0.20", "gap = 0.15"),

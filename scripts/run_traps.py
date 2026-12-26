@@ -4,6 +4,7 @@
   live:   python scripts/run_traps.py --config config/traps_live.toml --live          (REAL MONEY)
   games:  the same with config/traps_games.toml (paper) and config/traps_games_live.toml --live (REAL MONEY)
   during a game (reports/177): config/traps_ingame.toml (paper) and config/traps_ingame_live.toml --live (REAL MONEY)
+  the second ladder during games (reports/195): config/traps_mid_live.toml --live (REAL MONEY)
   the short Up / Down markets of thin coins and commodities (reports/182): config/traps_updown_live.toml --live (REAL MONEY)
   the other kinds of markets in their last week (reports/183): config/traps_wide_live.toml --live (REAL MONEY)
 

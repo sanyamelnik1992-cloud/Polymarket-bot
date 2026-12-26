@@ -343,10 +343,11 @@ def test_the_result_closes_what_was_not_sold_and_the_neighbour_hears_of_it(tmp_p
 
 
 def test_neither_bot_takes_the_orders_of_the_other(tmp_path):
-    """Both quote the same token: "Ловушки: во время игры" at 6, 3 and 2 cents, "Пары" everywhere else."""
+    """All quote the same token: "Ловушки: во время игры" at 6, 3 and 2 cents, "Ловушки: средние" at 20 and 12, "Пары" above them."""
     c = pb.load_config(LIVE, live_flag=True)
     g = tb.load_config(os.path.join(t.ROOT, "config", "traps_ingame_live.toml"), live_flag=True)
-    assert c.pairs.foreign == [q for q, _ in g.traps.rungs] and c.state_file in g.traps.neighbours and g.state_file in c.pairs.neighbours
+    m = tb.load_config(os.path.join(t.ROOT, "config", "traps_mid_live.toml"), live_flag=True)
+    assert c.pairs.foreign == [q for x in (m, g) for q, _ in x.traps.rungs] and all(c.state_file in x.traps.neighbours and x.state_file in c.pairs.neighbours for x in (g, m))
     b, ck, j = make(tmp_path, live=True)
     b.broker.tokens = {"y1": ("m1", "U", tb.FAR_END)}
     assert [b.broker.adopts("y1", p) for p in (.06, .03, .02, .49)] == [False, False, False, True]
@@ -439,7 +440,7 @@ def test_the_limits_of_the_live_config(tmp_path):
     bad("max_positions_usd = 40.0", "max_positions_usd = 80.0", "max_positions_usd")
     bad("test_stop = 15.0", "test_stop = 30.0", "test_stop")
     bad("reserve_usd = 120.0", "reserve_usd = 60.0", "reserve_usd")
-    bad("foreign = [0.06, 0.03, 0.02]", "foreign = [0.20]", "lo")
+    bad("foreign = [0.20, 0.12, 0.06, 0.03, 0.02]", "foreign = [0.21]", "lo")
     bad("max_markets = 100", 'max_markets = 100\nskip_sports = ["tennis"]', "NBA")
     bad("max_markets = 100", "max_markets = 100\nnonsense = 1", "nonsense")
     bad("max_markets = 100", "max_markets = 200", "max_markets")
