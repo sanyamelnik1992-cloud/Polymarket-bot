@@ -448,7 +448,7 @@ def test_a_score_moves_many_markets_and_they_go_in_a_few_requests(tmp_path):
         b._pull_fallen()
         for _ in range(3):
             await asyncio.sleep(0)
-        assert sent == [50, 50, 20] and b._gone == []
+        assert sent == [20] * 6 and b._gone == []
     run(go())
 
 
