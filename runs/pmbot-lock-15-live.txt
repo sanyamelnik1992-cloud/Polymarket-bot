@@ -1,6 +1,13 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261226-043605
-mode: live  duration: 27.0 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 54, 'strike': 8, 'pyth_gap': 20, 'prewarm': 8, 'lock_state': 179, 'bn_strike': 8}
+run: /home/pmbot/Polymarket-bot/data/journal-lock-15-live/20261226-050409
+mode: live  duration: 57.6 min  events: {'geoblock_ok': 1, 'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'status': 115, 'pyth_gap': 48, 'strike': 16, 'prewarm': 16, 'lock_state': 341, 'bn_strike': 16, 'order_suppressed': 1, 'quote_trace': 1}
+
+lock orders: sent 0  filled 0  ask gone 0  errors 0
+  GC pause per 30 s, ms: median 0  p90 1  max 171
+  market prewarm (2 lookups + signing), ms: median 135  max 162  n 16
+  dropped before sending: 1  {'signal:ask_too_low': 1}
+    btc-1798263900: signal:ask_too_low
 
 окна, где модель была уверена (p >= 0.9): вход 0; без входа:
-     8  фильтр Binance (движение против нас / скачок / пауза)
+    11  фильтр Binance (движение против нас / скачок / пауза)
+     4  модель уверена, но продавца по нашей цене нет
 no fills

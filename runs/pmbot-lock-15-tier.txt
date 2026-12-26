@@ -1,6 +1,14 @@
-run: /home/pmbot/Polymarket-bot/data/journal-lock-15-tier/20261226-043555
-mode: paper  duration: 27.1 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'pyth_prints': 112, 'status': 54, 'strike': 8, 'pyth_gap': 20, 'lock_state': 170, 'bn_strike': 8}
+run: /home/pmbot/Polymarket-bot/data/journal-lock-15-tier/20261226-050359
+mode: paper  duration: 57.6 min  events: {'start': 1, 'gc_freeze': 2, 'strike_published': 4, 'pyth_prints': 236, 'status': 115, 'pyth_gap': 48, 'strike': 16, 'lock_state': 339, 'bn_strike': 16, 'lock_miss': 1}
+
+lock orders: sent 1  filled 0  ask gone 1  errors 0
+  signal -> exchange answer, ms: median 301  p90 301  max 301
+  decision -> order sent, ms: median 3  p90 3  max 3
+  GC pause per 30 s, ms: median 0  p90 2  max 57
+  misses came 53-53 s before the end; model p 0.933-0.933
 
 окна, где модель была уверена (p >= 0.9): вход 0; без входа:
-     8  фильтр Binance (движение против нас / скачок / пауза)
+     1  заявка ушла, продажи уже не было
+    10  фильтр Binance (движение против нас / скачок / пауза)
+     4  модель уверена, но продавца по нашей цене нет
 no fills
