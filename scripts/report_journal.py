@@ -486,7 +486,8 @@ def trap_report(d, ev):
           + (f", покупок {len(bets)}" if what == "ingame" else f", рейтинг ждал за это время {hoped:.1f} покупок, пришло {len(exam)}"))
     if last:
         lat = last.get("latency") or {}
-        print(f"  сейчас: заявок {last['resting']} из {last.get('chosen')} на {last.get('resting_usd') or 0:.0f}$, позиций {last.get('positions')}, по лучшей цене {last.get('marks') or 0:+.2f}$"
+        many = f"{last['wants']} возможных (мест под наблюдением {last.get('chosen')})" if what == "ingame" and last.get("wants") is not None else last.get("chosen")      # a side whose price is too low for a bid is only watched
+        print(f"  сейчас: заявок {last['resting']} из {many} на {last.get('resting_usd') or 0:.0f}$, позиций {last.get('positions')}, по лучшей цене {last.get('marks') or 0:+.2f}$"
               + (f", заявок нет: {last['why']}" if last.get("why") else "") + "".join(f", {w} {lat[k]['med']:.0f} мс" for k, w in (("place", "постановка"), ("cancel", "снятие")) if (lat.get(k) or {}).get("n")))
         v = last.get("speed") or {}
         if v.get("n"):

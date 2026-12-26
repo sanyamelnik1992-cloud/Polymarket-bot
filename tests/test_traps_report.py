@@ -60,13 +60,14 @@ def test_during_the_games_every_bid_of_the_ladder_has_its_own_result(tmp_path, c
     f = lambda t, key, price, size, first, **kw: fill(t, key, first=first, price=price, size=size, depth=price, mode="live", fam="soccer", rank=None, best=.55, target=1.0, **kw)
     run = write(d, "20261225-174930", [
         {"t": NOW, "type": "start", "mode": "live", "rungs": [[.12, 1.0], [.06, 1.0], [.03, 1.0]]}, {"t": NOW + 1, "type": "trap_rank", "expect": 0.0, "chosen": 900}, {"t": NOW + 5, "type": "trap_mass_gone", "n": 400},
-        {"t": NOW + 600, "type": "status", "resting": 500, "chosen": 900}, {"t": NOW + 1200, "type": "status", "resting": 0, "chosen": 900, "why": "positions_full"},
+        {"t": NOW + 600, "type": "status", "resting": 500, "chosen": 900}, {"t": NOW + 1200, "type": "status", "resting": 0, "chosen": 900, "wants": 610, "why": "positions_full"},
         f(NOW + 700, "epl-a-b-total-2pt5", .12, 8, True), f(NOW + 700.1, "epl-a-b-total-2pt5", .06, 16, False), f(NOW + 5000, "epl-a-b-total-2pt5", .03, 30, False),       # the third one an hour later: the same purchase
         settle(NOW + 9000, "epl-a-b-total-2pt5", 54 - 2.82, "result", shares=54, cost=2.82, mode="live"),
         f(NOW + 800, "epl-c-d-spread", .12, 8, True), settle(NOW + 9100, "epl-c-d-spread", -.96, "result", shares=8, cost=.96, mode="live"), f(NOW + 9200, "epl-e-f-win", .12, 8, True)])
     rj.main(run)
     out = capsys.readouterr().out
     assert "во время матчей): заявки стояли 0.0 ч, покупок 3" in out and "заявок нет: positions_full" in out and "рейтинг" not in out
+    assert "сейчас: заявок 0 из 610 возможных (мест под наблюдением 900) на 0$" in out            # a side whose price is too low for a bid is only watched
     assert "все: куплено 3, закрыто 2 (в минус 1), на акцию +81.0 ц, итог +50.22$ на 3.78$" in out and "  soccer: куплено 3" in out
     assert "по заявкам лесенки: 12 ц 3 на 2.88$ (закрыто 2, +6.08$), 6 ц 1 на 0.96$ (закрыто 1, +15.04$), 3 ц 1 на 0.90$ (закрыто 1, +29.10$)" in out
     assert "54 x 0.05 (была 0.55)  +51.18$ result" in out and "'trap_mass_gone': 1" in out and "просим" not in out
