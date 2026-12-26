@@ -147,7 +147,10 @@ def test_the_live_limits(tmp_path):
     cfgs = {n: tb.load_config(os.path.join(t.ROOT, "config", f"traps_{n}_live.toml"), live_flag=True) for n in ("ingame", "games")}
     a = cfgs["ingame"].traps
     assert not {q for q, _ in a.rungs} & {q for q, _ in c.traps.rungs}                             # the price says whose an order is
-    assert (c.traps.tags, c.traps.skip_types, c.traps.back_h, c.traps.unheld, c.traps.pull_s) == (a.tags, a.skip_types, a.back_h, a.unheld, a.pull_s)
+    assert (c.traps.tags, c.traps.back_h, c.traps.unheld, c.traps.pull_s) == (a.tags, a.back_h, a.unheld, a.pull_s)
+    # no 20 or 12 cents on what one goal ends for good: four of the six lost purchases of the morning of 26 Dec (reports/204)
+    assert set(a.skip_types) < set(c.traps.skip_types) and {"totals", "first_half_totals", "both_teams_to_score", "soccer_first_to_score", "soccer_exact_score", "soccer_team_totals"} <= set(c.traps.skip_types)
+    assert not {"moneyline", "spreads", "soccer_halftime_result"} & set(c.traps.skip_types)
     assert c.state_file == MID and MID in a.neighbours and MID in cfgs["games"].traps.neighbours and c.traps.neighbours == [INGAME, GAMES, PAIRS, TOP]
     assert c.traps.yields_to == os.path.dirname(INGAME) + "/wants.json" and c.journal_dir == "data/journal-traps-mid-live"
     src = open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()

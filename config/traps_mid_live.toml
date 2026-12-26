@@ -10,7 +10,12 @@ role = "mid"
 tags = ["games"]             # as "Ловушки: во время игры": every sport but fights and mlb
 back_h = 14.0
 max_volume = 100000.0        # the markets of the test
-skip_types = ["tennis_completed_match"]
+# 26 Dec 2026, 14:20 UTC: no bid on what ONE goal ends for good ("under 0.5", "the home side does not score first", "both to score: no" when one has scored ...). Four of the six lost purchases of this morning were of that kind.
+# On the history of August to December (every order counted, 1 580 purchases in soccer that reach us at once, 1 950 later ones) the later ones lost $1 240 on such sides and nothing on all the others; without these kinds
+# +92 to +187 % of the money in every month (t 3.3 - 6.2). Whole kinds are left out here; the exact rule by the score comes with the next version of the code (reports/204).
+# The owner, 26 Dec: "брат сделай как счиатешь нужным но что бы мы уже не проигрывали так сильно....", "мы должны заработать а не предохранители ставить помнишь?"
+skip_types = ["tennis_completed_match", "totals", "first_half_totals", "second_half_totals", "both_teams_to_score", "both_teams_to_score_first_half", "both_teams_to_score_second_half",
+              "soccer_first_to_score", "soccer_exact_score", "soccer_first_half_exact_score", "soccer_team_totals", "soccer_first_half_team_totals", "soccer_second_half_team_totals"]
 rungs = [[0.20, 5.0], [0.12, 5.0]]           # price, dollars
 gap = 0.30                   # a bid rests only while the best bid of its side is 30 cents above it: from 50 and from 42 cents on; it goes two cents nearer
 lo = 0.40
@@ -33,7 +38,7 @@ max_bids = 3000              # the 1 200 busiest markets of a Saturday afternoon
 max_event = 400
 max_event_positions = 4      # on the history 752 of 826 games had one purchase, five had three
 max_positions_usd = 40.0
-test_since = "2026-12-26"
+test_since = "2026-12-26 15:00"          # a new test with the rule above: the first one of 26 Dec ended at its limit with -$29.73 (booked -19.89, two dead purchases 9.84). All "Ловушки" together have a common guard of -$25
 test_stop = 15.0
 test_limit = 40.0
 universe_every_s = 60.0
