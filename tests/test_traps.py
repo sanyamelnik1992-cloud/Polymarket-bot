@@ -460,6 +460,46 @@ def test_the_test_stops_for_good_at_its_loss(tmp_path):
     run(go())
 
 
+def test_purchases_that_are_worth_nothing_count_for_the_stop_before_their_market_closes(tmp_path):
+    """26 Dec 2026: "Средние" (stop -$15) had booked -$4.97, held four dead purchases of $19.84 in games that were not over yet, and went on buying."""
+    async def go():
+        b, ck, j = make(tmp_path, live=True, n=60)
+        await steps(b, 30)
+        for n in range(1, 13):                                                 # twelve purchases of $1.50; the sides of ten of them are worth nothing soon
+            oid = next(k for k, o in b.broker.orders.items() if o.key == f"m{n}" and o.side == "U")
+            b.broker.handle_trade(trade(f"t{n}", "MATCHED", (oid, 5, .30, WALLET, f"y{n}")))
+            if n < 10:
+                b.feed.set(f"0xc{n}", .01, .03)
+        b.feed.set("0xc10", .02, .04)                                          # two cents is nothing too
+        await steps(b, 3)
+        assert len(b.pos) == 12 and b.realized == 0 and not b.stopped and b.why == "" and bids(b)
+        ck.t += tb.SUNK_S - 20
+        await steps(b, 3)
+        assert b.why == "" and bids(b)                                         # not two minutes yet
+        ck.t += 30
+        await steps(b, 4)
+        assert b.sunk(ck.t) == pytest.approx(15) and b.why == "test_stopped" and not bids(b) and not b.stopped
+        assert len(j.of("kill")) == 1 and "закрыто +0.00$, ещё 15.00$" in j.of("kill")[0]["reason"]
+        assert len(b.pos) == 12                                                # they are still for sale
+        b2, _, j2 = make(tmp_path, live=True, n=60, clock=ck)                  # a new start of the bot: the prices are not known yet, then the same answer
+        b2.feed.top.clear()
+        assert b2.sunk(ck.t) == 0
+        for n in range(1, 13):
+            b2.feed.set(f"0xc{n}", *(.01, .03) if n < 11 else (.55, .57))
+        assert b2.gate(ck.t) == "test_stopped" and len(j2.of("kill")) == 1
+        b.feed.set("0xc1", .40, .42)                                           # one of them comes back to life: that money is not lost
+        ck.t += 2
+        await steps(b, 3)
+        assert b.sunk(ck.t) == pytest.approx(13.5) and b.why == "" and bids(b) and "low_t" not in b.pos["0xc1|0"]
+        b.feed.set("0xc1", .01, .42)
+        await steps(b, 3)
+        assert b.why == "" and b.sunk(ck.t) == pytest.approx(13.5)             # two minutes again
+        for n in range(1, 11):                                                 # the markets close: booked, and the test is over for good
+            b.sold(b.pos[f"0xc{n}|0"], 5, .0, 0.0, "result")
+        assert b.stopped and b.realized == pytest.approx(-15) and b.sunk(ck.t) == 0 and len(j.of("kill")) == 2
+    run(go())
+
+
 @pytest.mark.parametrize("what", ["kill_file", "feed_silent"])
 def test_bids_are_pulled_when_something_is_wrong(tmp_path, what):
     async def go():
@@ -1787,3 +1827,23 @@ def test_a_cancel_lost_with_the_connection_is_sent_again_at_once(tmp_path):
         assert late == (set(oids[:2]) if carried_out else set()) and not j.of("fill") and len(j.of("api_error")) == tries
     for x in ((False, 1), (True, 1), (False, 3), (False, 9)):
         run(go(*x))
+
+
+def test_the_orders_of_the_last_two_hours_are_looked_through_every_ten_minutes(tmp_path):
+    """26 Dec 2026: 15 orders a second make a hundred thousand in two hours; to go through them every five seconds was a twentieth of all work of the bots during games."""
+    async def go():
+        b, ck, j = make(tmp_path, live=True, n=2)
+        await steps(b, 20)
+        br = b.broker
+        br.gc()
+        o = next(iter(br.orders))
+        br.known["old"] = br.known[o]
+        old = br.known["old"] = type(br.known[o])(**{**vars(br.known[o])}) if hasattr(br.known[o], "__dict__") else br.known[o]
+        old.t = ck() - 8000
+        ck.t += 300
+        br.gc()
+        assert "old" in br.known
+        ck.t += 301
+        br.gc()
+        assert "old" not in br.known and o in br.known
+    run(go())

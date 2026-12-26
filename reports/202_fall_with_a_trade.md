@@ -37,4 +37,5 @@ would not have reached a bid that is gone after 42 ms (the coin bot, which has n
 - `Falls.on_trade`, `HIT_S` = 0.03 s. `Stream` asks the exchange for both tokens of a market when the trades are wanted: a message about prices names both tokens and comes once, but a trade comes only under the token that the taker traded.
   Measured on the server with 1 341 and 6 857 markets in play, one connection with one token a market and one with two: 122 869 and 122 771 price messages, 147 and 354 trades, delay 10 / 15 ms (median / 90 %) and processor time (10 % of a core) the same.
 - The first books of the second tokens are not read (`Stream.known`): a list of 700 books takes 80 ms.
-- Old and new process side by side on the live stream: see the end of this file.
+- Old and new process side by side on the live stream (eight minutes, 1 333 markets): falls told 6 140 and 6 221 (the new ones are those with a trade), processor time 69.0 and 70.0 s, the median difference of the
+  moment they were told -0.2 ms.

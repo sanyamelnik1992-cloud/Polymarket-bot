@@ -48,6 +48,7 @@ FAR_END = 4e9              # "the window" of a token: it never ends
 SETTLE_S = 3.0             # a bid is placed only when the best bid has stood still this long
 PART_S = 120.0             # a purchase under the exchange's minimum lot waits this long for the rest of its order
 DUST = 0.009
+SUNK, SUNK_S = 0.02, 120.0  # nobody bids more than this for the side of a purchase, for so long: its money is lost, whatever day the market closes
 LIVE_EVENT = 4             # paper: every candidate also gets the place it would have in a live list with at most this many bids of an event
 FRESH = {"askp": 0.0, "next": 0, "no": 0, "lowered": 0,      # how the sale of a position goes: price of the ask, no try before, refusals in a row, last lowered;
          "last": 0, "look": 0, "up": 0, "miss": 0, "was": None}      # `offer`: last purchase, no look at the book before, since when the others ask more, looks without an answer in a row, our
@@ -68,6 +69,8 @@ MASS = 30                  # so many orders gone at the same look = the exchange
 FULL_S = 90.0              # bots that share their places (`together`): no new bid for so long after "open order limit reached", then the ladders have made room
 HOT = 0.95                 # of live.max_orders_hour: no new bids above that share of the runaway guard
 WATCHED = 2500             # markets the process beside the bot follows (watch.py), more only when more of them have bids of ours
+ROUND_S, PARTS = 5.0, 20   # every place is looked at once in so many seconds; bids during games: in so many parts, thousands of places at one go hold the loop, and a bid that has to go waits for it (reports/203)
+SWEEP_S = 600.0            # the orders of the last two hours (a hundred thousand of them) are looked through this often, not every five seconds
 LEAVE = 50                 # places the other live bots of this wallet get when the exchange counts the orders of the whole account
 
 
@@ -803,8 +806,13 @@ class TrapBroker(MakerLiveBroker):
             self.log("trap_leftovers", n=len(ids))
         return len(ids)
 
+    _swept = -1e9
+
     def gc(self, now_ms=None):
         now = self.clock()
+        if now - self._swept < SWEEP_S:
+            return
+        self._swept = now
         old = [k for k, o in self.known.items() if k not in self.orders and now - o.t > 7200 and k not in self.sells]
         for k in old:
             self.known.pop(k, None)
@@ -996,9 +1004,11 @@ class Traps:
         self.expect = 0.0                                      # purchases a day the model expects of the bids that count
         self.score, self.place, self.ref, self.dirty = {}, {}, {}, set()     # ref: (condition id, 0 / 1) -> (best bid, since when it is about there)
         self._chosen, self._cap = set(), None
+        self._round, self._told = [], -1e9                     # the places this round has still to look at; when the process beside the bot was told the whole list
         self.idx, self.todo = {}, set()                        # place of a side in `order`; chosen sides without a bid: with 12 000 sides the whole list is too long for every pass
         self.tok = {}                                          # token -> (condition id, 0 / 1) of every market we know
         self.pos, self.by_day, self.realized, self.bets, self.lost, self.stopped = {}, {}, 0.0, 0, 0, ""
+        self._sunk = False
         self.left = []                                         # tokens an earlier run may have left orders on
         self.why, self.stats, self.wake = "", collections.Counter(), asyncio.Event()
         self._stop, self._kill, self._bg = False, (0.0, False), set()
@@ -1024,6 +1034,8 @@ class Traps:
         except FileNotFoundError:
             return
         self.pos, self.by_day = d["positions"], d["realized_by_day"]                                        # a damaged file raises: a human looks
+        for p in self.pos.values():
+            p.setdefault("low_t", p["t"])                      # sunk(): worth nothing at the first look = since the purchase
         ends = d.get("token_ends") or {}
         self.left = [t for t in d.get("tokens") or [] if ends.get(t, FAR_END) > self.clock()]              # games: after its cut none of our bids can be left, but the in-game bot may have some there
         if self.c.what == "games":
@@ -1217,17 +1229,30 @@ class Traps:
 
     def tell_watch(self, now):
         """The markets it has to follow: where bids of ours rest, are on their way or did so in the last minute (they come back three seconds after a flicker), then the best of the list, where the next
-        ones may go."""
-        for cid in self.at_work() | {x.cid for x in self.sides.values() if x.nx is not None}:
+        ones may go. Once a second only whether all of the first kind are followed, the whole list every five seconds. A bot that its losses have stopped follows its purchases: the stream of 1 300 markets
+        is 24 Mbit/s and a seventh of a processor, and on a Saturday every other bot of this machine waits for both."""
+        here = {c for c in self.at_work() | {x.cid for x in self.sides.values() if x.nx is not None} if c in self.M}
+        for cid in here:
             self._near[cid] = now
+        if now - self._told < ROUND_S and here <= self.watch.told:
+            return
+        self._told = now
         self._near = {c: t for c, t in self._near.items() if now - t < 60 and c in self.M}
         ids = dict.fromkeys(self._near)
-        for k in self.order:
+        for k in self.order if self.why != "test_stopped" else ():
             if len(ids) >= WATCHED:
                 break
             if k[0] in self.M:
                 ids.setdefault(k[0])
         self.watch.want({c: tuple(self.M[c]["tok"]) for c in ids})
+
+    def part(self):
+        """ingame: the next places of this round."""
+        if not self._round:
+            self._round = list(self.sides)
+            self._bit = len(self._round) // PARTS + 1
+        got, self._round = self._round[-self._bit:], self._round[:-self._bit]
+        return got
 
     def before(self, cid, s):
         """The best bid of this side before what has just happened to it (ingame, `cheap`)."""
@@ -1447,11 +1472,32 @@ class Traps:
         x.hi_min = min(x.hi_min, b)
         return T.bid_price(x.hi_min, x.d) if now - x.hi_t >= c.calm_s else x.price
 
+    def sunk(self, now):
+        """Dollars in open purchases that are lost already: for two minutes nobody has bid more than 2 cents for their side. The market itself may close hours later."""
+        out = 0.0
+        for p in self.pos.values():
+            if p["cid"] not in self.feed.top:                  # after a start: not asked yet
+                continue
+            if (self.best(p["cid"], p["s"]) or 0.0) > SUNK + 1e-9:
+                p.pop("low_t", None)
+            elif now - p.setdefault("low_t", now) >= SUNK_S:
+                out += p["paid"] - p["got"]
+        return out
+
+    def gone_for_good(self, now):
+        """Is the loss of the test reached with the purchases that are worth nothing any more? 26 Dec 2026: "Средние" (stop -$15) had booked -$4.97, held $19.84 of dead purchases and went on buying."""
+        sunk = self.sunk(now) if self.pos else 0.0
+        over = sunk > 0 and self.realized - sunk <= -self.c.test_stop + 1e-9
+        if over and not self._sunk:
+            self.journal.log("kill", mode=self.cfg.mode, reason=f"тест «Ловушек» потерял {sunk - self.realized:.2f}$ (предел {self.c.test_stop:g}$): закрыто {self.realized:+.2f}$, ещё {sunk:.2f}$ в покупках, которые уже ничего не стоят")
+        self._sunk = over
+        return over
+
     def gate(self, now):
         """Why no bid may rest now, or ""."""
         if self._stop:
             return "stop"
-        if self.stopped:
+        if self.stopped or self.gone_for_good(now):
             return "test_stopped"
         if self.sellable is False:
             return "cannot_sell"
@@ -1536,8 +1582,8 @@ class Traps:
                 x.busy, n = True, n + 1
                 self.todo.discard(k)
                 self.spawn(self._place(k, w))
-            if not n:
-                self._quiet = now + 0.1                        # none of the waiting places could have a bid: not asked again on every change of a quote
+            if n < 6:
+                self._quiet = now + 0.1                        # no other waiting place could have a bid: thousands of them are not asked again on every change of a quote
         return len(pull)
 
     def lasts(self, x, now):
@@ -2011,9 +2057,9 @@ class Traps:
                     pass
                 self.wake.clear()
                 t = time.monotonic()
-                if t - scan >= 5:                              # the raising of bids, the renewal of old ones and the forgotten orders need the clock, not the book
+                if t - scan >= (ROUND_S / PARTS if self.c.what == "ingame" else ROUND_S):      # the raising of bids, the renewal of old ones and the forgotten orders need the clock, not the book
                     scan = t
-                    self.dirty |= set(self.sides)
+                    self.dirty.update(self.part() if self.c.what == "ingame" else self.sides)
                     self.broker.gc()
                 try:
                     if self.watch and t - told >= 1:

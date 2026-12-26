@@ -1802,6 +1802,9 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     ($100k - 1M) of the middle and the upper ladder, nothing in the first seconds of a game.
   - `reports/202_fall_with_a_trade.md` (26 Dec): a bid during games waited 50 ms after a fall of the price (quotes flicker); when the fall comes with a trade it now goes at once (`watch.HIT_S`, `Falls.on_trade`; the stream is asked for both tokens, because
     a trade comes only under the one the taker traded). Three of four late sales of 26 Dec came 44 - 83 ms after such a fall; flickers with a trade: 28 - 59 in 4 000 hours of a standing bid.
+  - `reports/203_late_on_a_saturday.md` (26 Dec): a purchase nobody has bid more than 2 cents for during two minutes counts for the stop at once (`Traps.gone_for_good`; "Средние" had $19.84 in dead purchases beside -$4.97 booked and went
+    on buying). With thousands of markets the loop must never do anything for all places at one go: the five-second round goes in parts (`Traps.part`), old orders are looked through every ten minutes, the watcher hears its whole list every
+    five seconds. Read `loop_ms` and `pull_ms` in the 10-minute `status` after every change here; recorders and other research on this server make the stream late when a goal falls.
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at

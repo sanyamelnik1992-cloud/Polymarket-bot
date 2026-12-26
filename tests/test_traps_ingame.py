@@ -1095,3 +1095,82 @@ def test_a_bot_with_purchases_starts_whatever_the_wallet_holds(tmp_path):
                 await b.run()
             assert len(started) == ok
     run(go())
+
+
+def test_the_round_over_all_places_goes_in_parts(tmp_path):
+    """26 Dec 2026, 13:11 UTC, 1 496 markets: all places at one go every five seconds kept the loop for up to half a second, and every bid that had to go waited for it (reports/203)."""
+    async def go():
+        b, ck, j = make(tmp_path, n=30)
+        n, seen = len(b.sides), []
+        assert n >= 300
+        while not seen or b._round:
+            x = b.part()
+            assert len(x) <= n // tb.PARTS + 1
+            seen += x
+        assert sorted(seen) == sorted(b.sides)                     # each place once in a round, none is forgotten
+        b.M["0xnew"] = dict(b.M["0xc1"], cid="0xnew", tok=["new1", "new2"])
+        b.feed.set("0xnew", .50, .52)
+        b.rank()
+        assert {k for _ in range(tb.PARTS + 1) for k in b.part()} >= {k for k in b.sides if k[0] == "0xnew"}      # the next round knows the new ones
+    run(go())
+
+
+def test_a_place_that_nobody_touched_is_looked_at_within_five_seconds(tmp_path):
+    """The renewal of an old bid and an order the exchange has removed without a word: found by the round, not by a change of the price."""
+    async def go():
+        b, ck, j = make(tmp_path, n=3)
+        await settle(b, ck)
+        oid = next(iter(b.broker.orders))
+        k = next(k for k, x in b.sides.items() if x.oid == oid)
+        b.broker._drop(oid)
+        b.dirty.clear()
+        for _ in range(tb.PARTS):
+            b.dirty.update(b.part())
+            b.step()
+        assert b.sides[k].oid != oid and k in b.todo
+    run(go())
+
+
+class Told:
+    """The bot's half of the process that follows the stream."""
+    def __init__(self):
+        self.told, self.n = set(), 0
+
+    def want(self, ids):
+        self.told, self.n = set(ids), self.n + 1
+
+
+def test_the_process_beside_the_bot_hears_the_whole_list_every_five_seconds_and_a_new_bid_at_once(tmp_path, monkeypatch):
+    monkeypatch.setattr(tb, "WATCHED", 4)
+    async def go():
+        b, ck, j = make(tmp_path, n=6)
+        b.watch, now = Told(), ck()
+        b.tell_watch(now)
+        assert b.watch.n == 1 and len(b.watch.told) == 4           # nothing rests yet: the best four of the list
+        b.tell_watch(now + 1)
+        assert b.watch.n == 1                                      # nothing new
+        far = next(c for c in b.M if c not in b.watch.told)
+        b.sides[(far, 0)].nx = .06                                 # an order on its way where nobody looks yet
+        b.tell_watch(now + 2)
+        assert b.watch.n == 2 and far in b.watch.told
+        b.tell_watch(now + 6)
+        assert b.watch.n == 2
+        b.tell_watch(now + 7.1)
+        assert b.watch.n == 3                                      # five seconds after the last time
+    run(go())
+
+
+def test_a_bot_that_its_losses_have_stopped_follows_only_its_purchases(tmp_path):
+    async def go():
+        b, ck, j = make(tmp_path, n=6)
+        b.watch, now = Told(), ck()
+        b.pos["x"] = {"cid": "0xc2", "s": 0, "tok": b.M["0xc2"]["tok"][0], "n": 5.0, "price": .06, "ev": "g1", "t": now}
+        b.tell_watch(now)
+        assert len(b.watch.told) == 6
+        b.why = "test_stopped"
+        b.tell_watch(now + 61)                                     # a minute after its last bid
+        assert b.watch.told == {"0xc2"}
+        b.why = None
+        b.tell_watch(now + 70)
+        assert len(b.watch.told) == 6
+    run(go())
