@@ -1146,11 +1146,9 @@ class Traps:
         fit = [may(k) for k in keys]
         if self.c.assets and len(keys) <= self.c.max_bids:     # a window of five minutes cannot wait a minute for the next list: all its places at once
             fit = [True] * len(keys)
-        if sum(fit) > self.c.max_bids:                         # not enough places (a Saturday afternoon): the first, dearest rung earns least a place, it waits behind the cheaper ones of all markets
-            keys = [k for k in keys if len(k) > 2] + [k for k in keys if len(k) == 2]
-            fit = [may(k) for k in keys]
         self.order, self.place, self.expect, self.wants = [], {}, 0.0, 0
-        for k, ok in zip(keys, fit):                           # a side whose price is too low for a bid now takes no place, but it is watched
+        for k, ok in zip(keys, fit):                           # a side whose price is too low for a bid now takes no place, but it is watched. Not enough places (a Saturday afternoon): the busiest markets
+            #                                                    keep all their bids, the last ones get none: 1 500 markets make 97 % of the income (reports/193)
             self.wants += ok
             if self.wants > self.c.max_bids:
                 self.wants = self.c.max_bids

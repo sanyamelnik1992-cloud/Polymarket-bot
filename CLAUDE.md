@@ -1797,6 +1797,8 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     alone -16 %. Review after 30 closed purchases (about ten days). CORRECTED 26 Dec 05:50 UTC: public trades come NEWEST FIRST, also inside one second; a stable sort by the second alone (my `gsim.py`) reads them
     backwards. In the right order (`193_tools/insec.py`) the rule holds in all 16 weeks at every speed; what is bought after the first order of a fall is worth about nothing (52 % of the purchases in plus, 71 % when the other
     bids leave at once), and with fast pulls the old ladder too ends less often than written above (7 / 17 % against 1 / 1 %).
+    PLACES: on a Saturday at 15 - 17 UTC the bot wants ~17 000 bids and has 10 000. They go market by market, the busiest first, each with all its rungs (`Traps.rank_ingame`; until 26 Dec the cheap rungs of all markets came
+    first and the first rung last: with the new ladder that would have lost 61 % of the income of those hours). 97 % of the income comes from the 1 500 busiest markets, so 5 000 places keep 95 - 97 % of it.
   - 26 Dec, "ошибки в Telegram" (owner: "постоянно какие-то ошибки присылает тг"): the exchange ends an HTTP/2 connection after 10 000 requests (`<ConnectionTerminated error_code:0, last_stream_id:19999>`: no error,
     but the orders and cancels under way are lost, about two breaks an hour in the evening). `pmbot/bot/conn.py` `FreshTransport` / `keep_fresh`: the orders of the traps bots move to a new connection after 9 000
     requests, opened beside the old one; status `conn` = [changes, requests on this one]. `alerts.passing`: a broken line, "rate limited" and 5xx are journalled, the phone hears of them only when they come in three
