@@ -1954,6 +1954,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     the bot asks the exchange for both approvals before its first order there and leaves such markets out when one is missing. Giving an approval is the owner's.
   - Propose it after the first 100 closed paper purchases (groups first + quiet) with >= +3 c a share by `taker`; at the start `test_since` = that day and entries in START_ONCE + AUTOSTART. Off: -$20 by itself,
     < 1/3 of 60 orders filled, or > 5 c a share worse than the paper on the same 40 closed purchases.
+- **`reports/209_plan_for_next_session.md` (26 Dec 15:20 UTC) = THE ENTRY POINT for the session that goes on after the owner's limits ended (new ones on 31 Dec)**: money by bot (the traps bots lost $114 in their first 21 hours: late sales
+  of the same second reached our bids; since 13:02 UTC a bid goes at once, count from there), what waits for the owner's word, the checks whose rules were written before the data, the ready patches (`reports/209_ready_for_main/`, made on
+  main `e941cda3`, 1 528 tests passed) and how to put them in. Decide a ladder only after 30 closed live purchases (>= +20 % keep, < 0 off); no higher amounts and no new ladder with money before that. The "common guard of -$25" named in
+  `config/traps_mid_live.toml` was not found in the code. The tape of all games in play (`data/watch-ingame/<hour>.csv` on the server) is kept for three days only.
 - **`reports/189_dota2_almost_decided_and_game_items.md` (26 Dec; PAPER, prepared in the branch, main only on the owner's word)**: "Почти решённая игра", Dota 2: the leader by minute and gold (OpenDota's public live
   list, 30-47 s late; `radiant_lead` = net worth) at a chance >= 98 % is still sold at 0.90-0.985. Frozen rule F on 16 Nov - 24 Dec 184 bets / 1 lost / +2.8 c a share (t 5.0), the wider W (>= 95 %) 752 / 16 / +2.8 c, League
   of Legends unseen 1 837 / 23 / +2.2 c (no permitted live source of its state). $1-2 a day on $300. `pmbot-dota` = `config/dota.toml` + `scripts/run_dota.py` + `pmbot/dota.py` on the runner of run_hoops.py; exams in

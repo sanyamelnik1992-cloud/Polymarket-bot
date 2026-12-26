@@ -1,0 +1,235 @@
+From a2a936a5567b0a053169dbdf8e7ec646767e31c7 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 14:25:05 +0000
+Subject: [PATCH 1/4] Traps: a ladder can leave a sport so many minutes after
+ the listed start (`until_fams`), and the upper ladder gives its places to
+ esports, tennis and first-half markets first when orders are short
+ (reports/207)
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0146ryAzy3GLt8frSyenufGo
+---
+ pmbot/bot/traps.py      | 28 +++++++++++---
+ pmbot/traps.py          |  3 ++
+ tests/test_traps_top.py | 86 ++++++++++++++++++++++++++++++++++++-----
+ 3 files changed, 101 insertions(+), 16 deletions(-)
+
+diff --git a/pmbot/bot/traps.py b/pmbot/bot/traps.py
+index be3594a6..b885f2ff 100644
+--- a/pmbot/bot/traps.py
++++ b/pmbot/bot/traps.py
+@@ -143,6 +143,8 @@ class TrapCfg:
+                                      # Less than five shares cannot be offered: they are sold by `back`
+     skip_fams: list = field(default_factory=list)       # ingame: sports without a bid (T.sport_of)
+     gap_fams: dict = field(default_factory=dict)        # ingame: sport -> a gap of its own, wider than `gap`
++    until_fams: dict = field(default_factory=dict)      # ingame: sport -> minutes after the listed start of the game from which none of its markets has a bid any more (soccer: the markets of the first half
++                                     # from T.HALF_MIN on). Near the end one goal decides, everybody sells on it, and the second and third seller reach bids of 30 cents and more (reports/207)
+     pace: float = 0.0                # live: new bids a second at most; 0 = Traps.PACE. All live bots of the wallet together stay under the 40 a second the exchange takes (tests/test_traps_top.py adds up the settings)
+     slack: float = 0.02              # ingame: a bid that rests stays until the best bid of its side is so far under its line. The quotes of thin markets come and go; more slack = fewer orders for the same bids (reports/198)
+ 
+@@ -181,6 +183,7 @@ CAPS = {"quiet": {"shares": 10.0, "max_bids": 5500, "max_event": 8, "max_event_p
+ ROLES = {"mid": 0.30, "top": 0.20}                             # role -> the least `gap` with real money
+ TOP_OUT = frozenset(("nhl", "nfl"))                            # "top" with real money: not here. A score is sold by many at the same moment, the second of them meets a bid that is still on its way out (reports/196)
+ TOP_SOCCER = 0.30                                              # and in soccer only this far under the best bid (reports/197): a quarter of the later sellers may reach us then, at 20 cents not so many
++TOP_UNTIL = 90.0                                               # or at 20 cents, when the bids are gone 90 minutes after the start: until then they earned with every later seller counted (reports/207)
+ WHAT = ("quiet", "games", "ingame")
+ 
+ 
+@@ -246,14 +249,16 @@ def load_config(path, live_flag=False):
+         raise ValueError(f'traps.role: {" | ".join(ROLES)}, only with what = "ingame", without `assets` and `kinds`, unheld 0 or 1 (1 = also the NBA, reports/201); a live bot needs `neighbours`, `yields_to` and the gap of its test ({ROLES})')
+     if c.role == "top" and mode == "live" and (TOP_OUT - set(c.skip_fams) or not c.offer):
+         raise ValueError(f"traps.role top: no real money in {sorted(TOP_OUT - set(c.skip_fams))}, and only with `offer` (reports/196)")
+-    if c.role == "top" and mode == "live" and "soccer" not in c.skip_fams and c.gap_fams.get("soccer", c.gap) < TOP_SOCCER - 1e-9:
+-        raise ValueError(f"traps.role top: soccer with real money needs gap_fams.soccer >= {TOP_SOCCER} (reports/197)")
++    if c.role == "top" and mode == "live" and "soccer" not in c.skip_fams and c.gap_fams.get("soccer", c.gap) < TOP_SOCCER - 1e-9 and c.until_fams.get("soccer", 1e9) > TOP_UNTIL:
++        raise ValueError(f"traps.role top: soccer with real money needs until_fams.soccer <= {TOP_UNTIL:g} (reports/207) or gap_fams.soccer >= {TOP_SOCCER} (reports/197)")
+     if not (c.pace == 0 or 0.5 <= c.pace <= 24):
+         raise ValueError("traps.pace: 0 (the usual one) or 0.5 - 24 new bids a second")
+     if not 0.02 <= c.slack <= 0.15 or (c.slack > 0.02 + 1e-9 and (c.what != "ingame" or c.assets or c.kinds or (c.role and mode == "live"))):
+         raise ValueError("traps.slack: 0.02 - 0.15, more than 0.02 only for the cheap ladder during games: the middle one failed August with 0.12 (reports/198)")
+     if c.gap_fams and (c.what != "ingame" or c.assets or c.kinds or set(c.gap_fams) - T.FAMS or not all(isinstance(v, float) and c.gap <= v <= 0.40 for v in c.gap_fams.values())):
+         raise ValueError(f"traps.gap_fams (ingame): sport of {sorted(T.FAMS)} = {c.gap} - 0.40")
++    if c.until_fams and (c.what != "ingame" or c.assets or c.kinds or set(c.until_fams) - T.FAMS or not all(isinstance(v, float) and 30 <= v <= 300 for v in c.until_fams.values())):
++        raise ValueError(f"traps.until_fams (ingame): sport of {sorted(T.FAMS)} = 30.0 - 300.0 minutes after the start")
+     if (c.offer or c.skip_fams) and c.what != "ingame" or not (c.offer == 0 or 0.2 <= c.offer <= 0.9 and c.back) or set(c.skip_fams) - T.FAMS:
+         raise ValueError(f"traps (ingame): offer 0 or 0.2 - 0.9 with `back` for what is too small to be offered; skip_fams of {sorted(T.FAMS)}")
+     if c.together and (c.what == "ingame" or not c.yields_to or not 1000 <= c.together <= 25000 or not 0 < c.portion <= 1):
+@@ -1145,6 +1150,17 @@ class Traps:
+         """The prices under which a bid of ours can have to go, for the process that follows the stream."""
+         return sorted({round(max(d + g, self.c.lo) - self.c.slack, 4) for d, _ in self.rungs for g in (self.c.gap, *self.c.gap_fams.values())})
+ 
++    def first(self, m):
++        """ingame: who gets the places and the next order when there are too few for all: the busiest markets, those are swept most often. In the upper ladder the sports without `T.MANY` markets a game come first,
++        then the markets of soccer's first half once a hundred shares were traded in them, then the rest: a bid of the first two kinds brings several times as much (reports/207)."""
++        n = 0 if self.c.role != "top" or m["fam"] not in T.MANY else 1 if m["fam"] == "soccer" and m["vol"] >= 100 and any(x in m["typ"] for x in T.FIRST_HALF) else 2
++        return n, -m["vol"], m["cid"]
++
++    def closing(self, m, now):
++        """ingame: has the end game of this market begun (`until_fams`)? Then no bid of this ladder rests in it any more."""
++        n = self.c.until_fams.get(m.get("fam")) if self.c.until_fams else None
++        return n is not None and now >= m["start"] + 60 * (min(n, T.HALF_MIN) if any(x in m.get("typ", "") for x in T.FIRST_HALF) else n)
++
+     def held(self, m):
+         """ingame: may this market have bids? With `unheld` = 0 only where the exchange holds a taker's order for a second (not the NBA). With real money and more than 0 also in the NBA, where the three ladders passed
+         their tests (reports/201), and nowhere else without that second."""
+@@ -1284,10 +1300,10 @@ class Traps:
+     # ---------------------------------------------------------------- which bids
+     def rank_ingame(self):
+         """Every rung on both sides of every market of the games being played; want() decides from moment to moment which of them may rest."""
+-        n, keys = collections.Counter(), []
+-        for m in sorted(self.M.values(), key=lambda m: (-m["vol"], m["cid"])):         # the busiest markets first: when there is no place for all, those are swept most often
++        n, keys, now = collections.Counter(), [], self.clock()
++        for m in sorted(self.M.values(), key=self.first):
+             for s in (0, 1):
+-                if n[m["ev"]] < self.c.max_event and "start" in m and m["min"] <= self.c.shares and m["vol"] >= self.c.min_volume and m["typ"] not in self.c.skip_types and m["fam"] not in self.c.skip_fams and self.held(m):
++                if n[m["ev"]] < self.c.max_event and "start" in m and m["min"] <= self.c.shares and m["vol"] >= self.c.min_volume and m["typ"] not in self.c.skip_types and m["fam"] not in self.c.skip_fams and self.held(m) and not self.closing(m, now):
+                     n[m["ev"]] += 1
+                     keys += self.ladder(m["cid"], s)
+         def may(k):
+@@ -1346,7 +1362,7 @@ class Traps:
+         """A fixed price; the bid rests only while the best bid of its side is `gap` above it and at least `lo` (`slack` nearer before it is pulled). So only an order that starts up there and runs through the
+         book down to us can reach it; whoever leaves a bid standing while the price walks down loses (research of 25 Dec 2026)."""
+         b = self.best(x.cid, x.s) or 0.0
+-        if now < m["start"] or (self.c.assets and now >= m["end"] - self.c.stop_s) or f"{x.cid}|{x.s}|{x.d:g}" in self.done:
++        if now < m["start"] or (self.c.assets and now >= m["end"] - self.c.stop_s) or self.closing(m, now) or f"{x.cid}|{x.s}|{x.d:g}" in self.done:
+             x.hi_t = x.lo_t = None
+             return None
+         if b >= self.line(x.d, x.cid) - (self.c.slack if x.oid else 0.0) - 1e-9:
+diff --git a/pmbot/traps.py b/pmbot/traps.py
+index 8082d836..5d017d18 100644
+--- a/pmbot/traps.py
++++ b/pmbot/traps.py
+@@ -35,6 +35,9 @@ SPORTS = (("soccer", "soccer"), ("nfl", "nfl"), ("cfb", "cfb"), ("nba", "nba"),
+           ("esports", "esports"), ("basketball", "basketball"))
+ LEAGUES = frozenset("nfl cfb nba cbb nhl cwbb mlb".split())
+ FAMS = LEAGUES | {v for _, v in SPORTS} | {"other"}             # every name `sport_of` can give
++FIRST_HALF = ("first_half", "halftime")      # in the name of a kind of market (`typ`): decided when the first half ends
++MANY = frozenset(("soccer", "cfb", "cbb"))    # fifty to a hundred markets a game, most of them never swept: served last by the upper ladder when orders are short
++HALF_MIN = 35.0            # soccer: that is about 47 minutes after the listed start; the last bids of a ladder with `until_fams` leave these markets so many minutes after it (reports/207)
+ G_CONST, G_TRADED, G_USD, G_BEST = -7.615 + 0.276, 0.876, -0.081 / 5, 0.507
+ G_HOURS = ((1, 0.0), (3, -0.264), (6, -0.997), (12, -1.304), (24, -1.344), (1e9, -2.09))
+ G_SPORT = {"esports": 1.823, "tennis": 1.213, "nba": 0.940, "soccer": -1.068, "nfl": -0.221, "cfb": -1.163, "cbb": -0.066, "mlb": 0.362, "nhl": 0.002, "basketball": 0.118}
+diff --git a/tests/test_traps_top.py b/tests/test_traps_top.py
+index df7f4278..1567145d 100644
+--- a/tests/test_traps_top.py
++++ b/tests/test_traps_top.py
+@@ -390,7 +390,7 @@ def test_soccer_has_a_gap_of_its_own(tmp_path):
+         cfg = tb.load_config(LIVE, live_flag=True)
+         for fam, want in (("soccer", [.50, .40, .30]), ("tennis", [.60, .50, .40, .30])):
+             c = tb.load_config(LIVE, live_flag=True)
+-            c.traps.skip_fams = ["nhl", "nfl"]
++            c.traps.gap_fams, c.traps.until_fams = {"soccer": .30}, {}
+             c.state_file, c.kill_file, c.journal_dir, c.traps.neighbours = str(tmp_path / fam / "risk.json"), str(tmp_path / "STOP"), str(tmp_path / "j"), []
+             c.traps.yields_to, ck, cl, j = str(tmp_path / "w" / "wants.json"), Clock(), t.Client(), J()
+             b = tb.Traps(c, j, broker=g.real_broker(c, cl, ck, j), clock=ck, get=None, feed=object())
+@@ -406,7 +406,36 @@ def test_soccer_has_a_gap_of_its_own(tmp_path):
+             gone = {k[2] if len(k) > 2 else 0 for k in b.fallen("0xc1", 0, .775, ck.t)}              # 77.5 cents: under the line of 50 in soccer (80, two cents nearer), over that of 60 elsewhere (80, the same)
+             assert gone == ({1} if fam == "soccer" else {0}), fam
+             assert b.lines() == [.48, .58, .68, .78, .88]
+-        assert cfg.traps.gap_fams == {"soccer": .30} and "soccer" in cfg.traps.skip_fams
++        assert cfg.traps.gap_fams == {} and cfg.traps.until_fams == {"soccer": 90.0} and cfg.traps.skip_fams == ["nhl", "nfl"]
++    run(go())
++
++
++def test_soccer_only_until_the_end_game(tmp_path):
++    """Reports/207: in the last minutes one goal decides and everybody sells on it. The ladder leaves a game of soccer 90 minutes after the listed start, a market of the first half after 35."""
++    async def go():
++        for fam, typ, minutes, n in (("soccer", "moneyline", 90, 0), ("soccer", "totals", 90, 0), ("soccer", "first_half_totals", 35, 0), ("soccer", "soccer_halftime_result", 35, 0),
++                                     ("soccer", "both_teams_to_score_first_half", 35, 0), ("soccer", "moneyline", 35, 4), ("tennis", "moneyline", 90, 4), ("esports", "first_half_totals", 35, 4)):
++            c = tb.load_config(LIVE, live_flag=True)
++            d = tmp_path / f"{fam}-{typ}-{minutes}"
++            c.state_file, c.kill_file, c.journal_dir, c.traps.neighbours = str(d / "risk.json"), str(tmp_path / "STOP"), str(tmp_path / "j"), []
++            c.traps.yields_to, ck, cl, j = str(tmp_path / "w" / "wants.json"), Clock(), t.Client(), J()
++            b = tb.Traps(c, j, broker=g.real_broker(c, cl, ck, j), clock=ck, get=None, feed=object())
++            b.feed, b.watch = Feed(b), None
++            m = T.market_of(gm(1, endDate="2026-12-25T18:00:00Z"), {"slug": "e1", "volume": 900}, [])
++            b.M["0xc1"] = {**m, "start": NOW + 60 - 60 * minutes, "end": NOW + 86400, "typ": typ, "fam": fam, "ev": "g1"}      # the end game begins in a minute
++            b.tok = {"y1": ("0xc1", 0), "n1": ("0xc1", 1)}
++            b.feed.set("0xc1", .80, .82)
++            b.rank()
++            await g.both(b, b, ck)
++            ck.t = NOW + 58
++            await g.both(b, b, ck, .4)
++            assert len(b.broker.orders) == len(cl.open) == b.wants == 4, (fam, typ)
++            ck.t = NOW + 60
++            await g.both(b, b, ck, .4)                                                # the bot looks at every bid once in five seconds
++            assert len(b.broker.orders) == len(cl.open) == n, (fam, typ)
++            b.rank()                                                                  # and its places go to other games
++            await g.both(b, b, ck, 5)
++            assert b.wants == len(cl.open) == n and bool(b.order) == bool(n), (fam, typ)
+     run(go())
+ 
+ 
+@@ -422,20 +451,30 @@ def test_the_live_limits(tmp_path):
+     assert sum(x.traps.pace for x in every) < 40 and all(x.traps.pace and tb.HOT * x.live.max_orders_hour > 3600 * x.traps.pace for x in every)               # the exchange takes 40 a second from a wallet
+     assert all(x.traps.ramp_per_min >= 60 * x.traps.pace - 1 for x in every) and [round(1 / .085 / b.slow, 6) for b in [tb.Traps(x, J(), broker=object.__new__(tb.PaperTraps), get=None, feed=object()) for x in every]] == [x.traps.pace for x in every]
+     text = open(LIVE).read()
+-    for x, y in (("max_bids = 4000", "max_bids = 4001"), ("gap_fams = { soccer = 0.30 }", "gap_fams = { soccer = 0.10 }"), ("gap_fams = { soccer = 0.30 }", "gap_fams = { chess = 0.30 }"), ("max_positions_usd = 25.0", "max_positions_usd = 26.0"), ("test_stop = 15.0", "test_stop = 16.0"), ("test_limit = 25.0", "test_limit = 26.0"),
++    for x, y in (("max_bids = 4000", "max_bids = 4001"), ("until_fams = { soccer = 90.0 }", "until_fams = { soccer = 90.0 }\ngap_fams = { soccer = 0.10 }"), ("until_fams = { soccer = 90.0 }", "until_fams = { soccer = 90.0 }\ngap_fams = { chess = 0.30 }"), ("max_positions_usd = 25.0", "max_positions_usd = 26.0"), ("test_stop = 15.0", "test_stop = 16.0"), ("test_limit = 25.0", "test_limit = 26.0"),
+                  ("[0.30, 1.5]", "[0.30, 2.0]"), ("\ngap = 0.20", "\ngap = 0.15"), ('"nhl", ', ""), (', "nfl"]', "]"), ("\noffer = 0.3", "\noffer = 0.0"), ("\noffer = 0.3", "\noffer = 0.95"),
+                  ("\nback = 0.9", "\nback = 0.0"), ('"nfl"]', '"nfl", "chess"]'), ("unheld = 1.0", "unheld = 0.25"), ("reserve_usd = 100.0", "reserve_usd = 60.0"), ('yields_to = "data/state/traps_ingame_live/wants.json"', 'yields_to = ""')):
+         assert text.count(x) == 1, x
+         (tmp_path / "x.toml").write_text(text.replace(x, y))
+         with pytest.raises(ValueError):
+             tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
+-    soccer = text.replace('"soccer", ', "")
+-    (tmp_path / "x.toml").write_text(soccer)
+-    assert tb.load_config(str(tmp_path / "x.toml"), live_flag=True).traps.skip_fams == ["nhl", "nfl"]                 # soccer only at 30 cents under the best bid (reports/197)
+-    for y in ("gap_fams = { soccer = 0.25 }", "gap_fams = { tennis = 0.30 }", ""):
+-        (tmp_path / "x.toml").write_text(soccer.replace("gap_fams = { soccer = 0.30 }", y))
+-        with pytest.raises(ValueError):
+-            tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
++    assert (c.traps.skip_fams, c.traps.gap_fams, c.traps.until_fams) == (["nhl", "nfl"], {}, {"soccer": 90.0})
++    was = "until_fams = { soccer = 90.0 }"
++    for y, ok in (("gap_fams = { soccer = 0.30 }", True), ("gap_fams = { soccer = 0.25 }", False), ("gap_fams = { tennis = 0.30 }", False), ("", False)):      # soccer only at 30 cents under the best bid (reports/197)
++        (tmp_path / "x.toml").write_text(text.replace(was, y))
++        if ok:
++            assert tb.load_config(str(tmp_path / "x.toml"), live_flag=True).traps.until_fams == {}
++        else:
++            with pytest.raises(ValueError):
++                tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
++    for y, ok in ((was, True), ("until_fams = { soccer = 60.0 }", True), ("until_fams = { soccer = 95.0 }", False), ("until_fams = { tennis = 90.0 }", False),
++                  ("until_fams = { soccer = 90 }", False), ("until_fams = { soccer = 20.0 }", False), ("until_fams = { soccer = 90.0, chess = 90.0 }", False)):
++        (tmp_path / "x.toml").write_text(text.replace(was, y))                                                      # or at 20 cents, gone before the end game (reports/207)
++        if ok:
++            assert tb.load_config(str(tmp_path / "x.toml"), live_flag=True).traps.gap_fams == {}
++        else:
++            with pytest.raises(ValueError):
++                tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
+     with pytest.raises(ValueError):
+         tb.load_config(LIVE)
+     q = open(os.path.join(t.ROOT, "config", "traps_live.toml")).read().replace("[traps]\n", "[traps]\noffer = 0.3\nback = 0.9\n", 1)
+@@ -470,3 +509,30 @@ def test_a_restart_offers_what_was_bought_before(tmp_path):
+         (b2,), _, _, _ = bots(tmp_path, names=("top",))
+         assert b2.pos["0xc1|0"]["n"] == 5 and b2.pos["0xc1|0"]["ask"] is None and b2.pos["0xc1|0"]["last"] == 0
+     run(go())
++
++
++def test_when_places_are_short_esports_and_the_first_half_go_first(tmp_path):
++    """Reports/207: a bid of the upper ladder brings several times as much in the sports with few markets a game and in the markets of soccer's first half. The other ladders: the busiest markets first."""
++    (b,), _, _, _ = bots(tmp_path, names=("top",))
++    m = b.M.pop("0xc1")
++    for i, (fam, typ, vol) in enumerate((("esports", "moneyline", 900.0), ("soccer", "moneyline", 9000.0), ("soccer", "first_half_totals", 400.0), ("tennis", "moneyline", 3000.0), ("soccer", "totals", 99000.0),
++                                         ("soccer", "soccer_halftime_result", 500.0), ("cfb", "first_half_totals", 30000.0), ("soccer", "first_half_totals", 90.0))):
++        c = f"0xm{i}"
++        b.M[c] = {**m, "cid": c, "fam": fam, "typ": typ, "vol": vol, "ev": f"g{i}", "bid": .85, "ask": .87}
++    b.c.max_bids = 16                                                             # four markets of seven, each with its four bids
++    b.rank_ingame()
++    assert list(dict.fromkeys(k[0] for k in b.order)) == ["0xm3", "0xm0", "0xm5", "0xm2"] and b.wants == 16
++    b.c.max_bids = 24
++    b.rank_ingame()
++    assert list(dict.fromkeys(k[0] for k in b.order)) == ["0xm3", "0xm0", "0xm5", "0xm2", "0xm4", "0xm6"]
++    b.c.max_bids = 100
++    b.rank_ingame()
++    assert list(dict.fromkeys(k[0] for k in b.order))[6:] == ["0xm1", "0xm7"]                    # nobody trades there: last, first half or not
++    b.c.role, b.c.max_bids = "mid", 16
++    b.rank_ingame()
++    assert list(dict.fromkeys(k[0] for k in b.order)) == ["0xm4", "0xm6", "0xm1", "0xm3"]                    # the other ladders: the busiest first
++    b.c.role, b.c.max_bids, b.c.max_event = "top", 100, 2
++    for m in b.M.values():
++        m["ev"] = "one game"
++    b.rank_ingame()
++    assert list(dict.fromkeys(k[0] for k in b.order)) == ["0xm3"]                                 # two sides = one market of a game: the first one
+-- 
+2.43.0
+

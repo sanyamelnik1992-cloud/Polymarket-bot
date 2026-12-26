@@ -1,0 +1,550 @@
+From 4fa775493ab30c966936311ce6938009f84e0e9f Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 14:39:33 +0000
+Subject: [PATCH 4/4] Traps: a bot of its own for "No" in the daily temperature
+ markets (a REAL MONEY unit, installed and NOT started; reports/208)
+
+"Highest / Lowest temperature in CITY on DATE": bids at 12, 6 and 3 cents on "No" only, each while the best bid of "No" is 20 cents
+above it, gone at the first word of the stream that the price has fallen, sold at 90 % of the price before the fall or held to the end.
+Rules written down before the data were opened: April - November 2026, 20 November - 24 December, the real books of last winter.
+
+- pmbot/traps.py: fetch_temperature(), the open markets of these events until two hours after their listed end
+- pmbot/bot/traps.py: kinds = ["temperature"] (alone in its bot), traps.sides ([1] = only "No"; the loader refuses the other side with
+  real money), its own limits in CAPS: $40 bought at once, the test stops at -$15, at most $20 in one market
+- config/traps_weather_live.toml, deploy/pmbot-traps-weather-live.service: a deploy installs the unit, a human starts it once
+- pace 0.3 a second: the seven live bots together stay under the 40 orders a second of the wallet
+
+Nothing changes for the running bots.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0146ryAzy3GLt8frSyenufGo
+---
+ config/traps_weather_live.toml          |  54 ++++++++
+ deploy/autoupdate.sh                    |   2 +-
+ deploy/install_units.sh                 |   6 +-
+ deploy/pmbot-traps-weather-live.service |  26 ++++
+ pmbot/bot/traps.py                      |  33 +++--
+ pmbot/notify.py                         |   1 +
+ pmbot/ops.py                            |   2 +-
+ pmbot/traps.py                          |  28 ++++
+ scripts/report_journal.py               |   5 +-
+ scripts/run_traps.py                    |   1 +
+ tests/test_ops.py                       |   2 +-
+ tests/test_traps_weather.py             | 163 ++++++++++++++++++++++++
+ 12 files changed, 304 insertions(+), 19 deletions(-)
+ create mode 100644 config/traps_weather_live.toml
+ create mode 100644 deploy/pmbot-traps-weather-live.service
+ create mode 100644 tests/test_traps_weather.py
+
+diff --git a/config/traps_weather_live.toml b/config/traps_weather_live.toml
+new file mode 100644
+index 00000000..294e6a50
+--- /dev/null
++++ b/config/traps_weather_live.toml
+@@ -0,0 +1,54 @@
++# "Ловушки: погода" with REAL MONEY (pmbot/bot/traps.py, what = "ingame" with kinds = ["temperature"], reports/208): cheap bids on "No" in the daily markets "Highest / Lowest temperature in CITY on DATE".
++# Prepared on 26 Dec 2026, NOT STARTED: its start is a word of the owner.
++# The idea: such a book is thin. One order "Yes" that is bigger than what stands there runs up to 90 cents and more, "No" falls to a few cents for some seconds and then comes back. A bid that rests there buys it, a bid
++# on "Yes" does not earn (whoever sells "Yes" cheaply mostly knows the new reading). Rules written down before the data were opened, each period opened once:
++#   1 Apr - 19 Nov 2026, public trades, 12 / 6 / 3 cents on "No", until 14:00 UTC of the market's day     $20.8 a day -> +$53.8, t 9.8, 8 of 8 months in plus (reports/192)
++#   1 Aug - 24 Dec, the same bids from 14:00 UTC until the exchange closes the market                     $7.2 a day -> +$19.4, t 5.5, 5 of 5 months; every later seller of the same second counted +86 % of the money, t 4.4
++#   Oct 2025 - Mar 2026 on real books, eight prices from 60 to 3 cents, gone 0.15 s after the fall        $3 768 -> +$5 686, t 5.4; each price by itself t 3 and more
++# This ladder within these limits: 1 Aug - 24 Dec +$49 a day if every purchase is caught, 20 Nov - 24 Dec +$12; +$9 and +$1.5 if half of them are and half of every gain is left (+$2.6 and -$0.5 when every
++# later seller of the same second reaches us too). The dearer bids of the tests (20 - 60 cents)
++# earn nothing more inside $40: they hold the money the cheap ones need.
++journal_dir = "data/journal-traps-weather-live"
++
++[traps]
++what = "ingame"
++kinds = ["temperature"]
++sides = [1]                  # only "No"
++neighbours = ["data/state/traps_live/risk.json", "data/state/traps_wide_live/risk.json"]      # neither of them has bids in these markets (T.NOT, T.NOT_WIDE); if one has shares there, this bot stays out
++rungs = [[0.12, 4.0], [0.06, 8.0], [0.03, 8.0]]       # price, dollars (at least 5 shares): one sweep costs at most $20
++gap = 0.20                   # a bid rests only while the best bid of its side is 20 cents above it
++poll_s = 2.0                 # the best prices for the new bids: every two seconds is enough, these quotes move little (one bid in 750 markets goes every ten seconds); a fall is told by `watch`
++pull_s = 0.0
++watch = true                 # the bids go at the first word of the stream, which a process of its own reads. The exchange holds no order back in these markets
++patience_s = 0.0
++back = 0.9                   # sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the market
++min_volume = 0.0
++max_volume = 1000000.0
++feed_max_age_s = 12.0        # no word for twelve seconds: every bid is pulled
++shares = 5
++max_bids = 3000              # the 1 000 busiest of about 2 500 markets: all of the income of the last five weeks, 92 % since August (500 markets: 89 and 67 %); they stand beside the places the other traps bots share
++max_event = 12               # the markets of one city and day
++max_event_positions = 2      # one reading of the thermometer decides all of them
++max_positions_usd = 40.0     # bought at once; most of it comes back within hours
++test_since = "2026-12-26"
++test_stop = 15.0
++test_limit = 40.0
++universe_every_s = 900.0
++yields_to = "data/state/traps_ingame_live/wants.json"      # a refusal "no more orders" is told where the ladders look: they make room
++orders_file = true
++pace = 0.3                   # new bids a second, up to one a second while the others leave the exchange idle (Traps.gap_s): the list is full after an hour. The seven live bots together stay under the 40 of the wallet
++
++[live]
++max_shares = 400
++max_resting_usd = 24000.0    # bounded by the number of bids, not by the wallet (the exchange counts the balance for each market separately)
++reserve_usd = 100.0          # stays free for the other live bots of this wallet
++max_orders_hour = 6000       # a runaway guard: 3 000 bids renewed every 72 minutes are 2 500 an hour, the moves come on top
++ttl_s = 7200                 # a bid expires by itself two hours after it was placed
++reconcile_every_s = 60.0
++
++[risk]
++state_file = "data/state/traps_weather_live/risk.json"
++kill_file = "STOP"
++
++[execution]
++mode = "live"
+diff --git a/deploy/autoupdate.sh b/deploy/autoupdate.sh
+index 0959eca8..c7bc4985 100644
+--- a/deploy/autoupdate.sh
++++ b/deploy/autoupdate.sh
+@@ -79,7 +79,7 @@ touched() {   # touched <unit>: does this update change something for it? A unit
+   return 1
+ }
+ if [ -n "$RUNTIME" ]; then
+-  for u in pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-99-live pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-15-live pmbot-lock-early pmbot-lock-15-early pmbot-lock-15-early-live pmbot-lock-15-early-alt pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-1h-early-live pmbot-lock-1h-tier pmbot-lock-4h-early pmbot-lock-4h-early-live pmbot-lock-1d-early pmbot-lock-1d-early-live pmbot-above pmbot-range pmbot-daily pmbot-daily-live pmbot-restbids-live pmbot-traps pmbot-traps-games pmbot-traps-live pmbot-traps-games-live pmbot-traps-ingame pmbot-traps-ingame-live pmbot-traps-updown-live pmbot-traps-wide-live pmbot-traps-mid-live pmbot-traps-top-live pmbot-pairs-live pmbot-daily-wide pmbot-daily-long pmbot-hour-above pmbot-lock-touch pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-fair-fut pmbot-lock-15-fair pmbot-lock-99-sigma pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-maker-v2n pmbot-maker-v8n pmbot-maker-v2nx pmbot-maker-live pmbot-rewards pmbot-weather-rec pmbot-feedrec pmbot-findaily pmbot-gpu-index pmbot-arb pmbot-hourly pmbot-hourly-last pmbot-tg; do
++  for u in pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-99-live pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-15-live pmbot-lock-early pmbot-lock-15-early pmbot-lock-15-early-live pmbot-lock-15-early-alt pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-1h-early-live pmbot-lock-1h-tier pmbot-lock-4h-early pmbot-lock-4h-early-live pmbot-lock-1d-early pmbot-lock-1d-early-live pmbot-above pmbot-range pmbot-daily pmbot-daily-live pmbot-restbids-live pmbot-traps pmbot-traps-games pmbot-traps-live pmbot-traps-games-live pmbot-traps-ingame pmbot-traps-ingame-live pmbot-traps-updown-live pmbot-traps-wide-live pmbot-traps-mid-live pmbot-traps-top-live pmbot-traps-weather-live pmbot-pairs-live pmbot-daily-wide pmbot-daily-long pmbot-hour-above pmbot-lock-touch pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-fair-fut pmbot-lock-15-fair pmbot-lock-99-sigma pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-maker-v2n pmbot-maker-v8n pmbot-maker-v2nx pmbot-maker-live pmbot-rewards pmbot-weather-rec pmbot-feedrec pmbot-findaily pmbot-gpu-index pmbot-arb pmbot-hourly pmbot-hourly-last pmbot-tg; do
+     # 3 s apart: ten Python processes starting at once (imports, tables, feeds) saturate the 2 vCPU for a minute
+     if systemctl is-active -q "$u" && touched "$u"; then systemctl restart --no-block "$u"; RESTARTED+=("$u"); sleep 3; fi
+   done
+diff --git a/deploy/install_units.sh b/deploy/install_units.sh
+index 6eb0273c..5622ab1f 100644
+--- a/deploy/install_units.sh
++++ b/deploy/install_units.sh
+@@ -19,7 +19,7 @@ done
+ 
+ # the Telegram bot may start/stop/restart exactly these units and trigger an update -- nothing else
+ CMDS=""
+-for u in pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-99-live pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-15-live pmbot-lock-early pmbot-lock-15-early pmbot-lock-15-early-live pmbot-lock-15-early-alt pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-1h-early-live pmbot-lock-1h-tier pmbot-lock-4h-early pmbot-lock-4h-early-live pmbot-lock-1d-early pmbot-lock-1d-early-live pmbot-above pmbot-range pmbot-daily pmbot-daily-live pmbot-restbids-live pmbot-traps pmbot-traps-games pmbot-traps-live pmbot-traps-games-live pmbot-traps-ingame pmbot-traps-ingame-live pmbot-traps-updown-live pmbot-traps-wide-live pmbot-traps-mid-live pmbot-traps-top-live pmbot-pairs-live pmbot-daily-wide pmbot-daily-long pmbot-hour-above pmbot-lock-touch pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-fair-fut pmbot-lock-15-fair pmbot-lock-99-sigma pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-maker-live pmbot-rewards pmbot-rewards-live pmbot-weather-rec pmbot-feedrec pmbot-release-rec pmbot-findaily pmbot-gpu-index pmbot-hoops pmbot-dates pmbot-stocks pmbot-dips pmbot-soccer pmbot-latprobe pmbot-arb pmbot-hourly pmbot-hourly-last pmbot-recorder pmbot-tg pmbot-autoupdate.service; do
++for u in pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-99-live pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-15-live pmbot-lock-early pmbot-lock-15-early pmbot-lock-15-early-live pmbot-lock-15-early-alt pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-1h-early-live pmbot-lock-1h-tier pmbot-lock-4h-early pmbot-lock-4h-early-live pmbot-lock-1d-early pmbot-lock-1d-early-live pmbot-above pmbot-range pmbot-daily pmbot-daily-live pmbot-restbids-live pmbot-traps pmbot-traps-games pmbot-traps-live pmbot-traps-games-live pmbot-traps-ingame pmbot-traps-ingame-live pmbot-traps-updown-live pmbot-traps-wide-live pmbot-traps-mid-live pmbot-traps-top-live pmbot-traps-weather-live pmbot-pairs-live pmbot-daily-wide pmbot-daily-long pmbot-hour-above pmbot-lock-touch pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-fair-fut pmbot-lock-15-fair pmbot-lock-99-sigma pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-maker-live pmbot-rewards pmbot-rewards-live pmbot-weather-rec pmbot-feedrec pmbot-release-rec pmbot-findaily pmbot-gpu-index pmbot-hoops pmbot-dates pmbot-stocks pmbot-dips pmbot-soccer pmbot-latprobe pmbot-arb pmbot-hourly pmbot-hourly-last pmbot-recorder pmbot-tg pmbot-autoupdate.service; do
+   for a in start restart stop; do CMDS="$CMDS, /usr/bin/systemctl $a --no-block $u"; done
+ done
+ echo "$USER_NAME ALL=(root) NOPASSWD: ${CMDS#, }" > /etc/sudoers.d/pmbot
+@@ -155,6 +155,8 @@ done
+ # deploy: a human starts it once; a later stop or /off sticks.
+ # reports/196: "Ловушки: верхние" (pmbot-traps-top-live, REAL MONEY: five shares at 60, 50, 40 and 30 cents during games of the sports where few sell on the same news, open positions <= $25, the test stops at -$15) is
+ # installed, not started, by a deploy: a human starts it once; a later stop or /off sticks.
++# reports/208: "Ловушки: погода" (pmbot-traps-weather-live, REAL MONEY: bids of 4 and 8 dollars at 12, 6 and 3 cents on "No" in the daily temperature markets, open positions <= $40, the test stops at -$15) is
++# installed, not started, by a deploy: a human starts it once; a later stop or /off sticks.
+ # reports/173: "Почти решённый матч" (pmbot-hoops), the paper log of the almost decided college basketball games, no orders, no keys: starts once.
+ # reports/169: "Вопросы с датой" (pmbot-dates), the paper bot of the questions with a date, no orders, no keys: starts once.
+ # reports/170: "Акции США" (pmbot-stocks), the paper bot of the US stocks on the last session of their market, no orders, no keys: starts once.
+@@ -187,7 +189,7 @@ done
+ # back by themselves after a server reboot. A unit of this list that is RUNNING now is enabled at boot; one that is stopped (/off, or a
+ # live unit that exited after two stop days in a row and waits for /restart) is disabled, so a reboot never starts what a human or a stop
+ # rule switched off. A crash is already covered by Restart=on-failure. Retired and paused units never get here.
+-AUTOSTART="pmbot-lock-15-live pmbot-lock-15-early-live pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live pmbot-lock-15-tier pmbot-lock-15-early pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-lock-1h-tier pmbot-lock-99-sigma pmbot-daily pmbot-daily-live pmbot-restbids-live pmbot-daily-wide pmbot-hour-above pmbot-gpu-index pmbot-daily-long pmbot-hoops pmbot-dates pmbot-stocks pmbot-dips pmbot-soccer pmbot-traps pmbot-traps-games pmbot-traps-live pmbot-traps-games-live pmbot-traps-ingame pmbot-traps-ingame-live pmbot-traps-updown-live pmbot-traps-wide-live pmbot-traps-mid-live pmbot-traps-top-live pmbot-pairs-live"
++AUTOSTART="pmbot-lock-15-live pmbot-lock-15-early-live pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live pmbot-lock-15-tier pmbot-lock-15-early pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-lock-1h-tier pmbot-lock-99-sigma pmbot-daily pmbot-daily-live pmbot-restbids-live pmbot-daily-wide pmbot-hour-above pmbot-gpu-index pmbot-daily-long pmbot-hoops pmbot-dates pmbot-stocks pmbot-dips pmbot-soccer pmbot-traps pmbot-traps-games pmbot-traps-live pmbot-traps-games-live pmbot-traps-ingame pmbot-traps-ingame-live pmbot-traps-updown-live pmbot-traps-wide-live pmbot-traps-mid-live pmbot-traps-top-live pmbot-traps-weather-live pmbot-pairs-live"
+ sleep 3                                                           # the START_ONCE / RESUME_ONCE starts above do not block
+ for u in $AUTOSTART; do
+   [ -e "$REPO/deploy/$u.service" ] || continue
+diff --git a/deploy/pmbot-traps-weather-live.service b/deploy/pmbot-traps-weather-live.service
+new file mode 100644
+index 00000000..85787e2e
+--- /dev/null
++++ b/deploy/pmbot-traps-weather-live.service
+@@ -0,0 +1,26 @@
++[Unit]
++Description=pmbot "Ловушки: погода" LIVE (config/traps_weather_live.toml: bids at 12, 6 and 3 cents on "No" in the daily temperature markets, REAL MONEY, open positions up to $40)
++After=network-online.target
++Wants=network-online.target
++StartLimitIntervalSec=600
++StartLimitBurst=5
++# a Telegram /off survives a reboot and an automatic restart
++ConditionPathExists=!__REPO__/data/state/off-pmbot-traps-weather-live
++
++[Service]
++User=__USER__
++WorkingDirectory=__REPO__
++EnvironmentFile=/etc/pmbot/pmbot.env
++# REAL MONEY (reports/208): a human starts it once (the installer does not); a later stop or /off sticks.
++ExecStart=__REPO__/.venv/bin/python scripts/run_traps.py --config config/traps_weather_live.toml --live
++# below the bots during games (1000, 700): their pulls come first
++CPUWeight=400
++Restart=on-failure
++RestartSec=30
++# SIGINT = pull every order, then exit; what was bought stays in the state file and is offered again after the next start
++KillSignal=SIGINT
++# thousands of bids, and the other bots of the wallet cancel at the same time
++TimeoutStopSec=300
++
++[Install]
++WantedBy=multi-user.target
+diff --git a/pmbot/bot/traps.py b/pmbot/bot/traps.py
+index b885f2ff..27a38284 100644
+--- a/pmbot/bot/traps.py
++++ b/pmbot/bot/traps.py
+@@ -131,7 +131,9 @@ class TrapCfg:
+     periods: list = field(default_factory=lambda: list(T.UPDOWN_S))      # these lengths; the bids go in
+     ahead_s: float = 900.0           # so long before the window opens, and are taken off
+     stop_s: float = 10.0             # so long before it ends
+-    kinds: list = field(default_factory=list)       # ingame: no games, but all the other markets of these kinds in their last week (T.fetch_wide, reports/183)
++    kinds: list = field(default_factory=list)       # ingame: no games, but all the other markets of these kinds in their last week (T.fetch_wide, reports/183); ["temperature"] = the daily temperature of the
++                                     # cities (T.fetch_temperature, reports/208), a bot of its own
++    sides: list = field(default_factory=lambda: [0, 1])      # ingame: the sides of a market that get bids; [1] = only the second one ("No")
+     neighbours: list = field(default_factory=list)  # state files of the live bots that can have shares in the same markets: a market where the bot of the quiet markets still holds something is
+                                      # left alone, and shares of the others are never taken for a purchase of ours
+     together: int = 0                # quiet, games: all bids of the traps bots of this wallet together (0 = everybody for himself). The bids during games are worth the most, so their bot takes
+@@ -179,7 +181,9 @@ CAPS = {"quiet": {"shares": 10.0, "max_bids": 5500, "max_event": 8, "max_event_p
+         "mid": {"shares": 5.0, "max_bids": 3000, "max_event": 400, "max_event_positions": 4, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0, "ladder_usd": 10.0},
+         # 26 Dec: a third ladder, 60 to 30 cents, the smallest orders the exchange takes, only in the sports where few others sell on the same news (reports/196). The owner: "я же етбя просил сделай как те
+         # коешльки которые зарабатывают но лучше что бы мы их обгоняли", "если ты уверен и все проверил я даю тебе разрешение запускать все на деньги"
+-        "top": {"shares": 5.0, "max_bids": 4000, "max_event": 400, "max_event_positions": 4, "max_positions_usd": 25.0, "test_stop": 15.0, "test_limit": 25.0, "ladder_usd": 9.0}}
++        "top": {"shares": 5.0, "max_bids": 4000, "max_event": 400, "max_event_positions": 4, "max_positions_usd": 25.0, "test_stop": 15.0, "test_limit": 25.0, "ladder_usd": 9.0},
++        # the bids of 12, 6 and 3 cents on "No" in the markets on the daily temperature of the cities (`kinds` = ["temperature"], reports/208): a bot of its own, prepared on 26 Dec, not started; its start is the owner's word
++        "weather": {"shares": 5.0, "max_bids": 3000, "max_event": 24, "max_event_positions": 2, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0, "ladder_usd": 20.0}}
+ ROLES = {"mid": 0.30, "top": 0.20}                             # role -> the least `gap` with real money
+ TOP_OUT = frozenset(("nhl", "nfl"))                            # "top" with real money: not here. A score is sold by many at the same moment, the second of them meets a bid that is still on its way out (reports/196)
+ TOP_SOCCER = 0.30                                              # and in soccer only this far under the best bid (reports/197): a quarter of the later sellers may reach us then, at 20 cents not so many
+@@ -189,7 +193,7 @@ WHAT = ("quiet", "games", "ingame")
+ 
+ def name_of(c):
+     """The bot a config is for: a key of CAPS and of Traps.PACE."""
+-    return c.role or ("updown" if c.assets else "wide" if c.kinds else c.what)
++    return c.role or ("updown" if c.assets else "weather" if c.kinds == [T.TEMP] else "wide" if c.kinds else c.what)
+ 
+ 
+ def caps_of(c):
+@@ -241,18 +245,22 @@ def load_config(path, live_flag=False):
+         if mode == "live" and set(c.assets) - T.UPDOWN_THIN:
+             raise ValueError(f"traps.assets: {sorted(set(c.assets) - T.UPDOWN_THIN)} did not pass the test of reports/182, no real money there")
+     if c.kinds:
+-        if c.what != "ingame" or c.assets or len(set(c.kinds)) != len(c.kinds) or set(c.kinds) - {k for k, _ in T.KINDS}:
+-            raise ValueError(f"traps.kinds: only with what = \"ingame\" and without `assets`, of {[k for k, _ in T.KINDS]}")
+-        if mode == "live" and (set(c.kinds) - T.KINDS_LIVE or not c.neighbours or not c.yields_to):
+-            raise ValueError(f"traps.kinds: {sorted(set(c.kinds) - T.KINDS_LIVE)} did not pass the test of reports/183, no real money there; a live bot needs `neighbours` and `yields_to`")
++        if c.what != "ingame" or c.assets or len(set(c.kinds)) != len(c.kinds) or (c.kinds != [T.TEMP] and set(c.kinds) - {k for k, _ in T.KINDS}):
++            raise ValueError(f"traps.kinds: only with what = \"ingame\" and without `assets`, of {[k for k, _ in T.KINDS]}, or [\"{T.TEMP}\"] alone")
++        if mode == "live" and (set(c.kinds) - T.KINDS_LIVE - {T.TEMP} or not c.neighbours or not c.yields_to):
++            raise ValueError(f"traps.kinds: {sorted(set(c.kinds) - T.KINDS_LIVE - {T.TEMP})} did not pass the test of reports/183, no real money there; a live bot needs `neighbours` and `yields_to`")
++    if c.sides not in ([0, 1], [0], [1]) or (c.sides != [0, 1] and c.what != "ingame"):
++        raise ValueError("traps.sides (ingame): [0, 1], or [0] / [1] for one side of the markets")
++    if c.kinds == [T.TEMP] and mode == "live" and c.sides != [1]:
++        raise ValueError(f'traps.kinds ["{T.TEMP}"]: only the bids on "No" passed the tests (sides = [1], reports/208), no real money on the other side')
+     if c.role and (c.role not in ROLES or c.what != "ingame" or c.assets or c.kinds or c.unheld not in (0, 1) or (mode == "live" and (not c.neighbours or not c.yields_to or c.gap < ROLES[c.role] - 1e-9))):
+         raise ValueError(f'traps.role: {" | ".join(ROLES)}, only with what = "ingame", without `assets` and `kinds`, unheld 0 or 1 (1 = also the NBA, reports/201); a live bot needs `neighbours`, `yields_to` and the gap of its test ({ROLES})')
+     if c.role == "top" and mode == "live" and (TOP_OUT - set(c.skip_fams) or not c.offer):
+         raise ValueError(f"traps.role top: no real money in {sorted(TOP_OUT - set(c.skip_fams))}, and only with `offer` (reports/196)")
+     if c.role == "top" and mode == "live" and "soccer" not in c.skip_fams and c.gap_fams.get("soccer", c.gap) < TOP_SOCCER - 1e-9 and c.until_fams.get("soccer", 1e9) > TOP_UNTIL:
+         raise ValueError(f"traps.role top: soccer with real money needs until_fams.soccer <= {TOP_UNTIL:g} (reports/207) or gap_fams.soccer >= {TOP_SOCCER} (reports/197)")
+-    if not (c.pace == 0 or 0.5 <= c.pace <= 24):
+-        raise ValueError("traps.pace: 0 (the usual one) or 0.5 - 24 new bids a second")
++    if not (c.pace == 0 or 0.3 <= c.pace <= 24):
++        raise ValueError("traps.pace: 0 (the usual one) or 0.3 - 24 new bids a second")
+     if not 0.02 <= c.slack <= 0.15 or (c.slack > 0.02 + 1e-9 and (c.what != "ingame" or c.assets or c.kinds or (c.role and mode == "live"))):
+         raise ValueError("traps.slack: 0.02 - 0.15, more than 0.02 only for the cheap ladder during games: the middle one failed August with 0.12 (reports/198)")
+     if c.gap_fams and (c.what != "ingame" or c.assets or c.kinds or set(c.gap_fams) - T.FAMS or not all(isinstance(v, float) and c.gap <= v <= 0.40 for v in c.gap_fams.values())):
+@@ -980,7 +988,7 @@ class Side:
+ class Traps:
+     PULL_AGAIN_S = 1.0
+     PLACE_GAP_S = 0.085        # live: ~12 bids a second for each of the three bots of this kind, which fill their lists at the same time after an update (the exchange takes 40 orders a second from a
+-    PACE = {"ingame": 0.84, "quiet": 3.5, "games": 3.5, "mid": 0.784, "top": 3.9, "updown": 4.0, "wide": 4.0}      # wallet); so divided that the cheap ladder during games has 14 a second, the middle one 15,
++    PACE = {"ingame": 0.84, "quiet": 3.5, "games": 3.5, "mid": 0.784, "top": 3.9, "updown": 4.0, "wide": 4.0, "weather": 39.2}      # wallet); so divided that the cheap ladder during games has 14 a second, the middle one 15,
+                                # the upper one 3, the two ladders that wait for days 3.4 each: 39 in all. With seventy games at once the cheap one needs 24 placements a minute and game (`slack` 0.12), the middle
+                                # one 45 (reports/198): 14 and 15 a second hold 7 000 and 2 500 bids. "updown" and "wide" (3 each) are off since 26 Dec, there is no room for them beside "mid". `pace` in the
+                                # settings goes before this table
+@@ -1302,7 +1310,7 @@ class Traps:
+         """Every rung on both sides of every market of the games being played; want() decides from moment to moment which of them may rest."""
+         n, keys, now = collections.Counter(), [], self.clock()
+         for m in sorted(self.M.values(), key=self.first):
+-            for s in (0, 1):
++            for s in self.c.sides:
+                 if n[m["ev"]] < self.c.max_event and "start" in m and m["min"] <= self.c.shares and m["vol"] >= self.c.min_volume and m["typ"] not in self.c.skip_types and m["fam"] not in self.c.skip_fams and self.held(m) and not self.closing(m, now):
+                     n[m["ev"]] += 1
+                     keys += self.ladder(m["cid"], s)
+@@ -1984,7 +1992,8 @@ class Traps:
+                     if self.c.assets:
+                         U = await asyncio.to_thread(T.fetch_updown, self._get, now, self.c.assets, self.c.periods, self.c.ahead_s)
+                     elif self.c.kinds:                         # not where another live bot has shares: two sales of the same purchase
+-                        U, taken = await asyncio.to_thread(T.fetch_wide, self._get, now, self.c.kinds, self.c.max_volume), {c for (c, _), n in self.neighbours().items() if n > DUST}
++                        U = await (asyncio.to_thread(T.fetch_temperature, self._get, now, self.c.max_volume) if self.c.kinds == [T.TEMP] else asyncio.to_thread(T.fetch_wide, self._get, now, self.c.kinds, self.c.max_volume))
++                        taken = {c for (c, _), n in self.neighbours().items() if n > DUST}
+                         U = [m for m in U if m["cid"] not in taken]
+                     else:
+                         U = [m for m in await asyncio.to_thread(T.fetch_ingame, self._get, now, self.c.back_h, self.c.max_volume, self.c.tags) if self.held(m)]
+diff --git a/pmbot/notify.py b/pmbot/notify.py
+index 7bfdfeee..e77a2ee1 100644
+--- a/pmbot/notify.py
++++ b/pmbot/notify.py
+@@ -110,6 +110,7 @@ BOTS = {
+     "pmbot-traps-top-live": ("🪤", "Ловушки: верхние", "теннис, киберспорт, баскетбол и другие матчи, пока они идут (без футбола, НХЛ, НФЛ и НБА): заявки по 60, 50, 40 и 30 центов по 5 акций, каждая стоит, только пока цена на 20 центов выше неё; купленное сразу выставляем на продажу чуть дешевле других продавцов"),
+     "pmbot-traps-updown-live": ("🪤", "Ловушки: вверх/вниз", "короткие рынки «вверх или вниз» (золото, серебро, нефть, газ, HYPE, BNB, DOGE, XRP, ZEC; от 5 минут до 4 часов): дешёвые заявки по 12, 6 и 3 цента, каждая стоит, только пока цена на 20 центов выше неё; цена вернулась – продаём, не вернулась – держим до конца окна"),
+     "pmbot-traps-wide-live": ("🪤", "Ловушки: остальные рынки", "рынки, которым осталось меньше недели (цены монет на дату, культура, «сколько твитов», «что скажет», дневные «вверх или вниз», турниры): дешёвые заявки по 12, 6 и 3 цента, каждая стоит, только пока цена на 20 центов выше неё; цена вернулась – продаём, не вернулась – держим до конца рынка"),
++    "pmbot-traps-weather-live": ("🪤", "Ловушки: погода", "рынки «самая высокая / низкая температура в городе за день»: дешёвые заявки по 12, 6 и 3 цента только на «Нет», каждая стоит, только пока цена на 20 центов выше неё; цена вернулась – продаём, не вернулась – держим до конца рынка"),
+     "pmbot-pairs-live": ("⚖️", "Пары", "матчи, пока они идут (футбол, баскетбол без НБА, хоккей): по небольшой заявке на оба исхода чуть ниже лучшей цены; что купили, сразу продаём по лучшей цене продажи"),
+     "pmbot-traps-ingame": ("🪤", "Ловушки: во время игры · бумага", "то же правило без денег: пять заявок покрупнее, всё купленное держим до конца матча"),
+     "pmbot-traps-games": ("🪤", "Ловушки: спорт · бумага", "матчи ближайших двух суток: заявка на 20 центов ниже лучшей цены на каждом рынке, до начала игры, без денег"),
+diff --git a/pmbot/ops.py b/pmbot/ops.py
+index 3446498b..55253fa5 100644
+--- a/pmbot/ops.py
++++ b/pmbot/ops.py
+@@ -16,7 +16,7 @@ from datetime import datetime, timezone
+ 
+ REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+ BOT_UNITS = ["pmbot-5m", "pmbot-5m-b", "pmbot-5m-c", "pmbot-5m-d", "pmbot-5m-e", "pmbot-5m-f", "pmbot-5m-g", "pmbot-5m-g2", "pmbot-5m-h", "pmbot-5m-live", "pmbot-lock", "pmbot-lock-wide", "pmbot-lock-15", "pmbot-lock-maker", "pmbot-lock-maker2", "pmbot-lock-tier", "pmbot-lock-tier-wide", "pmbot-lock-15-tier", "pmbot-lock-15-alt", "pmbot-lock-maker3", "pmbot-lock-99", "pmbot-lock-99-live", "pmbot-lock-tier-pb", "pmbot-lock-tier-late", "pmbot-lock-live", "pmbot-lock-15-live", "pmbot-hourly", "pmbot-hourly-last",
+-             "pmbot-lock-early", "pmbot-lock-15-early", "pmbot-lock-15-early-live", "pmbot-lock-15-early-alt", "pmbot-lock-15-early-stop", "pmbot-lock-1h-early", "pmbot-lock-1h-early-live", "pmbot-lock-1h-tier", "pmbot-lock-4h-early", "pmbot-lock-4h-early-live", "pmbot-lock-1d-early", "pmbot-lock-1d-early-live", "pmbot-above", "pmbot-range", "pmbot-daily", "pmbot-daily-live", "pmbot-restbids-live", "pmbot-traps", "pmbot-traps-games", "pmbot-traps-live", "pmbot-traps-games-live", "pmbot-traps-ingame", "pmbot-traps-ingame-live", "pmbot-traps-updown-live", "pmbot-traps-wide-live", "pmbot-traps-mid-live", "pmbot-traps-top-live", "pmbot-pairs-live", "pmbot-daily-wide", "pmbot-daily-long", "pmbot-hour-above", "pmbot-lock-touch", "pmbot-lock-fair", "pmbot-lock-fair-live", "pmbot-lock-fair-fut", "pmbot-lock-15-fair",
++             "pmbot-lock-early", "pmbot-lock-15-early", "pmbot-lock-15-early-live", "pmbot-lock-15-early-alt", "pmbot-lock-15-early-stop", "pmbot-lock-1h-early", "pmbot-lock-1h-early-live", "pmbot-lock-1h-tier", "pmbot-lock-4h-early", "pmbot-lock-4h-early-live", "pmbot-lock-1d-early", "pmbot-lock-1d-early-live", "pmbot-above", "pmbot-range", "pmbot-daily", "pmbot-daily-live", "pmbot-restbids-live", "pmbot-traps", "pmbot-traps-games", "pmbot-traps-live", "pmbot-traps-games-live", "pmbot-traps-ingame", "pmbot-traps-ingame-live", "pmbot-traps-updown-live", "pmbot-traps-wide-live", "pmbot-traps-mid-live", "pmbot-traps-top-live", "pmbot-traps-weather-live", "pmbot-pairs-live", "pmbot-daily-wide", "pmbot-daily-long", "pmbot-hour-above", "pmbot-lock-touch", "pmbot-lock-fair", "pmbot-lock-fair-live", "pmbot-lock-fair-fut", "pmbot-lock-15-fair",
+              "pmbot-lock-99-sigma", "pmbot-maker", "pmbot-maker-safe", "pmbot-maker-v2", "pmbot-maker-v2f", "pmbot-maker-v2h", "pmbot-maker-v3", "pmbot-maker-v3h", "pmbot-maker-v4", "pmbot-maker-v5", "pmbot-maker-v6", "pmbot-maker-v7", "pmbot-maker-v7e", "pmbot-maker-v7f", "pmbot-maker-v8", "pmbot-maker-v2n", "pmbot-maker-v8n", "pmbot-maker-v2nx",
+              "pmbot-maker-live"]
+ REWARD_UNITS = ["pmbot-rewards"]           # liquidity-rewards farmer (pmbot/rewards, reports/68), its own journal format
+diff --git a/pmbot/traps.py b/pmbot/traps.py
+index 5d017d18..372012b9 100644
+--- a/pmbot/traps.py
++++ b/pmbot/traps.py
+@@ -266,6 +266,34 @@ def fetch_wide(get, now, kinds, max_volume=1e6, pause=0.1):
+         time.sleep(pause)
+ 
+ 
++# ---- the daily temperature of the cities, bids on "No" only (reports/192, 208)
++TEMP, TEMP_SLUGS = "temperature", ("highest-temperature-", "lowest-temperature-")      # the kind of these markets in `kinds`, by itself in its bot; the names of their events
++TEMP_DAYS = 3.2            # the markets of a day open two to three days before it, and all of them are listed to end at 12:00 UTC of the day
++TEMP_AFTER_S = 86400       # the bids go a day after that at the latest. The exchange closes a market when the city's day is over: half of them within 11 hours, 97 of 100 within 24, and then it leaves this list; half of the
++                           # income lies in those hours, the afternoon of America (reports/208, test 4)
++
++
++def fetch_temperature(get, now, max_volume=1e6, pause=0.1):
++    """Every open market "Highest / Lowest temperature in CITY on DATE" -> records like fetch_wide(): `start` = 0, `listed` = the listed end, `end` = TEMP_AFTER_S after it, `typ` = `fam` = TEMP. There is no $20 a day here
++    as in fetch_wide(): a new market is swept too, and the busiest ones get the places anyway."""
++    out, cur, iso = [], None, lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
++    while True:
++        q = {"closed": "false", "limit": 100, "tag_slug": "weather", "end_date_min": iso(now - TEMP_AFTER_S), "end_date_max": iso(now + TEMP_DAYS * 86400)}
++        if cur:
++            q["after_cursor"] = cur
++        r = get(GAMMA + "/events/keyset", q)
++        for e in r["events"]:
++            for m in (e.get("markets") or []) if str(e.get("slug")).startswith(TEMP_SLUGS) else []:
++                x = market_of(m, e, ())
++                if x and x["vol"] < max_volume and [n.lower() for n in x["names"]] == ["yes", "no"] and now < x["end"] + TEMP_AFTER_S:
++                    x.update(start=0.0, listed=x["end"], end=x["end"] + TEMP_AFTER_S, typ=TEMP, fam=TEMP)
++                    out.append(x)
++        cur = r.get("next_cursor")
++        if not cur or not r["events"]:
++            return out
++        time.sleep(pause)
++
++
+ def expected_game(m, hours, best):
+     """Purchases a day a bid 20 c under `best` can expect in a market of fetch_games(), `hours` before its start."""
+     x = G_CONST + next(w for h, w in G_HOURS if hours <= h) + G_SPORT.get(m["fam"], 0.0) + G_TYPE.get(m["typ"], 0.0) + G_BEST * (best - 0.5)
+diff --git a/scripts/report_journal.py b/scripts/report_journal.py
+index 9d2f3685..3a0b5433 100644
+--- a/scripts/report_journal.py
++++ b/scripts/report_journal.py
+@@ -395,7 +395,8 @@ def trap_report(d, ev):
+     short = "traps-updown" in folder                           # the bids during games, in the short Up / Down markets (reports/182)
+     wide = "traps-wide" in folder                              # and in the other kinds of markets in their last week (reports/183)
+     mid = "traps-mid" in folder or "traps-top" in folder       # and the second and third ladder during games (reports/195, 196)
+-    what = "ingame" if "traps-ingame" in folder or short or wide or mid else "games" if "traps-games" in folder else "quiet"
++    weather = "traps-weather" in folder                        # and on "No" in the daily temperature markets (reports/208)
++    what = "ingame" if "traps-ingame" in folder or short or wide or mid or weather else "games" if "traps-games" in folder else "quiet"
+     most = {"quiet": 1000, "games": 3000}.get(what, 1e9)
+     for run in sorted(glob.glob(os.path.join(os.path.dirname(os.path.normpath(d)), "*", "events.jsonl"))):
+         expect, before = 0.0, None
+@@ -441,7 +442,7 @@ def trap_report(d, ev):
+         n, usd = sum(e["shares"] for e in r), sum(e.get("cost") or 0 for e in r)
+         print(f"  {name}: куплено {len(xs)}, закрыто {len(r)}" + (f" (в минус {sum(e['pnl'] < 0 for e in r)}), на акцию {100 * sum(e['pnl'] for e in r) / n:+.1f} ц, итог "
+               f"{sum(e['pnl'] for e in r):+.2f}$" + (f" на {usd:.2f}$" if usd else "") + f", держали {np.median([e['held_h'] for e in r]):.1f} ч" if n else ""))
+-    print(f"\nловушки (все запуски{ ', рынки «вверх/вниз»' if short else ', остальные рынки в последнюю неделю' if wide else ', во время матчей, вторая лесенка' if mid else {'games': ', до начала матчей', 'ingame': ', во время матчей'}.get(what, '') }): заявки стояли {24 * stood:.1f} ч"
++    print(f"\nловушки (все запуски{ ', рынки «вверх/вниз»' if short else ', остальные рынки в последнюю неделю' if wide else ', температура в городах, только «Нет»' if weather else ', во время матчей, вторая лесенка' if mid else {'games': ', до начала матчей', 'ingame': ', во время матчей'}.get(what, '') }): заявки стояли {24 * stood:.1f} ч"
+           + (f", покупок {len(bets)}" if what == "ingame" else f", рейтинг ждал за это время {hoped:.1f} покупок, пришло {len(exam)}"))
+     if last:
+         lat = last.get("latency") or {}
+diff --git a/scripts/run_traps.py b/scripts/run_traps.py
+index 2cb12a61..88c2a308 100644
+--- a/scripts/run_traps.py
++++ b/scripts/run_traps.py
+@@ -8,6 +8,7 @@
+   the third ladder during games (reports/196): config/traps_top_live.toml --live (REAL MONEY)
+   the short Up / Down markets of thin coins and commodities (reports/182): config/traps_updown_live.toml --live (REAL MONEY)
+   the other kinds of markets in their last week (reports/183): config/traps_wide_live.toml --live (REAL MONEY)
++  "No" in the daily temperature markets (reports/208): config/traps_weather_live.toml --live (REAL MONEY)
+ 
+ Stop with Ctrl+C / SIGTERM: every order of the bot is pulled, open positions stay in the state file and are sold after the next start.
+ The kill file STOP pulls the bids and keeps selling what was bought.
+diff --git a/tests/test_ops.py b/tests/test_ops.py
+index 8cf99f4a..e05a582f 100644
+--- a/tests/test_ops.py
++++ b/tests/test_ops.py
+@@ -170,7 +170,7 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
+               "pmbot-lock-4h-early", "pmbot-lock-1d-early",   # 3 Dec (reports/113): the same rule on the 4h / daily Up/Down markets, paper
+               "pmbot-daily", "pmbot-daily-live", "pmbot-daily-wide", "pmbot-daily-long",   # 24 Dec (reports/162): both 12:00 ET families priced by history, paper twin + REAL MONEY unit
+               "pmbot-restbids-live",   # 25 Dec (reports/168): "Заявки заранее", resting bids on the daily markets, REAL MONEY, 5 shares, a $40 test
+-              "pmbot-traps", "pmbot-traps-games", "pmbot-traps-live", "pmbot-traps-games-live", "pmbot-traps-ingame", "pmbot-traps-ingame-live", "pmbot-traps-updown-live", "pmbot-traps-wide-live", "pmbot-traps-mid-live", "pmbot-traps-top-live", "pmbot-pairs-live",   # 25 Dec (reports/174): "Ловушки", far bids in quiet markets and (reports/175) before games: paper twins + REAL MONEY, 10 shares
++              "pmbot-traps", "pmbot-traps-games", "pmbot-traps-live", "pmbot-traps-games-live", "pmbot-traps-ingame", "pmbot-traps-ingame-live", "pmbot-traps-updown-live", "pmbot-traps-wide-live", "pmbot-traps-mid-live", "pmbot-traps-top-live", "pmbot-traps-weather-live", "pmbot-pairs-live",   # 25 Dec (reports/174): "Ловушки", far bids in quiet markets and (reports/175) before games: paper twins + REAL MONEY, 10 shares
+               "pmbot-hour-above",    # 24 Dec (reports/164): "Часовой порог", the hourly BTC / ETH ladders priced by history, paper
+               "pmbot-lock-1h-tier",  # 5 Dec (reports/121): "Ступени · 1 час", the live 15m Ступени rule on the hourly markets, paper
+               "pmbot-lock-15-early-stop",  # 4 Dec (reports/114 section 8): the twin of the live early 15m rule + the sale on a reversal, paper
+diff --git a/tests/test_traps_weather.py b/tests/test_traps_weather.py
+new file mode 100644
+index 00000000..95256580
+--- /dev/null
++++ b/tests/test_traps_weather.py
+@@ -0,0 +1,163 @@
++"""The cheap bids on "No" in the daily temperature markets (what = "ingame" with kinds = ["temperature"] and sides = [1], reports/208)."""
++import os
++import re
++import time
++
++import pytest
++
++import test_traps as t
++import test_traps_ingame as ti
++from pmbot import notify, ops
++from pmbot import traps as T
++from pmbot.bot import traps as tb
++from test_traps import NOW, WALLET, Clock, Feed, J, run, steps, trade
++
++LIVE = os.path.join(t.ROOT, "config", "traps_weather_live.toml")
++HOUR, DAY = 3600, 86400
++
++
++def make(tmp_path, n=1, at=(.20, .22), **kw):
++    """The live bot with n temperature markets whose day ends in ten hours, its broker talks to an imitated exchange. `at` is the book of "Yes"."""
++    ck, cl, j = Clock(), t.Client(), J()
++    cfg = tb.load_config(LIVE, live_flag=True)
++    for k, v in kw.items():
++        setattr(cfg.traps, k, v)
++    cfg.traps.yields_to = str(tmp_path / "ingame" / "wants.json")
++    cfg.traps.neighbours = [str(tmp_path / "quiet.json")]
++    cfg.state_file, cfg.kill_file, cfg.journal_dir = str(tmp_path / "s" / "risk.json"), str(tmp_path / "STOP"), str(tmp_path / "j")
++    b = tb.Traps(cfg, j, broker=ti.real_broker(cfg, cl, ck, j), clock=ck, get=None)
++    b.feed = Feed(b)
++    for i in range(1, n + 1):
++        m = T.market_of(t.gamma_market(i), {"slug": "highest-temperature-in-paris-on-december-27-2026" if i <= 12 else "e"}, ())
++        b.M[m["cid"]] = {**m, "start": 0.0, "listed": NOW + 10 * HOUR, "end": NOW + 12 * HOUR, "typ": T.TEMP, "fam": T.TEMP, "vol": 1000.0 - i}
++    b.tok = {x: (c, s) for c, m in b.M.items() for s, x in enumerate(m["tok"])}
++    for c in b.M:
++        b.feed.set(c, *at)
++    b.rank()
++    return b, ck, cl, j
++
++
++async def settle(b, ck, s=1.1, n=4):
++    for _ in range(n):
++        ck.t += s
++        b.dirty |= set(b.sides)
++        await steps(b, 10)
++
++
++def at(cl, tok=None):
++    return sorted(float(v["price"]) for v in cl.open.values() if v["side"] == "BUY" and tok in (None, v["asset_id"]))
++
++
++def test_the_list_holds_the_open_temperature_markets_until_a_day_after_the_listed_end():
++    iso = lambda s: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW + s))  # noqa: E731
++    m = lambda i, end, **kw: t.gamma_market(i, endDate=iso(end), **kw)  # noqa: E731
++    ev = lambda slug, ms: {"slug": slug, "tags": [{"slug": "weather"}], "endDate": iso(DAY), "markets": ms, "volume": 9e5}  # noqa: E731
++    pages = [{"events": [ev("highest-temperature-in-paris-on-x", [m(1, DAY), m(2, -HOUR, volumeNum=3), m(3, -DAY), m(4, DAY, closed=True), m(5, DAY, volumeNum=1000000), m(6, DAY, outcomes='["Up", "Down"]')]),
++                         ev("precipitation-in-nyc-in-december", [m(7, DAY)]), {"slug": None, "markets": [m(8, DAY)]}], "next_cursor": "x"},
++             {"events": [ev("lowest-temperature-in-oslo-on-x", [m(9, 3 * DAY)])], "next_cursor": None}]
++    asked = []
++
++    def get(url, q):
++        asked.append(q)
++        return pages[len(asked) - 1]
++    U = T.fetch_temperature(get, NOW, pause=0)
++    assert [(x["slug"], x["ev"], x["typ"], x["fam"], x["start"], x["listed"] - NOW, x["end"] - NOW) for x in U] == [
++        ("m1", "highest-temperature-in-paris-on-x", "temperature", "temperature", 0.0, DAY, 2 * DAY), ("m2", "highest-temperature-in-paris-on-x", "temperature", "temperature", 0.0, -HOUR, 23 * HOUR),
++        ("m9", "lowest-temperature-in-oslo-on-x", "temperature", "temperature", 0.0, 3 * DAY, 4 * DAY)]
++    assert asked[0]["tag_slug"] == "weather" and asked[0]["end_date_min"] == iso(-DAY) and asked[0]["end_date_max"] == iso(3.2 * DAY) and asked[1]["after_cursor"] == "x"
++    assert not T.kind_of(["weather", "daily-temperature"]) and T.family(["weather", "daily-temperature"]) is None                      # the two other bots of this kind stay out of them
++
++
++def test_only_no_gets_bids(tmp_path):
++    async def go():
++        b, ck, cl, j = make(tmp_path, n=3)
++        b.feed.set("0xc2", .85, .87)                                                                # "No" is worth 13 cents there: nothing under it
++        b.feed.set("0xc3", .69, .71)                                                                # "No" 29: room under it for the bids at 6 and at 3
++        assert tb.name_of(b.c) == "weather" and b.wants == 9 and {k[1] for k in b.order} == {1}       # (when the list was made all three stood at 20 / 22)
++        await settle(b, ck)
++        assert at(cl, "n1") == [.03, .06, .12] and not at(cl, "n2") and at(cl, "n3") == [.03, .06] and not any(at(cl, f"y{i}") for i in (1, 2, 3))
++        assert sorted(float(v["size"]) for v in cl.open.values() if v["asset_id"] == "n1") == [33, 133, 266]                                   # $4, $8 and $8
++        assert abs(1 / 0.085 / b.slow - .3) < 1e-9 and (tmp_path / "ingame" / "wants-weather.json").exists() and not (tmp_path / "ingame" / "wants.json").exists()
++    run(go())
++
++
++def test_the_bids_go_at_the_end_of_the_record(tmp_path):
++    async def go():
++        b, ck, cl, j = make(tmp_path)
++        await settle(b, ck)
++        assert at(cl) == [.03, .06, .12]
++        ck.t = NOW + 10 * HOUR + 60                                                                 # the day is over on the paper, the market is open: they still stand (here renewed)
++        await settle(b, ck, n=8)
++        assert at(cl) == [.03, .06, .12] and all(v["expiration"] <= NOW + 12 * HOUR + 60 for v in cl.open.values())
++        ck.t = NOW + 12 * HOUR + 1
++        await settle(b, ck)
++        assert not at(cl)
++    run(go())
++
++
++def test_a_sweep_is_bought_and_sold_when_the_price_is_back(tmp_path):
++    async def go():
++        b, ck, cl, j = make(tmp_path)
++        await settle(b, ck)
++        by = {float(v["price"]): k for k, v in cl.open.items()}
++        b.feed.set("0xc1", .20, .98)                                                                # one order "Yes" ran up to 98 cents: "No" is bid 2 cents, all three bids go or are bought
++        b.broker.handle_trade(trade("t1", "MATCHED", (by[.12], 33, .12, WALLET, "n1")))
++        b.broker.handle_trade(trade("t2", "MATCHED", (by[.06], 133, .06, WALLET, "n1")))
++        p = b.pos["0xc1|1"]
++        assert p["name"] == "No" and p["n"] == 166 and p["old"] == .78 and abs(p["n"] * p["price"] - 11.94) < 1e-3
++        assert "0xc1|1|0.12" in b.done and "0xc1|1|0.06" in b.done                                       # each rung of a side buys once
++        cl.shares["n1"] = 166.0
++        cl.sell_price = .72
++        b.feed.set("0xc1", .25, .28)                                                                # back at 72 of 78
++        ck.t += 30
++        await b.tend(p)
++        assert not b.pos and b.realized > 100 and j.of("settle")[-1]["how"] == "back"
++    run(go())
++
++
++def test_two_markets_of_one_city_and_day_at_most(tmp_path):
++    async def go():
++        b, ck, cl, j = make(tmp_path, n=3)
++        await settle(b, ck)
++        for i in (1, 2):
++            oid = next(k for k, v in cl.open.items() if v["asset_id"] == f"n{i}" and float(v["price"]) == .03)
++            b.broker.handle_trade(trade(f"t{i}", "MATCHED", (oid, 100, .03, WALLET, f"n{i}")))
++        await settle(b, ck)
++        assert len(b.pos) == 2 and not at(cl, "n3")                                                   # one reading decides them all
++    run(go())
++
++
++def test_the_live_limits(tmp_path):
++    c = tb.load_config(LIVE, live_flag=True)
++    assert (c.traps.what, c.traps.kinds, c.traps.sides, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", ["temperature"], [1], 5, 40, 15, 40, 100)
++    assert c.traps.rungs == [[.12, 4.0], [.06, 8.0], [.03, 8.0]] and c.traps.gap == .20 and c.traps.back == .9 and c.traps.watch and c.traps.patience_s == 0 and c.traps.pull_s == 0
++    every = [tb.load_config(os.path.join(t.ROOT, "config", f), live_flag=True) for f in sorted(os.listdir(os.path.join(t.ROOT, "config"))) if re.fullmatch(r"traps_\w*live\.toml|traps_live\.toml", f)]
++    assert len({x.state_file for x in every}) == len({x.journal_dir for x in every}) == len(every) == 8
++    run_now = [x.traps.pace for x in every if tb.name_of(x.traps) != "wide"]                        # "wide" is off since 26 Dec
++    assert len(run_now) == 7 and sum(run_now) < 40 and tb.HOT * c.live.max_orders_hour > 3600 * c.traps.pace / tb.FAST
++    text = open(LIVE).read()
++    for a, b in (("max_bids = 3000", "max_bids = 3001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
++                 ("test_limit = 40.0", "test_limit = 41.0"), ("max_event_positions = 2", "max_event_positions = 3"), ("reserve_usd = 100.0", "reserve_usd = 90.0"), ("[0.12, 4.0]", "[0.12, 4.5]"),
++                 ("gap = 0.20", "gap = 0.15"), ("max_resting_usd = 24000.0", "max_resting_usd = 12000.0"), ("sides = [1]", "sides = [0, 1]"), ("sides = [1]", "sides = [0]"), ("sides = [1]", "sides = []"),
++                 ('\nkinds = ["temperature"]\n', '\nkinds = ["temperature", "crypto"]\n'), ('\nkinds = ["temperature"]\n', '\nkinds = ["weather"]\n'), ("pace = 0.3 ", "pace = 0.2 "),
++                 ('neighbours = ["data/state/traps_live/risk.json", "data/state/traps_wide_live/risk.json"]', "neighbours = []"), ('\nwhat = "ingame"\n', '\nwhat = "games"\n')):
++        assert text.count(a) == 1, a
++        (tmp_path / "x.toml").write_text(text.replace(a, b))
++        with pytest.raises(ValueError):
++            tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
++    with pytest.raises(ValueError):
++        tb.load_config(LIVE)
++
++
++def test_the_unit_is_known_everywhere_and_a_human_starts_it():
++    u = "pmbot-traps-weather-live"
++    svc = open(os.path.join(t.ROOT, "deploy", u + ".service")).read()
++    inst = open(os.path.join(t.ROOT, "deploy", "install_units.sh")).read()
++    once, auto = (re.search(rf'(?m)^{k}="([^"]*)"', inst).group(1).split() for k in ("START_ONCE", "AUTOSTART"))
++    assert f"ConditionPathExists=!__REPO__/data/state/off-{u}\n" in svc and u in ops.BOT_UNITS and u in auto and not any(x.split("@")[0] == u for x in once)
++    assert "--config config/traps_weather_live.toml --live\n" in svc and "KillSignal=SIGINT" in svc and "EnvironmentFile" in svc
++    for f in ("install_units.sh", "autoupdate.sh"):
++        assert f" {u} " in open(os.path.join(t.ROOT, "deploy", f)).read()
++    assert ops.bot_paths(u) == ("data/journal-traps-weather-live", "data/state/traps_weather_live/risk.json", "live")
++    lim = notify.limits(u)
++    assert "лесенка из 3 заявок по 4–8$" in lim and "3000 заявок" in lim and "не больше 40$ (один обвал может добавить до 20$)" in lim and "−15$" in lim
+-- 
+2.43.0
+

@@ -1,0 +1,73 @@
+From 3f50956abe5a5a572b81a4992b852dec0be9e3d1 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 14:25:06 +0000
+Subject: [PATCH 3/4] =?UTF-8?q?Hourly=20text=20of=20the=20"=D0=9B=D0=BE?=
+ =?UTF-8?q?=D0=B2=D1=83=D1=88=D0=BA=D0=B8"=20bots=20during=20games:=20how?=
+ =?UTF-8?q?=20long=20a=20bid=20takes=20to=20leave=20when=20the=20price=20f?=
+ =?UTF-8?q?alls,=20how=20late=20the=20loop=20comes,=20how=20many=20of=20th?=
+ =?UTF-8?q?e=20wanted=20bids=20rest,=20how=20many=20new=20orders=20the=20e?=
+ =?UTF-8?q?xchange=20had=20left=20(the=20last=20hour)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0146ryAzy3GLt8frSyenufGo
+---
+ scripts/report_journal.py  | 14 +++++++++++++-
+ tests/test_traps_report.py | 13 +++++++++++++
+ 2 files changed, 26 insertions(+), 1 deletion(-)
+
+diff --git a/scripts/report_journal.py b/scripts/report_journal.py
+index 17d67f5e..9d2f3685 100644
+--- a/scripts/report_journal.py
++++ b/scripts/report_journal.py
+@@ -445,8 +445,20 @@ def trap_report(d, ev):
+           + (f", покупок {len(bets)}" if what == "ingame" else f", рейтинг ждал за это время {hoped:.1f} покупок, пришло {len(exam)}"))
+     if last:
+         lat = last.get("latency") or {}
+-        print(f"  сейчас: заявок {last['resting']} из {last.get('chosen')} на {last.get('resting_usd') or 0:.0f}$, позиций {last.get('positions')}, по лучшей цене {last.get('marks') or 0:+.2f}$"
++        many = f"{last['wants']} нужных" if what == "ingame" and last.get("wants") is not None else last.get("chosen")      # `chosen` also counts the sides that are only watched, their price is too low for a bid
++        print(f"  сейчас: заявок {last['resting']} из {many} на {last.get('resting_usd') or 0:.0f}$, позиций {last.get('positions')}, по лучшей цене {last.get('marks') or 0:+.2f}$"
+               + (f", заявок нет: {last['why']}" if last.get("why") else "") + "".join(f", {w} {lat[k]['med']:.0f} мс" for k, w in (("place", "постановка"), ("cancel", "снятие")) if (lat.get(k) or {}).get("n")))
++    if last and what == "ingame":                              # is the server quick enough, are there orders enough? The last hour of this run (a status every ten minutes)
++        hour = [e for e in ev if e["type"] == "status" and "resting" in e and e["t"] > last["t"] - 3600]
++        late, loop, left = ([e[k] for e in hour if e.get(k) is not None] for k in ("pull_ms", "loop_ms", "orders_left"))
++        bits = [f"заявок в среднем {np.mean([e['resting'] for e in hour]):.0f} из {np.mean([e.get('wants') or 0 for e in hour]):.0f}"]
++        if late:
++            bits.append(f"снятие при падении цены {np.median([v[0] for v in late]):.0f} мс (в худшие десять минут 95 % за {max(v[1] for v in late):.0f}, 99 % за {max(v[2] for v in late):.0f}, самое долгое {max(v[3] for v in late):.0f})")
++        if loop:
++            bits.append(f"опоздания цикла: 99 % до {max(v[2] for v in loop):.0f} мс, худшее {max(v[3] for v in loop):.0f}")
++        if left:
++            bits.append(f"запас новых заявок у биржи не ниже {min(left):.0f}")
++        print(f"  за последний час ({len(hour)} замеров): " + "; ".join(bits))
+     line("все" if what == "ingame" else "в зачёт", exam)
+     for name, xs in (("  до конца рынка меньше 7 дней", [b for b in exam if what == "quiet" and (b.get("to_end_h") or 1e9) < 168]), ("  финансы", [b for b in exam if b.get("fam") == "finance"]),
+                      (f"вне зачёта (мелкие события, крипта, сезон; на бумаге и места после {most}-го)" if what == "quiet" else f"вне зачёта (на бумаге места после {most:g}-го)", [b for b in bets if b not in exam])):
+diff --git a/tests/test_traps_report.py b/tests/test_traps_report.py
+index fda4a43f..471ee8e5 100644
+--- a/tests/test_traps_report.py
++++ b/tests/test_traps_report.py
+@@ -72,6 +72,19 @@ def test_during_the_games_every_bid_of_the_ladder_has_its_own_result(tmp_path, c
+     assert "54 x 0.05 (была 0.55)  +51.18$ result" in out and "'trap_mass_gone': 1" in out and "просим" not in out
+ 
+ 
++def test_during_the_games_the_last_hour_tells_whether_the_server_is_quick_enough(tmp_path, capsys, rj):
++    """26 Dec 2026: the load of the server was in the report, but not whether our bids still left in time."""
++    st = lambda t, resting, **kw: {"t": NOW + t, "type": "status", "mode": "live", "resting": resting, "chosen": 6000, "resting_usd": 9.0, "positions": 0, "marks": 0.0, "why": "", **kw}
++    run = write(tmp_path / "journal-traps-mid-live", "20261226-110000", [{"t": NOW, "type": "start", "mode": "live"}, {"t": NOW + 1, "type": "trap_rank", "expect": 0.0, "chosen": 6000},
++        st(600, 9000, wants=9000, pull_ms=[900.0] * 4, loop_ms=[900.0] * 4, orders_left=0), st(4300, 1000, wants=2100, pull_ms=[80.0, 150.0, 210.0, 400.0], loop_ms=[1.0, 5.0, 20.0, 90.0], orders_left=31),
++        st(4900, 1400, wants=2300, pull_ms=None, loop_ms=[1.0, 6.0, 45.0, 60.0], orders_left=None), st(5500, 1500, wants=2500, pull_ms=[100.0, 170.0, 260.0, 310.0], loop_ms=None, orders_left=12)])
++    rj.main(run)
++    out = capsys.readouterr().out
++    assert "сейчас: заявок 1500 из 2500 нужных на 9$" in out
++    assert ("за последний час (3 замеров): заявок в среднем 1300 из 2300; снятие при падении цены 90 мс (в худшие десять минут 95 % за 170, 99 % за 260, самое долгое 400); "
++            "опоздания цикла: 99 % до 45 мс, худшее 90; запас новых заявок у биржи не ниже 12") in out
++
++
+ def test_before_the_games(tmp_path, capsys, rj):
+     d = tmp_path / "journal-traps-games-live"
+     run = write(d, "20261225-175311", [{"t": NOW, "type": "start", "mode": "live"}, {"t": NOW + 1, "type": "trap_rank", "expect": 6.0, "chosen": 3000},
+-- 
+2.43.0
+
