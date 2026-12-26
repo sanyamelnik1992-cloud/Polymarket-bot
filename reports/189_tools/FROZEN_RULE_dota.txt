@@ -1,0 +1,11 @@
+frozen 2026-12-25 23:38:23 UTC, before anything after 15 Nov 2026 was looked at (only data-quality counts and clocks were).
+RULE F (Dota 2). Model "gb": logistic, weights moving with the minute, from the earned-gold lead, the buildings standing and the price before the game; fitted on 45 611 league games Jan 2025 - Sep 2026.
+State as it was 60 s before the trade (plus 2.5 s of chain delay). Markets: game winner, series winner, map handicap, total maps (all four follow from the state of the running game + the map score; later maps: the pre-series chance shrunk by .8 to .5).
+Buy one side of a market at the first offer of >= 5 shares, from 60 s after 0:00 of game 1 on, when chance >= .98 and ask .90-.985 with >= 1 c left after the fee, or chance >= .99 and ask .95-.995 with >= .5 c. One bet a market. Hold to the payout.
+PASS on 16 Nov - 24 Dec: mean >= +1 c a share after the fee with t >= 2 (clustered by series), lost <= 2 x promised, AND the second buyer (another trade >= 20 s later that still fits) also positive.
+Shown beside it, not used to choose: D 30/90/120/180/300, model gxb, by market kind, only taker buys, second buyer +10/+60 s, and the wide rule U (also chance >= .95 with >= 3 c, >= .90 with >= 5 c, >= .80 with >= 8 c, asks .50-.985).
+Tried on the choice period: 2 models x 8 delays x 3 phases of the 98 % rule, 4 thresholds x 2 delays x 2 gaps of wider rules, 3 thresholds x 4 delays of "model minus price", 3 x 3 of a blend with the last price.
+
+CANDIDATE W, fixed 2026-12-25 23:42:19 UTC after both Dota periods had been seen (so Dota does not test it; League of Legends does, not looked at yet): chance >= .95, ask .90-.985, model - ask - fee >= 0, state 60 s old, all four market kinds, first offer of >= 5 shares, one bet a market.
+
+LEAGUE OF LEGENDS: test of F and W with nothing refitted but the win chance itself (its own model from the timelines: games before 1 Oct judged by a model fitted on other series of that time, games from 1 Oct on by a model fitted on earlier games only). Written 2026-12-25 23:50:58 UTC, before any price of League of Legends was looked at with these rules. First set: the 1 642 games with >= $20k of volume; second: all games with a timeline.

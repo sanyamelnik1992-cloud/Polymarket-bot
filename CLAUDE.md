@@ -1780,6 +1780,11 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     95 c, 7 days and more to the end, 3 000 places) instead of the ladder. Tape 15 Oct - 24 Dec with the live ranking: +$20.8 a day on $6.6 (t 4.3) against +$20.9 on $27.3 with 5 500 places; real books of last winter
     "Yes" +370 % / "No" +264 % against +66 % of the ladder. "No" earns as much a dollar, but one piece of news ends it at once: with half of the dollars the worst purchase is $15 = the test stop. Limits in dollars
     unchanged ($40 at once, -$15). Review at 20 closed purchases: >= +50 % -> bigger, below zero -> the ladder again. The other columns (days to the end, volumes, age) do not improve the ranking: WEIGHTS stay.
+  - `reports/188_sides_and_late_bids.md` (26 Dec; analysis): a side that one event ends for good ("Under" after a goal, "No" of "will it touch") earns less a dollar in 8 of 8 groups of markets; in the NBA (no second of
+    hold) it is +149 % (t 2.1, without the 5 best about zero) against +811 % of the other sides, in the held sports +348 % against +663 % (both fine). A bid must go AT ONCE when the price falls: my earlier advice
+    "after 0.1 s" (a report 183 that never reached main) counted public trades only, not what is sold to a bid that still stands (after 200 ms 23 % of such bids are taken, after 500 ms 56 %). On real books of the
+    short Up / Down markets: at once +$47 a day (without the best day zero), as slowly as on 25 Dec -$53. The best variant (at once when the ask fell too, 0.3 s when only the bids are gone: +$77, t 1.6 by day) is
+    not enough for money: `reports/188_tools/two_speed.patch`.
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at
@@ -1869,6 +1874,14 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     the bot asks the exchange for both approvals before its first order there and leaves such markets out when one is missing. Giving an approval is the owner's.
   - Propose it after the first 100 closed paper purchases (groups first + quiet) with >= +3 c a share by `taker`; at the start `test_since` = that day and entries in START_ONCE + AUTOSTART. Off: -$20 by itself,
     < 1/3 of 60 orders filled, or > 5 c a share worse than the paper on the same 40 closed purchases.
+- **`reports/189_dota2_almost_decided_and_game_items.md` (26 Dec; PAPER, prepared in the branch, main only on the owner's word)**: "Почти решённая игра", Dota 2: the leader by minute and gold (OpenDota's public live
+  list, 30-47 s late; `radiant_lead` = net worth) at a chance >= 98 % is still sold at 0.90-0.985. Frozen rule F on 16 Nov - 24 Dec 184 bets / 1 lost / +2.8 c a share (t 5.0), the wider W (>= 95 %) 752 / 16 / +2.8 c, League
+  of Legends unseen 1 837 / 23 / +2.2 c (no permitted live source of its state). $1-2 a day on $300. `pmbot-dota` = `config/dota.toml` + `scripts/run_dota.py` + `pmbot/dota.py` on the runner of run_hoops.py; exams in
+  `D.EXAM`: do not tune before them. Betting by team strength or price alone: zero. The exchange's score line shows CS2 rounds of finished maps only. Items: DMarket is the only site where a bot may do the whole trade; CS2 $0.3-0.9 a
+  day on $300.
+- **`reports/192_weather_no_side.md` (26 Dec; analysis)**: temperature markets, resting bids at 12 / 6 / 3 cents on "No" only: a rule written before the data passed on 1 Apr - 19 Nov 2026 (3.3 purchases a day, $20.8 -> +$53.8, t 9.8,
+  8 of 8 months in plus) and on real books of last winter (+470 %, t 5.0); both sides together FAILED. Since 20 Nov about +$14 a day (upper bound). A paper bot would show nothing new (the public trades can be counted afterwards for
+  free); next step = a small live test, not before the bids during games show which share of the history can be caught.
 - **`reports/191_traps_check_and_next_steps.md` (25 Dec afternoon; the first check of the quiet "Ловушки" with own code, when it had one bid of 10 shares; the ladder came later, `reports/178`)**: real books of
   Oct 2025 - Mar 2026 366 proven purchases / +12.1 c a share / 14 % lost; all public orders 1 Oct - 24 Dec 2026 937 / +11.9 c / 16 % (the tape finds too many purchases: 72 % of them are confirmed by books).
   - 269 wallets that bought at the bottom of 5+ such falls: 80 % in the plus since October; one lives on it with 15 shares (+$864 in 86 days).
