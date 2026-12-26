@@ -170,7 +170,7 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
               "pmbot-lock-4h-early", "pmbot-lock-1d-early",   # 3 Dec (reports/113): the same rule on the 4h / daily Up/Down markets, paper
               "pmbot-daily", "pmbot-daily-live", "pmbot-daily-wide", "pmbot-daily-long",   # 24 Dec (reports/162): both 12:00 ET families priced by history, paper twin + REAL MONEY unit
               "pmbot-restbids-live",   # 25 Dec (reports/168): "Заявки заранее", resting bids on the daily markets, REAL MONEY, 5 shares, a $40 test
-              "pmbot-traps", "pmbot-traps-games", "pmbot-traps-live", "pmbot-traps-games-live", "pmbot-traps-ingame", "pmbot-traps-ingame-live", "pmbot-traps-updown-live", "pmbot-traps-wide-live",   # 25 Dec (reports/174): "Ловушки", far bids in quiet markets and (reports/175) before games: paper twins + REAL MONEY, 10 shares
+              "pmbot-traps", "pmbot-traps-games", "pmbot-traps-live", "pmbot-traps-games-live", "pmbot-traps-ingame", "pmbot-traps-ingame-live", "pmbot-traps-updown-live", "pmbot-traps-wide-live", "pmbot-pairs-live",   # 25 Dec (reports/174): "Ловушки", far bids in quiet markets and (reports/175) before games: paper twins + REAL MONEY, 10 shares
               "pmbot-hour-above",    # 24 Dec (reports/164): "Часовой порог", the hourly BTC / ETH ladders priced by history, paper
               "pmbot-hour-above-live",   # 25 Dec (reports/164 section 7): its REAL MONEY unit, only installed: 5 shares, a $40 test, started by a human
               "pmbot-dips-live",     # 25 Dec (reports/190): the REAL MONEY unit behind the paper bot pmbot-dips, only installed: about 5 shares, a $20 test, started by a human

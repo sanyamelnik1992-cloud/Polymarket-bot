@@ -1,0 +1,34 @@
+# "Пары" on paper (pmbot/bot/pairs.py, reports/194): the rule of config/pairs_live.toml without orders and keys. Where an order of ours would stand it waits behind the shares that are there already and is filled by
+# what is really traded.
+journal_dir = "data/journal-pairs"
+
+[pairs]
+shares = 10
+max_markets = 100
+play_h = 1.75                    # the model earned nothing in the last quarter of an hour of a soccer game (1.4 cents a share in minutes 90 - 105 after the start, -0.3 after that)
+gap_s = 0.16                     # six orders a second: with 24 of "Ловушки: во время игры" and 5 of each of the others it stays under the 40 the exchange takes from one wallet
+test_stop = 1000.0
+
+[pairs.weights]                  # what the model earned per market that existed, 7 - 25 Dec (125 650 soccer markets), beside others with the same volume
+first_half_totals = 2.0
+soccer_halftime_result = 1.6
+soccer_team_totals = 1.4
+totals = 1.2
+spreads = 0.8
+both_teams_to_score = 0.3
+soccer_exact_score = 0.1
+
+[live]
+max_shares = 10
+max_resting_usd = 100000.0
+reserve_usd = 0.0
+max_orders_hour = 36000
+ttl_s = 900
+reconcile_every_s = 60.0
+
+[risk]
+state_file = "data/state/pairs/risk.json"
+kill_file = "STOP"
+
+[execution]
+mode = "paper"

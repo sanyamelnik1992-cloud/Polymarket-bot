@@ -29,7 +29,8 @@ pull_s = 0.6                 # a bid goes when the best bid was too near for 0.6
                              # twelve weeks, every month (reports/181), and doubles the chance that the test ends by bad luck
 watch = true                 # a process of its own follows the stream of the markets where our bids rest and tells a fall of the price within 50 ms: the bid is gone about 0.1 s after the price instead of 0.6 - 1.7. 26 Dec,
                              # NFL: 999 ms after a score somebody still found our bid (-$10). Two hours of recorded books: $20 lost instead of $48, the big orders met as often (reports/184). It fails: the asking goes on
-neighbours = ["data/state/traps_games_live/risk.json"]      # "Ловушки: спорт" can still hold shares of a market when the game begins: they are never taken for a purchase of this bot
+neighbours = ["data/state/traps_games_live/risk.json", "data/state/pairs_live/risk.json"]      # "Ловушки: спорт" can still hold shares of a market when the game begins, "Пары" buys and sells in the
+                             # same markets: their shares are never taken for a purchase of this bot
 back = 0.9                   # sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the market
 min_volume = 0.0             # also markets where nobody has traded yet: 84 days, sweeps with less than $5 traded before them earned $32 a day more (89 fills, t 4.7, every month and sport; reports/179). The busiest
                              # come first when places are short (a Saturday afternoon), then these get none
@@ -51,7 +52,7 @@ orders_file = true
 [live]
 max_shares = 400             # one bid: ten dollars at three cents are 333 shares
 max_resting_usd = 100000.0    # the sum of all bids: bounded by their number, not by the wallet (the exchange counts the balance for each market separately). 25 Dec, 18:52 UTC: 5 000 stopped the bot at 1 490 bids
-reserve_usd = 120.0          # stays free for the other live bots of this wallet
+reserve_usd = 60.0           # stays free for "Ступени" (at most 32 dollars open) and "Заявки заранее". The two other "Ловушки" stop at 120: this bot comes first for the money as it does for the places
 max_orders_hour = 95000      # a runaway guard above the pace of the bot itself (24 a second = 86 400): at 95 % of it no new bid until some are an hour old (TrapBroker.hot). 25 Dec, NBA, NFL and table tennis: 7.5 - 14 placements an hour for every resting bid
 ttl_s = 3600                 # a bid expires by itself an hour after it was placed
 reconcile_every_s = 60.0

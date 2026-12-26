@@ -92,7 +92,7 @@ def test_what_happens_without_it():
 def test_the_connection_is_changed_before_the_exchange_ends_it():
     async def go():
         async with Exchange(200) as x:
-            f = FreshTransport(h2c, most=80, linger_s=.2, hello=lambda: httpx.Request("GET", x.url + "/time"))
+            f = FreshTransport(h2c, most=80, linger_s=2.0, hello=lambda: httpx.Request("GET", x.url + "/time"))      # (.2 was over before the 200 requests on the busy server: 26 Dec, 06:08 UTC)
             async with httpx.AsyncClient(base_url=x.url, transport=f) as c:
                 assert await many(c, 900) == []
                 assert f.turns >= 5 and max(x.per) < 200 and sum(x.per) >= 900 + f.turns
@@ -101,8 +101,11 @@ def test_the_connection_is_changed_before_the_exchange_ends_it():
                 t, old = f.turns, f.inner
                 assert await many(c, 200) == [] and f.turns > t and f.inner is not old
                 assert (await slow).text == "ok"
-                assert f._old
-                await asyncio.sleep(.35)
+                assert old in f._old.values()
+                for _ in range(100):
+                    if not f._old:
+                        break
+                    await asyncio.sleep(.1)
                 assert not f._old                                  # closed once everything on it had its answer
     asyncio.run(go())
 
@@ -112,7 +115,7 @@ def test_no_hello_is_no_harm():
         async with Exchange(200) as x:
             def hello():
                 raise RuntimeError("no such page")
-            f = FreshTransport(h2c, most=80, linger_s=.05, hello=hello)
+            f = FreshTransport(h2c, most=80, linger_s=.5, hello=hello)
             async with httpx.AsyncClient(base_url=x.url, transport=f) as c:
                 assert await many(c, 400) == [] and f.turns >= 2 and max(x.per) < 200
     asyncio.run(go())
@@ -143,7 +146,7 @@ def test_the_orders_of_the_library_survive_the_end_of_a_connection():
         async with Exchange(200) as x:
             for fresh in (False, True):
                 side = lib.AsyncTransport(base_url=x.url)
-                side._client = httpx.AsyncClient(base_url=x.url, transport=FreshTransport(h2c, most=80, linger_s=.05, hello=lambda: httpx.Request("GET", x.url + "/time")) if fresh else h2c())
+                side._client = httpx.AsyncClient(base_url=x.url, transport=FreshTransport(h2c, most=80, linger_s=.5, hello=lambda: httpx.Request("GET", x.url + "/time")) if fresh else h2c())
                 got = await asyncio.gather(*(side.get_bytes("/order") for _ in range(20)))
                 assert got == [b"ok"] * 20
                 res = []
