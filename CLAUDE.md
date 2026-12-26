@@ -1153,7 +1153,8 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   finance up/down markets; sports markets have their own per-market delay) and `pmbot/config.py` (`TAKER_DELAY_MS = 150`, "crypto markets, since 2026-09-04") say **150 ms**. The "250 ms (docs ...; the 150 ms is out of date)"
   of the 3 Dec notes / reports 110, 111, 115 is WRONG or was a misreading; everything else in them (cancel answers 195 ms calm, 435-743 ms after a Binance move; the HonestPaperBroker latency tables, which are
   measured, not taken from the docs) is unaffected. Effect on the maker: with 150 ms a cancel loses the race even more often (the median cancel answer is 195 ms), so the verdict only gets firmer. The NEX
-  question for the owner is now: "does the 150 ms taker delay stay?".
+  question for the owner is now: "does the 150 ms taker delay stay?". **26 Dec 2026:** it did not: about 50 ms on coin markets since 21 - 23 Dec (docs changelog and our own fills); the constants in the code
+  describe the autumn.
 - **`reports/118_new_income_search_5dec.md` (5 Dec, owner: "пусть ищут на чём можно заработать на полимаркете ... нужны деньги и срочно", then "заработок только на ступенях, где мы и сидим?"): five research agents, PAPER / research only.**
   No fast money: nothing reaches $50 a day at $354. Dead: copying wallets (-1 c / share, 80 % of leaders are makers), generic biases, negRisk / complete-set arbitrage, rewards, near-certain "bonds" >= 0.97 within 24 h
   (33 394 prints: second half EV <= 0, losses mostly in-play sports), crypto daily / touch ladders (within 1-3 c of Deribit). Answer to the owner: yes, the money is in the sniper family ("Ступени · 15 мин", "Снайпер · 5 мин",
@@ -1724,8 +1725,13 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     **Public trades never show what is sold only because our bid still stands.** `pmbot-traps-updown-live` lost all three purchases of its first hour that way (25 Dec 22:48 - 23:54 UTC, -$29.51; paused by hand,
     `data/state/off-pmbot-traps-updown-live`): DOGE jumped, 207 ms later another bot sold to a bid that was to go after 300 - 600 ms. Since then `poll_s = 0` + `pull_s = 0` = the stream's own message pulls the bids
     (`Traps.fast`, `on_best`; stream 11 ms late on the server, a cancel 35 ms), and a stream 2 s behind the exchange's clock closes the gate (`BookFeed.lag`, `feed_late`). Both bots with `assets` / `kinds` work so;
-    the one during games still asks twice a second. No bids on coins (`T.KINDS_JUMPY`) in the last hour before the listed end. Recorders on the server: `rec-updown`, `rec-wide`, `rec-game` (transient units,
+    the one during games asks twice a second and has a watcher (184). No bids on coins (`T.KINDS_JUMPY`) in the last hour before the listed end. Recorders on the server: `rec-updown`, `rec-wide`, `rec-game` (transient units,
     `/home/pmbot/rec-updown`, exchange milliseconds); the updown bot goes on only if the new rule earns there.
+  - `reports/184_watch_the_fall.md` (26 Dec 02:30 UTC): the bot during games now has `watch = true`: a process beside it (`pmbot/bot/watch.py`, no keys, the bot starts and restarts it) reads the stream of the
+    markets with our bids and tells a fall of the best price under a bid's line within 65 ms (50 of them patience against flickers); the bid goes at once (`Traps.on_fall`), before it was 0.6 - 1.7 s (NFL,
+    01:44 UTC: -$10 at 999 ms). On 1.9 h of recorded books: pulled after 0.1 s 2 purchases -$20, after 1.2 s 5 purchases -$48, no good one lost. The asking twice a second stays (it places the bids, and pulls them when
+    the process is silent; an answer asked for before a fall does not count, `PollFeed.tell`). `watch.Line` reads a WebSocket in bulk: 38 against 87 microseconds of the server's processor a message with the
+    `websockets` library: use it when a stream is heavy. The gamma API answers 406 to `limit` above 50 without `Accept-Encoding: gzip` (`requests` sends it by itself).
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at

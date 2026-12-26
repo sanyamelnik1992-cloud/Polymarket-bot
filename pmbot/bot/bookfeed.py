@@ -226,12 +226,13 @@ class PollFeed:
     def __init__(self, on_best, every=1.5, post=post_prices, mono=time.monotonic, parallel=4, first=None):
         self.on_best, self.every, self._post, self.mono, self.first = on_best, every, post, mono, first
         self.ids, self.top, self.seen = {}, {}, {}             # id -> tokens; -> (bid, ask) of the YES token; -> when it was heard of last
+        self.word = {}                                         # id -> when the stream (watch.py) told a newer price than the answers that were asked for before
         self.stats, self.stop, self.heard = collections.Counter(), False, mono()
         self._sem = asyncio.Semaphore(parallel)
 
     def want(self, ids):
         for i in [i for i in self.ids if i not in ids]:
-            for d in (self.ids, self.top, self.seen):
+            for d in (self.ids, self.top, self.seen, self.word):
                 d.pop(i, None)
         if not self.ids:
             self.heard = self.mono()                           # nothing to follow until now: the silence begins here
@@ -248,8 +249,15 @@ class PollFeed:
             self.stats["changes"] += 1
             self.on_best(i, b, a)
 
+    def tell(self, i, b, a):
+        """What the stream says of one market: newer than every answer that is on its way."""
+        if i in self.ids:
+            self.seen[i] = self.word[i] = self.mono()
+            self._set(i, b, a)
+
     async def _ask(self, part):
         async with self._sem:
+            asked = self.mono()
             try:
                 d = await asyncio.to_thread(self._post, [t for _, t in part])
             except Exception as e:  # noqa: BLE001
@@ -259,7 +267,7 @@ class PollFeed:
         self.stats["asked"] += 1
         self.heard = now = self.mono()
         for i, t in part:
-            if i in self.ids and t in d:
+            if i in self.ids and t in d and self.word.get(i, -1e18) < asked:
                 self.seen[i] = now
                 self._set(i, *d[t])
 

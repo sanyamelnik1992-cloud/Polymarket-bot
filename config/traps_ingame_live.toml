@@ -23,6 +23,8 @@ gap = 0.20
 poll_s = 0.5                 # the best prices of all markets in play are asked twice a second: following every change of two NBA games took 14 - 30 % of a core, a Saturday has many times as many markets (reports/179)
 pull_s = 0.6                 # a bid goes when the best bid was too near for 0.6 seconds, with the asking about one. Four seconds (reports/178) save a fifth of the orders, but what is bought in those three seconds loses: -22 % on
                              # twelve weeks, every month (reports/181), and doubles the chance that the test ends by bad luck
+watch = true                 # a process of its own follows the stream of the markets where our bids rest and tells a fall of the price within 50 ms: the bid is gone about 0.1 s after the price instead of 0.6 - 1.7. 26 Dec,
+                             # NFL: 999 ms after a score somebody still found our bid (-$10). Two hours of recorded books: $20 lost instead of $48, the big orders met as often (reports/184). It fails: the asking goes on
 back = 0.9                   # sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the market
 min_volume = 0.0             # also markets where nobody has traded yet: 84 days, sweeps with less than $5 traded before them earned $32 a day more (89 fills, t 4.7, every month and sport; reports/179). The busiest
                              # come first when places are short (a Saturday afternoon), then these get none

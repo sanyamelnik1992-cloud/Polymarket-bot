@@ -19,4 +19,4 @@ WINDOW = 300          # 5-minute markets
 TWAP_LOOKBACK = 60    # since 2026-08-14 5m markets resolve on a 60s Chainlink TWAP
 CRYPTO_FEE_RATE = 0.07
 CRYPTO_MAKER_REBATE_SHARE = 0.20
-TAKER_DELAY_MS = 150  # crypto markets, since 2026-09-04
+TAKER_DELAY_MS = 150  # crypto markets, 2026-09-04 .. 2026-12-21; about 50 ms since then (reports/184)
