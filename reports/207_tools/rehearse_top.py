@@ -10,17 +10,19 @@ print("skip", c.skip_fams, c.skip_types, "gaps", c.gap_fams, "until", c.until_fa
 at = lambda h: calendar.timegm(time.strptime("2026-12-26 " + h, "%Y-%m-%d %H:%M")); U = {}
 for h in ("13:30", "15:30", "17:30", "20:30"):
     for m in T.fetch_ingame(get_json, at(h), c.back_h, c.max_volume, c.tags): U[m["cid"]] = m
-S = SimpleNamespace(c=c); clos = tb.Traps.closing
+class R(tb.Traps):
+    """The real ranking of the bot on a list of markets, without orders, feeds and files."""
+    def __init__(self, c, M, now):
+        self.c, self.M, self.sides, self.dirty, self.order, self.rungs, self.now = c, M, {}, set(), [], [tuple(r) for r in c.rungs], now
+        self.feed, self.cfg = SimpleNamespace(top={}), SimpleNamespace(mode="paper", state_file="")
+    def clock(self): return self.now
+    def listed(self, n): return n
 print(len(U), "markets,", len({m["ev"] for m in U.values()}), "games;", collections.Counter(m["fam"] for m in U.values()).most_common(8))
-half = collections.Counter(m["typ"] for m in U.values() if m["fam"] == "soccer" and any(x in m["typ"] for x in T.FIRST_HALF)); print("first-half kinds:", dict(half))
-print("other soccer kinds:", dict(collections.Counter(m["typ"] for m in U.values() if m["fam"] == "soccer" and not any(x in m["typ"] for x in T.FIRST_HALF)).most_common(40)))
 for h in ("12:35", "13:06", "14:01", "15:30", "15:36", "16:29", "16:31", "17:35", "18:06", "19:01", "20:30", "21:31"):
-    now = at(h); live = [m for m in U.values() if m["start"] <= now and m["start"] >= now - 14 * 3600 and m["fam"] not in c.skip_fams and m["typ"] not in c.skip_types and m.get("hold", 1.) >= 1.]
-    k = [0, 0, 0]
-    for m in live:
-        if m["fam"] == "soccer":
-            if clos(S, m, now): k[1] += 1; continue
-            k[0] += 1
-        for s in (0, 1):
-            b = m["bid"] if s == 0 else 1 - m["ask"]; k[2] += sum(b >= max(d + c.gap, c.lo) - 1e-9 for d in (.60, .50, .40, .30))
-    print(f"{h}: soccer markets with bids {k[0]:5d}, closed by the rule {k[1]:5d}, places wanted by all sports {k[2]:5d}, games {len({m['ev'] for m in live if m['fam'] == 'soccer' and not clos(S, m, now)})}")
+    now = at(h); r = R(c, {k: m for k, m in U.items() if m["start"] <= now and m["start"] >= now - 14 * 3600}, now); r.rank_ingame()
+    g, k = collections.Counter(), collections.Counter()
+    for x in r.order:
+        m = r.M[x[0]]; b = m["bid"] if x[1] == 0 else 1 - m["ask"]
+        if b >= r.line(r.rungs[x[2] if len(x) > 2 else 0][0], x[0]) - 1e-9: g[m["ev"]] += 1; k["soccer half" if m["fam"] == "soccer" and any(y in m["typ"] for y in T.FIRST_HALF) else m["fam"]] += 1
+    mk = len({x[0] for x in r.order}); v = sorted((n for e, n in g.items()), reverse=True)
+    print(f"{h}: markets asked for prices {mk:5d}, bids wanted {r.wants:5d}, of them {dict(k.most_common(7))} | bids in the largest games {v[:5]}")
