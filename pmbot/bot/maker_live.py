@@ -550,9 +550,10 @@ class MakerLiveBroker:
                  expiration=exp, latency_ms=lat, status=getattr(resp, "status", None))
         return oid
 
-    async def cancel(self, oids, now_ms):
+    async def cancel(self, oids, now_ms, count=True):
         """Cancel our orders by id. Returns the ids the exchange could not cancel (matched or gone already): their fills
-        are counted from the exchange's record at once, so the caller does not bid again on a stale position."""
+        are counted from the exchange's record at once, so the caller does not bid again on a stale position
+        (`count=False`: the caller looks for them himself, traps.py)."""
         oids = [o for o in oids if o in self.orders]
         if not oids:
             return set()
@@ -582,7 +583,8 @@ class MakerLiveBroker:
             late.add(oid)                                  # matched or gone: ask the exchange what it filled
             self.stats["cancel_late"] += 1
             self.orders.pop(oid, None)
-            await self.account(oid)
+            if count:
+                await self.account(oid)
         return late
 
     async def account(self, oid):

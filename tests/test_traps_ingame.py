@@ -1,4 +1,5 @@
 """Far bids during a game (what = "ingame", reports/177): fixed prices, a bid rests only while the best bid of its side is 20 cents above it, what was bought is held to the end."""
+import asyncio
 import json
 import os
 import re
@@ -745,3 +746,179 @@ def test_the_status_tells_how_late_the_loop_was_and_how_long_a_pull_took(tmp_pat
     b.log_status()
     e = j.of("status")[-1]
     assert e["pull_ms"] == [100.0, 100.0, 1200.0, 1200.0] and e["loop_ms"] is None and not b.pulls
+
+
+def test_the_end_of_a_game_does_not_hold_up_the_pulls_of_the_others(tmp_path):
+    """26 Dec 2026, 04:43:46 - 04:44:38 UTC: a football game was over, the exchange took all bids of its markets off by itself. The bot cancelled each of them, asked two questions for every one that was gone, inside the
+    cancel, and the pulls of the other game waited for a second. Now the wallet is asked later, once for a token, the newest first; the places stay busy until then."""
+    async def go():
+        b, ck, j = t.make(tmp_path, live=True, n=60)
+        await steps(b, 60)
+        br, cl, asked = b.broker, b.broker.client, []
+        br.urgent, real = True, br.taker.balance_of
+        assert len(cl.open) == 120
+
+        async def balance(token):
+            asked.append(token)
+            return await real(token)
+        br.taker.balance_of = balance
+        over = {f"0xc{i}" for i in range(1, 51)}
+        gone = [k for k, v in cl.open.items() if "0xc" + v["asset_id"][1:] in over]
+        for k in gone:
+            del cl.open[k]                                                     # the exchange took them off
+        cancel = cl.cancel_orders
+
+        async def not_found(order_ids):
+            r = await cancel(order_ids=order_ids)
+            r.not_canceled = {k: "order can't be found - already canceled or matched" for k in order_ids if k not in r.canceled}
+            return r
+        cl.cancel_orders, cl.calls[:] = not_found, []
+        for c in b.M:
+            b.feed.set(c, .02, .98)                                            # every price falls: all 120 bids must go
+        b.step()
+        while b._bg:
+            await asyncio.sleep(0)
+        assert not cl.open and not br.orders and not asked and not [x for x in cl.calls if x[0] == "get_order"]
+        assert max(len(x[1]) for x in cl.calls if x[0] == "cancel") == 20 and len(br.late) == len(gone) == 100 and len(b.pulls) == 20
+        busy = {k for k, x in b.sides.items() if x.busy}
+        assert {k[0] for k in busy} == over and len(busy) == 100
+        assert await br.look_late() == () and not asked                        # the account stream has a moment to tell a purchase itself
+        ck.t += 2
+        newest = next(reversed(br.unsure))
+        oids = await br.look_late()
+        assert asked == [newest] and len(oids) == 1 and len(br.late) == 99
+        loop = asyncio.create_task(b.late_loop())
+        for oid in oids:
+            b._free(oid, b._waits.pop(oid))
+        for _ in range(3):
+            await asyncio.sleep(0.13)
+        assert 3 <= len(asked) <= 5                                            # eight a second, not all at once
+        b._stop = True
+        await loop
+        assert sum(x.busy for x in b.sides.values()) == len(br.late) == 100 - len(asked)
+    run(go())
+
+
+def test_a_purchase_the_stream_did_not_tell_is_found_in_the_wallet(tmp_path):
+    async def go():
+        b, ck, j = t.make(tmp_path, live=True, n=1, rungs=[[.20, 6.0], [.30, 6.0], [.40, 6.0]])
+        br, cl = b.broker, b.broker.client
+        br.MAX_PER_TOKEN = 3
+        await steps(b, 6)
+        yes = {o.price: k for k, o in br.orders.items() if o.token == "y1"}
+        assert len(yes) == 3
+        for k in yes.values():
+            del cl.open[k]
+        n = [br.orders[yes[q]].size for q in sorted(yes, reverse=True)]
+        cl.shares["y1"] = n[0] + 20                                            # the whole first rung and a part of the second
+        real, z = br.taker.balance_of, [1]
+
+        async def balance(token):
+            if z and z.pop():
+                raise RuntimeError("Request to https://clob.polymarket.com/balance-allowance was rate limited")
+            return await real(token)
+        br.taker.balance_of = balance
+        cancel = cl.cancel_orders
+
+        async def not_found(order_ids):
+            r = await cancel(order_ids=order_ids)
+            r.not_canceled = {k: "order can't be found - already canceled or matched" for k in order_ids if k not in r.canceled}
+            return r
+        cl.cancel_orders = not_found
+        await br.cancel(list(yes.values()), count=False)
+        assert len(br.late) == 3 and not b.pos
+        ck.t += 2
+        assert await br.look_late() == () and len(br.late) == 3                # no answer is no answer: asked again two seconds later
+        assert await br.look_late() == ()
+        ck.t += 4
+        assert await br.look_late() == set(yes.values()) and not br.late and not br.unsure
+        assert b.pos["0xc1|0"]["n"] == n[0] + 20 and [(f["price"], f["size"]) for f in j.of("mm_exec")] == [(sorted(yes)[2], n[0]), (sorted(yes)[1], 20)]
+    run(go())
+
+
+def test_the_bids_nearest_to_the_top_are_pulled_first(tmp_path):
+    async def go():
+        b, ck, j = t.make(tmp_path, live=True, n=30)
+        await steps(b, 40)
+        b.broker.urgent, sent, real = True, [], b.broker.client.cancel_orders
+
+        async def cancel(order_ids):
+            sent.append(list(order_ids))
+            return await real(order_ids=order_ids)
+        b.broker.client.cancel_orders = cancel
+        near = {f"0xc{i}" for i in range(21, 31)}
+        for c in b.M:
+            b.feed.set(c, *((.05, .95) if c in near else (.28, .72)))          # both sides of ten markets have hardly a bid above ours, the others still have one
+        where = {x.oid: k[0] for k, x in b.sides.items()}
+        b.step()
+        while b._bg:
+            await asyncio.sleep(0)
+        assert [len(x) for x in sent] == [20, 20, 20] and {where[o] for o in sent[0]} == near and not b.broker.orders
+    run(go())
+
+
+def test_shares_of_the_other_bot_and_of_a_decided_game_are_no_purchase(tmp_path):
+    """"Ловушки: спорт" holds 35 shares when the game begins, "во время игры" has bids on the same side. The game is over, the exchange takes the bids off, the wallet still shows the shares."""
+    async def go():
+        other = tmp_path / "games.json"
+        other.write_text(json.dumps({"positions": {"0xc1|0": {"cid": "0xc1", "s": 0, "n": 35.0}, "0xc9|1": {"cid": "0xc9", "s": 1, "n": 9.0}}}))
+        b, ck, j = t.make(tmp_path, live=True, n=2, neighbours=[str(other)])
+        await steps(b, 6)
+        br, cl = b.broker, b.broker.client
+        assert br.others("y1") == 35 and br.others("n1") == 0
+        cl.shares["y1"] = 35.0
+        cancel = cl.cancel_orders
+
+        async def not_found(order_ids):
+            r = await cancel(order_ids=order_ids)
+            r.not_canceled = {k: "order can't be found - already canceled or matched" for k in order_ids if k not in r.canceled}
+            return r
+        cl.cancel_orders = not_found
+
+        async def over(tok):
+            oid = next(k for k, o in br.orders.items() if o.token == tok)
+            del cl.open[oid]
+            await br.cancel([oid], count=False)
+            ck.t += 2
+            assert await br.look_late() == {oid}
+        await over("y1")
+        assert not b.pos and not j.of("mm_exec")
+        os.utime(other, ns=(1, 1))                                             # sold meanwhile: the file is new
+        other.write_text(json.dumps({"positions": {}}))
+        assert br.others("y1") == 0
+        # and our own purchase, closed by the result, stays in the wallet as well
+        b.pos["0xc2|0"] = {"cid": "0xc2", "s": 0, "tok": "y2", "slug": "m2", "n": 41.0, "got": 0.0, "paid": 2.46, "t": ck.t, "price": .06, "bought": 41.0, "score": 0.0, "name": "Yes", "title": "?", "ask": None}
+        cl.shares["y2"] = 41.0
+
+        def get(url, q):
+            b._stop = True
+            return [{**t.gamma_market(2), "closed": True, "umaResolutionStatus": "resolved", "outcomePrices": '["0", "1"]'}]
+        b._get = get
+        await b.result_loop()
+        assert not b.pos and br.decided["y2"] == 41 and b.lost == 1
+        b._stop = False
+        await over("y2")
+        assert not b.pos and not j.of("mm_exec") and b.lost == 1
+    run(go())
+
+
+def test_one_bad_look_does_not_end_the_late_loop(tmp_path):
+    async def go():
+        b, ck, j = make(tmp_path, n=1)
+        n = [0]
+
+        async def look():
+            n[0] += 1
+            if n[0] == 1:
+                raise KeyError("x")
+            b._stop = True
+            return ()
+        b.broker.look_late = look
+        await b.late_loop()
+        assert n[0] == 2 and [e["where"] for e in j.of("trap_error")] == ["late_loop"]
+    run(go())
+
+
+def test_both_sports_bots_know_of_each_other():
+    c = {n: tb.load_config(os.path.join(t.ROOT, "config", f"traps_{n}_live.toml"), live_flag=True) for n in ("ingame", "games")}
+    assert c["ingame"].traps.neighbours == [c["games"].state_file] and c["games"].traps.neighbours == [c["ingame"].state_file]

@@ -1209,18 +1209,18 @@ def test_after_a_mass_removal_the_bids_come_back_at_once(tmp_path):
         filled = next(k for k, v in old.items() if v["asset_id"] == "y7")
         cl.open.clear()
         cl.status.update({k: "CANCELED" for k in old})
-        cl.matched[filled] = 5                                                 # and one of them had been filled a moment before, without a word on the stream
+        cl.matched[filled], cl.shares["y7"] = 5, 5.0                           # and one of them had been filled a moment before, without a word on the stream
         assert await br.reconcile() == 0
-        assert j.of("trap_mass_gone") == [{"mode": "live", "n": 60, "left": 0}] and not br.orders and len(br._retry) == 60
+        assert j.of("trap_mass_gone") == [{"mode": "live", "n": 60, "left": 0}] and not br.orders and len(br.late) == 60 and not br._retry
         b.dirty |= set(b.sides)
         b.step()
         ck.t += 3
         await steps(b, 20)
         assert len(cl.open) == 60
-        for oid in list(br._retry):                                            # what the upkeep loop does with them
-            br._retry.discard(oid)
-            await br.account(oid)
-        assert set(b.pos) == {"0xc7|0"} and b.pos["0xc7|0"]["n"] == 5
+        n = len(cl.calls)
+        for _ in range(70):                                                    # what late_loop does with them: one look into the wallet a token
+            await br.look_late()
+        assert set(b.pos) == {"0xc7|0"} and b.pos["0xc7|0"]["n"] == 5 and not br.late and not br.unsure and len(cl.calls) == n
         b.dirty |= set(b.sides)
         await steps(b)
         assert len(cl.open) == 58 and not {"y7", "n7"} & {v["asset_id"] for v in cl.open.values()}
