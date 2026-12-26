@@ -23,7 +23,7 @@ gap = 0.25
 max_sides = 7500             # a side has room for one or two of these bids (the ladder: up to four, then 2 000 were enough)
 max_bids = 9000              # at most; what this bot really has: `portion` of what the bids during games leave of `together`. 84 days of public trades, by the ranking of this bot: the best 5 500 bids
                              # catch 68 % of the income, 7 000 95 %, 9 000 97 % (reports/179)
-together = 20000             # all bids of the three traps bots of this wallet. The exchange has taken 11 650 (25 Dec, 20:10 UTC), its limit is not known; a refusal (trap_full): this bot and "Ловушки" go down together
+together = 25000             # all bids of the three traps bots of this wallet: room for the 10 000 of a Saturday afternoon beside these (reports/186). The exchange has taken 16 900 (26 Dec, 04:00 UTC), its limit is not known; a refusal (trap_full): this bot and "Ловушки" go down together
 yields_to = "data/state/traps_ingame_live/wants.json"      # a bid during a game earns five times as much an hour as one that waits before a game: that bot takes its places first
 portion = 0.62
 max_event = 40               # market sides of one game at the same time: without a cap one big game could hold 1 100 of them, and a game that begins earlier than listed would fill many at once. On the history the cap costs nothing at 3 000 bids

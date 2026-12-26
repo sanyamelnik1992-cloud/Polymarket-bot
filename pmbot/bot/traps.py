@@ -51,6 +51,7 @@ FRESH = {"askp": 0.0, "next": 0, "no": 0, "lowered": 0}      # how the sale of a
 CAP_S = 21600.0            # the exchange said "no more" ("open order limit reached", "not enough balance"): no attempt above the new number for six hours
 META_S = 6 * 3600          # the library may remember a market for so long (its own limit: ten minutes)
 LATE_S = 2.0               # a stream so far behind the exchange's clock is worth nothing: every bid goes until it has caught up
+SMALL, CANCELS_S = 20, 80.0      # bids during games: cancels in one request; what the exchange allows in a second (docs.polymarket.com, "trading rate limits", the lowest tier)
 CHUNK, PACE_S = 50, 1.4    # the exchange takes 120 cancels at once from a wallet and 80 a second after that; after an update two bots of this wallet pull their bids at the same time (25 Dec: "rate limited")
 OLD_S = 5.0                # ingame: "the price before the sweep" = the highest best bid of the last five seconds
 MASS = 30                  # so many orders gone at the same look = the exchange took them all (the heartbeat of another bot of this key ended), not one of ours was filled
@@ -142,7 +143,7 @@ CAPS = {"quiet": {"shares": 10.0, "max_bids": 5500, "max_event": 8, "max_event_p
         # the same evening, bids during a game (reports/177), started with $1 a bid, $40 and -$15; two hours later more dollars on the cheap prices (reports/178: a stranger's wallet made $15 044
         # in 45 days with bids of $20 at 1 - 4 cents): $60 bought at once, the test stops at -$30. 25 Dec 21:15 UTC, $10 instead of $5 at 6 and 3 cents ("неделя-2 долго брат уже нужно"): a ladder of $24, the
         # $60 and the -$30 as before (reports/179)
-        "ingame": {"shares": 5.0, "max_bids": 6000, "max_event": 400, "max_event_positions": 6, "max_positions_usd": 60.0, "test_stop": 30.0, "test_limit": 60.0, "ladder_usd": 24.0},
+        "ingame": {"shares": 5.0, "max_bids": 10000, "max_event": 400, "max_event_positions": 6, "max_positions_usd": 60.0, "test_stop": 30.0, "test_limit": 60.0, "ladder_usd": 24.0},
         # 25 Dec, night: the same bids in the short "Up or Down" markets (`assets`, reports/182). The owner: "я даю тебе все возможности так что думай и делай и зарабтывай!"
         "updown": {"shares": 5.0, "max_bids": 1200, "max_event": 2, "max_event_positions": 2, "max_positions_usd": 60.0, "test_stop": 30.0, "test_limit": 60.0, "ladder_usd": 30.0},
         # the same night, the same words: the same bids in all the other kinds of markets that end within a week (`kinds`, reports/183)
@@ -204,8 +205,8 @@ def load_config(path, live_flag=False):
             raise ValueError(f"traps.kinds: only with what = \"ingame\" and without `assets`, of {[k for k, _ in T.KINDS]}")
         if mode == "live" and (set(c.kinds) - T.KINDS_LIVE or not c.neighbours or not c.yields_to):
             raise ValueError(f"traps.kinds: {sorted(set(c.kinds) - T.KINDS_LIVE)} did not pass the test of reports/183, no real money there; a live bot needs `neighbours` and `yields_to`")
-    if c.together and (c.what == "ingame" or not c.yields_to or not 1000 <= c.together <= 20000 or not 0 < c.portion <= 1):
-        raise ValueError("traps.together (quiet, games): 1000 - 20000 bids, with yields_to and portion 0 - 1")
+    if c.together and (c.what == "ingame" or not c.yields_to or not 1000 <= c.together <= 25000 or not 0 < c.portion <= 1):
+        raise ValueError("traps.together (quiet, games): 1000 - 25000 bids, with yields_to and portion 0 - 1")
     if c.skip_types and (c.what == "quiet" or not all(isinstance(x, str) and x for x in c.skip_types)):
         raise ValueError("traps.skip_types: names of kinds of markets, only with what = \"games\" or \"ingame\"")
     if c.end_days < 2 or c.min_volume < 0 or c.hold_h <= 0 or not c.max_bids or not c.max_event:
@@ -308,6 +309,9 @@ class TrapBroker(MakerLiveBroker):
         self.poor = collections.deque(maxlen=10)      # when the exchange found the balance too small for a bid
         self.takes = {}                        # our market sale the exchange holds back -> {trade id: (shares, dollars)}
         self.oplog = None                      # OrderLog, set by the bot
+        self.urgent = False                    # the bids during games: a pull has less than a second
+        self.yields = False                    # a bot whose bids wait for days: its pulls leave room for those (one signer has one allowance)
+        self._gate = asyncio.Semaphore(6)
 
     def log(self, kind, **kw):
         if self.oplog is not None and kind in ("order_placed", "order_cancelled"):
@@ -513,20 +517,42 @@ class TrapBroker(MakerLiveBroker):
         return self.mine(token, price)
 
     async def cancel(self, oids, now_ms=None):
-        late, oids = set(), [o for o in oids if o in self.orders]
+        """Bids during games (`urgent`): small requests, up to six under way. The exchange takes a request as a whole or not at all: of 50 cancels none when 49 may go, and then all of them waited
+        a second and more, longer than a stranger's order is held (26 Dec, 03:57 and 04:08 UTC, 184 and 234 cancels within a second or two). The bots whose bids wait for days leave it room."""
+        oids = [o for o in oids if o in self.orders]
+        if self.urgent and not self._stopping:
+            got = await asyncio.gather(*(self._cancel_some(oids[k:k + SMALL], now_ms) for k in range(0, len(oids), SMALL)), return_exceptions=True)
+            for x in got:
+                if isinstance(x, BaseException):
+                    raise x
+            return set().union(*got)
+        late, slow = set(), self.yields and not self._stopping
         for k in range(0, len(oids), CHUNK):
-            if k >= 2 * CHUNK:
-                await self._sleep(PACE_S)
-            for left in (5, 4, 3, 2, 1, 0):
-                try:
-                    late |= await super().cancel(oids[k:k + CHUNK], now_ms)
-                    break
-                except Exception as e:  # noqa: BLE001
-                    lost = type(e).__name__ == "TransportError"     # the exchange closes a connection after 10 000 requests, the ones under way are lost: at once again, a pulled bid has less than a second
-                    if not left or not lost and type(e).__name__ != "RateLimitError":
-                        raise
-                    await self._sleep(0.05 if lost else float(getattr(e, "retry_after", None) or 2.0))
+            if k >= (CHUNK if slow else 2 * CHUNK):
+                await self._sleep(PACE_S * (2 if slow else 1))
+            late |= await self._cancel_some(oids[k:k + CHUNK], now_ms)
         return late
+
+    async def _cancel_some(self, oids, now_ms=None):
+        """One request, sent again when the exchange had no room for it ("too many requests") or the connection was lost."""
+        async with self._gate:
+            full, lost = 40 if self.urgent else 5, 5               # how often it may be sent again for either reason
+            while True:
+                try:
+                    return await super().cancel(oids, now_ms)
+                except Exception as e:  # noqa: BLE001
+                    kind = type(e).__name__
+                    full, lost = full - (kind == "RateLimitError"), lost - (kind == "TransportError")
+                    if min(full, lost) < 0 or kind not in ("RateLimitError", "TransportError"):
+                        raise
+                    if kind == "TransportError":                   # the exchange closes a connection after 10 000 requests, the ones under way are lost: at once again, a pulled bid has less than a second
+                        wait = 0.05
+                    elif self.urgent:                              # it says how many may go now, 80 more every second; its own "try again" knows whole seconds only
+                        n = getattr(getattr(e, "rate_limit", None), "remaining", None)
+                        wait = min(1.0, max(0.05, (len(oids) - (0.0 if n is None else float(n))) / CANCELS_S))
+                    else:
+                        wait = float(getattr(e, "retry_after", None) or 2.0)
+                    await self._sleep(wait)
 
     async def cancel_ids(self, ids):
         """Orders that are not in our books (leftovers, strays), by id, at the pace the exchange allows; a refusal ("too many requests") is tried again."""
@@ -799,6 +825,7 @@ class Traps:
         self.rungs += [(float(q), float(u)) for q, u in c.cheap]
         self.broker = broker or (TrapBroker if cfg.mode == "live" else PaperTraps)(cfg.live, max_bids=c.max_bids, need_usd=c.max_positions_usd, per_token=len(self.rungs), journal=journal)
         self.broker.on_fill, self.broker.on_unfill, self.broker.quote, self.broker.held, self.broker.mine = self.on_fill, self.on_unfill, self.best_of_token, self.shares_held, self.is_mine
+        self.broker.urgent, self.broker.yields = c.what == "ingame", c.what != "ingame"
         if cfg.mode == "live" and (c.together or c.what == "ingame"):
             self.broker.on_full = lambda n: self.tell("full", n)
         if c.kinds:
@@ -824,6 +851,7 @@ class Traps:
         self.done = {}                                         # games: condition id -> start of a market where something was bought: never again
         self._sem = asyncio.Semaphore((3 if c.what == "ingame" else 1) if cfg.mode == "live" else c.parallel)      # real orders on their way at once (an answer takes 50 - 90 ms); how many a second: PACE
         self.t0, self.sellable = clock(), None
+        self.lates, self.pulls = collections.deque(maxlen=20000), collections.deque(maxlen=20000)      # for the status: how late the loop was; from "this bid has to go" to the exchange's word that it is gone
         self.was = {}                                          # ingame, `cheap`: (condition id, side) -> its last best bids [(since, price)]
         self._of, self._free_at, self._quiet = None, 0.0, 0.0
         self.wants, self._places, self._looked = 0, None, -1e9      # ingame: bids that may rest now; quiet, games: the places this bot has now, read when
@@ -1337,6 +1365,8 @@ class Traps:
                 continue
             x.busy = False
             if not self.broker.is_resting(oid):
+                if x.pt is not None:
+                    self.pulls.append(max(0.0, self.clock() - x.pt))
                 x.oid = x.price = x.hi_t = None
                 self.todo.add(k)
             self.dirty.add(k)
@@ -1639,7 +1669,21 @@ class Traps:
         self.journal.log("status", open_worst=round(self.open_cost(), 2), places=self._places, wants=self.wants, resting=len(bids), resting_usd=round(self.broker.open_usd(), 2), chosen=len(self.order), why=self.why,
                          positions=len(self.pos), marks=round(marks, 2), total=round(self.realized, 4), bets=self.bets, lost=self.lost, room=round(self.room(), 2),
                          stats=dict(self.stats), broker=dict(self.broker.stats), latency=self.broker.latency_report(), feed=dict(self.feed.stats), feed_age=round(self.feed.age(), 1), watch=self.watch.report() if self.watch else None,
-                         oldest_h=round(max(((now - p["t"]) / 3600 for p in self.pos.values()), default=0.0), 1))
+                         oldest_h=round(max(((now - p["t"]) / 3600 for p in self.pos.values()), default=0.0), 1), loop_ms=self.spread(self.lates), pull_ms=self.spread(self.pulls))
+
+    @staticmethod
+    def spread(d):
+        """Milliseconds: the middle one, 95 and 99 of 100, the worst; the next ten minutes begin empty."""
+        v = sorted(d)
+        d.clear()
+        return [round(1000 * v[min(len(v) - 1, int(len(v) * q))], 1) for q in (0.5, 0.95, 0.99, 1.0)] if v else None
+
+    async def pulse(self):
+        """How late this loop comes to what is due: a bid that has to go waits for it too."""
+        while not self._stop:
+            t = time.monotonic()
+            await asyncio.sleep(0.05)
+            self.lates.append(time.monotonic() - t - 0.05)
 
     async def nap(self, s):
         t = time.monotonic() + s
@@ -1661,7 +1705,7 @@ class Traps:
         for t, (c, s) in self.tok.items():
             self.broker.tokens.setdefault(t, (self.M[c]["slug"], "UD"[s], FAR_END))
         self.follow()
-        tasks = [asyncio.create_task(f()) for f in (self.feed.run, self.universe_loop, self.position_loop, self.result_loop, *([self.watch.run] if self.watch else []))]
+        tasks = [asyncio.create_task(f()) for f in (self.feed.run, self.universe_loop, self.position_loop, self.result_loop, self.pulse, *([self.watch.run] if self.watch else []))]
         status, scan, told = time.monotonic(), 0.0, 0.0
         try:
             while not self._stop and not (self.stopped and not self.pos):

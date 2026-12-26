@@ -2,6 +2,7 @@
 import json
 import os
 import re
+import time
 
 import pytest
 
@@ -378,9 +379,9 @@ def test_the_live_limits(tmp_path):
     src = open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()                                             # the bot's own pace never reaches the runaway guard, at which new bids wait
     assert tb.HOT * c.live.max_orders_hour > 3600 / float(re.search(r"PLACE_GAP_S = ([0-9.]+)", src).group(1)) / tb.Traps.PACE["ingame"]
     text = open(LIVE).read()
-    for a, b in (("max_bids = 5000", "max_bids = 6001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 60.0", "max_positions_usd = 61.0"), ("test_stop = 30.0", "test_stop = 31.0"), ("test_limit = 60.0", "test_limit = 61.0"),
+    for a, b in (("max_bids = 10000", "max_bids = 10001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 60.0", "max_positions_usd = 61.0"), ("test_stop = 30.0", "test_stop = 31.0"), ("test_limit = 60.0", "test_limit = 61.0"),
                  ("max_event = 400 ", "max_event = 401 "), ("max_event_positions = 6", "max_event_positions = 7"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("[0.12, 4.0]", "[0.12, 8.0]"), ("gap = 0.20", "gap = 0.15"),
-                 ("max_resting_usd = 50000.0", "max_resting_usd = 5000.0"), ("poll_s = 0.5", "poll_s = 0.1"), ("poll_s = 0.5", "poll_s = 5.0")):
+                 ("max_resting_usd = 100000.0", "max_resting_usd = 5000.0"), ("poll_s = 0.5", "poll_s = 0.1"), ("poll_s = 0.5", "poll_s = 5.0")):
         assert text.count(a) == 1, a
         (tmp_path / "x.toml").write_text(text.replace(a, b))
         with pytest.raises(ValueError):
@@ -546,7 +547,7 @@ def test_the_units_are_known_everywhere():
     assert "--config config/traps_ingame_live.toml --live" in svc(u) and "EnvironmentFile" in svc(u) and "--live" not in svc(p) and "EnvironmentFile" not in svc(p)
     assert ops.bot_paths(u) == ("data/journal-traps-ingame-live", "data/state/traps_ingame_live/risk.json", "live") and ops.bot_paths(p)[2] == "paper"
     lim = notify.limits(u)
-    assert "лесенка из 3 заявок по 4–10$" in lim and "5000 заявок" in lim and "не больше 60$ (один обвал может добавить до 24$)" in lim and "−30$" in lim
+    assert "лесенка из 3 заявок по 4–10$" in lim and "10000 заявок" in lim and "не больше 60$ (один обвал может добавить до 24$)" in lim and "−30$" in lim
 
 
 def test_near_the_hourly_guard_the_bot_waits_and_is_not_stopped(tmp_path, monkeypatch):
@@ -683,3 +684,64 @@ def test_the_settings_of_the_bigger_bids(tmp_path):
     most = tb.CAPS["ingame"]["ladder_usd"] / sum(u for _, u in base.rungs)                          # the dollars of one market side are capped with the bigger bids counted in
     with pytest.raises(ValueError, match="dollars in one market side"):
         load(f"high = 0.5\nhigh_x = {most + .1:.2f}")
+
+
+def test_after_a_score_the_exchange_lets_only_so_many_cancels_through_and_they_go_as_soon_as_it_does(tmp_path):
+    """120 cancels at once, 80 more every second (docs.polymarket.com, "trading rate limits"), a request as a whole or not at all, and "try again" in whole seconds. 26 Dec 2026, 04:08:46 UTC, NFL and NBA: 234
+    cancels within two seconds, two requests refused; all their bids stood a second longer, as long as the exchange holds a stranger's order."""
+    class RateLimitError(Exception):
+        retry_after = 1.0
+
+        def __init__(self, n):
+            super().__init__("Request to https://clob.polymarket.com/orders was rate limited")
+            self.rate_limit = t.types.SimpleNamespace(remaining=n)
+
+    async def go(urgent):
+        b, ck, j = t.make(tmp_path / str(urgent), live=True, n=120)
+        await steps(b, 100)
+        cl, br = b.broker.client, b.broker
+        ids, real, log = list(cl.open), cl.cancel_orders, []
+        assert len(ids) == 240 and br.urgent is False and br.yields is True
+        br.urgent, t0, z = urgent, time.monotonic(), {"n": 120.0, "t": time.monotonic()}
+
+        async def cancel(order_ids):
+            now = time.monotonic()
+            z["n"], z["t"] = min(120.0, z["n"] + 80 * (now - z["t"])), now
+            if len(order_ids) > z["n"]:
+                raise RateLimitError(z["n"])
+            z["n"] -= len(order_ids)
+            log.append((now - t0, len(order_ids)))
+            return await real(order_ids=order_ids)
+        cl.cancel_orders = cancel
+        await br.cancel(ids)
+        assert not cl.open and not br.orders and sum(n for _, n in log) == 240
+        return log
+    log = run(go(True))
+    assert max(n for _, n in log) == 20 and sum(n for s, n in log if s < 0.1) == 120 and log[-1][0] < 2.2                          # the last of 240 can go after 1.5 s; the old way: 3 s
+    rest = [s for s, _ in log if s > 0.1]
+    assert len(rest) == 6 and all(b - a < 0.6 for a, b in zip(rest, rest[1:]))
+
+
+def test_the_pulls_of_the_waiting_bids_leave_room_for_those_during_games(tmp_path):
+    """One signer has one allowance of cancels: "Ловушки" and "Ловушки: спорт" pull 50 at once, then 50 every 2.8 seconds (18 a second each); only when they stop as fast as they can."""
+    async def go(stopping):
+        b, ck, j = t.make(tmp_path / str(stopping), live=True, n=120)
+        await steps(b, 100)
+        br, naps = b.broker, []
+
+        async def nap(s):
+            naps.append(s)
+        br._sleep, br._stopping = nap, stopping
+        await br.cancel(list(br.orders))
+        assert not br.orders
+        return naps
+    assert run(go(False)) == [2.8] * 4 and run(go(True)) == [1.4] * 3
+
+
+def test_the_status_tells_how_late_the_loop_was_and_how_long_a_pull_took(tmp_path):
+    b, ck, j = make(tmp_path, n=1)
+    assert b.spread(b.pulls) is None
+    b.pulls.extend([0.1] * 98 + [0.5, 1.2])
+    b.log_status()
+    e = j.of("status")[-1]
+    assert e["pull_ms"] == [100.0, 100.0, 1200.0, 1200.0] and e["loop_ms"] is None and not b.pulls

@@ -1736,6 +1736,12 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     hit after the price fell. The old pull took 1.19 s (median), the watcher takes 0.12 s. `unheld = 0.25`: a quarter of the dollars where there is no hold (`traps.held_s`, `Traps.lot`). The watcher also follows the best
     2 500 markets of the list in advance (`WATCHED`), one token a market. Past trades of 84 days in the sports with the hold: +$284 a day if every big order is caught, 82 of 84 days in plus. A trap for studies: the
     final volume of a market is not known in advance and picks the winners (tennis favourites in play: +2 c under $100k, -4 to -8 c above).
+  - `reports/186_wide_bot_stopped_more_places.md` (26 Dec): **`pmbot-traps-wide-live` lost $47.82 in one second and stays off** (`data/state/off-pmbot-traps-wide-live`): Bitcoin touched 49k and Solana 60, both
+    "will it dip to" markets were over at that moment and the whole ladders on "No" were filled. The rule for any bid that rests: a side that ONE public moment ends for good (a level touched, a word said, a count
+    passed) must not have one; look at every study by side, not by kind of market. Real wallets with cheap bids outside sports: 937 purchases, -3 % of the money; in soccer 2 963, +54 %; in the NBA 571, -34 %.
+    The bot during games: 10 000 places instead of 5 000 (`max_bids`; $60 at once and -$30 as before), because 5 000 lose 22 % of a Saturday afternoon; `together` 25 000. Cancels: the exchange allows a signer 120
+    at once + 80 a second and takes a request whole or not at all, so the bids during games go in requests of 20, sent again as soon as there is room (`TrapBroker._cancel_some`, `urgent`), the waiting bots pull
+    slower (`yields`). `CPUWeight=1000` for that unit. New in its status: `loop_ms`, `pull_ms` = [median, 95 %, 99 %, worst]. Ready but off: `traps.high` / `high_x` = more dollars where the price before a fall is high.
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at
