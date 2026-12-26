@@ -9,11 +9,11 @@ SKIP = {"totals", "both_teams_to_score", "soccer_first_to_score", "soccer_exact_
 US = {"nhl", "nfl", "cfb", "cbb", "ncaab", "cwbb", "wnba", "khl", "shl"}
 fam = lambda sp: "esports" if sp in {"cs2", "lol", "dota2", "val"} else "tennis" if sp in {"atp", "wta", "itf", "utr"} else "other" if sp in US or sp.startswith(("bk", "cric", "pdc", "setka", "modus")) else "soccer"
 def line(Y, L):
-    g, u, won = collections.defaultdict(float), 0., 0
+    g, u, won, half = collections.defaultdict(float), 0., 0, 0.
     for z in Y:
-        n = min(max(5, math.floor(L[z[0]][0] / z[0] + 1e-9)), z[2]); u += n * z[0]; g[z[4]] += n * (z[3] - z[0]); won += z[3] > .5
+        n = min(max(5, math.floor(L[z[0]][0] / z[0] + 1e-9)), z[2]); u += n * z[0]; g[z[4]] += n * (z[3] - z[0]); won += z[3] > .5; half += n * (z[3] - z[0]) * (.5 if z[3] > z[0] else 1)
     v = sorted(g.values(), reverse=True)
-    return f"{len(Y):4d} rungs {len(v):3d} games, won {won / max(1, len(Y)):4.0%}, ${u:6.0f} -> {sum(v):+7.0f} (without the 2 best games {sum(v[2:]):+.0f})"
+    return f"{len(Y):4d} rungs {len(v):3d} games, won {won / max(1, len(Y)):4.0%}, ${u:6.0f} -> {sum(v):+7.0f} (without the 2 best games {sum(v[2:]):+.0f}; with half of every gain {half:+.0f})"
 def main(ev, folder):
     files = sorted(glob.glob(folder + "/orders/*.pkl")); T = []
     for name, L in LAD.items():
