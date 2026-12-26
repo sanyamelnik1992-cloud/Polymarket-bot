@@ -11,7 +11,7 @@ def one(e):
     for m in markets:
         z = O.get(m[0])
         if z is None or not z[1] and not np.any(z[0][:, 3] < .16) and not np.any(z[0][:, 3] > .84): continue
-        o = np.argsort(z[0][:, 0], kind="stable"); back = np.empty(len(o), int); back[o] = np.arange(len(o)); a = z[0][o]; levels = {int(back[k]): v for k, v in z[1].items()}
+        o = len(z[0]) - 1 - np.argsort(z[0][::-1, 0], kind="stable"); back = np.empty(len(o), int); back[o] = np.arange(len(o)); a = z[0][o]; levels = {int(back[k]): v for k, v in z[1].items()}
         fine = any(np.any(np.abs(v[:, 0] * 100 - np.round(v[:, 0] * 100)) > 1e-3) for v in levels.values()) or np.any(np.abs(a[:, 2] * 100 - np.round(a[:, 2] * 100)) > 1e-3); tick = .001 if fine else .01
         last = ts(m[2]) or ts(event_end); closed = ts(m[3]); pay = [float(x) for x in m[4]] if sorted(map(str, m[4])) == ["0", "1"] and closed else None; rate = m[6]; up = a[:, 1] > .5; start = m[9] if len(m) > 9 else None
         start = ts(start.replace("+00", "").replace(" ", "T")) if start else ts(e[7]) if len(e) > 7 and e[7] else None
@@ -26,7 +26,7 @@ def one(e):
                 if ref[WS[-1]] < .16: continue
                 lv = levels.get(int(h[q])); lv = [(float(low_[q]), float(a[h[q], 4]))] if lv is None else sorted(((float(x), float(y)) for x, y in zip(f(lv[:, 0].astype(float)), lv[:, 1])), reverse=True)
                 D = {}
-                for target in {round(x, 4) for x in ref.values()}:
+                for target in {round(x, 4) for x in ref.values()} | {round(top, 4)}:
                     if target < .16: continue
                     dem, tot = [], 0.
                     for i in range(bisect.bisect_right(wt, t + 3), len(wt)):
