@@ -399,21 +399,24 @@ def test_the_live_limits(tmp_path):
         tb.load_config(str(tmp_path / "x.toml"))
 
 
-def test_when_places_are_short_the_dearest_rung_waits(tmp_path):
+def test_when_places_are_short_the_busiest_markets_keep_all_their_bids(tmp_path):
     b, ck, j = make(tmp_path, n=10)
+    for i, m in enumerate(sorted(b.M.values(), key=lambda m: m["cid"])):
+        m["vol"] = 5000.0 + 100 * (i % 5) + i                                                                                              # the busiest are 0xc5 and its like, not the first of the list
+    busy = [m["cid"] for m in sorted(b.M.values(), key=lambda m: -m["vol"])]
     b.c.max_bids = 100
     b.rank()
-    assert len(b.order) == 100 and b.order[:5] == [("0xc1", 0), ("0xc1", 0, 1), ("0xc1", 0, 2), ("0xc1", 0, 3), ("0xc1", 0, 4)]      # a place for everybody
-    b.c.max_bids = 90
-    b.rank()
-    assert len(b.order) == 90 and sum(len(k) == 2 for k in b.order) == 10 and all(len(k) == 3 for k in b.order[:80])                 # ten of the 20 bids at 30 cents
+    assert len(b.order) == 100 and b.order[:5] == [(busy[0], 0), (busy[0], 0, 1), (busy[0], 0, 2), (busy[0], 0, 3), (busy[0], 0, 4)]  # a place for everybody
+    for places in (90, 40, 25):
+        b.c.max_bids = places
+        b.rank()
+        assert b.wants == len(b.order) == places
+        assert [k[0] for k in b.order] == [c for c in busy for _ in range(10)][:places]                                             # market by market, both sides with all their rungs, also the dearest one
+        assert sum(len(k) == 2 for k in b.order) == places // 5
     b.c.max_bids = 40
+    b.feed.set(busy[0], .15, .17)                                                                                                   # a side at 0.15 has no room for a bid: it is watched, but takes no place
     b.rank()
-    assert len(b.order) == 40 and all(len(k) == 3 for k in b.order) and len({k[:2] for k in b.order}) == 10                          # five markets, both sides, four bids each
-    assert b.wants == 40
-    b.feed.set("0xc1", .15, .17)                                                                                                    # a side at 0.15 has no room for a bid: it is watched, but takes no place
-    b.rank()
-    assert len(b.order) == 40 + 4 - 0 and b.wants == 40 and ("0xc1", 0, 2) in b.order
+    assert len(b.order) == 40 + 5 and b.wants == 40 and (busy[0], 0) in b.order and (busy[4], 0, 4) in b.order
 
 
 def test_the_ladders_make_room_for_the_bids_during_games(tmp_path):
