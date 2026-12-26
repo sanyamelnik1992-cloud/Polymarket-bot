@@ -1156,7 +1156,7 @@ def test_a_sale_the_exchange_holds_back_is_counted_once(tmp_path):
 
 class Bucket(Client):
     """The exchange with its limit of cancels: 120 at once, 80 a second. Time passes only in the broker's own sleeps."""
-    tokens, refused = 120.0, 0
+    tokens, refused, low = 120.0, 0, 120.0
 
     async def cancel_orders(self, order_ids):
         if len(order_ids) > self.tokens:
@@ -1165,6 +1165,7 @@ class Bucket(Client):
             e.status, e.retry_after = 429, 1.0
             raise e
         self.tokens -= len(order_ids)
+        self.low = min(self.low, self.tokens)
         return await super().cancel_orders(order_ids)
 
     async def nap(self, s):
@@ -1182,12 +1183,13 @@ def test_a_stop_and_a_start_take_every_order_off_the_exchange(tmp_path):
         cl.open["lock"] = {"asset_id": "BTC"}                                  # an order of another bot of this wallet
         left = dict(cl.open)
         real, asyncio.sleep = asyncio.sleep, lambda s, *a: real(0)
+        cl.tokens, cl.low, br._stopping = 120.0, 120.0, True
         try:
             assert await br.quiesce() == 0
         finally:
             asyncio.sleep = real
-        assert set(cl.open) == {"lock"} and cl.refused == 0
-        cl.open, cl.tokens = left, 10.0                                        # the run before died: its orders still rest, and the bucket is nearly empty
+        assert set(cl.open) == {"lock"} and cl.refused == 0 and cl.low >= 70                       # the bots that go on can still pull three times twenty bids at once
+        cl.open, cl.tokens, br._stopping = left, 10.0, False                                        # the run before died: its orders still rest, and the bucket is nearly empty
         assert await br.clear_leftovers(list(b.tok)) == 600
         assert set(cl.open) == {"lock"} and 0 < cl.refused <= 3
     run(go())

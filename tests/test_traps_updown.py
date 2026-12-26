@@ -27,6 +27,7 @@ def make(tmp_path, windows=((0, 300),), at=(.50, .52), **kw):
     ck, cl, j = Clock(), t.Client(), J()
     cfg = tb.load_config(LIVE, live_flag=True)
     cfg.traps.rungs = [[.12, 10.0], [.06, 10.0], [.03, 10.0]]                                    # the sizes these tests were written for; the live ones are looked at in test_the_live_limits
+    cfg.traps.poll_s, cfg.traps.watch, cfg.traps.patience_s = 0.0, False, .05                    # a bot that follows the stream by itself; since reports/200 the live one leaves that to watch.py (tests/test_watch.py)
     for k, v in kw.items():
         setattr(cfg.traps, k, v)
     cfg.traps.yields_to = str(tmp_path / "ingame" / "wants.json")
@@ -273,7 +274,7 @@ def test_the_live_limits(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
     assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 40, 20, 40, 120)
     assert set(c.traps.assets) == T.UPDOWN_THIN and not set(c.traps.assets) & {"btc", "eth", "sol"} and c.traps.gap == .20 and c.traps.back == .9
-    assert c.traps.poll_s == c.traps.pull_s == 0 and c.traps.feed_max_age_s <= 12 and c.traps.stop_s == 10
+    assert c.traps.poll_s == .25 and c.traps.watch and c.traps.pull_s == c.traps.patience_s == 0 and c.traps.feed_max_age_s <= 12 and c.traps.stop_s == 10
     others = [tb.load_config(os.path.join(t.ROOT, "config", f), live_flag=True) for f in ("traps_live.toml", "traps_games_live.toml", "traps_ingame_live.toml")]
     assert not {c.state_file, c.journal_dir} & {x for o in others for x in (o.state_file, o.journal_dir)} and c.traps.yields_to == os.path.dirname(others[2].state_file) + "/wants.json"
     src = open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()
@@ -284,7 +285,7 @@ def test_the_live_limits(tmp_path):
     text = open(LIVE).read()
     for a, b in (("max_bids = 1000", "max_bids = 1201"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 40.0", "max_positions_usd = 61.0"), ("test_stop = 20.0", "test_stop = 31.0"), ("test_limit = 40.0", "test_limit = 61.0"),
                  ("max_event = 2 ", "max_event = 3 "), ("max_event_positions = 2", "max_event_positions = 3"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("[0.12, 5.0]", "[0.12, 21.0]"), ("gap = 0.20", "gap = 0.15"),
-                 ("max_resting_usd = 12000.0", "max_resting_usd = 4000.0"), ("poll_s = 0.0 ", "poll_s = 0.1 "), ('assets = ["xau"', 'assets = ["btc", "xau"'), ('"hype", "bnb"', '"hype", "hype"'), ('"4h"]', '"1d"]'), ("ahead_s = 900.0", "ahead_s = 90000.0"),
+                 ("max_resting_usd = 12000.0", "max_resting_usd = 4000.0"), ("poll_s = 0.25 ", "poll_s = 0.1 "), ("poll_s = 0.25 ", "poll_s = 0.0 "), ("patience_s = 0.0 ", "patience_s = 0.5 "), ("watch = true ", "watch = false "), ('assets = ["xau"', 'assets = ["btc", "xau"'), ('"hype", "bnb"', '"hype", "hype"'), ('"4h"]', '"1d"]'), ("ahead_s = 900.0", "ahead_s = 90000.0"),
                  ("stop_s = 10.0", "stop_s = 0.0"), ('what = "ingame"\n', 'what = "games"\n')):
         assert text.count(a) == 1, a
         (tmp_path / "x.toml").write_text(text.replace(a, b))

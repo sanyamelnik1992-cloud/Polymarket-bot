@@ -1795,6 +1795,9 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     ids): from the fall of the best price to the empty place of our bid 92 ms in the median, 157 at 95 % for the bots during games, 50 of them are the patience of `watch.py`; the bot of the coins has none (40 - 50). On the
     thin coins nobody sold to a fallen bid sooner than 86 ms after the fall, on BTC / ETH / SOL ten times within 3 - 90 ms: those stay out. A stranger's wallet with the same bids and slow pulls: sweeps $233 -> +$840, late
     purchases $1 183 -> -$247. $5 bids keep 80 % of the income of $10 bids at half the loss of one sweep. Review at 30 closed purchases (>= +20 % -> $10 again, tell the owner; below zero -> off).
+  - `reports/200_idle_orders_and_quicker_coins.md` (26 Dec): `Traps.gap_s`: the exchange tells with every answer how many new orders may go at once (one count for the wallet, 60 at rest, +40 a second); with 25 and more left
+    the ladders during games go 3.3 times their `pace`, with 45 and more the waiting ones too, under 10 everybody slows down. A stopping bot cancels 50 every 1.4 s, so that the others can pull. The coin bot reads the stream through
+    `watch.py` like the others (`patience_s = 0`): alone it was up to 0.36 s late when a price jumped; to check on its first 100 pulls. pUSD approvals of the wallet: the largest possible (needed from 29 Dec 2026).
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at

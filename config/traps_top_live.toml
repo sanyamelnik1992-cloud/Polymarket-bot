@@ -45,7 +45,7 @@ orders_file = true
 max_shares = 5
 max_resting_usd = 12000.0    # bounded by the number of bids, not by the wallet (the exchange counts the balance for each market separately)
 reserve_usd = 100.0          # stays free for the other live bots: "Ловушки: во время игры" stops at 60, so it comes first for the money
-max_orders_hour = 9000       # a runaway guard above the pace of the bot itself (2 a second = 7 200)
+max_orders_hour = 24000      # a runaway guard above the pace of the bot itself (2 a second, up to 6.7 while the others leave the exchange idle: Traps.gap_s)
 ttl_s = 3600
 reconcile_every_s = 60.0
 
