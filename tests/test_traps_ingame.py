@@ -373,7 +373,7 @@ def test_the_live_limits(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
     p = tb.load_config(INGAME)
     assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 60, 30, 60, 60)
-    assert c.traps.rungs == [[.06, 10.0], [.03, 8.0], [.02, 6.0]] and c.traps.lo == .40 and c.traps.poll_s + c.traps.pull_s <= 1.2 and c.traps.back == .9         # reports/193: only under a side from 40 cents on
+    assert c.traps.rungs == [[.06, 10.0], [.03, 8.0], [.02, 6.0]] and c.traps.lo == .40 and c.traps.poll_s + c.traps.pull_s <= 1.7 and c.traps.watch and c.traps.back == .9         # reports/193: only under a side from 40 cents on
     assert sum(u for _, u in c.traps.rungs) == tb.CAPS["ingame"]["ladder_usd"] == 24 and (p.traps.lo, max(q for q, _ in p.traps.rungs)) == (.10, .30)              # the paper twin keeps the old ladder
     assert (c.traps.gap, c.traps.back_h) == (p.traps.gap, p.traps.back_h) and set(c.traps.tags) <= set(p.traps.tags)
     assert (c.traps.max_volume, p.traps.max_volume) == (1e6, 1e5) and c.traps.skip_types == ["tennis_completed_match"]         # reports/179: the big markets passed their own test
@@ -383,7 +383,7 @@ def test_the_live_limits(tmp_path):
     text = open(LIVE).read()
     for a, b in (("max_bids = 10000", "max_bids = 10001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 60.0", "max_positions_usd = 61.0"), ("test_stop = 30.0", "test_stop = 31.0"), ("test_limit = 60.0", "test_limit = 61.0"),
                  ("max_event = 400 ", "max_event = 401 "), ("max_event_positions = 6", "max_event_positions = 7"), ("reserve_usd = 60.0", "reserve_usd = 50.0"), ("[0.06, 10.0], [", "[0.06, 14.0], ["), ("gap = 0.20", "gap = 0.15"),
-                 ("max_resting_usd = 100000.0", "max_resting_usd = 5000.0"), ("poll_s = 0.5", "poll_s = 0.1"), ("poll_s = 0.5", "poll_s = 5.0")):
+                 ("max_resting_usd = 100000.0", "max_resting_usd = 5000.0"), ("\npoll_s = 1.0", "\npoll_s = 0.1"), ("\npoll_s = 1.0", "\npoll_s = 5.0")):
         assert text.count(a) == 1, a
         (tmp_path / "x.toml").write_text(text.replace(a, b))
         with pytest.raises(ValueError):
@@ -391,7 +391,7 @@ def test_the_live_limits(tmp_path):
     with pytest.raises(ValueError):
         tb.load_config(LIVE)
     a, b = (tb.Traps(x, J(), broker=tb.PaperTraps(x.live, journal=J(), clock=Clock()), clock=Clock(), get=None) for x in (c, p))
-    assert isinstance(a.feed, tb.PollFeed) and a.feed.every == 0.5 and isinstance(b.feed, tb.BookFeed)            # paper needs the public trades: it follows the stream
+    assert isinstance(a.feed, tb.PollFeed) and a.feed.every == 1.0 and isinstance(b.feed, tb.BookFeed)            # paper needs the public trades: it follows the stream
     text = open(INGAME).read()
     assert text.count("gap = 0.20") == 1
     (tmp_path / "x.toml").write_text(text.replace("gap = 0.20", "gap = 0.20\npoll_s = 1.5"))
@@ -537,6 +537,52 @@ def test_three_bots_together_stay_under_the_pace_of_the_exchange(tmp_path):
                 await t.asyncio.sleep(.01)
         assert len(i.broker.orders) == 24 and at[-1] - at[0] >= 23 * 0.02 * 0.9                                             # 0.02 s apart (over all of them: a busy machine is late with single ones)
         assert 2 <= busy[1] <= 3                                                                                             # not one after the answer of the other
+    run(go())
+
+
+def test_a_bot_goes_faster_while_the_others_leave_the_exchange_idle(tmp_path):
+    """26 Dec 2026: the two ladders that wait for days have 6.6 of the 40 orders a second and send one or two; at 15:00 UTC the ladders during games want 80. The exchange says how many may go at once."""
+    async def go():
+        _, i, ck, cl = two_bots(tmp_path, n=4)
+        b, _, _ = t.make(tmp_path / "quiet", live=True, n=12)
+        now, real = [100.0], tb.time.monotonic
+        tb.time.monotonic = lambda: now[0]
+        try:
+            for x in (i, b):
+                x.PLACE_GAP_S, x.slow = .085, 1.0
+                assert x.gap_s() == .085                                                                                         # the exchange has said nothing yet
+            say = lambda n: [(setattr(x.broker, "left", n), setattr(x.broker, "left_t", now[0])) for x in (i, b)]                 # noqa: E731
+            for n, during, waiting in ((60, .3, .3), (45, .3, .3), (44, .3, 1), (25, .3, 1), (24, 1, 1), (10, 1, 1), (9, 3, 3), (-5, 3, 3)):
+                say(float(n))
+                assert (round(i.gap_s() / .085, 6), round(b.gap_s() / .085, 6)) == (during, waiting), n
+            say(60.0)
+            now[0] += 1.1                                                                                                        # an old word: other bots may have used it up
+            assert i.gap_s() == b.gap_s() == .085
+        finally:
+            tb.time.monotonic = real
+
+        seen, post, i.PLACE_GAP_S = [], cl.post_order, 0.0                                                                       # only what is said to a new order counts, not the 120 of the cancels
+
+        async def tells(signed):
+            i.broker.on_room(t.types.SimpleNamespace(remaining=31, tier="x"))
+            i.broker.on_room(t.types.SimpleNamespace(remaining=None, tier="x"))
+            seen.append(tb.ORDERS.get())
+            return await post(signed)
+        cl.post_order = tells
+        i.broker.left = i.broker.left_low = None
+        i.broker.on_room(t.types.SimpleNamespace(remaining=120))
+        assert i.broker.left is None and not tb.ORDERS.get()
+        for m in i.M.values():
+            m["start"], m["end"] = ck.t - 60, ck.t + 86000
+        for _ in range(8):
+            ck.t += 1.1
+            i.dirty |= set(i.sides)
+            i.step()
+            while i._bg:
+                await t.asyncio.sleep(.01)
+        assert len(cl.open) == 24 and seen == [True] * 24 and i.broker.left == i.broker.left_low == 31 and not tb.ORDERS.get()
+        i.log_status()
+        assert i.journal.of("status")[-1]["orders_left"] == 31 and i.broker.left_low is None and i.broker.left == 31
     run(go())
 
 
@@ -742,7 +788,7 @@ def test_a_bid_stays_through_a_flicker_of_twelve_cents(tmp_path):
 def test_the_watcher_knows_the_line_of_the_cheapest_side_allowed(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
     b = tb.Traps(c, J(), broker=tb.PaperTraps(c.live, journal=J(), clock=Clock()), clock=Clock(), get=None)
-    assert b.watch.cmd[-1:] == ["0.28"] and b.watch.cmd[-2] == "pmbot.bot.watch" and [b.line(d) for d, _ in b.rungs] == [.40] * 3
+    assert b.watch.cmd[-3:] == ["pmbot.bot.watch", "p0.05", "0.28"] and [b.line(d) for d, _ in b.rungs] == [.40] * 3
     c.traps.lo, c.traps.slack = .10, .02
     b = tb.Traps(c, J(), broker=tb.PaperTraps(c.live, journal=J(), clock=Clock()), clock=Clock(), get=None)
     assert b.watch.cmd[-3:] == ["0.2", "0.21", "0.24"]                                          # without the limit: 20 cents above each bid, less the slack
@@ -802,7 +848,8 @@ def test_after_a_score_the_exchange_lets_only_so_many_cancels_through_and_they_g
 
 
 def test_the_pulls_of_the_waiting_bids_leave_room_for_those_during_games(tmp_path):
-    """One signer has one allowance of cancels: "Ловушки" and "Ловушки: спорт" pull 50 at once, then 50 every 2.8 seconds (18 a second each); only when they stop as fast as they can."""
+    """One signer has one allowance of cancels: "Ловушки" and "Ловушки: спорт" pull 50 at once, then 50 every 2.8 seconds (18 a second each); when they stop twice as many, and even then more than
+    half of the 120 the exchange takes at once is free for a bot that goes on (reports/200)."""
     async def go(stopping):
         b, ck, j = t.make(tmp_path / str(stopping), live=True, n=120)
         await steps(b, 100)
@@ -814,7 +861,7 @@ def test_the_pulls_of_the_waiting_bids_leave_room_for_those_during_games(tmp_pat
         await br.cancel(list(br.orders))
         assert not br.orders
         return naps
-    assert run(go(False)) == [2.8] * 4 and run(go(True)) == [1.4] * 3
+    assert run(go(False)) == [2.8] * 4 and run(go(True)) == [1.4] * 4
 
 
 def test_the_status_tells_how_late_the_loop_was_and_how_long_a_pull_took(tmp_path):

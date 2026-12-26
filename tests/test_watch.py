@@ -332,6 +332,62 @@ def test_the_real_process_starts_answers_and_ends(tmp_path):
     run(go())
 
 
+def test_without_patience_the_first_word_counts(monkeypatch):
+    """The short markets of coins: nobody holds a taker's order back there, 50 ms are half of what we have (reports/200)."""
+    told = []
+    f = W.Falls(LINES, lambda *a: told.append(a), None, 0)
+    f.on_best("a", .55, .60)
+    f.on_best("a", .55, .75)
+    assert told == [("a", .55, .75)]
+    f.on_best("a", .55, .76)
+    assert len(told) == 1 and not f.due
+    f.on_best("a", .55, .60)                                    # a flicker: told, and told again
+    f.on_best("a", .55, .87)
+    assert told[1:] == [("a", .55, .87)]
+    f.on_best("a", .10, .87)                                    # both sides
+    assert told[2:] == [("a", .10, .87)]
+
+    out, now = [], [0.0]
+    r, w = os.pipe()
+    try:
+        class St:
+            ws, ids, lag, lag_at, stats, n = None, {}, 0.0, -1e18, {"messages": 0}, 0
+
+            def read(self):
+                self.n += 1
+                if self.n == 3:
+                    self.on_best("0xa", .10, .30)
+                    os.close(w)
+
+            def want(self, ids):
+                self.ids = ids
+
+            def tend(self):
+                pass
+
+            def age(self):
+                return 0.0
+        os.write(w, b"+ 0xa 1 2\n.\n")
+        W.follow(LINES, r, out.append, stream=St(), sleep=lambda s: None, mono=lambda: now[0], patience=0.0)
+        assert [x for x in out if x[0] == "F"] == ["F 0xa 0.1 0.3\n"]                                # no time has passed on its clock
+    finally:
+        os.close(r)
+    seen = []
+    monkeypatch.setattr(W, "follow", lambda lines, *a, **kw: seen.append((lines, kw)))
+    monkeypatch.setattr(W.sys, "stdin", t.types.SimpleNamespace(fileno=lambda: 0))
+    W.main(["p0", "0.3", "0.24"])
+    W.main(["0.3"])
+    assert seen == [([.3, .24], {"patience": 0.0}), ([.3], {"patience": W.PATIENCE_S})]
+
+
+def test_the_bot_of_the_short_markets_as_it_runs(tmp_path):
+    c = tb.load_config(ud.LIVE, live_flag=True)
+    c.state_file, c.kill_file, c.journal_dir = str(tmp_path / "s" / "risk.json"), str(tmp_path / "STOP"), str(tmp_path / "j")
+    b = tb.Traps(c, t.J(), broker=object.__new__(tb.PaperTraps), get=None)
+    assert isinstance(b.feed, bf.PollFeed) and b.feed.every == .25 and not b.fast
+    assert b.watch.cmd[-4:] == ["p0", "0.21", "0.24", "0.3"] and b.lines() == [.21, .24, .3]
+
+
 # ------------------------------------------------------------------------------------------------ the bot
 def slow(tmp_path, **kw):
     """The bot of the short markets with the feed and the patience of the one during games."""
@@ -350,7 +406,7 @@ def test_a_fall_pulls_the_bids_and_an_older_answer_does_not_bring_them_back(tmp_
     async def go():
         b, ck, cl, j = slow(tmp_path)
         cid = "0xhype-updown-5m-1"
-        assert b.watch.cmd[-3:] == ["0.3", "0.24", "0.21"]
+        assert b.watch.cmd[-4:] == ["p0.05", "0.3", "0.24", "0.21"]
         await settle(b, ck)
         assert len(cl.open) == 6
         b.tell_watch(ck.t)

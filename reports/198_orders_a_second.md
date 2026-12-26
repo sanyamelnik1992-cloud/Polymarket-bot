@@ -32,6 +32,13 @@ Saturday's income (the 1 500 busiest hold 74 %, 2 500 hold 91 %; for the cheap l
 
 No limit in dollars changes.
 
+**The other limits of the same afternoon, measured before it (09:35 - 09:45 UTC):**
+
+- *Prices asked (`PollFeed`)*: the exchange takes 50 `/prices` requests a second from one address. 5 400 markets in play: "Во время игры" twice a second 32, "Средние" 11, "Верхние" 3 = 47. So `poll_s` of the first goes from 0.5 to 1.0 (30 together). The falls come
+  from the stream process, not from here.
+- *The stream process (`watch.py`)*, a load test on the server with public data: 1 000 markets 2 700 messages a second = 10 % of a core; 3 000 markets 4 600 = 12 %; 8 000 markets 6 400 = 16 %, delay 10 ms (median) - 15 ms (95 %).
+- *Network*: 50 Mbit/s now, the line gives more than 440.
+
 "Верхние" in soccer (report 197) would need twice the orders of "Средние" for a sixth of their income: not on a Saturday afternoon, whatever the measurement says; on other days there is room.
 
 Research: `research-2026-12-25/mm/` (`goalload2.py`, `flick.py`, `flick2.py`, `hyst.py`, `slackproof.py`, `places2.py`, `places3.py`).

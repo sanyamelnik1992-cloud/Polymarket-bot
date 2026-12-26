@@ -13,7 +13,7 @@ of the server's processor for a message, 40 % of a core, its expression to find 
     await w.run()                            until w.stop; the process is started again when it ends
     w.ok()                                   does it hear the exchange now? Without it the prices asked twice a second pull the bids, later
 
-The process itself: python -m pmbot.bot.watch 0.3 0.24 0.21. In: "+ id yes no", "- id", "." = the end of a list. Out: "F id bid ask" = a fall, "H age lag markets messages" every second."""
+The process itself: python -m pmbot.bot.watch p0.05 0.3 0.24 0.21 (p = the patience, in seconds). In: "+ id yes no", "- id", "." = the end of a list. Out: "F id bid ask" = a fall, "H age lag markets messages" every second."""
 import asyncio
 import base64
 import collections
@@ -32,7 +32,8 @@ from urllib.parse import urlsplit
 from ..config import WS_CLOB_MARKET
 
 log = logging.getLogger("pmbot.watch")
-PATIENCE_S = 0.05          # after a score the quotes flicker: 0.56 -> 0.34 -> 0.53 within 6 ms. Without it twice as many bids go and come back, and they buy no less
+PATIENCE_S = 0.05          # after a score the quotes flicker: 0.56 -> 0.34 -> 0.53 within 6 ms. Without it twice as many bids go and come back, and they buy no less.
+                           # In the short markets of coins (reports/200) nobody holds a taker's order back: there a bid goes at the first word (`traps.patience_s` = 0)
 BEAT_S = 3.0               # so long without its word (one a second) and the process is not believed any more
 SLEEP_S = 0.002            # what comes within this time is read together
 SILENT_S = 20.0            # a connection that carries something and says nothing for so long is dead
@@ -42,8 +43,8 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 class Falls:
     """From the best prices to the falls. `lines` = the prices under which a bid has to go; a side that has come back above a line is told again when it falls again."""
 
-    def __init__(self, lines, tell, later):
-        self.lines, self.tell, self.later = sorted(lines, reverse=True), tell, later
+    def __init__(self, lines, tell, later, patience=PATIENCE_S):
+        self.lines, self.tell, self.later, self.patience = sorted(lines, reverse=True), tell, later, patience
         self.top, self.told, self.due = {}, {}, set()
 
     def level(self, v):
@@ -56,8 +57,11 @@ class Falls:
             if n < self.told.get(k, 0):
                 self.told[k] = n
             elif n > self.told.get(k, 0) and k not in self.due:
+                if self.patience <= 0:
+                    self.look(k)
+                    continue
                 self.due.add(k)
-                self.later(PATIENCE_S, self.look, k)
+                self.later(self.patience, self.look, k)
 
     def look(self, k):
         self.due.discard(k)
@@ -274,10 +278,10 @@ class Stream:
             self.on_best(i, b, a)
 
 
-def follow(lines, inp, write, stream=None, sleep=time.sleep, mono=time.monotonic):
+def follow(lines, inp, write, stream=None, sleep=time.sleep, mono=time.monotonic, patience=PATIENCE_S):
     """The process: `inp` = the file number of the bot's words, `write` takes ours. Ends when the bot is gone."""
     due, ids, rest, beat, n = [], {}, b"", 0.0, 0
-    falls = Falls(lines, lambda i, b, a: write(f"F {i} {b:g} {a:g}\n"), lambda s, f, k: heapq.heappush(due, (mono() + s, len(due), k)))
+    falls = Falls(lines, lambda i, b, a: write(f"F {i} {b:g} {a:g}\n"), lambda s, f, k: heapq.heappush(due, (mono() + s, len(due), k)), patience)
     st = stream or Stream(None)
     st.on_best = falls.on_best
     while True:
@@ -310,7 +314,8 @@ def follow(lines, inp, write, stream=None, sleep=time.sleep, mono=time.monotonic
 def main(argv):
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     try:
-        follow([float(x) for x in argv], sys.stdin.fileno(), lambda s: (sys.stdout.write(s), sys.stdout.flush()))
+        wait = next((float(x[1:]) for x in argv if x.startswith("p")), PATIENCE_S)
+        follow([float(x) for x in argv if not x.startswith("p")], sys.stdin.fileno(), lambda s: (sys.stdout.write(s), sys.stdout.flush()), patience=wait)
     except (KeyboardInterrupt, BrokenPipeError):               # a stop of the unit reaches every process of it
         pass
 
@@ -319,9 +324,9 @@ def main(argv):
 class Watch:
     LATE_S = 2.0           # the stream is so far behind the clock of the exchange: it is late, not only quiet
 
-    def __init__(self, lines, on_fall, cmd=None, mono=time.monotonic):
+    def __init__(self, lines, on_fall, cmd=None, mono=time.monotonic, patience=PATIENCE_S):
         self.on_fall, self.mono = on_fall, mono
-        self.cmd = cmd or [sys.executable, "-m", "pmbot.bot.watch", *(f"{x:g}" for x in lines)]
+        self.cmd = cmd or [sys.executable, "-m", "pmbot.bot.watch", f"p{patience:g}", *(f"{x:g}" for x in lines)]
         self.ids, self.told, self.proc, self.stop = {}, set(), None, False
         self.stats, self.beat = collections.Counter(), (-1e9, 0.0, 0.0, 0, 0)      # when; age, lag, markets, messages
         self.born = 0.0

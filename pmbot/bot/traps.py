@@ -21,6 +21,7 @@ Every order is cancelled by its id; NOTHING here calls cancel-all (shared wallet
 no order heartbeat, because the exchange knows one heartbeat a key and "Заявки заранее" sends it."""
 import asyncio
 import collections
+import contextvars
 import glob
 import json
 import logging
@@ -58,6 +59,8 @@ META_S = 6 * 3600          # the library may remember a market for so long (its 
 LATE_S = 2.0               # a stream so far behind the exchange's clock is worth nothing: every bid goes until it has caught up
 TWICE_S = 5.0              # the second look into the wallet before shares nobody has told of are believed to be ours
 LOOK_S = 1.5               # an order that was gone when we cancelled it: the account stream has so long to tell a purchase, then the wallet is asked
+ORDERS = contextvars.ContextVar("orders", default=False)      # True in a task that sends a new order: the exchange says "remaining" of the orders to it, of the cancels to the others
+LOW, SPARE, SPARE_WAIT, FAST, SLOW, HEARD_S = 10, 25, 45, 0.3, 3.0, 1.0      # Traps.gap_s: orders that may go at once (60 at rest, 40 more a second)
 SMALL, CANCELS_S = 20, 80.0      # bids during games: cancels in one request; what the exchange allows in a second (docs.polymarket.com, "trading rate limits", the lowest tier)
 CHUNK, PACE_S = 50, 1.4    # the exchange takes 120 cancels at once from a wallet and 80 a second after that; after an update two bots of this wallet pull their bids at the same time (25 Dec: "rate limited")
 OLD_S = 5.0                # ingame: "the price before the sweep" = the highest best bid of the last five seconds
@@ -111,6 +114,7 @@ class TrapCfg:
     gap: float = 0.20                # ingame: `rungs` = [[price, dollars], ...], cheaper and cheaper; a bid rests only while the best bid of its side is at least so much above it (the same for `cheap`)
     poll_s: float = 0.0              # ingame, live: the best prices are asked every so many seconds (PollFeed) instead of following every change of every book; 0 = follow
     watch: bool = False              # ingame, live, with poll_s: a process of its own follows the stream of the markets with our bids and tells a fall of the price at once (watch.py, reports/184)
+    patience_s: float = 0.05         # with `watch`: so long the price has to stay under the line of a bid; 0 = the first word counts (the short markets of coins: nobody holds an order back there, reports/200)
     unheld: float = 1.0              # ingame: this share of the dollars in markets where the exchange does not hold a taker's order for a second (the NBA): nobody is quick enough there (reports/185); 0 = no bids in them at all
     high: float = 0.0                # ingame: where the best bid of a side is at least this (0 = nowhere), its bids are
     high_x: float = 1.0              # so many times the dollars: the higher the price before one order runs through the book, the oftener it comes back (reports/186)
@@ -219,6 +223,8 @@ def load_config(path, live_flag=False):
         raise ValueError("traps.poll_s 0.5 - 3 (with `assets`, a hundred markets, 0.25 - 3): only the live bot of the bids during games (a paper one needs the trades)")
     if c.watch and not c.poll_s:
         raise ValueError("traps.watch: only with poll_s (who follows the stream himself needs nobody who does it for him)")
+    if not 0 <= c.patience_s <= 0.2 or (c.patience_s != 0.05 and not c.watch):
+        raise ValueError("traps.patience_s 0 - 0.2, only with watch")
     if c.assets:
         if c.what != "ingame" or len(set(c.assets)) != len(c.assets) or not c.periods or set(c.periods) - set(T.UPDOWN_S) or not 0 <= c.ahead_s <= 3600 or not 5 <= c.stop_s <= 60:
             raise ValueError(f"traps.assets: only with what = \"ingame\"; periods of {list(T.UPDOWN_S)}, ahead_s 0 - 3600, stop_s 5 - 60")
@@ -439,7 +445,7 @@ class TrapBroker(MakerLiveBroker):
         if self.client is None:
             from polymarket import AsyncSecureClient
             self.client = await AsyncSecureClient.create(private_key=self._env["PMBOT_PRIVATE_KEY"], wallet=self._env.get("PMBOT_WALLET") or None,
-                                                         logger=sdk_logger(self._note_lat))
+                                                         logger=sdk_logger(self._note_lat), on_rate_limit_update=self.on_room)
             self.fresh = await keep_fresh(self.client)         # a new connection before the exchange ends the old one (10 000 requests, within the hour)
         self.meta = getattr(getattr(self.client, "_ctx", None), "order_metadata", None)
         if hasattr(getattr(self.meta, "_markets", None), "_ttl_s"):
@@ -453,6 +459,13 @@ class TrapBroker(MakerLiveBroker):
         self.hb_ok_at = float("inf")
         self._tasks = [asyncio.create_task(self._user_stream()), asyncio.create_task(self._upkeep_loop())]
         return True
+
+    left, left_t, left_low = None, 0.0, None      # so many new orders the whole wallet might send at once, said with the last answer to an order of ours; when; the lowest since the last status
+
+    def on_room(self, u):
+        if ORDERS.get() and u.remaining is not None:
+            self.left, self.left_t = float(u.remaining), time.monotonic()
+            self.left_low = self.left if self.left_low is None else min(self.left_low, self.left)
 
     meta = None                                # the library's memory of the markets
     fresh = None                               # the connection of the orders (conn.py)
@@ -615,7 +628,7 @@ class TrapBroker(MakerLiveBroker):
             return set().union(*got)
         late, slow = set(), self.yields and not self._stopping
         for k in range(0, len(oids), CHUNK):
-            if k >= (CHUNK if slow else 2 * CHUNK):
+            if k >= (CHUNK if slow or self._stopping else 2 * CHUNK):      # after an update one bot stops while the others have to pull theirs within a tenth of a second: more than half of the 120 stays free
                 await self._sleep(PACE_S * (2 if slow else 1))
             late |= await self._cancel_some(oids[k:k + CHUNK], now_ms, count)
         return late
@@ -689,7 +702,7 @@ class TrapBroker(MakerLiveBroker):
         """Orders that are not in our books (leftovers, strays), by id, at the pace the exchange allows; a refusal ("too many requests") is tried again."""
         ids = list(ids)
         for k in range(0, len(ids), CHUNK):
-            if k >= 2 * CHUNK:
+            if k:
                 await self._sleep(PACE_S)
             for left in (3, 2, 1, 0):
                 try:
@@ -977,7 +990,7 @@ class Traps:
         # the message that says the price has gone pulls the bids itself, in the same moment. 25 Dec 2026, 23:41:48.369 UTC: DOGE jumps, 0.52 -> 0.12 in the short market; 207 ms later another bot sold to
         # our bid, which was to go after 300 - 600 ms. All three purchases of that evening were of this kind and all lost (reports/183). A cancel takes 35 ms, the stream is 11 ms late
         self.fast = c.what == "ingame" and not c.poll_s and c.pull_s == 0
-        self.watch, self._gone, self._near = Watch(self.lines(), self.on_fall) if c.watch else None, [], {}      # _near: condition id -> when a bid of ours was there last
+        self.watch, self._gone, self._near = Watch(self.lines(), self.on_fall, patience=c.patience_s) if c.watch else None, [], {}      # _near: condition id -> when a bid of ours was there last
         self.M, self.F, self.f_t = {}, {}, 0.0                 # condition id -> market; -> (read when, its orders of the last 14 days); the last full refresh
         self.sides, self.order = {}, []                        # (condition id, 0 / 1) -> Side; the chosen ones, best first
         self.expect = 0.0                                      # purchases a day the model expects of the bids that count
@@ -1579,14 +1592,25 @@ class Traps:
                 await asyncio.sleep(1.0)
             await asyncio.sleep(0.125)
 
+    def gap_s(self):
+        """Seconds from one new bid to the next. `pace` is the share of this bot in the 40 orders a second the exchange takes from the wallet; most of the time the shares of the others lie idle (26 Dec: the two
+        ladders that wait for days have 6.6 and need one or two, on a Saturday the ladders during games want 80). The exchange says with every answer how many might go at once, 60 at rest, one count for all bots:
+        as long as that is plenty a bot goes faster, those during games first, those that wait for days only when nobody else needs it; near the end everybody goes slower, for the order that must not be refused."""
+        g, b = self.PLACE_GAP_S * self.slow, self.broker
+        left = getattr(b, "left", None)
+        if left is None or time.monotonic() - b.left_t > HEARD_S:
+            return g
+        return g * (SLOW if left < LOW else FAST if left >= (SPARE if self.c.what == "ingame" else SPARE_WAIT) else 1.0)
+
     async def _place(self, k, price):
         x, oid, cid = self.sides[k], None, k[0]
         x.nx = price
+        ORDERS.set(True)                                       # (this task only)
         try:
             async with self._sem:
                 if self.cfg.mode == "live":
                     t = max(time.monotonic(), self._free_at)
-                    self._free_at = t + self.PLACE_GAP_S * self.slow
+                    self._free_at = t + self.gap_s()
                     await asyncio.sleep(max(0.0, t - time.monotonic()))
                     price = self.want(k, self.clock())         # the book did not wait for its turn: after a start, or when a whole match stirs, that can take seconds
                 if price is None:
@@ -1930,12 +1954,13 @@ class Traps:
             await self.nap(self.c.universe_every_s)
 
     def log_status(self):
+        low, self.broker.left_low = getattr(self.broker, "left_low", None), None
         now, bids, line = self.clock(), [o for k, o in self.broker.orders.items() if k not in self.broker.sells], getattr(self.broker, "fresh", None)
         marks = sum(p["n"] * (self.best(p["cid"], p["s"]) or 0.0) + p["got"] - p["paid"] for p in self.pos.values())
         self.journal.log("status", open_worst=round(self.open_cost(), 2), places=self._places, wants=self.wants, resting=len(bids), resting_usd=round(self.broker.open_usd(), 2), chosen=len(self.order), why=self.why,
                          positions=len(self.pos), asks=sum(k in self.broker.sells for k in self.broker.orders), marks=round(marks, 2), total=round(self.realized, 4), bets=self.bets, lost=self.lost, room=round(self.room(), 2),
                          stats=dict(self.stats), broker=dict(self.broker.stats), conn=[line.turns, line.n] if line else None, latency=self.broker.latency_report(), feed=dict(self.feed.stats), feed_age=round(self.feed.age(), 1), watch=self.watch.report() if self.watch else None,
-                         oldest_h=round(max(((now - p["t"]) / 3600 for p in self.pos.values()), default=0.0), 1), loop_ms=self.spread(self.lates), pull_ms=self.spread(self.pulls))
+                         orders_left=low, oldest_h=round(max(((now - p["t"]) / 3600 for p in self.pos.values()), default=0.0), 1), loop_ms=self.spread(self.lates), pull_ms=self.spread(self.pulls))
 
     @staticmethod
     def spread(d):

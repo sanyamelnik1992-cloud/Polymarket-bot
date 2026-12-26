@@ -24,7 +24,8 @@ unheld = 0.0                 # no bids in the NBA. In every other sport the exch
                              # the NBA there is no such second (76ers - Lakers, 26 Dec: three strangers' orders 20 - 200 ms after the fall, -$23.91; reports/185). Until 26 Dec a quarter of the dollars: five live
                              # purchases, one won (+$54.09) and four lost (-$42.81). The NBA made 8 % of the income of the twelve weeks. Back to 0.25 when recorded books show that a bid gets away there (reports/193)
 gap = 0.20
-poll_s = 0.5                 # the best prices of all markets in play are asked twice a second: following every change of two NBA games took 14 - 30 % of a core, a Saturday has many times as many markets (reports/179)
+poll_s = 1.0                 # the best prices of all markets in play, once a second like the two other ladders during games. The exchange takes 50 such requests a second from this address; asked twice a second the 5 400 markets of today's
+                             # 15:00 UTC would need 32 for this bot and 47 for all, once a second 30 for all. A fall is told by `watch` within 10 - 30 ms anyway; this only brings the bids back (reports/198)
 pull_s = 0.6                 # a bid goes when the best bid was too near for 0.6 seconds, with the asking about one. Four seconds (reports/178) save a fifth of the orders, but what is bought in those three seconds loses: -22 % on
                              # twelve weeks, every month (reports/181), and doubles the chance that the test ends by bad luck
 watch = true                 # a process of its own follows the stream of the markets where our bids rest and tells a fall of the price within 50 ms: the bid is gone about 0.1 s after the price instead of 0.6 - 1.7. 26 Dec,
@@ -55,7 +56,7 @@ orders_file = true
 max_shares = 400             # one bid: ten dollars at three cents are 333 shares
 max_resting_usd = 100000.0    # the sum of all bids: bounded by their number, not by the wallet (the exchange counts the balance for each market separately). 25 Dec, 18:52 UTC: 5 000 stopped the bot at 1 490 bids
 reserve_usd = 60.0           # stays free for "Ступени" (at most 32 dollars open) and "Заявки заранее". The two other "Ловушки" stop at 120: this bot comes first for the money as it does for the places
-max_orders_hour = 56000      # a runaway guard above the pace of the bot itself (14 a second = 50 400): at 95 % of it no new bid until some are an hour old (TrapBroker.hot)
+max_orders_hour = 120000     # a runaway guard: 14 a second = 50 400, and more while the others leave the exchange idle (Traps.gap_s; it takes 144 000 an hour from all bots together). At 95 % of it no new bid until some are an hour old
 ttl_s = 3600                 # a bid expires by itself an hour after it was placed
 reconcile_every_s = 60.0
 
