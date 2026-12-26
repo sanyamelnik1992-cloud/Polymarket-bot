@@ -108,6 +108,7 @@ BOTS = {
     "pmbot-traps-ingame-live": ("🪤", "Ловушки: во время игры", "матчи, пока они идут (все, кроме боёв и MLB): дешёвые заявки по 12, 6 и 3 цента, каждая стоит, только пока цена на 20 центов выше неё; цена вернулась – продаём, не вернулась – держим до конца матча"),
     "pmbot-traps-updown-live": ("🪤", "Ловушки: вверх/вниз", "короткие рынки «вверх или вниз» (золото, серебро, нефть, газ, HYPE, BNB, DOGE, XRP, ZEC; от 5 минут до 4 часов): дешёвые заявки по 12, 6 и 3 цента, каждая стоит, только пока цена на 20 центов выше неё; цена вернулась – продаём, не вернулась – держим до конца окна"),
     "pmbot-traps-wide-live": ("🪤", "Ловушки: остальные рынки", "рынки, которым осталось меньше недели (цены монет на дату, культура, «сколько твитов», «что скажет», дневные «вверх или вниз», турниры): дешёвые заявки по 12, 6 и 3 цента, каждая стоит, только пока цена на 20 центов выше неё; цена вернулась – продаём, не вернулась – держим до конца рынка"),
+    "pmbot-pairs-live": ("⚖️", "Пары", "матчи, пока они идут (футбол, баскетбол без НБА, хоккей): по небольшой заявке на оба исхода чуть ниже лучшей цены; что купили, сразу продаём по лучшей цене продажи"),
     "pmbot-traps-ingame": ("🪤", "Ловушки: во время игры · бумага", "то же правило без денег: пять заявок покрупнее, всё купленное держим до конца матча"),
     "pmbot-traps-games": ("🪤", "Ловушки: спорт · бумага", "матчи ближайших двух суток: заявка на 20 центов ниже лучшей цены на каждом рынке, до начала игры, без денег"),
     "pmbot-restbids-live": ("🪝", "Заявки заранее", "дневные рынки «цена в 12:00 по Нью-Йорку»: заявки на почти решённый исход на 3 и 8 центов дешевле его честного шанса, держим до конца"),
@@ -138,7 +139,7 @@ TWINS = {"pmbot-lock-tier": "pmbot-lock-live", "pmbot-lock-99": "pmbot-lock-99-l
          "pmbot-5m-e": "pmbot-5m-live"}
 # Live units whose closed windows come as ONE summary an hour instead of a message each (the Перехватчик closes dozens of
 # windows a day, half of them lost). 22 Nov the owner saw only the stop message and no trade at all (reports/83 section 13).
-QUIET_SETTLES = {"pmbot-lock-fair-live"}
+QUIET_SETTLES = {"pmbot-lock-fair-live", "pmbot-pairs-live"}
 # Live units whose closed windows are NOT sent one by one nor as an hourly summary: their own periodic report carries them (the
 # maker's `mm_report` every 30 minutes, reports/95 section 10; owner 26 Nov: "добавь какой то отчет по мейкеру в тг")
 REPORTED_UNITS = {"pmbot-maker-live"}
@@ -196,6 +197,10 @@ def limits(unit):
             more = f" (один обвал может добавить до {sum(u):g}$)"
         return (f"{size}, до {tr['max_bids']:g} заявок · купленного не больше {tr['max_positions_usd']:g}${more} · "
                 f"тест остановится при −{tr['test_stop']:g}$")
+    pr = c.get("pairs")
+    if pr and (c.get("execution") or {}).get("mode") == "live":       # reports/187: a bid on each outcome, one lot a market
+        return (f"{pr['shares']:g} {_shares_word(pr['shares'])} на заявку, до {pr['max_markets']:g} рынков · купленного не больше {pr['max_positions_usd']:g}$ · "
+                f"тест остановится при −{pr['test_stop']:g}$")
     lk, rk = c.get("lock") or {}, c.get("risk") or {}
     pyth = price_feed(c) == "pyth"
     most = ((c.get("execution") or {}).get("pyth_max_shares") or 0) if pyth else 0     # reports/159: the smaller size while on Pyth
@@ -303,9 +308,9 @@ def _card(s, live):
 
 def quiet_summary(unit, q, total, minutes=60, mode="live"):
     """One message for the windows a QUIET_SETTLES unit closed in the last ~hour, with the total since its start."""
-    tail = " 💰" if mode == "live" else " (paper)"
-    return (f"{label(unit, False)} · за {minutes} мин: окон {q['n']} (+{q['won']}/−{q['n'] - q['won']}), итог {money(q['pnl'], True)}{tail}\n"
-            f"с запуска: окон {total['n']} (+{total['won']}/−{total['n'] - total['won']}), итог {money(total['pnl'])}")
+    tail, what = " 💰" if mode == "live" else " (paper)", "сделок" if unit == "pmbot-pairs-live" else "окон"      # "Пары" trades inside a market, not once a window
+    return (f"{label(unit, False)} · за {minutes} мин: {what} {q['n']} (+{q['won']}/−{q['n'] - q['won']}), итог {money(q['pnl'], True)}{tail}\n"
+            f"с запуска: {what} {total['n']} (+{total['won']}/−{total['n'] - total['won']}), итог {money(total['pnl'])}")
 
 
 MAKER_STATE_RU = {

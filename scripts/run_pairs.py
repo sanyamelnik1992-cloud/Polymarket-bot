@@ -1,0 +1,61 @@
+"""Run "Пары" (pmbot/bot/pairs.py, reports/187): two-sided bids in the markets of games being played.
+
+  paper:  python scripts/run_pairs.py --config config/pairs.toml                 (no keys, no orders)
+  live:   python scripts/run_pairs.py --config config/pairs_live.toml --live     (REAL MONEY)
+
+Stop with Ctrl+C / SIGTERM: every order of the bot is pulled, open purchases stay in the state file and are sold after the next start.
+The kill file STOP pulls the bids and keeps selling what was bought.
+"""
+import argparse
+import asyncio
+import logging
+import os
+import signal
+import sys
+import time
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+from pmbot.bot.journal import Journal  # noqa: E402
+from pmbot.bot.pairs import Pairs, load_config  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--config", default="config/pairs.toml")
+    ap.add_argument("--live", action="store_true", help="REAL MONEY (execution.mode = 'live' + the env gates of pmbot/bot/live.py)")
+    ap.add_argument("--minutes", type=float, default=None)
+    args = ap.parse_args()
+    cfg = load_config(args.config, live_flag=args.live)
+    run_dir = os.path.join(cfg.journal_dir, time.strftime("%Y%m%d-%H%M%S"))
+    alerts = None
+    if cfg.mode == "live":
+        from pmbot.bot.alerts import TelegramAlerts
+        alerts = TelegramAlerts(prefix="pairs-live", config_path=args.config, mode="live")
+    journal = Journal(run_dir, alerts=alerts)
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+                        handlers=[logging.StreamHandler(), logging.FileHandler(os.path.join(run_dir, "bot.log"))])
+    for n in ("websockets", "httpx"):
+        logging.getLogger(n).setLevel(logging.WARNING)
+
+    async def runner():
+        bot = Pairs(cfg, journal)
+        loop = asyncio.get_running_loop()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            loop.add_signal_handler(sig, lambda: setattr(bot, "_stop", True))
+        if args.minutes:
+            loop.call_later(args.minutes * 60, lambda: setattr(bot, "_stop", True))
+        await bot.run()
+
+    logging.info("pairs (%s) journal=%s", cfg.mode, run_dir)
+    try:
+        asyncio.run(runner())
+    except Exception as e:
+        journal.log("kill", mode=cfg.mode, reason=f"{type(e).__name__}: {str(e)[:300]}")
+        raise
+    finally:
+        time.sleep(1.0 if alerts else 0.0)          # the alert thread sends the last message
+        journal.close()
+
+
+if __name__ == "__main__":
+    main()

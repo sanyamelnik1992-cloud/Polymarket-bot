@@ -1747,6 +1747,12 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     That look leaves out the shares of the other sports bot (`neighbours` in both configs) and of positions a result has closed (`TrapBroker.decided`: they lie in the wallet until they are redeemed).
     Money as well as places go to the in-game bot first: its `reserve_usd` is 60 (loader: >= 60 only for sports in play, >= 100 for the other traps bots, which keep 120). "low_balance" ends when there is money for a
     whole ladder (`Traps.again`); a bot with open purchases starts whatever the wallet holds (`TrapBroker.holding`).
+  - `reports/187_pairs_two_sided_bids_in_games.md` (26 Dec, owner: "возьми и обойди их, что бы мы были лучше их", "возможно надйешь еще что то новое и еще запустишь"): a SIXTH live unit of the wallet, REAL MONEY,
+    **`pmbot-pairs-live`** = `config/pairs_live.toml` + `scripts/run_pairs.py` + `pmbot/bot/pairs.py` ("Пары"): in up to 100 markets of games in play a bid of 10 shares on each outcome, 1 cent under the best bid and
+    >= 1.5 under the middle, one lot a market, the way out at the best ask, everything pulled within the exchange's second of hold (`LevelFeed` keeps whole books, our own orders are taken out: `Pairs.outside`).
+    $40 of open purchases, stop -$15 (`pairs.CAPS`). No NBA (no hold), tennis, esports. The model is wallet 0x0a20f9 (+$4 343 in 29 days, every day in plus; soccer 2.9 cents a share). Beside "Ловушки: во время игры" in
+    the same markets: `pairs.foreign` = its three prices, `neighbours` both ways, `TrapBroker.rungs` for both. Review: < 0 after 60 closed purchases -> off; 20 shares only after 200 with >= +1.5 cents, t >= 2.
+    `rec-books` (transient unit, `/home/pmbot/rec-books`) records whole books of games in play for the test on soccer: the public recording of 14 Nov is full of holes (5 of 238 orders found), do not use it.
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at

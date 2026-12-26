@@ -1,0 +1,42 @@
+# "Пары" with REAL MONEY (pmbot/bot/pairs.py, reports/187). The owner, 25 Dec 2026, before going to sleep: "ты нашел кошельки которые делают похожее и зарабатывют номрально, так вот возьми и обойди их",
+# "возможно надйешь еще что то новое и еще запустишь, что бы зарабатывали как можно больше", "я даю тебе все возможности так что думай и делай и зарабтывай!".
+# A bid of ten shares on each of the two outcomes, a little under the best bid; what was bought is sold at the best ask. The model: a stranger's wallet with 30 shares an order, +$4 343 in 29 days, every day in
+# plus, without the NBA, tennis and fights. New on a purse we do not know yet, so small: at most $40 of open purchases, the test ends at -$15.
+journal_dir = "data/journal-pairs-live"
+
+[pairs]
+shares = 10
+max_markets = 100
+play_h = 1.75                    # the model earned nothing in the last quarter of an hour of a soccer game (1.4 cents a share in minutes 90 - 105 after the start, -0.3 after that)
+gap_s = 0.16                     # six orders a second: with 24 of "Ловушки: во время игры" and 5 of each of the others it stays under the 40 the exchange takes from one wallet
+max_event = 6
+max_event_positions = 4
+max_positions_usd = 40.0
+test_since = "2026-12-26"
+test_stop = 15.0
+neighbours = ["data/state/traps_ingame_live/risk.json", "data/state/traps_games_live/risk.json"]
+foreign = [0.12, 0.06, 0.03]     # the prices of "Ловушки: во время игры"
+
+[pairs.weights]                  # what the model earned per market that existed, 7 - 25 Dec (125 650 soccer markets), beside others with the same volume
+first_half_totals = 2.0
+soccer_halftime_result = 1.6
+soccer_team_totals = 1.4
+totals = 1.2
+spreads = 0.8
+both_teams_to_score = 0.3
+soccer_exact_score = 0.1
+
+[live]
+max_shares = 10
+max_resting_usd = 100000.0       # the sum of all bids: bounded by their number, not by the wallet (the exchange counts the balance for each market separately)
+reserve_usd = 120.0              # like the quiet "Ловушки": the bids of "Ловушки: во время игры" come first for the money (60)
+max_orders_hour = 30000          # a runaway guard above the pace of the bot itself (8 a second)
+ttl_s = 900                      # a bid close to the price must not outlive this program for long
+reconcile_every_s = 60.0
+
+[risk]
+state_file = "data/state/pairs_live/risk.json"
+kill_file = "STOP"
+
+[execution]
+mode = "live"

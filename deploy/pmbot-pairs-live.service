@@ -1,0 +1,26 @@
+[Unit]
+Description=pmbot "Пары" LIVE (config/pairs_live.toml: a bid on each outcome in the markets of games being played, sold at the best ask, REAL MONEY, 10 shares, open purchases up to $40)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+# a Telegram /off survives a reboot and an automatic restart
+ConditionPathExists=!__REPO__/data/state/off-pmbot-pairs-live
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# REAL MONEY (reports/187): started by hand once, a later stop or /off sticks.
+ExecStart=__REPO__/.venv/bin/python scripts/run_pairs.py --config config/pairs_live.toml --live
+# a pulled bid waits for the processor; below the bids of "Ловушки: во время игры" (1000)
+CPUWeight=600
+Restart=on-failure
+RestartSec=30
+# SIGINT = pull every order, then exit; what was bought stays in the state file and is sold after the next start
+KillSignal=SIGINT
+# some hundred orders, and the other bots of the wallet cancel at the same time
+TimeoutStopSec=120
+
+[Install]
+WantedBy=multi-user.target

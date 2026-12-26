@@ -876,7 +876,7 @@ class Traps:
         self.broker.urgent, self.broker.yields = c.what == "ingame", c.what != "ingame"
         if cfg.mode == "live" and (c.together or c.what == "ingame"):
             self.broker.on_full = lambda n: self.tell("full", n)
-        if c.kinds:
+        if c.what == "ingame":                                 # an order of the wallet at another price is another bot's (`kinds`: "Ловушки", games: "Пары", reports/187): never taken for a stray one of ours
             self.broker.rungs = [q for q, _ in self.rungs]
         if c.neighbours:
             self.broker.others = self.shares_of_others
@@ -961,7 +961,10 @@ class Traps:
                 at = os.stat(f).st_mtime_ns
                 if self._theirs.get(f, (None,))[0] != at:
                     with open(f) as h:
-                        self._theirs[f] = (at, [((p["cid"], p["s"] if "s" in p else "UD".index(p["side"])), float(p.get("n") or 0.0)) for p in (json.load(h).get("positions") or {}).values() if p.get("cid")])
+                        d = json.load(h)
+                    had = [((p["cid"], p["s"] if "s" in p else "UD".index(p["side"])), float(p.get("n") or 0.0)) for p in (d.get("positions") or {}).values() if p.get("cid")]
+                    had += [((k.split("|")[0], int(k.split("|")[1])), float(n)) for k, (n, _) in (d.get("over") or {}).items()]      # "Пары": their market is decided, the shares still lie in the wallet
+                    self._theirs[f] = (at, had)
             except (OSError, ValueError):
                 continue                                       # that bot has never run; a file is replaced at once, never half written
             for k, n in self._theirs[f][1]:
