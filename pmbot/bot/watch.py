@@ -13,7 +13,7 @@ of the server's processor for a message, 40 % of a core, its expression to find 
     await w.run()                            until w.stop; the process is started again when it ends
     w.ok()                                   does it hear the exchange now? Without it the prices asked twice a second pull the bids, later
 
-The process itself: python -m pmbot.bot.watch p0.05 0.3 0.24 0.21 (p = the patience, in seconds). In: "+ id yes no", "- id", "." = the end of a list. Out: "F id bid ask" = a fall, "H age lag markets messages" every second."""
+The process itself: python -m pmbot.bot.watch p0.05 0.3 0.24 0.21 (p = the patience, in seconds; t<folder> = write down what it hears, `Tape`). In: "+ id yes no", "- id", "." = the end of a list. Out: "F id bid ask" = a fall, "H age lag markets messages" every second."""
 import asyncio
 import base64
 import collections
@@ -34,6 +34,7 @@ from ..config import WS_CLOB_MARKET
 log = logging.getLogger("pmbot.watch")
 PATIENCE_S = 0.05          # after a score the quotes flicker: 0.56 -> 0.34 -> 0.53 within 6 ms. Without it twice as many bids go and come back, and they buy no less.
                            # In the short markets of coins (reports/200) nobody holds a taker's order back: there a bid goes at the first word (`traps.patience_s` = 0)
+HIT_S = 0.03               # a fall that comes with a trade is no flicker of quotes: no patience (reports/202). A trade heard so shortly before the fall belongs to it
 BEAT_S = 3.0               # so long without its word (one a second) and the process is not believed any more
 SLEEP_S = 0.002            # what comes within this time is read together
 SILENT_S = 20.0            # a connection that carries something and says nothing for so long is dead
@@ -43,9 +44,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 class Falls:
     """From the best prices to the falls. `lines` = the prices under which a bid has to go; a side that has come back above a line is told again when it falls again."""
 
-    def __init__(self, lines, tell, later, patience=PATIENCE_S):
-        self.lines, self.tell, self.later, self.patience = sorted(lines, reverse=True), tell, later, patience
-        self.top, self.told, self.due = {}, {}, set()
+    def __init__(self, lines, tell, later, patience=PATIENCE_S, mono=time.monotonic):
+        self.lines, self.tell, self.later, self.patience, self.mono = sorted(lines, reverse=True), tell, later, patience, mono
+        self.top, self.told, self.due, self.hit = {}, {}, set(), {}
 
     def level(self, v):
         return sum(v < x - 1e-9 for x in self.lines)
@@ -57,11 +58,18 @@ class Falls:
             if n < self.told.get(k, 0):
                 self.told[k] = n
             elif n > self.told.get(k, 0) and k not in self.due:
-                if self.patience <= 0:
+                if self.patience <= 0 or self.mono() - self.hit.get(i, -1e9) < HIT_S:
                     self.look(k)
                     continue
                 self.due.add(k)
                 self.later(self.patience, self.look, k)
+
+    def on_trade(self, i):
+        """Somebody has traded in this market: a fall that waits for its patience is told now."""
+        self.hit[i] = self.mono()
+        for s in (0, 1):
+            if (i, s) in self.due:
+                self.look((i, s))
 
     def look(self, k):
         self.due.discard(k)
@@ -75,6 +83,7 @@ class Falls:
 
     def forget(self, i):
         self.top.pop(i, None)
+        self.hit.pop(i, None)
         for s in (0, 1):
             self.told.pop((i, s), None)
 
@@ -166,19 +175,73 @@ class Line:
             pass
 
 
-class Stream:
-    """The best prices of the wanted markets from one connection -> on_best(id, bid, ask), only when they changed."""
+class Tape:
+    """What this process hears, written down for the research: the recorders of 26 Dec took the same stream a second and a third time, 55 of 126 Mbit/s of the server, and all bids went later (reports/203).
+    A file an hour, <folder>/<yyyymmddhh>.csv: "M,ms,n,id,yes token,no token" = market n of this file; "Q,ms,heard,n,bid,ask" = its best prices changed (ms = the clock of the exchange, heard = ours);
+    "T,ms,heard,n,0 / 1 = the token the taker traded,BUY / SELL,price,size". Files older than `KEEP_S` go. A full disk or a broken file ends the writing, never the process."""
+    KEEP_S, EVERY_S = 3 * 86400, 1.0
 
-    def __init__(self, on_best, connect=Line, mono=time.monotonic, wall=time.time):
-        self.on_best, self.connect, self.mono, self.wall = on_best, connect, mono, wall
+    def __init__(self, folder, wall=time.time, mono=time.monotonic):
+        self.folder, self.wall, self.mono, self.out, self.n, self.f, self.hour, self.at, self.off = folder, wall, mono, [], {}, None, None, 0.0, False
+
+    def number(self, i, t):
+        n = self.n.get(i)
+        if n is None:
+            n = self.n[i] = len(self.n) + 1
+            self.out.append(f"M,{self.wall() * 1000:.0f},{n},{i},{t[0]},{t[1]}\n")
+        return n
+
+    def quote(self, i, t, ms, b, a):
+        if not self.off:
+            self.out.append(f"Q,{ms},{self.wall() * 1000:.0f},{self.number(i, t)},{b:g},{a:g}\n")
+
+    def trade(self, i, t, e):
+        if not self.off:
+            self.out.append(f"T,{e.get('timestamp')},{self.wall() * 1000:.0f},{self.number(i, t)},{int(e.get('asset_id') == t[1])},{e.get('side')},{e.get('price')},{e.get('size')}\n")
+
+    def flush(self):
+        if self.off or self.mono() - self.at < self.EVERY_S:
+            return
+        self.at = self.mono()
+        try:
+            if self.out:
+                if self.f is None:
+                    os.makedirs(self.folder, exist_ok=True)
+                    self.hour = time.strftime("%Y%m%d%H", time.gmtime(self.wall()))
+                    self.f = open(os.path.join(self.folder, self.hour + ".csv"), "ab", buffering=0)
+                self.f.write("".join(self.out).encode())
+                self.out = []
+            if self.f is not None and time.strftime("%Y%m%d%H", time.gmtime(self.wall())) != self.hour:
+                self.f.close()
+                self.f, self.n = None, {}                      # the next file says its markets again
+                for x in os.listdir(self.folder):
+                    x = os.path.join(self.folder, x)
+                    if x.endswith(".csv") and self.wall() - os.path.getmtime(x) > self.KEEP_S:
+                        os.remove(x)
+        except OSError as e:
+            log.warning("tape: %s", repr(e)[:160])
+            self.off, self.out = True, []
+
+
+class Stream:
+    """The best prices of the wanted markets from one connection -> on_best(id, bid, ask), only when they changed; with `on_trade` also every trade -> on_trade(id)."""
+
+    def __init__(self, on_best, connect=Line, mono=time.monotonic, wall=time.time, on_trade=None):
+        self.on_best, self.on_trade, self.connect, self.mono, self.wall = on_best, on_trade, connect, mono, wall
         self.ids, self.yes, self.last, self.sent = {}, {}, {}, {}      # id -> tokens; id (bytes) -> how its yes token is written; -> the piece of text with its prices; id -> tokens the exchange was asked for
         self.ws, self.heard, self.lag, self.lag_at, self.pinged = None, 0.0, 0.0, -1e18, 0.0
-        self.stats, self.retry_at, self.back, self.asked = collections.Counter(), 0.0, 1.0, 0.0
+        self.stats, self.retry_at, self.back, self.asked, self.second, self.tape = collections.Counter(), 0.0, 1.0, 0.0, set(), None
 
     def want(self, ids):
         self.ids = dict(ids)
         self.yes = {i.encode(): b'"asset_id":"%s"' % t[0].encode() for i, t in ids.items()}
         self.last = {i: x for i, x in self.last.items() if i in self.yes}
+        self.second = {t[1].encode() for t in ids.values()}
+
+    def tokens(self, xs):
+        """What to ask the exchange for. A message about prices names both tokens of its market and comes once, however many of them we ask for; a trade comes only under the token that the taker traded."""
+        xs = list(xs)
+        return [x[0] for x in xs] + ([x[1] for x in xs] if self.on_trade is not None else [])
 
     def age(self):
         return self.mono() - self.heard if self.ws is not None else 1e6 if self.ids else 0.0
@@ -191,7 +254,7 @@ class Stream:
                 try:
                     self.sent = dict(self.ids)
                     self.ws = self.connect()
-                    self.ws.send(json.dumps({"assets_ids": [x[0] for x in self.sent.values()], "type": "market"}))      # every message names both tokens of its market: the first one is enough
+                    self.ws.send(json.dumps({"assets_ids": self.tokens(self.sent.values()), "type": "market"}))
                     self.heard = self.pinged = self.asked = self.mono()
                     self.stats["connected"] += 1
                 except Exception as e:  # noqa: BLE001
@@ -204,7 +267,7 @@ class Stream:
                 self.asked = now
                 for word, xs in (("subscribe", {i: x for i, x in self.ids.items() if i not in self.sent}), ("unsubscribe", {i: x for i, x in self.sent.items() if i not in self.ids})):
                     if xs:
-                        self.ws.send(json.dumps({"assets_ids": [x[0] for x in xs.values()], "operation": word}))
+                        self.ws.send(json.dumps({"assets_ids": self.tokens(xs.values()), "operation": word}))
                 self.sent = dict(self.ids)
             if now - self.pinged >= 8:
                 self.pinged = now
@@ -256,15 +319,28 @@ class Stream:
             self.last[i] = x
             a = x.split(b'"')                                  # '', best_bid, :, 0.23, ',', best_ask, :, 0.24
             if len(a) > 7 and a[5] == b"best_ask":
-                self.on_best(i.decode(), float(a[3] or 0), float(a[7] or 1))
+                i, b, a = i.decode(), float(a[3] or 0), float(a[7] or 1)
+                self.on_best(i, b, a)
+                if self.tape is not None:
+                    k = m.rfind(b'"timestamp":"')
+                    self.tape.quote(i, self.ids[i], m[k + 13:k + 26].decode() if k >= 0 else "", b, a)
             return
         if m[:1] not in (b"{", b"["):                          # PONG
+            return
+        if len(m) > 4096 and self.known(m):
             return
         d = json.loads(m)
         for e in d if isinstance(d, list) else [d]:
             i = str(e.get("market"))
             t = self.ids.get(i)
             if t is None:
+                continue
+            if e.get("event_type") == "last_trade_price":
+                if self.on_trade is not None:
+                    self.stats["trades"] += 1
+                    self.on_trade(i)
+                    if self.tape is not None:
+                        self.tape.trade(i, t, e)
                 continue
             if e.get("event_type") == "book" and e.get("asset_id") == t[0]:
                 b, a = max((float(x["price"]) for x in e.get("bids") or []), default=0.0), min((float(x["price"]) for x in e.get("asks") or []), default=1.0)
@@ -276,14 +352,21 @@ class Stream:
                 b, a = float(x[-1].get("best_bid") or 0), float(x[-1].get("best_ask") or 1)
             self.last.pop(i.encode(), None)
             self.on_best(i, b, a)
+            if self.tape is not None:
+                self.tape.quote(i, t, e.get("timestamp") or "", b, a)
+
+    def known(self, m):
+        """Books of second tokens only (they come in the order in which the tokens were asked for): the first ones say the same, and 700 of them take 80 ms to read."""
+        k = [x + 12 for x in (m.find(b'"asset_id":"'), m.rfind(b'"asset_id":"')) if x >= 0]
+        return len(k) == 2 and all(m[x:m.find(b'"', x)] in self.second for x in k)
 
 
-def follow(lines, inp, write, stream=None, sleep=time.sleep, mono=time.monotonic, patience=PATIENCE_S):
+def follow(lines, inp, write, stream=None, sleep=time.sleep, mono=time.monotonic, patience=PATIENCE_S, tape=None):
     """The process: `inp` = the file number of the bot's words, `write` takes ours. Ends when the bot is gone."""
     due, ids, rest, beat, n = [], {}, b"", 0.0, 0
-    falls = Falls(lines, lambda i, b, a: write(f"F {i} {b:g} {a:g}\n"), lambda s, f, k: heapq.heappush(due, (mono() + s, len(due), k)), patience)
+    falls = Falls(lines, lambda i, b, a: write(f"F {i} {b:g} {a:g}\n"), lambda s, f, k: heapq.heappush(due, (mono() + s, len(due), k)), patience, mono)
     st = stream or Stream(None)
-    st.on_best = falls.on_best
+    st.on_best, st.on_trade, st.tape = falls.on_best, falls.on_trade if patience > 0 else None, tape
     while True:
         wait = 0.25 if not due else max(0.0, min(0.25, due[0][0] - mono()))
         r = select.select([inp] + ([st.ws] if st.ws is not None else []), [], [], wait)[0]
@@ -308,14 +391,16 @@ def follow(lines, inp, write, stream=None, sleep=time.sleep, mono=time.monotonic
         if mono() - beat >= 1:
             beat = mono()
             write(f"H {min(st.age(), 9999):.2f} {st.lag if beat - st.lag_at < 5 else 0:.3f} {len(st.ids)} {st.stats['messages']}\n")
+            if tape is not None:
+                tape.flush()
         sleep(SLEEP_S)
 
 
 def main(argv):
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     try:
-        wait = next((float(x[1:]) for x in argv if x.startswith("p")), PATIENCE_S)
-        follow([float(x) for x in argv if not x.startswith("p")], sys.stdin.fileno(), lambda s: (sys.stdout.write(s), sys.stdout.flush()), patience=wait)
+        wait, tape = next((float(x[1:]) for x in argv if x.startswith("p")), PATIENCE_S), next((x[1:] for x in argv if x.startswith("t")), None)
+        follow([float(x) for x in argv if x[:1] not in "pt"], sys.stdin.fileno(), lambda s: (sys.stdout.write(s), sys.stdout.flush()), patience=wait, tape=Tape(tape) if tape else None)
     except (KeyboardInterrupt, BrokenPipeError):               # a stop of the unit reaches every process of it
         pass
 
@@ -324,9 +409,9 @@ def main(argv):
 class Watch:
     LATE_S = 2.0           # the stream is so far behind the clock of the exchange: it is late, not only quiet
 
-    def __init__(self, lines, on_fall, cmd=None, mono=time.monotonic, patience=PATIENCE_S):
+    def __init__(self, lines, on_fall, cmd=None, mono=time.monotonic, patience=PATIENCE_S, tape=None):
         self.on_fall, self.mono = on_fall, mono
-        self.cmd = cmd or [sys.executable, "-m", "pmbot.bot.watch", f"p{patience:g}", *(f"{x:g}" for x in lines)]
+        self.cmd = cmd or [sys.executable, "-m", "pmbot.bot.watch", *([f"t{tape}"] if tape else []), f"p{patience:g}", *(f"{x:g}" for x in lines)]
         self.ids, self.told, self.proc, self.stop = {}, set(), None, False
         self.stats, self.beat = collections.Counter(), (-1e9, 0.0, 0.0, 0, 0)      # when; age, lag, markets, messages
         self.born = 0.0

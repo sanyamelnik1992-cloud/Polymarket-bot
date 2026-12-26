@@ -143,11 +143,14 @@ def test_the_live_limits(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
     assert tb.name_of(c.traps) == "mid" and tb.caps_of(c.traps)["max_positions_usd"] == 40
     assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 40, 15, 40, 100)
-    assert c.traps.rungs == [[.20, 5.0], [.12, 5.0]] and c.traps.gap == .30 and c.traps.back == .9 and c.traps.offer == .3 and c.traps.unheld == 0 and c.traps.watch      # the rule of the test (reports/195), its sale since reports/196
+    assert c.traps.rungs == [[.20, 5.0], [.12, 5.0]] and c.traps.gap == .30 and c.traps.back == .9 and c.traps.offer == .3 and c.traps.unheld == 1 and c.traps.watch      # the rule of the test (reports/195), its sale since reports/196, the NBA since reports/201
     cfgs = {n: tb.load_config(os.path.join(t.ROOT, "config", f"traps_{n}_live.toml"), live_flag=True) for n in ("ingame", "games")}
     a = cfgs["ingame"].traps
     assert not {q for q, _ in a.rungs} & {q for q, _ in c.traps.rungs}                             # the price says whose an order is
-    assert (c.traps.tags, c.traps.skip_types, c.traps.back_h, c.traps.unheld, c.traps.pull_s) == (a.tags, a.skip_types, a.back_h, a.unheld, a.pull_s)
+    assert (c.traps.tags, c.traps.back_h, c.traps.unheld, c.traps.pull_s) == (a.tags, a.back_h, a.unheld, a.pull_s)
+    # no 20 or 12 cents on what one goal ends for good: four of the six lost purchases of the morning of 26 Dec (reports/204)
+    assert set(a.skip_types) < set(c.traps.skip_types) and {"totals", "first_half_totals", "both_teams_to_score", "soccer_first_to_score", "soccer_exact_score", "soccer_team_totals"} <= set(c.traps.skip_types)
+    assert not {"moneyline", "spreads", "soccer_halftime_result"} & set(c.traps.skip_types)
     assert c.state_file == MID and MID in a.neighbours and MID in cfgs["games"].traps.neighbours and c.traps.neighbours == [INGAME, GAMES, PAIRS, TOP]
     assert c.traps.yields_to == os.path.dirname(INGAME) + "/wants.json" and c.journal_dir == "data/journal-traps-mid-live"
     src = open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()
@@ -158,7 +161,7 @@ def test_the_live_limits(tmp_path):
     text = open(LIVE).read()
     for x, y in (("max_bids = 3000", "max_bids = 3001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
                  ("test_limit = 40.0", "test_limit = 41.0"), ("max_event = 400\n", "max_event = 401\n"), ("max_event_positions = 4", "max_event_positions = 5"), ("reserve_usd = 100.0", "reserve_usd = 60.0"),
-                 ("[0.12, 5.0]", "[0.12, 6.0]"), ("gap = 0.30", "gap = 0.25"), ("max_resting_usd = 20000.0", "max_resting_usd = 5000.0"), ("unheld = 0.0", "unheld = 0.25"), ('\nrole = "mid"\n', '\nrole = "more"\n'),
+                 ("[0.12, 5.0]", "[0.12, 6.0]"), ("gap = 0.30", "gap = 0.25"), ("max_resting_usd = 20000.0", "max_resting_usd = 5000.0"), ("unheld = 1.0", "unheld = 0.25"), ('\nrole = "mid"\n', '\nrole = "more"\n'),
                  ('what = "ingame"\n', 'what = "games"\n'), ('\nrole = "mid"\n', '\nrole = "mid"\nkinds = ["crypto"]\n'), ('\nrole = "mid"\n', '\nrole = "mid"\nassets = ["hype"]\n'),
                  ('yields_to = "data/state/traps_ingame_live/wants.json"', 'yields_to = ""'), (f'neighbours = ["{INGAME}", "{GAMES}", "{PAIRS}", "{TOP}"]', "neighbours = []")):
         assert text.count(x) == 1, x
@@ -181,3 +184,26 @@ def test_the_unit_is_known_everywhere_and_a_human_starts_it():
     assert ops.bot_paths(u) == ("data/journal-traps-mid-live", MID, "live")
     lim = notify.limits(u)
     assert "по 2 дешёвые заявки на 5$" in lim and "3000 заявок" in lim and "не больше 40$" in lim and "−15$" in lim and "Ловушки: средние" in notify.label(u)
+
+
+def test_the_nba_is_the_only_sport_without_the_second_of_hold(tmp_path):
+    """Reports/201: the ladders passed their tests there; what else comes without the hold (a new sport, a market that does not say it) gets no real money."""
+    async def go():
+        i, m, ck, cl = pair(tmp_path)
+        for b in (i, m):
+            for c, x in b.M.items():
+                x["hold"] = 0.0
+        ids = list(m.M)
+        for b in (i, m):
+            b.M[ids[0]]["fam"], b.M[ids[1]]["fam"] = "nba", "mlb"
+            assert [b.held(b.M[c]) for c in ids] == [True, False]
+        m.M[ids[1]]["hold"] = 1.0
+        assert m.held(m.M[ids[1]])
+        for b in (i, m):
+            b.rank()
+        await g.both(i, m, ck)
+        assert {m.tok[o.token][0] for o in m.broker.orders.values()} == set(ids) and {i.tok[o.token][0] for o in i.broker.orders.values()} == {ids[0]}
+        assert sorted(o.size for o in i.broker.orders.values()) == [166, 266, 300]                     # all the dollars, as in the other sports (one side: the other one is under 40 cents)
+        i.c.unheld = m.c.unheld = 0.0
+        assert not i.held(i.M[ids[0]]) and not m.held(m.M[ids[0]]) and m.held(m.M[ids[1]])
+    run(go())
