@@ -8,7 +8,7 @@ journal_dir = "data/journal-traps-top-live"
 [traps]
 what = "ingame"
 role = "top"
-tags = ["games"]             # as the other two: every sport but fights and mlb, without the NBA (unheld)
+tags = ["games"]             # as the other two: every sport but fights and mlb
 skip_fams = ["soccer", "nhl", "nfl"]      # soccer waits for the measurement of reports/197
 gap_fams = { soccer = 0.30 }
 back_h = 14.0
@@ -17,7 +17,7 @@ skip_types = ["tennis_completed_match"]
 rungs = [[0.60, 3.0], [0.50, 2.5], [0.40, 2.0], [0.30, 1.5]]           # price, dollars: five shares each, the least the exchange takes
 gap = 0.20                   # a bid rests only while the best bid of its side is 20 cents above it; it goes two cents nearer
 lo = 0.40
-unheld = 0.0
+unheld = 1.0                 # the NBA too, since 26 Dec: 80 nights of this season +45 % of the money (t 6.3), 33 nights of last season that nobody had looked at +52 % (t 4.7), 73 % of the purchases won (reports/201)
 poll_s = 1.0
 pull_s = 0.6
 watch = true

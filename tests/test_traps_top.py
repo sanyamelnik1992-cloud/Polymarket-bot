@@ -413,7 +413,7 @@ def test_soccer_has_a_gap_of_its_own(tmp_path):
 def test_the_live_limits(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
     assert tb.name_of(c.traps) == "top" and c.traps.rungs == [[.60, 3.0], [.50, 2.5], [.40, 2.0], [.30, 1.5]] and all(abs(5 * q - u) < 1e-9 for q, u in c.traps.rungs) and c.live.max_shares == 5
-    assert (c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd, c.traps.gap, c.traps.offer, c.traps.unheld) == (25, 15, 25, 100, .20, .3, 0)
+    assert (c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd, c.traps.gap, c.traps.offer, c.traps.unheld) == (25, 15, 25, 100, .20, .3, 1)
     cfg = {n: tb.load_config(os.path.join(t.ROOT, "config", f"traps_{n}_live.toml"), live_flag=True) for n in ("ingame", "mid", "games")}
     rungs = [q for x in (c, cfg["ingame"], cfg["mid"]) for q, _ in x.traps.rungs]
     assert len(rungs) == len(set(rungs)) and c.traps.neighbours == [INGAME, MID, GAMES, PAIRS] and all(TOP in x.traps.neighbours for x in cfg.values())      # the price says whose an order is
@@ -424,7 +424,7 @@ def test_the_live_limits(tmp_path):
     text = open(LIVE).read()
     for x, y in (("max_bids = 4000", "max_bids = 4001"), ("gap_fams = { soccer = 0.30 }", "gap_fams = { soccer = 0.10 }"), ("gap_fams = { soccer = 0.30 }", "gap_fams = { chess = 0.30 }"), ("max_positions_usd = 25.0", "max_positions_usd = 26.0"), ("test_stop = 15.0", "test_stop = 16.0"), ("test_limit = 25.0", "test_limit = 26.0"),
                  ("[0.30, 1.5]", "[0.30, 2.0]"), ("\ngap = 0.20", "\ngap = 0.15"), ('"nhl", ', ""), (', "nfl"]', "]"), ("\noffer = 0.3", "\noffer = 0.0"), ("\noffer = 0.3", "\noffer = 0.95"),
-                 ("\nback = 0.9", "\nback = 0.0"), ('"nfl"]', '"nfl", "chess"]'), ("unheld = 0.0", "unheld = 0.25"), ("reserve_usd = 100.0", "reserve_usd = 60.0"), ('yields_to = "data/state/traps_ingame_live/wants.json"', 'yields_to = ""')):
+                 ("\nback = 0.9", "\nback = 0.0"), ('"nfl"]', '"nfl", "chess"]'), ("unheld = 1.0", "unheld = 0.25"), ("reserve_usd = 100.0", "reserve_usd = 60.0"), ('yields_to = "data/state/traps_ingame_live/wants.json"', 'yields_to = ""')):
         assert text.count(x) == 1, x
         (tmp_path / "x.toml").write_text(text.replace(x, y))
         with pytest.raises(ValueError):

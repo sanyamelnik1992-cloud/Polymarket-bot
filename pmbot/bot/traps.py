@@ -115,7 +115,7 @@ class TrapCfg:
     poll_s: float = 0.0              # ingame, live: the best prices are asked every so many seconds (PollFeed) instead of following every change of every book; 0 = follow
     watch: bool = False              # ingame, live, with poll_s: a process of its own follows the stream of the markets with our bids and tells a fall of the price at once (watch.py, reports/184)
     patience_s: float = 0.05         # with `watch`: so long the price has to stay under the line of a bid; 0 = the first word counts (the short markets of coins: nobody holds an order back there, reports/200)
-    unheld: float = 1.0              # ingame: this share of the dollars in markets where the exchange does not hold a taker's order for a second (the NBA): nobody is quick enough there (reports/185); 0 = no bids in them at all
+    unheld: float = 1.0              # ingame: this share of the dollars in markets where the exchange does not hold a taker's order for a second (the NBA): nobody is quick enough there (reports/185); 0 = no bids in them at all; the ladders with a `role` 0 or 1 (reports/201)
     high: float = 0.0                # ingame: where the best bid of a side is at least this (0 = nowhere), its bids are
     high_x: float = 1.0              # so many times the dollars: the higher the price before one order runs through the book, the oftener it comes back (reports/186)
     back: float = 0.0                # ingame: what was bought is sold as soon as the best bid is back at this share of its old value (0 = always held to the end)
@@ -235,8 +235,8 @@ def load_config(path, live_flag=False):
             raise ValueError(f"traps.kinds: only with what = \"ingame\" and without `assets`, of {[k for k, _ in T.KINDS]}")
         if mode == "live" and (set(c.kinds) - T.KINDS_LIVE or not c.neighbours or not c.yields_to):
             raise ValueError(f"traps.kinds: {sorted(set(c.kinds) - T.KINDS_LIVE)} did not pass the test of reports/183, no real money there; a live bot needs `neighbours` and `yields_to`")
-    if c.role and (c.role not in ROLES or c.what != "ingame" or c.assets or c.kinds or c.unheld or (mode == "live" and (not c.neighbours or not c.yields_to or c.gap < ROLES[c.role] - 1e-9))):
-        raise ValueError(f'traps.role: {" | ".join(ROLES)}, only with what = "ingame", without `assets`, `kinds` and the NBA (unheld = 0); a live bot needs `neighbours`, `yields_to` and the gap of its test ({ROLES})')
+    if c.role and (c.role not in ROLES or c.what != "ingame" or c.assets or c.kinds or c.unheld not in (0, 1) or (mode == "live" and (not c.neighbours or not c.yields_to or c.gap < ROLES[c.role] - 1e-9))):
+        raise ValueError(f'traps.role: {" | ".join(ROLES)}, only with what = "ingame", without `assets` and `kinds`, unheld 0 or 1 (1 = also the NBA, reports/201); a live bot needs `neighbours`, `yields_to` and the gap of its test ({ROLES})')
     if c.role == "top" and mode == "live" and (TOP_OUT - set(c.skip_fams) or not c.offer):
         raise ValueError(f"traps.role top: no real money in {sorted(TOP_OUT - set(c.skip_fams))}, and only with `offer` (reports/196)")
     if c.role == "top" and mode == "live" and "soccer" not in c.skip_fams and c.gap_fams.get("soccer", c.gap) < TOP_SOCCER - 1e-9:
@@ -1130,8 +1130,9 @@ class Traps:
         return sorted({round(max(d + g, self.c.lo) - self.c.slack, 4) for d, _ in self.rungs for g in (self.c.gap, *self.c.gap_fams.values())})
 
     def held(self, m):
-        """ingame: may this market have bids? With `unheld` = 0 only where the exchange holds a taker's order for a second (not the NBA)."""
-        return self.c.unheld > 0 or m.get("hold", 1.0) >= 1.0
+        """ingame: may this market have bids? With `unheld` = 0 only where the exchange holds a taker's order for a second (not the NBA). The ladders with a `role` passed their test in the NBA (reports/201), nowhere
+        else without that second."""
+        return m.get("hold", 1.0) >= 1.0 or self.c.unheld > 0 and (not self.c.role or m.get("fam") == "nba")
 
     def lot(self, k, price):
         """Whole shares of a bid at `price`."""
