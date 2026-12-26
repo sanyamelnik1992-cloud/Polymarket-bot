@@ -1,4 +1,4 @@
-"""reports/187: the paper logger of the almost decided Dota 2 games (pmbot/dota.py, scripts/run_dota.py)."""
+"""reports/189: the paper logger of the almost decided Dota 2 games (pmbot/dota.py, scripts/run_dota.py)."""
 import asyncio
 import gzip
 import importlib.util

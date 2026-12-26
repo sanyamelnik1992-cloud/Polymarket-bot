@@ -253,13 +253,16 @@ def test_the_answer_of_the_price_list(monkeypatch):
 # ------------------------------------------------------------------------------------------------ the bot
 class Feed:
     def __init__(self, bot):
-        self.bot, self.top, self.silent, self.stats, self.stop = bot, {}, 0.0, collections.Counter(), False
+        self.bot, self.top, self.silent, self.late, self.stats, self.stop = bot, {}, 0.0, 0.0, collections.Counter(), False
 
     def want(self, ids):
         self.ids = ids
 
     def age(self):
         return self.silent
+
+    def lag(self):
+        return self.late
 
     async def run(self):
         while not self.stop:
@@ -281,7 +284,7 @@ class Clock:
 def make(tmp_path, live=False, n=3, client=None, clock=None, **kw):
     """A bot with n markets at 0.50 / 0.52, ranked, its books known for a while."""
     cfg = tb.load_config(LIVE if live else PAPER, live_flag=live)
-    plain = {"cheap": [], "gap": .20, "hi": .90, "max_bids": 5500} if live else {}
+    plain = {"cheap": [], "gap": .20, "hi": .90, "max_bids": 5500, "no_x": 1.0} if live else {}
     for k, v in {"ramp_from": 1000, "shares": 5, "rungs": [], "max_event": 4, "hold_h": 72.0, "together": 0, "yields_to": "", **plain, **kw}.items():      # the arithmetic of most tests is that of one bid of 5 shares; the ladder and the cheap bids have their own ones
         setattr(cfg.traps, k, v)
     cfg.live.ttl_s = 3600
@@ -558,7 +561,7 @@ class Client(FakeClient):
         return await super().cancel_market_orders(**kw)
 
     def list_open_orders(self, **kw):
-        return Pager([types.SimpleNamespace(id=k, asset_id=v["asset_id"], size_matched=self.matched.get(k, 0)) for k, v in self.open.items() if k not in self.gone])
+        return Pager([types.SimpleNamespace(id=k, asset_id=v["asset_id"], price=v.get("price"), size_matched=self.matched.get(k, 0)) for k, v in self.open.items() if k not in self.gone])
 
 
 class Taker:
@@ -733,7 +736,7 @@ def test_live_config_is_a_small_test_and_paper_is_paper(tmp_path):
     assert (c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.traps.max_bids, c.traps.max_event, c.traps.min_event) == (5, 40, 15, 40, 3000, 8, 20000)
     p = tb.load_config(PAPER)
     assert p.mode == "paper" and p.state_file != c.state_file and p.journal_dir != c.journal_dir
-    assert c.traps.cheap == [[.15, 15.0], [.05, 15.0]] and not c.traps.rungs and (c.traps.gap, c.traps.lo, c.traps.hi, c.traps.end_days) == (.25, .10, .95, 3)         # reports/186
+    assert c.traps.cheap == [[.15, 15.0], [.05, 15.0]] and c.traps.no_x == .5 and not c.traps.rungs and (c.traps.gap, c.traps.lo, c.traps.hi, c.traps.end_days) == (.25, .10, .95, 7)         # reports/187
     same = "lo min_volume".split()
     assert p.traps.shares == 5 and all(getattr(p.traps, k) == getattr(c.traps, k) for k in same)       # the paper bot goes on with the first rule: one bid of 5 shares 20 cents under the price
     with pytest.raises(ValueError):
@@ -832,7 +835,7 @@ def test_units_are_known_everywhere():
     assert ops.bot_paths("pmbot-traps-games") == ("data/journal-traps-games", "data/state/traps_games/risk.json", "paper") and "--live" not in svc("pmbot-traps-games")
     assert ops.unit_is_live("pmbot-traps-games-live") and "--live" in svc("pmbot-traps-games-live") and "по 2 дешёвые заявки на 10$, до 9000 заявок · купленного не больше 40$ (один обвал может добавить до 20$)" in notify.limits("pmbot-traps-games-live")
     lim = notify.limits(u)
-    assert "по 2 дешёвые заявки на 15$" in lim and "до 3000 заявок" in lim and "не больше 40$ (один обвал может добавить до 30$)" in lim and "−15$" in lim
+    assert "по 2 дешёвые заявки на 15$ (на «Нет» 7.5$)" in lim and "до 3000 заявок" in lim and "не больше 40$ (один обвал может добавить до 30$)" in lim and "−15$" in lim
     assert notify.limits(p) is not None
 
 
@@ -1546,7 +1549,7 @@ def test_the_limits_of_a_real_ladder(tmp_path):
         c = tb.load_config(f, live_flag=True)
         text = "\n".join(x for x in open(f).read().splitlines() if not x.startswith(("cheap = ", "gap = ")))
         line = next(x for x in text.splitlines() if x.startswith("rungs = "))
-        assert sum(u for _, u in c.traps.cheap) == usd and not c.traps.rungs and c.traps.depth == .20 and c.traps.shares == 5 and c.live.max_shares == 500      # reports/186
+        assert sum(u for _, u in c.traps.cheap) == usd and not c.traps.rungs and c.traps.depth == .20 and c.traps.shares == 5 and c.live.max_shares == 500      # reports/187
         assert (c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == (40, 15, 40, 120)
         (tmp_path / "x.toml").write_text(text.replace(line, f"rungs = {RUNGS}"))                                  # the ladder of 25 December is still a rule the loader knows
         assert sum(u for _, u in tb.load_config(str(tmp_path / "x.toml"), live_flag=True).traps.rungs) == 37.5
@@ -1598,6 +1601,16 @@ def test_cheap_bids_stand_at_their_own_price(tmp_path):
         b.feed.set("0xc1", .93, .95)                                                          # out of 10 - 90 cents
         await steps(b)
         assert not bids(b)
+    run(go())
+
+
+def test_half_of_the_dollars_on_no(tmp_path):
+    """reports/187: one piece of news ends a "No" at once: its bids are smaller, those on "Yes" are not."""
+    async def go():
+        b, ck, j = cheap(tmp_path, no_x=.5)
+        await steps(b, 4)
+        assert rung_bids(b) == [(.15, 66), (.05, 200)] and rung_bids(b, "D") == [(.05, 100)]
+        assert (b.lot(("0xc1", 0), .15), b.lot(("0xc1", 1), .15), b.lot(("0xc1", 1, 1), .05)) == (66, 33, 100)
     run(go())
 
 
@@ -1674,6 +1687,11 @@ def test_the_limits_of_cheap_bids(tmp_path):
     c = load("rungs = []\ncheap = [[0.15, 10.0], [0.05, 10.0]]\ngap = 0.25")
     assert c.traps.cheap == [[.15, 10.0], [.05, 10.0]] and not c.traps.rungs
     load("rungs = [[0.20, 2.5], [0.30, 5.0]]\ncheap = [[0.15, 10.0], [0.05, 10.0]]\ngap = 0.25")
+    assert c.traps.no_x == .5                                                                 # reports/187
+    for bad in ("0.0", "1.5"):
+        with pytest.raises(ValueError):
+            (tmp_path / "z.toml").write_text(open(f).read().replace("no_x = 0.5 ", f"no_x = {bad} "))
+            tb.load_config(str(tmp_path / "z.toml"), live_flag=True)
     for bad in ("rungs = []\ncheap = [[0.15, 20.0], [0.05, 20.0]]\ngap = 0.25", "rungs = [[0.20, 2.5], [0.30, 20.0]]\ncheap = [[0.15, 10.0], [0.05, 10.0]]\ngap = 0.25", "rungs = []\ncheap = [[0.05, 10.0], [0.15, 10.0]]\ngap = 0.25",
                 "rungs = []\ncheap = [[0.30, 10.0]]\ngap = 0.25", "rungs = []\ncheap = [[0.15, 10.0]]\ngap = 0.10", "rungs = []\ncheap = [[0.15, 0.5]]\ngap = 0.25"):
         with pytest.raises(ValueError):
@@ -1729,3 +1747,38 @@ def test_too_many_cancels_at_once_are_tried_again_in_silence(tmp_path):
         await br.quiesce()
         assert not cl.open and len(j.of("trap_rate")) == 3 and not j.of("api_error") and not j.of("mm_live_error") and naps.count(2.0) == 3
     run(go())
+
+
+def test_a_cancel_lost_with_the_connection_is_sent_again_at_once(tmp_path):
+    """The exchange closes a connection after 10 000 requests: a pulled bid must not wait a second for its next try (during a game it has less than one)."""
+    async def go(carried_out, tries):
+        b, ck, j = make(tmp_path / f"{carried_out}{tries}", live=True, n=3)
+        await steps(b, 10)
+        cl, br = b.broker.client, b.broker
+        oids, real, n, naps = list(cl.open), cl.cancel_orders, [0], []
+        assert len(oids) == 6
+
+        class TransportError(Exception):
+            pass
+
+        async def cancel(order_ids):
+            n[0] += 1
+            if n[0] <= tries:
+                if carried_out:                                                # done, only the answer was lost: the next try is told that the order is gone
+                    await real(order_ids=order_ids)
+                raise TransportError("<ConnectionTerminated error_code:0, last_stream_id:19999, additional_data:None>")
+            return await real(order_ids=order_ids)
+
+        async def nap(s):
+            naps.append(s)
+        cl.cancel_orders, br._sleep = cancel, nap
+        if tries > 5:
+            with pytest.raises(TransportError):
+                await br.cancel(oids[:2])
+            assert n[0] == 6 and len(br.orders) == 6                           # no line at all: the bot asks again later, the orders are still believed resting
+            return
+        late = await br.cancel(oids[:2])
+        assert n[0] == tries + 1 and naps == [0.05] * tries and set(cl.open) == set(br.orders) == set(oids[2:])
+        assert late == (set(oids[:2]) if carried_out else set()) and not j.of("fill") and len(j.of("api_error")) == tries
+    for x in ((False, 1), (True, 1), (False, 3), (False, 9)):
+        run(go(*x))

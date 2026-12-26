@@ -1,4 +1,4 @@
-"""Almost decided Dota 2 games, "Почти решённая игра (Dota 2)" (reports/187): PAPER only, no orders, no keys.
+"""Almost decided Dota 2 games, "Почти решённая игра (Dota 2)" (reports/189): PAPER only, no orders, no keys.
 
 The rule under test is the one of reports/173 in another sport. Late in a game the almost certain side is sold too cheaply. The state of the game is
 public (OpenDota's list of live league games: minute, lead, score of the kills, once a minute, 30-100 s behind the game), the score of the series
@@ -105,7 +105,7 @@ def _hats(m, knots):
 
 
 class Model:
-    """P(the radiant side wins the running game): a logistic model whose weights move with the minute (config/dota_model.json, reports/187_tools)."""
+    """P(the radiant side wins the running game): a logistic model whose weights move with the minute (config/dota_model.json, reports/189_tools)."""
 
     def __init__(self, path):
         z = json.load(open(path))

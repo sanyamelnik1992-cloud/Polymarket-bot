@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Section 3 of reports/184: the live stage of config/dips_live.toml on the tapes of markets (folders of reports/171_tools/tapes.py): how much a day, how deep, and how often a test that starts on
+"""Section 3 of reports/190: the live stage of config/dips_live.toml on the tapes of markets (folders of reports/171_tools/tapes.py): how much a day, how deep, and how often a test that starts on
 any day of the period ends at its own limit. The orders, the limits and their arithmetic are those of pmbot/bot/mirror.py; purchases at the price of the trade in the tape, sales at exactly our limit.
 python stage.py DIR [DIR ...]"""
 import json

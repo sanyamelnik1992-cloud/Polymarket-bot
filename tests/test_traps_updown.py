@@ -9,6 +9,7 @@ import test_traps as t
 import test_traps_ingame as ti
 from pmbot import notify, ops
 from pmbot import traps as T
+from pmbot.bot import bookfeed as bf
 from pmbot.bot import traps as tb
 from test_traps import NOW, Clock, Feed, J, run, steps
 
@@ -114,55 +115,6 @@ def test_in_the_last_minutes_an_order_gets_the_life_the_exchange_asks_for(tmp_pa
     run(go())
 
 
-def test_a_bid_goes_a_tenth_of_a_second_after_the_price_came_down_to_it(tmp_path):
-    async def go():
-        b, ck, cl, j = make(tmp_path)
-        await settle(b, ck)
-        assert len(cl.open) == 6
-        ck.t += .5
-        b.feed.set("0xhype-updown-5m-1", .28, .30)                                              # Up 0.28: 16 cents over the bid at 12, the other two may stay
-        ck.t += .003
-        await steps(b, 4)
-        assert len(cl.open) == 6                                                                # maybe only a flicker
-        b.feed.set("0xhype-updown-5m-1", .50, .52)
-        ck.t += .2
-        await steps(b, 4)
-        assert len(cl.open) == 6                                                                # it was one
-        b.feed.set("0xhype-updown-5m-1", .28, .30)
-        ck.t += .003
-        await steps(b, 4)
-        ck.t += .102
-        await steps(b, 4)
-        assert [x[1] for x in resting(cl) if x[0] == "u"] == [.03, .06] and len([x for x in resting(cl) if x[0] == "d"]) == 3
-        ck.t += .5
-        b.feed.set("0xhype-updown-5m-1", .02, .04)
-        ck.t += .105
-        await steps(b, 4)
-        assert [x for x in resting(cl) if x[0] == "u"] == []
-        v = b.speed()
-        assert v["n"] == 3 and v["react"] == 5.0 and v["react95"] == 5.0
-        assert (b.pause, b.idle) == (.004, .02)                                                  # the clock of a pull does not wait for the next news
-        b.feed.set("0xhype-updown-5m-1", .50, .52)                                              # back: three quiet seconds first
-        await settle(b, ck, s=.9, n=3)
-        assert [x for x in resting(cl) if x[0] == "u"] == []
-        await settle(b, ck, s=.9, n=4)
-        assert len(cl.open) == 6
-    run(go())
-
-
-def test_the_stream_tells_how_late_it_is(monkeypatch):
-    seen = []
-    f = tb.BookFeed(lambda *a: seen.append(a), None)
-    f.want({"m": ("111", "222")})
-    f.stats["changes"] = 48
-    monkeypatch.setattr("pmbot.bot.bookfeed.time.time", lambda: 1798230421.220)
-    raw = '{"market":"0x01","price_changes":[{"asset_id":"111","price":"0.55","size":"213","side":"BUY","hash":"","best_bid":"0.56","best_ask":"0.57","seq":42849}],"timestamp":"1798230421189","event_type":"price_change"}'
-    f.message(raw)
-    assert not f.late and seen == [("m", .56, .57)]
-    f.message(raw)
-    assert [round(x, 3) for x in f.late] == [.031]
-
-
 def test_a_sweep_is_bought_and_sold_when_the_price_is_back(tmp_path):
     async def go():
         b, ck, cl, j = make(tmp_path)
@@ -182,14 +134,118 @@ def test_a_sweep_is_bought_and_sold_when_the_price_is_back(tmp_path):
     run(go())
 
 
+def test_a_bid_that_waited_for_its_turn_is_not_sent_into_a_fallen_price(tmp_path):
+    async def go():
+        b, ck, cl, j = make(tmp_path)
+        ck.t += 5
+        b.step()                                                                                    # the first pass sees the price, the three seconds begin
+        ck.t += 4
+        b.step()                                                                                    # six orders are on their way to the exchange, none has left yet
+        assert len(b._bg) == 6 and not cl.open
+        b.feed.set("0xhype-updown-5m-1", .10, .12)                                              # Up falls to 10 cents meanwhile
+        while b._bg:
+            await t.asyncio.sleep(0)
+        assert {x[0] for x in resting(cl)} == {"d"} and b.stats["late_place"] == 3
+        assert all(not x.busy and x.nx is None for x in b.sides.values()) and not j.of("order_rejected")
+        b.feed.set("0xhype-updown-5m-1", .55, .57)
+        await settle(b, ck)
+        assert len(cl.open) == 6
+    run(go())
+
+
+def test_the_message_that_says_the_price_has_gone_pulls_the_bids_itself(tmp_path):
+    """25 Dec 2026, 23:41:48 UTC: 207 ms after the jump of DOGE another bot sold to a bid that was to go after 300."""
+    async def go():
+        b, ck, cl, j = make(tmp_path)
+        assert b.fast and isinstance(tb.Traps(b.cfg, j, broker=b.broker, clock=ck, get=None).feed, bf.BookFeed)
+        await settle(b, ck)
+        assert len(cl.open) == 6
+        b.feed.set("0xhype-updown-5m-1", .24, .56)                                                  # Up 0.24 carries the bids at 6 (just) and 3 cents, not the one at 12
+        for _ in range(8):
+            await t.asyncio.sleep(0)                                                                # no pass of the bot, no time on the clock
+        assert [x[:2] for x in resting(cl)] == [("d", .03), ("d", .06), ("d", .12), ("u", .03), ("u", .06)] and b.stats["fast_pulls"] == 1
+        b.feed.set("0xhype-updown-5m-1", .55, .57)                                                  # it was only a flicker: the bid comes back after its three quiet seconds
+        ck.t += 1
+        await steps(b, 5)
+        assert len(cl.open) == 5
+        await settle(b, ck)
+        assert len(cl.open) == 6
+        b.feed.set("0xhype-updown-5m-1", .88, .90)                                                  # a jump: nothing of Down may stay
+        for _ in range(8):
+            await t.asyncio.sleep(0)
+        assert {x[0] for x in resting(cl)} == {"u"} and b.stats["fast_pulls"] == 4
+        await settle(b, ck)
+        assert {x[0] for x in resting(cl)} == {"u"}
+        slow = tb.load_config(os.path.join(t.ROOT, "config", "traps_ingame_live.toml"), live_flag=True)
+        assert slow.traps.poll_s and slow.traps.pull_s                                               # the bot during games asks and waits: a Saturday is too much for the stream
+    run(go())
+
+
+def test_a_price_that_falls_while_the_order_is_on_its_way(tmp_path):
+    async def go():
+        b, ck, cl, j = make(tmp_path)
+        real, gate = cl.post_order, t.asyncio.Event()
+
+        async def post(signed):
+            r = await real(signed)                                                                  # the exchange has it, the answer is not here yet
+            await gate.wait()
+            return r
+        cl.post_order = post
+        ck.t += 5
+        b.step()
+        ck.t += 4
+        b.step()
+        while not any(v["asset_id"][0] == "u" for v in cl.open.values()):
+            await t.asyncio.sleep(.01)
+        b.feed.set("0xhype-updown-5m-1", .10, .12)
+        assert b.stats["fast_pulls"] == 0                                                           # nothing to cancel yet: no id is known
+        gate.set()
+        for _ in range(8):
+            await steps(b, 5)
+        assert {x[0] for x in resting(cl)} == {"d"} and not any(x.busy for x in b.sides.values())
+    run(go())
+
+
+def test_a_stream_that_is_late_is_no_stream(tmp_path):
+    f = bf.BookFeed(lambda *a: None, lambda *a: None, mono=lambda: now[0])
+    now, c = [100.0], bf._Conn()
+    f.conns.append(c)
+    msg = lambda late: json.dumps({"market": "0x1", "price_changes": [{"asset_id": "5", "price": "0.5", "side": "BUY", "best_bid": "0.42", "best_ask": "0.45"}],  # noqa: E731
+                                   "timestamp": str(int((tb.time.time() - late) * 1000)), "event_type": "price_change"}, separators=(",", ":"))
+    assert f.lag() == 0
+    c.heard = now[0]
+    f.message(msg(17), c)
+    assert 16.9 < f.lag() < 17.5
+    now[0] = c.heard = 100.1
+    f.message(msg(0), c)
+    assert f.lag() > 16                                                                             # looked at five times a second at most
+    now[0] = c.heard = 100.4
+    f.message(msg(0), c)
+    assert f.lag() < 1
+    now[0] = 106.0
+    assert f.lag() == 0                                                                             # an old measurement says nothing: age() watches the silence
+    f.message(msg(3))                                                                               # (without a connection: only the prices count)
+
+    async def go():
+        b, ck, cl, j = make(tmp_path)
+        await settle(b, ck)
+        b.feed.late = tb.LATE_S + .1
+        await steps(b, 5)
+        assert not cl.open and j.of("trap_gate")[-1]["why"] == "feed_late"
+        b.feed.late = .1
+        await settle(b, ck, n=6)
+        assert len(cl.open) == 6 and j.of("trap_gate")[-1]["why"] == ""
+    run(go())
+
+
 def test_a_refusal_of_the_exchange_is_told_to_the_ladders_and_nobody_elses_number_is_touched(tmp_path):
     async def go():
         b, ck, cl, j = make(tmp_path)
         d = tmp_path / "ingame"
-        assert not d.exists()                                                                       # `wants` belongs to the bot during games
+        assert os.listdir(d) == ["wants-updown.json"] and json.load(open(d / "wants-updown.json"))["wants"] == 6                                # `wants` belongs to the bot during games
         b.broker.on_full(17000)
-        assert json.load(open(d / "full.json"))["total"] == 17000 and os.listdir(d) == ["full.json"]
-        assert b.places(ck.t) is None                                                               # it does not count itself among the 12 000
+        assert json.load(open(d / "full.json"))["total"] == 17000 and sorted(os.listdir(d)) == ["full.json", "wants-updown.json"]
+        assert b.places(ck.t) is None                                                               # it does not count itself among the 20 000
     run(go())
 
 
@@ -215,10 +271,8 @@ def test_the_list_is_the_one_of_the_short_markets(tmp_path):
 def test_the_live_limits(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
     assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 60, 30, 60, 120)
-    assert set(c.traps.assets) == T.UPDOWN_THIN | T.UPDOWN_FAST and "btc" not in c.traps.assets and c.traps.gap == .20 and c.traps.back == .9
-    assert (c.traps.poll_s, c.traps.pull_s, c.traps.feed_max_age_s, c.traps.stop_s) == (0, .1, 3, 10)
-    b = tb.Traps(c, J(), broker=tb.PaperTraps(c.live, journal=J(), clock=Clock()), clock=Clock(), get=None)
-    assert isinstance(b.feed, tb.BookFeed) and b.pause <= .005                                       # it hears every change and does not sleep over it
+    assert set(c.traps.assets) == T.UPDOWN_THIN and not set(c.traps.assets) & {"btc", "eth", "sol"} and c.traps.gap == .20 and c.traps.back == .9
+    assert c.traps.poll_s == c.traps.pull_s == 0 and c.traps.feed_max_age_s <= 12 and c.traps.stop_s == 10
     others = [tb.load_config(os.path.join(t.ROOT, "config", f), live_flag=True) for f in ("traps_live.toml", "traps_games_live.toml", "traps_ingame_live.toml")]
     assert not {c.state_file, c.journal_dir} & {x for o in others for x in (o.state_file, o.journal_dir)} and c.traps.yields_to == os.path.dirname(others[2].state_file) + "/wants.json"
     src = open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()
@@ -227,8 +281,7 @@ def test_the_live_limits(tmp_path):
     text = open(LIVE).read()
     for a, b in (("max_bids = 1000", "max_bids = 1201"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 60.0", "max_positions_usd = 61.0"), ("test_stop = 30.0", "test_stop = 31.0"), ("test_limit = 60.0", "test_limit = 61.0"),
                  ("max_event = 2 ", "max_event = 3 "), ("max_event_positions = 2", "max_event_positions = 3"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("[0.12, 10.0]", "[0.12, 11.0]"), ("gap = 0.20", "gap = 0.15"),
-                 ("max_resting_usd = 12000.0", "max_resting_usd = 5000.0"), ("poll_s = 0.0 ", "poll_s = 0.1 "), ("poll_s = 0.0 ", "poll_s = 0.25 "), ("pull_s = 0.1 ", "pull_s = 0.3 "), ("feed_max_age_s = 3.0", "feed_max_age_s = 6.0"),
-                 ('assets = ["xau"', 'assets = ["btc", "xau"'), ('"hype", "bnb"', '"hype", "hype"'), ('"4h"]', '"1d"]'), ("ahead_s = 900.0", "ahead_s = 90000.0"),
+                 ("max_resting_usd = 12000.0", "max_resting_usd = 5000.0"), ("poll_s = 0.0 ", "poll_s = 0.1 "), ('assets = ["xau"', 'assets = ["btc", "xau"'), ('"hype", "bnb"', '"hype", "hype"'), ('"4h"]', '"1d"]'), ("ahead_s = 900.0", "ahead_s = 90000.0"),
                  ("stop_s = 10.0", "stop_s = 0.0"), ('what = "ingame"\n', 'what = "games"\n')):
         assert text.count(a) == 1, a
         (tmp_path / "x.toml").write_text(text.replace(a, b))
@@ -236,9 +289,6 @@ def test_the_live_limits(tmp_path):
             tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
     with pytest.raises(ValueError):
         tb.load_config(LIVE)
-    slow = text.replace(', "eth", "sol"]', "]").replace("poll_s = 0.0 ", "poll_s = 0.25 ").replace("pull_s = 0.1 ", "pull_s = 0.3 ")       # as it was in the first night: still allowed, without ETH and SOL
-    (tmp_path / "x.toml").write_text(slow)
-    assert tb.load_config(str(tmp_path / "x.toml"), live_flag=True).traps.poll_s == .25
     text = open(os.path.join(t.ROOT, "config", "traps_ingame_live.toml")).read()                       # thousands of markets are not asked four times a second
     (tmp_path / "x.toml").write_text(text.replace("poll_s = 0.5 ", "poll_s = 0.25 "))
     with pytest.raises(ValueError):

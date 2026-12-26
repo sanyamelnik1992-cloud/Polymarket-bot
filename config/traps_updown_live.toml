@@ -7,20 +7,18 @@ journal_dir = "data/journal-traps-updown-live"
 
 [traps]
 what = "ingame"
-assets = ["xau", "xag", "wti", "natgas", "zec", "hype", "bnb", "doge", "xrp", "eth", "sol"]      # ETH and SOL only with the fast pull (reports/183): real books of 28 Nov - 20 Dec, 5 minutes, $10 a bid, ETH + SOL +
-                             # XRP: pulled after 0.1 s 94 purchases, $440 -> +$1 380; as slowly as before 400 purchases, $1 660 -> +$1 020. BTC stays out: nothing either way
+assets = ["xau", "xag", "wti", "natgas", "zec", "hype", "bnb", "doge", "xrp"]      # not BTC, ETH, SOL: a book that empties there is news (a third of the sweeps + all late purchases = nothing)
 periods = ["5m", "15m", "1h", "4h"]
 ahead_s = 900.0              # the bids go in a quarter of an hour before the window opens: one sweep in ten comes before it, nearly all of those in the last minutes
 stop_s = 10.0                # and are taken off ten seconds before it ends
 rungs = [[0.12, 10.0], [0.06, 10.0], [0.03, 10.0]]      # price, dollars (at least 5 shares). The test had 4 dollars at 20 and 12 cents and 10 at 6 and 3. Without the 20 cents and with 10 dollars at 12 the
                              # income is the same with a fifth less money, and the stop is met by bad luck in 12 % of the starts instead of 20 % (reports/182); the bot during games has no 20 cents either
 gap = 0.20                   # a bid rests only while the best bid of its side is 20 cents above it
-poll_s = 0.0                 # the bot follows the stream of prices (a change is heard ~20 ms after it happened) instead of asking four times a second (heard and acted on after 0.3 - 0.8 s, reports/183)
-pull_s = 0.1                 # a bid goes when the best bid of its side was less than 18 cents above it for a tenth of a second. Not at the first flicker: the quotes twitch for a few thousandths of a
-                             # second just before a sweep, a bid pulled then misses most of the good ones (+$48 a day on the real books, without the best day +$3; after 0.05 - 0.2 s +$65 - 73 and +$21 - 30)
+poll_s = 0.0                 # 0 = the stream of the exchange (100 changes a second, 2 % of a core; 11 ms late on the server). Asked four times a second until 26 Dec
+pull_s = 0.0                 # the message that says the price has gone pulls the bids at once. It was 0.3: on 25 Dec other bots sold to our bids 0.2 s after a jump, three purchases, all lost (reports/183)
 back = 0.9                   # sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the window
 min_volume = 0.0
-feed_max_age_s = 3.0         # the stream speaks a hundred times a second: three seconds of silence = every bid is pulled
+feed_max_age_s = 12.0        # no word for twelve seconds (the line itself answers every eight), or the stream two seconds behind: every bid is pulled
 shares = 5
 max_bids = 1000              # about 75 markets at a time = 450 bids; they stand beside the 20 000 the three other traps bots share
 max_event = 2                # both sides of a market

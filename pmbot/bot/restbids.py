@@ -231,6 +231,10 @@ class RestBroker(MakerLiveBroker):
     def expiry(self, wall, end):
         return int(wall + self.lc.ttl_s)
 
+    def adopts(self, token, price):
+        """The cheap bids of "Ловушки: остальные рынки" (3 - 12 cents, reports/183) stand in the same markets."""
+        return price > self.PRICE_LO - 0.02
+
     async def place(self, token, key, side, price, size, now_ms, **kw):
         usd, cap = price * size, self.lc.max_resting_usd
         if self.room is not None:
@@ -253,7 +257,7 @@ class RestBroker(MakerLiveBroker):
         """Before the first bid of a day: cancel, by id, what an earlier run that died without its goodbye may have left on these tokens."""
         ids = []
         async for o in self.client.list_open_orders().iter_items():
-            if str(getattr(o, "asset_id", None) or getattr(o, "token_id", None) or "") in tokens:
+            if str(getattr(o, "asset_id", None) or getattr(o, "token_id", None) or "") in tokens and self.adopts(None, float(getattr(o, "price", None) or 1.0)):
                 ids.append(o.id)
         if ids:
             await self.client.cancel_orders(order_ids=ids)

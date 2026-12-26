@@ -5,7 +5,7 @@
 Sources: Gamma (the games of the day and their results), ESPN's public scoreboard (score, clock, its own live chance), the exchange's public
 order book socket and its public score socket (recorded next to ESPN's score, not traded on).
 
-Files (out_dir): state.json (games and positions), buys.jsonl (every virtual order the moment it leaves: read by the version with money when there is one, reports/184), games/<UTC date>.jsonl (books, scores, orders of every watched game; packed when the day is over,
+Files (out_dir): state.json (games and positions), buys.jsonl (every virtual order the moment it leaves: read by the version with money when there is one, reports/190), games/<UTC date>.jsonl (books, scores, orders of every watched game; packed when the day is over,
 see Bot.pack), summary.txt / .json / positions.csv, status.json (the /status note). Rows of the games file: g = slug, k = "b" book of the first outcome (bids, asks,
 five levels), "s" score state, "x" the exchange's score message, "t" a public trade, "o" a virtual order, "f" its result, "r" what was offered 0-300 s
 after an order, "m" the ESPN game found, "e" the result.

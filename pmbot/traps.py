@@ -144,6 +144,15 @@ def fetch_ingame(get, now, back_h=14.0, max_volume=100000.0, tags=("esports",), 
     return list(out.values())
 
 
+def held_s(m):
+    """How many seconds the exchange holds a taker's order in this market before it can trade: 1 in every sport of autumn 2026 but the NBA (0). In that second a maker can still take his bid off
+    (docs.polymarket.com/concepts/order-lifecycle, reports/185)."""
+    try:
+        return float(m.get("secondsDelay") or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def _ingame_of(get, now, back_h, max_volume, tag, pause):
     out, cur, iso = [], None, lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
     while True:
@@ -163,6 +172,7 @@ def _ingame_of(get, now, back_h, max_volume, tag, pause):
                     continue
                 if x and x["vol"] < max_volume and now - back_h * 3600 <= start <= now + 120:
                     x.update(end=start + 86400, start=start, typ=m.get("sportsMarketType") or "", fam=sport_of(e["slug"], tags), ev=str(e.get("gameId") or e["slug"]))
+                    x["hold"] = held_s(m)
                     out.append(x)
         cur = r.get("next_cursor")
         if not cur or not r["events"]:
@@ -173,7 +183,6 @@ def _ingame_of(get, now, back_h, max_volume, tag, pause):
 # ---- the short "Up or Down" markets (reports/182): the exchange lists them a day ahead and names them by the second their window opens: hype-updown-5m-1798237500
 UPDOWN_S = {"5m": 300, "15m": 900, "1h": 3600, "4h": 14400}
 UPDOWN_THIN = frozenset("xau xag wti natgas zec hype bnb doge xrp".split())       # the ones that passed; BTC, ETH and SOL did not (a book that empties there is news)
-UPDOWN_FAST = frozenset(("eth", "sol"))       # they pass when a bid is gone a tenth of a second after the price came down to it (reports/183): only with the stream of prices
 
 
 def updown_slugs(now, assets, periods, ahead_s=900.0):
@@ -204,6 +213,53 @@ def fetch_updown(get, now, assets, periods, ahead_s=900.0, chunk=50):
                 x.update(start=t - ahead_s, end=t + UPDOWN_S[p], typ=p, fam=a, ev=m["slug"])
                 out.append(x)
     return out
+
+
+# ---- all the other kinds of markets in their last week (reports/183)
+WIDE_DAYS = 6.9            # the listed end at most so many days away: the bot of the quiet markets stops at seven days, and two bots in one market would take each other's orders for their own
+KINDS = (("fights", {"ufc", "mma", "boxing"}), ("mentions", {"mention-markets"}), ("tweets", {"elon-tweets", "tweets-markets"}), ("updown", {"up-or-down"}),
+         ("crypto", {"crypto-prices", "bitcoin", "ethereum", "solana", "xrp", "crypto"}), ("finance", {"finance", "stocks", "commodities", "equities", "indices", "fed-rates"}),
+         ("sport", {"sports", "esports"}), ("weather", {"weather"}), ("politics", {"politics", "geopolitics", "world", "elections", "trump"}),
+         ("culture", {"pop-culture", "movies", "music", "awards", "culture", "youtube"}), ("tech", {"tech", "ai", "science", "business", "economy"}))
+KINDS_LIVE = frozenset("mentions tweets updown crypto sport culture finance politics".split())          # passed their tests; tech earned nothing in its last week, weather lost
+KINDS_EARLY = frozenset({"finance", "politics"})      # these passed only while more than twelve hours are left to the listed end and $300 had been traded: later the price falls on news and closing prices
+EARLY_S, EARLY_USD = 12 * 3600, 300
+KINDS_JUMPY, JUMPY_S = frozenset({"crypto", "updown"}), 3600       # in the last hour the price of these jumps with the coin, and whoever is faster sells to the bid that still stands: 71 days of public trades show no
+                                                                  # income there (10 purchases, +$74), and what is sold only because our bid stands they cannot show
+NOT_WIDE = frozenset("games daily-temperature 5M 15M 1H 4H 5m 15m 1h 4h hourly".split())      # single games and the short Up / Down markets have bots of their own
+
+
+def kind_of(tags):
+    """The kind of a market by the tags of its event (the first that fits, in the order of the research), "" = not one of these."""
+    t = set(tags)
+    return "" if t & NOT_WIDE else next((k for k, w in KINDS if t & w), "other")
+
+
+def fetch_wide(get, now, kinds, max_volume=1e6, pause=0.1):
+    """Every open market of these kinds whose listed end is less than WIDE_DAYS away (or passed less than a day ago: many are traded until somebody decides them), with $20 or more traded, some of
+    it in the last 24 hours -> records like fetch_ingame(): `start` = 0 (the bids may go in at once), `end` = a day after the listed end (the exchange closes the market itself), for KINDS_EARLY twelve
+    hours before it (no bid outlives that moment), `typ` = the kind."""
+    out, cur, iso = [], None, lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+    while True:
+        q = {"closed": "false", "limit": 100, "volume_min": 20, "end_date_min": iso(now - 86400), "end_date_max": iso(now + WIDE_DAYS * 86400)}
+        if cur:
+            q["after_cursor"] = cur
+        r = get(GAMMA + "/events/keyset", q)
+        for e in r["events"]:
+            kind = kind_of([t.get("slug") for t in e.get("tags") or []])
+            if kind not in kinds:
+                continue
+            for m in e.get("markets") or []:
+                x = market_of(m, e, ())
+                if x and 20 <= x["vol"] < max_volume and float(m.get("volume24hr") or 0) > 0 and now - 86400 <= x["end"] <= now + WIDE_DAYS * 86400:
+                    end = x["end"] - EARLY_S if kind in KINDS_EARLY else max(x["end"], now) + 86400
+                    if kind not in KINDS_EARLY or (end > now and x["vol"] >= EARLY_USD):
+                        x.update(start=0.0, listed=x["end"], end=end, typ=kind, fam=kind)
+                        out.append(x)
+        cur = r.get("next_cursor")
+        if not cur or not r["events"]:
+            return out
+        time.sleep(pause)
 
 
 def expected_game(m, hours, best):

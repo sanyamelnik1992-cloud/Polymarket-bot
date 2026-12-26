@@ -1,6 +1,6 @@
 # "Ловушки" with REAL MONEY (pmbot/bot/traps.py, reports/174), quiet and finance markets. Started on the owner's word of 25 Dec 2026 ("если нашел запусти на реальные деньги и проверим",
 # "если ты уверен и все проверил я даю тебе разрешение запускать все на деньги, делай, запускай больше акций"); the limits in dollars are still those of that day. Two bids at fixed low prices
-# in every market side instead of the ladder 20 - 60 cents under the best bid (reports/186); what is bought is offered at the old best bid, after 24 hours sold at the best bid.
+# in every market side instead of the ladder 20 - 60 cents under the best bid (reports/187); what is bought is offered at the old best bid, after 24 hours sold at the best bid.
 # One balance stands behind all the bids (the exchange counts it for each market separately): their sum is far more than the wallet. Held back by: the market sides of one event (max_event),
 # and every bid is pulled when the open positions reach max_positions_usd.
 journal_dir = "data/journal-traps-live"
@@ -13,12 +13,13 @@ calm_s = 120.0
 lo = 0.10
 hi = 0.95
 shares = 5
-rungs = []                   # no ladder any more: 20 - 60 cents under the best bid bought for $27 a day and earned $21; the two bids below $28 for $10 with 60 % of the places (reports/186)
+rungs = []                   # no ladder any more: 20 - 60 cents under the best bid bought for $27 a day and earned $21; the two bids below $28 for $10 with 60 % of the places (reports/187)
 cheap = [[0.15, 15.0], [0.05, 15.0]]      # price, dollars: two bids in a market side at fixed prices, $30 if one sweep takes both
+no_x = 0.5                   # half of the dollars on "No": one piece of news ends such a side at once, and a purchase of both bids is then lost whole, $15 at most (reports/187)
 gap = 0.25                   # each rests only while the best bid of its side is 25 cents above it
 max_sides = 2000
 max_bids = 3000              # more bring nothing; what this bot really has: `portion` of what the bids during games leave of `together`
-together = 20000             # all bids of the three traps bots of this wallet. The exchange has taken 11 650 (25 Dec, 20:10 UTC), its limit is not known; a refusal (trap_full): this bot and "Ловушки: спорт" go down together
+together = 25000             # all bids of the three traps bots of this wallet: room for the 10 000 of a Saturday afternoon beside these (reports/186). The exchange has taken 16 900 (26 Dec, 04:00 UTC), its limit is not known; a refusal (trap_full): this bot and "Ловушки: спорт" go down together
 yields_to = "data/state/traps_ingame_live/wants.json"      # a bid during a game earns five times as much an hour as one that waits before a game: that bot takes its places first
 portion = 0.38
 max_event = 8                # market sides of one event
@@ -27,7 +28,7 @@ ramp_per_min = 600.0
 max_event_positions = 3
 min_volume = 2000.0
 min_event = 20000.0          # dollars traded in the whole event so far: the smaller ones did not pass their test
-end_days = 3.0               # markets that end in 3 - 7 days pay as well; under a day they do not
+end_days = 7.0               # the last week belongs to "Ловушки: остальные рынки" (reports/183)
 hold_h = 24.0                # as good as 72 hours on the history, and the money is free again sooner
 max_positions_usd = 40.0
 test_since = "2026-12-25"

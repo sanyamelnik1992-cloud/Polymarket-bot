@@ -13,7 +13,7 @@ server report (branch server-reports, deploy/push_reports.sh), so they can be an
                                                           that are over (the exchange's public books and trades and our paper orders; no
                                                           wallets; the score rows of ESPN stay on the server) (reports/173)
   DATA_DIR/soccer/           -> OUT_DIR/soccer/           the same files of the soccer totals (reports/172); the score rows stay on the server too
-  DATA_DIR/dota/             -> OUT_DIR/dota/             the same files of the Dota 2 games (reports/187); the states of the games stay on the server
+  DATA_DIR/dota/             -> OUT_DIR/dota/             the same files of the Dota 2 games (reports/189); the states of the games stay on the server
   DATA_DIR/dates/            -> OUT_DIR/dates/            summary.txt, summary.json, positions.csv; rows/<UTC date>.jsonl.gz of the days that
                                                           are over (public books, our paper purchases; no wallets) (reports/169)
   DATA_DIR/stocks/           -> OUT_DIR/stocks/           the same files of the stock bot (reports/170); its minute prices of the stocks

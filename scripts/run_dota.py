@@ -1,4 +1,4 @@
-"""Paper logger of the almost decided Dota 2 games (pmbot/dota.py, reports/187): NO orders, no keys, public data only.
+"""Paper logger of the almost decided Dota 2 games (pmbot/dota.py, reports/189): NO orders, no keys, public data only.
 
     python scripts/run_dota.py config/dota.toml [--seconds N]
 

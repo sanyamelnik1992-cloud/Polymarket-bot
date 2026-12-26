@@ -1,0 +1,25 @@
+[Unit]
+Description=pmbot "Ловушки: остальные рынки" LIVE (config/traps_wide_live.toml: bids at 12, 6 and 3 cents in crypto, culture, tweet, mention, daily and tournament markets that end within a week while the price is 20 cents or more above them, REAL MONEY, 10 dollars a bid, open positions up to $60)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+# a Telegram /off survives a reboot and an automatic restart
+ConditionPathExists=!__REPO__/data/state/off-pmbot-traps-wide-live
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# REAL MONEY (reports/183): the installer starts it once, a later stop or /off sticks.
+ExecStart=__REPO__/.venv/bin/python scripts/run_traps.py --config config/traps_wide_live.toml --live
+CPUWeight=100
+Restart=on-failure
+RestartSec=30
+# SIGINT = pull every order, then exit; what was bought stays in the state file and is held to its end or sold when the price comes back
+KillSignal=SIGINT
+# thousands of bids, and the other bots of the wallet cancel at the same time
+TimeoutStopSec=300
+
+[Install]
+WantedBy=multi-user.target

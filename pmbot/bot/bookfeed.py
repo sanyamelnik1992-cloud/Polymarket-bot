@@ -18,8 +18,8 @@ from ..config import CLOB, WS_CLOB_MARKET
 
 log = logging.getLogger("pmbot.bookfeed")
 PER_CONN = 4000
-STAMP = re.compile(r'"timestamp":"(\d{13})"')
 BEST = re.compile(r'"asset_id":"(\d+)"[^{}]*?"best_bid":"([\d.]*)","best_ask":"([\d.]*)"')
+STAMP = re.compile(r'"timestamp":"?(\d{13})')
 
 
 def post_books(tokens):
@@ -37,6 +37,7 @@ def tops(book):
 class _Conn:
     def __init__(self):
         self.want, self.sent, self.ws, self.heard, self.up = set(), set(), None, 0.0, False
+        self.lag, self.lag_at = 0.0, -1e18         # how old its last message was on arrival, by the exchange's own time stamp, and when that was looked at
 
 
 class BookFeed:
@@ -46,7 +47,6 @@ class BookFeed:
         self.need = set()                  # ids whose book is asked over REST next
         self.seen = {}                     # id -> time of the last word of the stream about it: an older REST answer must not overwrite it
         self.stats = collections.Counter()
-        self.late = collections.deque(maxlen=400)              # seconds from the exchange's stamp of a price change to our reading of it, every 50th message
         self.stop = False
         self._tasks = {}
 
@@ -77,17 +77,25 @@ class BookFeed:
             return 0.0
         return self.mono() - max((c.heard for c in self.conns), default=0.0)
 
+    def lag(self):
+        """Seconds the stream is behind the exchange's clock: its worst connection in the last five seconds. Never silent and yet late is what an overloaded line looks like (17 s on 25 Dec 2026 on
+        the owner's computer, on the server 0.01)."""
+        now = self.mono()
+        return max((c.lag for c in self.conns if now - c.lag_at < 5), default=0.0)
+
     def _set(self, i, b, a):
         if self.top.get(i) != (b, a):
             self.top[i] = (b, a)
             self.on_best(i, b, a)
 
-    def message(self, raw):
-        """One message of the exchange."""
+    def message(self, raw, c=None):
+        """One message of the exchange (on connection c)."""
         if '"price_changes"' in raw[:200]:
             self.stats["changes"] += 1
-            if self.stats["changes"] % 50 == 0 and (m := STAMP.search(raw, max(0, len(raw) - 80))):
-                self.late.append(time.time() - int(m[1]) / 1000)
+            if c is not None and c.heard - c.lag_at > 0.2:
+                m = STAMP.search(raw, max(0, len(raw) - 200))
+                if m:
+                    c.lag, c.lag_at = time.time() - int(m.group(1)) / 1000, c.heard
             for t, b, a in BEST.findall(raw):
                 x = self.tok.get(t)
                 if x is not None and x[1] == 0:
@@ -122,7 +130,7 @@ class BookFeed:
                     self.need |= {self.tok[t][0] for t in sent if t in self.tok}       # changes were missed while we were away
                     async for raw in ws:
                         c.heard = self.mono()
-                        self.message(raw)
+                        self.message(raw, c)
                 raise ConnectionError("closed")
             except asyncio.CancelledError:
                 raise
@@ -218,12 +226,13 @@ class PollFeed:
     def __init__(self, on_best, every=1.5, post=post_prices, mono=time.monotonic, parallel=4, first=None):
         self.on_best, self.every, self._post, self.mono, self.first = on_best, every, post, mono, first
         self.ids, self.top, self.seen = {}, {}, {}             # id -> tokens; -> (bid, ask) of the YES token; -> when it was heard of last
+        self.word = {}                                         # id -> when the stream (watch.py) told a newer price than the answers that were asked for before
         self.stats, self.stop, self.heard = collections.Counter(), False, mono()
         self._sem = asyncio.Semaphore(parallel)
 
     def want(self, ids):
         for i in [i for i in self.ids if i not in ids]:
-            for d in (self.ids, self.top, self.seen):
+            for d in (self.ids, self.top, self.seen, self.word):
                 d.pop(i, None)
         if not self.ids:
             self.heard = self.mono()                           # nothing to follow until now: the silence begins here
@@ -240,8 +249,15 @@ class PollFeed:
             self.stats["changes"] += 1
             self.on_best(i, b, a)
 
+    def tell(self, i, b, a):
+        """What the stream says of one market: newer than every answer that is on its way."""
+        if i in self.ids:
+            self.seen[i] = self.word[i] = self.mono()
+            self._set(i, b, a)
+
     async def _ask(self, part):
         async with self._sem:
+            asked = self.mono()
             try:
                 d = await asyncio.to_thread(self._post, [t for _, t in part])
             except Exception as e:  # noqa: BLE001
@@ -251,7 +267,7 @@ class PollFeed:
         self.stats["asked"] += 1
         self.heard = now = self.mono()
         for i, t in part:
-            if i in self.ids and t in d:
+            if i in self.ids and t in d and self.word.get(i, -1e18) < asked:
                 self.seen[i] = now
                 self._set(i, *d[t])
 

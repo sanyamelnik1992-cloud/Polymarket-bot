@@ -242,6 +242,6 @@
 - **Умная оценка цены** (модель на 200 тысячах провалов: время, объём, соседние рынки) хорошо угадывала на предложениях, которые кто-то взял, но на всех предложениях двух наших записей цена потом была на 3.5-4 цента ниже покупки. Отброшена.
 - **Стаканы November 2026** (второй набор, три дня с дырой): всего 67 покупок, ни о чём не говорят.
 
-Инструменты: `reports/171_tools` (`tapes.py` - сделки закрытых рынков, `replay.py` - код бота на них, `exits.py` - раздел 8, `size.py` и `own_bid.py` - раздел 10, `real_books.py` - раздел 11 на стаканах из `reports/185_tools/books_get.py`).
+Инструменты: `reports/171_tools` (`tapes.py` - сделки закрытых рынков, `replay.py` - код бота на них, `exits.py` - раздел 8, `size.py` и `own_bid.py` - раздел 10, `real_books.py` - раздел 11 на стаканах из `reports/191_tools/books_get.py`).
 
 Стаканы: `vpcapitano/polymarket-genesis-liquidity` (Hugging Face, CC-BY-4.0), Jörnell, Perez, Saguillo, «Opening Wide, Moving Fast», MARBLE 2026; November 2026: `trentmkelly/polymarket_historical_data` (Hugging Face, CC-BY-4.0).

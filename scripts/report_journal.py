@@ -385,7 +385,7 @@ def bids_report(d, ev):
 
 
 def mirror_report(d, ev):
-    """reports/184: a bot that repeats the purchases of a paper bot with real money (pmbot/bot/mirror.py), over ALL runs of this journal folder: how many of them
+    """reports/190: a bot that repeats the purchases of a paper bot with real money (pmbot/bot/mirror.py), over ALL runs of this journal folder: how many of them
     it could repeat, at which prices next to the paper ones, and what became of them. True = this journal is such a bot's (its keys are questions, not windows)."""
     if not any(e["type"] == "start" and e.get("mirror") for e in ev):
         return False
@@ -434,7 +434,8 @@ def trap_report(d, ev):
     fills, done, bad, through, last, hoped, stood = [], [], Counter(), [], None, 0.0, 0.0
     folder = os.path.abspath(d)
     short = "traps-updown" in folder                           # the bids during games, in the short Up / Down markets (reports/182)
-    what = "ingame" if "traps-ingame" in folder or short else "games" if "traps-games" in folder else "quiet"
+    wide = "traps-wide" in folder                              # and in the other kinds of markets in their last week (reports/183)
+    what = "ingame" if "traps-ingame" in folder or short or wide else "games" if "traps-games" in folder else "quiet"
     most = {"quiet": 1000, "games": 3000}.get(what, 1e9)
     for run in sorted(glob.glob(os.path.join(os.path.dirname(os.path.normpath(d)), "*", "events.jsonl"))):
         expect, before = 0.0, None
@@ -480,7 +481,7 @@ def trap_report(d, ev):
         n, usd = sum(e["shares"] for e in r), sum(e.get("cost") or 0 for e in r)
         print(f"  {name}: куплено {len(xs)}, закрыто {len(r)}" + (f" (в минус {sum(e['pnl'] < 0 for e in r)}), на акцию {100 * sum(e['pnl'] for e in r) / n:+.1f} ц, итог "
               f"{sum(e['pnl'] for e in r):+.2f}$" + (f" на {usd:.2f}$" if usd else "") + f", держали {np.median([e['held_h'] for e in r]):.1f} ч" if n else ""))
-    print(f"\nловушки (все запуски{ ', рынки «вверх/вниз»' if short else {'games': ', до начала матчей', 'ingame': ', во время матчей'}.get(what, '') }): заявки стояли {24 * stood:.1f} ч"
+    print(f"\nловушки (все запуски{ ', рынки «вверх/вниз»' if short else ', остальные рынки в последнюю неделю' if wide else {'games': ', до начала матчей', 'ingame': ', во время матчей'}.get(what, '') }): заявки стояли {24 * stood:.1f} ч"
           + (f", покупок {len(bets)}" if what == "ingame" else f", рейтинг ждал за это время {hoped:.1f} покупок, пришло {len(exam)}"))
     if last:
         lat = last.get("latency") or {}
