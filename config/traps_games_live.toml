@@ -30,6 +30,7 @@ portion = 0.62
 max_event = 40               # market sides of one game at the same time: without a cap one big game could hold 1 100 of them, and a game that begins earlier than listed would fill many at once. On the history the cap costs nothing at 3 000 bids
 ramp_from = 1000             # after a start 1 000 bids, then 600 more every minute (25 Dec: ~4 000 of both bots went in without one refusal); "open order limit reached" = what rests then is the most
 ramp_per_min = 600.0
+pace = 3.3                   # new bids a second; the five live ladders together stay under the 40 the exchange takes from one wallet (reports/198)
 max_event_positions = 2      # the third and later purchase of a game earned nothing on the history
 min_volume = 0.0
 min_event = 0.0

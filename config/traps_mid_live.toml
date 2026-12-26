@@ -25,7 +25,8 @@ offer = 0.3                  # what was bought is offered at the best price of t
 back = 0.9                   # less than five shares cannot be offered: sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the market
 min_volume = 0.0
 ramp_from = 2000
-ramp_per_min = 350.0         # the pace of the orders themselves: 5.9 a second (Traps.PACE)
+ramp_per_min = 900.0         # the pace of the orders themselves: 15 a second (Traps.PACE)
+pace = 15.0                  # new bids a second; the five live ladders together stay under the 40 the exchange takes from one wallet (reports/198)
 shares = 5
 max_bids = 3000              # the 1 200 busiest markets of a Saturday afternoon; on other days a few hundred are enough. They stand beside the 25 000 the older bots share
 max_event = 400
@@ -42,7 +43,7 @@ orders_file = true
 max_shares = 41              # five dollars at twelve cents
 max_resting_usd = 20000.0    # bounded by the number of bids, not by the wallet (the exchange counts the balance for each market separately)
 reserve_usd = 100.0          # stays free for the other live bots: "Ловушки: во время игры" stops at 60, so it comes first for the money
-max_orders_hour = 23000      # a runaway guard above the pace of the bot itself (5.9 a second = 21 200)
+max_orders_hour = 60000      # a runaway guard above the pace of the bot itself (15 a second = 54 000)
 ttl_s = 3600
 reconcile_every_s = 60.0
 

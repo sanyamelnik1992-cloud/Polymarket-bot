@@ -134,6 +134,8 @@ class TrapCfg:
                                      # Less than five shares cannot be offered: they are sold by `back`
     skip_fams: list = field(default_factory=list)       # ingame: sports without a bid (T.sport_of)
     gap_fams: dict = field(default_factory=dict)        # ingame: sport -> a gap of its own, wider than `gap`
+    pace: float = 0.0                # live: new bids a second at most; 0 = Traps.PACE. All live bots of the wallet together stay under the 40 a second the exchange takes (tests/test_traps_top.py adds up the settings)
+    slack: float = 0.02              # ingame: a bid that rests stays until the best bid of its side is so far under its line. The quotes of thin markets come and go; more slack = fewer orders for the same bids (reports/198)
 
 
 @dataclass
@@ -233,6 +235,10 @@ def load_config(path, live_flag=False):
         raise ValueError(f"traps.role top: no real money in {sorted(TOP_OUT - set(c.skip_fams))}, and only with `offer` (reports/196)")
     if c.role == "top" and mode == "live" and "soccer" not in c.skip_fams and c.gap_fams.get("soccer", c.gap) < TOP_SOCCER - 1e-9:
         raise ValueError(f"traps.role top: soccer with real money needs gap_fams.soccer >= {TOP_SOCCER} (reports/197)")
+    if not (c.pace == 0 or 0.5 <= c.pace <= 24):
+        raise ValueError("traps.pace: 0 (the usual one) or 0.5 - 24 new bids a second")
+    if not 0.02 <= c.slack <= 0.15 or (c.slack > 0.02 + 1e-9 and (c.what != "ingame" or c.assets or c.kinds or (c.role and mode == "live"))):
+        raise ValueError("traps.slack: 0.02 - 0.15, more than 0.02 only for the cheap ladder during games: the middle one failed August with 0.12 (reports/198)")
     if c.gap_fams and (c.what != "ingame" or c.assets or c.kinds or set(c.gap_fams) - T.FAMS or not all(isinstance(v, float) and c.gap <= v <= 0.40 for v in c.gap_fams.values())):
         raise ValueError(f"traps.gap_fams (ingame): sport of {sorted(T.FAMS)} = {c.gap} - 0.40")
     if (c.offer or c.skip_fams) and c.what != "ingame" or not (c.offer == 0 or 0.2 <= c.offer <= 0.9 and c.back) or set(c.skip_fams) - T.FAMS:
@@ -944,9 +950,10 @@ class Side:
 class Traps:
     PULL_AGAIN_S = 1.0
     PLACE_GAP_S = 0.085        # live: ~12 bids a second for each of the three bots of this kind, which fill their lists at the same time after an update (the exchange takes 40 orders a second from a
-    PACE = {"ingame": 0.52, "quiet": 3.5, "games": 3.5, "mid": 2.0, "top": 3.0, "updown": 4.0, "wide": 4.0}      # wallet); so divided that the bids during games, worth the most, go in at 22.6 a
-                               # second, those of the two ladders at 3.4 each, those of the second ladder during games at 5.9 and of the third at 3.9: 39 in all. "updown" and "wide" (3 each) are off since
-                               # 26 Dec, there is no room for them beside "mid"
+    PACE = {"ingame": 0.84, "quiet": 3.5, "games": 3.5, "mid": 0.784, "top": 3.9, "updown": 4.0, "wide": 4.0}      # wallet); so divided that the cheap ladder during games has 14 a second, the middle one 15,
+                               # the upper one 3, the two ladders that wait for days 3.4 each: 39 in all. With seventy games at once the cheap one needs 24 placements a minute and game (`slack` 0.12), the middle
+                               # one 45 (reports/198): 14 and 15 a second hold 7 000 and 2 500 bids. "updown" and "wide" (3 each) are off since 26 Dec, there is no room for them beside "mid". `pace` in the
+                               # settings goes before this table
 
     def __init__(self, cfg, journal, broker=None, clock=time.time, get=get_json, feed=None):
         self.cfg, self.c, self.journal, self.clock, self._get = cfg, cfg.traps, journal, clock, get
@@ -989,6 +996,7 @@ class Traps:
         self.lates, self.pulls = collections.deque(maxlen=20000), collections.deque(maxlen=20000)      # for the status: how late the loop was; from "this bid has to go" to the exchange's word that it is gone
         self.was = {}                                          # ingame, `cheap`: (condition id, side) -> its last best bids [(since, price)]
         self._of, self._free_at, self._quiet = None, 0.0, 0.0
+        self.slow = 1 / 0.085 / c.pace if c.pace else self.PACE[name_of(c)]      # so many times PLACE_GAP_S lie between two new bids
         self.wants, self._places, self._looked = 0, None, -1e9      # ingame: bids that may rest now; quiet, games: the places this bot has now, read when
         self._hot = False
         self.again = max(c.shares * 0.45, min(sum(u for _, u in self.rungs), 0.25 * c.max_positions_usd))      # "positions_full" pulled thousands of bids: they come back when there is money for a
@@ -1106,7 +1114,7 @@ class Traps:
 
     def lines(self):
         """The prices under which a bid of ours can have to go, for the process that follows the stream."""
-        return sorted({round(max(d + g, self.c.lo) - 0.02, 4) for d, _ in self.rungs for g in (self.c.gap, *self.c.gap_fams.values())})
+        return sorted({round(max(d + g, self.c.lo) - self.c.slack, 4) for d, _ in self.rungs for g in (self.c.gap, *self.c.gap_fams.values())})
 
     def held(self, m):
         """ingame: may this market have bids? With `unheld` = 0 only where the exchange holds a taker's order for a second (not the NBA)."""
@@ -1159,7 +1167,7 @@ class Traps:
         gone = []
         for k in self.ladder(cid, s):
             x = self.sides.get(k)
-            if x is not None and v < self.line(x.d, cid) - (0.02 if x.oid else 0.0) - 1e-9:
+            if x is not None and v < self.line(x.d, cid) - (self.c.slack if x.oid or x.busy else 0.0) - 1e-9:
                 x.hi_t = None
                 if x.oid and not x.busy:
                     x.busy, x.pt = True, now
@@ -1240,8 +1248,8 @@ class Traps:
                     n[m["ev"]] += 1
                     keys += self.ladder(m["cid"], s)
         def may(k):
-            t = self.feed.top.get(k[0]) or (self.M[k[0]]["bid"], self.M[k[0]]["ask"])
-            return (t[0] if k[1] == 0 else 1 - t[1]) >= self.line(self.rungs[k[2] if len(k) > 2 else 0][0], k[0]) - 0.02 - 1e-9
+            t, x = self.feed.top.get(k[0]) or (self.M[k[0]]["bid"], self.M[k[0]]["ask"]), self.sides.get(k)
+            return (t[0] if k[1] == 0 else 1 - t[1]) >= self.line(self.rungs[k[2] if len(k) > 2 else 0][0], k[0]) - (self.c.slack if x is not None and (x.oid or x.busy) else 0.02) - 1e-9
         fit = [may(k) for k in keys]
         if self.c.assets and len(keys) <= self.c.max_bids:     # a window of five minutes cannot wait a minute for the next list: all its places at once
             fit = [True] * len(keys)
@@ -1292,13 +1300,13 @@ class Traps:
         return self._places
 
     def want_ingame(self, k, x, m, now):
-        """A fixed price; the bid rests only while the best bid of its side is `gap` above it and at least `lo` (two cents nearer before it is pulled). So only an order that starts up there and runs through the
+        """A fixed price; the bid rests only while the best bid of its side is `gap` above it and at least `lo` (`slack` nearer before it is pulled). So only an order that starts up there and runs through the
         book down to us can reach it; whoever leaves a bid standing while the price walks down loses (research of 25 Dec 2026)."""
         b = self.best(x.cid, x.s) or 0.0
         if now < m["start"] or (self.c.assets and now >= m["end"] - self.c.stop_s) or f"{x.cid}|{x.s}|{x.d:g}" in self.done:
             x.hi_t = x.lo_t = None
             return None
-        if b >= self.line(x.d, x.cid) - (0.02 if x.oid else 0.0) - 1e-9:
+        if b >= self.line(x.d, x.cid) - (self.c.slack if x.oid else 0.0) - 1e-9:
             x.lo_t = None
             if x.oid:
                 if self.c.high and b >= self.c.high + 0.03 - 1e-9 and self.lot(k, x.d) > 1.5 * self.broker.orders[x.oid].size:
@@ -1578,7 +1586,7 @@ class Traps:
             async with self._sem:
                 if self.cfg.mode == "live":
                     t = max(time.monotonic(), self._free_at)
-                    self._free_at = t + self.PLACE_GAP_S * self.PACE[name_of(self.c)]
+                    self._free_at = t + self.PLACE_GAP_S * self.slow
                     await asyncio.sleep(max(0.0, t - time.monotonic()))
                     price = self.want(k, self.clock())         # the book did not wait for its turn: after a start, or when a whole match stirs, that can take seconds
                 if price is None:

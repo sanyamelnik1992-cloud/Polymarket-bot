@@ -403,9 +403,9 @@ def test_the_live_limits(tmp_path):
     rungs = [q for x in (c, cfg["ingame"], cfg["mid"]) for q, _ in x.traps.rungs]
     assert len(rungs) == len(set(rungs)) and c.traps.neighbours == [INGAME, MID, GAMES, PAIRS] and all(TOP in x.traps.neighbours for x in cfg.values())      # the price says whose an order is
     assert cfg["mid"].traps.offer == .3 and cfg["ingame"].traps.offer == cfg["games"].traps.offer == 0
-    gap = float(re.search(r"PLACE_GAP_S = ([0-9.]+)", open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()).group(1))
-    pace = {k: 1 / gap / v for k, v in tb.Traps.PACE.items()}
-    assert sum(pace[x] for x in ("ingame", "quiet", "games", "mid", "top")) < 40 and tb.HOT * c.live.max_orders_hour > 3600 * pace["top"]                     # the exchange takes 40 a second from a wallet
+    every = [tb.load_config(os.path.join(t.ROOT, "config", f"traps{x}_live.toml"), live_flag=True) for x in ("", "_games", "_ingame", "_mid", "_top")]
+    assert sum(x.traps.pace for x in every) < 40 and all(x.traps.pace and tb.HOT * x.live.max_orders_hour > 3600 * x.traps.pace for x in every)               # the exchange takes 40 a second from a wallet
+    assert all(x.traps.ramp_per_min >= 60 * x.traps.pace - 1 for x in every) and [round(1 / .085 / b.slow, 6) for b in [tb.Traps(x, J(), broker=object.__new__(tb.PaperTraps), get=None, feed=object()) for x in every]] == [x.traps.pace for x in every]
     text = open(LIVE).read()
     for x, y in (("max_bids = 4000", "max_bids = 4001"), ("gap_fams = { soccer = 0.30 }", "gap_fams = { soccer = 0.10 }"), ("gap_fams = { soccer = 0.30 }", "gap_fams = { chess = 0.30 }"), ("max_positions_usd = 25.0", "max_positions_usd = 26.0"), ("test_stop = 15.0", "test_stop = 16.0"), ("test_limit = 25.0", "test_limit = 26.0"),
                  ("[0.30, 1.5]", "[0.30, 2.0]"), ("\ngap = 0.20", "\ngap = 0.15"), ('"nhl", ', ""), (', "nfl"]', "]"), ("\noffer = 0.3", "\noffer = 0.0"), ("\noffer = 0.3", "\noffer = 0.95"),
