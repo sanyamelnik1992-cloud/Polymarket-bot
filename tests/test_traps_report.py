@@ -67,10 +67,23 @@ def test_during_the_games_every_bid_of_the_ladder_has_its_own_result(tmp_path, c
     rj.main(run)
     out = capsys.readouterr().out
     assert "во время матчей): заявки стояли 0.0 ч, покупок 3" in out and "заявок нет: positions_full" in out and "рейтинг" not in out
-    assert "сейчас: заявок 0 из 610 возможных (мест под наблюдением 900) на 0$" in out            # a side whose price is too low for a bid is only watched
+    assert "сейчас: заявок 0 из 610 нужных на 0$" in out            # a side whose price is too low for a bid is only watched
     assert "все: куплено 3, закрыто 2 (в минус 1), на акцию +81.0 ц, итог +50.22$ на 3.78$" in out and "  soccer: куплено 3" in out
     assert "по заявкам лесенки: 12 ц 3 на 2.88$ (закрыто 2, +6.08$), 6 ц 1 на 0.96$ (закрыто 1, +15.04$), 3 ц 1 на 0.90$ (закрыто 1, +29.10$)" in out
     assert "54 x 0.05 (была 0.55)  +51.18$ result" in out and "'trap_mass_gone': 1" in out and "просим" not in out
+
+
+def test_during_the_games_the_last_hour_tells_whether_the_server_is_quick_enough(tmp_path, capsys, rj):
+    """26 Dec 2026: the load of the server was in the report, but not whether our bids still left in time."""
+    st = lambda t, resting, **kw: {"t": NOW + t, "type": "status", "mode": "live", "resting": resting, "chosen": 6000, "resting_usd": 9.0, "positions": 0, "marks": 0.0, "why": "", **kw}
+    run = write(tmp_path / "journal-traps-mid-live", "20261226-110000", [{"t": NOW, "type": "start", "mode": "live"}, {"t": NOW + 1, "type": "trap_rank", "expect": 0.0, "chosen": 6000},
+        st(600, 9000, wants=9000, pull_ms=[900.0] * 4, loop_ms=[900.0] * 4, orders_left=0), st(4300, 1000, wants=2100, pull_ms=[80.0, 150.0, 210.0, 400.0], loop_ms=[1.0, 5.0, 20.0, 90.0], orders_left=31),
+        st(4900, 1400, wants=2300, pull_ms=None, loop_ms=[1.0, 6.0, 45.0, 60.0], orders_left=None), st(5500, 1500, wants=2500, pull_ms=[100.0, 170.0, 260.0, 310.0], loop_ms=None, orders_left=12)])
+    rj.main(run)
+    out = capsys.readouterr().out
+    assert "сейчас: заявок 1500 из 2500 нужных на 9$" in out
+    assert ("за последний час (3 замеров): заявок в среднем 1300 из 2300; снятие при падении цены 90 мс (в худшие десять минут 95 % за 170, 99 % за 260, самое долгое 400); "
+            "опоздания цикла: 99 % до 45 мс, худшее 90; запас новых заявок у биржи не ниже 12") in out
 
 
 def test_before_the_games(tmp_path, capsys, rj):

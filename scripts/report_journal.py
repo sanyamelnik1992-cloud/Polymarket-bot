@@ -486,12 +486,20 @@ def trap_report(d, ev):
           + (f", покупок {len(bets)}" if what == "ingame" else f", рейтинг ждал за это время {hoped:.1f} покупок, пришло {len(exam)}"))
     if last:
         lat = last.get("latency") or {}
-        many = f"{last['wants']} возможных (мест под наблюдением {last.get('chosen')})" if what == "ingame" and last.get("wants") is not None else last.get("chosen")      # a side whose price is too low for a bid is only watched
+        many = f"{last['wants']} нужных" if what == "ingame" and last.get("wants") is not None else last.get("chosen")      # `chosen` also counts the sides that are only watched, their price is too low for a bid
         print(f"  сейчас: заявок {last['resting']} из {many} на {last.get('resting_usd') or 0:.0f}$, позиций {last.get('positions')}, по лучшей цене {last.get('marks') or 0:+.2f}$"
               + (f", заявок нет: {last['why']}" if last.get("why") else "") + "".join(f", {w} {lat[k]['med']:.0f} мс" for k, w in (("place", "постановка"), ("cancel", "снятие")) if (lat.get(k) or {}).get("n")))
-        v = last.get("speed") or {}
-        if v.get("n"):
-            print(f"  скорость: цена доходит до нас за {v.get('heard', 0):.0f} мс (95 %: {v.get('heard95', 0):.0f}), решение снять заявку {v['react']:.0f} мс (95 %: {v['react95']:.0f})")
+    if last and what == "ingame":                              # is the server quick enough, are there orders enough? The last hour of this run (a status every ten minutes)
+        hour = [e for e in ev if e["type"] == "status" and "resting" in e and e["t"] > last["t"] - 3600]
+        late, loop, left = ([e[k] for e in hour if e.get(k) is not None] for k in ("pull_ms", "loop_ms", "orders_left"))
+        bits = [f"заявок в среднем {np.mean([e['resting'] for e in hour]):.0f} из {np.mean([e.get('wants') or 0 for e in hour]):.0f}"]
+        if late:
+            bits.append(f"снятие при падении цены {np.median([v[0] for v in late]):.0f} мс (в худшие десять минут 95 % за {max(v[1] for v in late):.0f}, 99 % за {max(v[2] for v in late):.0f}, самое долгое {max(v[3] for v in late):.0f})")
+        if loop:
+            bits.append(f"опоздания цикла: 99 % до {max(v[2] for v in loop):.0f} мс, худшее {max(v[3] for v in loop):.0f}")
+        if left:
+            bits.append(f"запас новых заявок у биржи не ниже {min(left):.0f}")
+        print(f"  за последний час ({len(hour)} замеров): " + "; ".join(bits))
     line("все" if what == "ingame" else "в зачёт", exam)
     for name, xs in (("  до конца рынка меньше 7 дней", [b for b in exam if what == "quiet" and (b.get("to_end_h") or 1e9) < 168]), ("  финансы", [b for b in exam if b.get("fam") == "finance"]),
                      (f"вне зачёта (мелкие события, крипта, сезон; на бумаге и места после {most}-го)" if what == "quiet" else f"вне зачёта (на бумаге места после {most:g}-го)", [b for b in bets if b not in exam])):
