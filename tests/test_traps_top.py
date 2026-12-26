@@ -375,7 +375,7 @@ def test_soccer_has_a_gap_of_its_own(tmp_path):
         cfg = tb.load_config(LIVE, live_flag=True)
         for fam, want in (("soccer", [.50, .40, .30]), ("tennis", [.60, .50, .40, .30])):
             c = tb.load_config(LIVE, live_flag=True)
-            c.traps.skip_fams = ["nhl", "nfl"]
+            c.traps.gap_fams, c.traps.until_fams = {"soccer": .30}, {}
             c.state_file, c.kill_file, c.journal_dir, c.traps.neighbours = str(tmp_path / fam / "risk.json"), str(tmp_path / "STOP"), str(tmp_path / "j"), []
             c.traps.yields_to, ck, cl, j = str(tmp_path / "w" / "wants.json"), Clock(), t.Client(), J()
             b = tb.Traps(c, j, broker=g.real_broker(c, cl, ck, j), clock=ck, get=None, feed=object())
@@ -391,7 +391,36 @@ def test_soccer_has_a_gap_of_its_own(tmp_path):
             gone = {k[2] if len(k) > 2 else 0 for k in b.fallen("0xc1", 0, .775, ck.t)}              # 77.5 cents: under the line of 50 in soccer (80, two cents nearer), over that of 60 elsewhere (80, the same)
             assert gone == ({1} if fam == "soccer" else {0}), fam
             assert b.lines() == [.48, .58, .68, .78, .88]
-        assert cfg.traps.gap_fams == {"soccer": .30} and "soccer" in cfg.traps.skip_fams
+        assert cfg.traps.gap_fams == {} and cfg.traps.until_fams == {"soccer": 90.0} and cfg.traps.skip_fams == ["nhl", "nfl"]
+    run(go())
+
+
+def test_soccer_only_until_the_end_game(tmp_path):
+    """Reports/207: in the last minutes one goal decides and everybody sells on it. The ladder leaves a game of soccer 90 minutes after the listed start, a market of the first half after 35."""
+    async def go():
+        for fam, typ, minutes, n in (("soccer", "moneyline", 90, 0), ("soccer", "totals", 90, 0), ("soccer", "first_half_totals", 35, 0), ("soccer", "soccer_halftime_result", 35, 0),
+                                     ("soccer", "both_teams_to_score_first_half", 35, 0), ("soccer", "moneyline", 35, 4), ("tennis", "moneyline", 90, 4), ("esports", "first_half_totals", 35, 4)):
+            c = tb.load_config(LIVE, live_flag=True)
+            d = tmp_path / f"{fam}-{typ}-{minutes}"
+            c.state_file, c.kill_file, c.journal_dir, c.traps.neighbours = str(d / "risk.json"), str(tmp_path / "STOP"), str(tmp_path / "j"), []
+            c.traps.yields_to, ck, cl, j = str(tmp_path / "w" / "wants.json"), Clock(), t.Client(), J()
+            b = tb.Traps(c, j, broker=g.real_broker(c, cl, ck, j), clock=ck, get=None, feed=object())
+            b.feed, b.watch = Feed(b), None
+            m = T.market_of(gm(1, endDate="2026-12-25T18:00:00Z"), {"slug": "e1", "volume": 900}, [])
+            b.M["0xc1"] = {**m, "start": NOW + 60 - 60 * minutes, "end": NOW + 86400, "typ": typ, "fam": fam, "ev": "g1"}      # the end game begins in a minute
+            b.tok = {"y1": ("0xc1", 0), "n1": ("0xc1", 1)}
+            b.feed.set("0xc1", .80, .82)
+            b.rank()
+            await g.both(b, b, ck)
+            ck.t = NOW + 58
+            await g.both(b, b, ck, .4)
+            assert len(b.broker.orders) == len(cl.open) == b.wants == 4, (fam, typ)
+            ck.t = NOW + 60
+            await g.both(b, b, ck, .4)                                                # the bot looks at every bid once in five seconds
+            assert len(b.broker.orders) == len(cl.open) == n, (fam, typ)
+            b.rank()                                                                  # and its places go to other games
+            await g.both(b, b, ck, 5)
+            assert b.wants == len(cl.open) == n and bool(b.order) == bool(n), (fam, typ)
     run(go())
 
 
@@ -407,20 +436,30 @@ def test_the_live_limits(tmp_path):
     assert sum(x.traps.pace for x in every) < 40 and all(x.traps.pace and tb.HOT * x.live.max_orders_hour > 3600 * x.traps.pace for x in every)               # the exchange takes 40 a second from a wallet
     assert all(x.traps.ramp_per_min >= 60 * x.traps.pace - 1 for x in every) and [round(1 / .085 / b.slow, 6) for b in [tb.Traps(x, J(), broker=object.__new__(tb.PaperTraps), get=None, feed=object()) for x in every]] == [x.traps.pace for x in every]
     text = open(LIVE).read()
-    for x, y in (("max_bids = 4000", "max_bids = 4001"), ("gap_fams = { soccer = 0.30 }", "gap_fams = { soccer = 0.10 }"), ("gap_fams = { soccer = 0.30 }", "gap_fams = { chess = 0.30 }"), ("max_positions_usd = 25.0", "max_positions_usd = 26.0"), ("test_stop = 15.0", "test_stop = 16.0"), ("test_limit = 25.0", "test_limit = 26.0"),
+    for x, y in (("max_bids = 4000", "max_bids = 4001"), ("until_fams = { soccer = 90.0 }", "until_fams = { soccer = 90.0 }\ngap_fams = { soccer = 0.10 }"), ("until_fams = { soccer = 90.0 }", "until_fams = { soccer = 90.0 }\ngap_fams = { chess = 0.30 }"), ("max_positions_usd = 25.0", "max_positions_usd = 26.0"), ("test_stop = 15.0", "test_stop = 16.0"), ("test_limit = 25.0", "test_limit = 26.0"),
                  ("[0.30, 1.5]", "[0.30, 2.0]"), ("\ngap = 0.20", "\ngap = 0.15"), ('"nhl", ', ""), (', "nfl"]', "]"), ("\noffer = 0.3", "\noffer = 0.0"), ("\noffer = 0.3", "\noffer = 0.95"),
                  ("\nback = 0.9", "\nback = 0.0"), ('"nfl"]', '"nfl", "chess"]'), ("unheld = 0.0", "unheld = 0.25"), ("reserve_usd = 100.0", "reserve_usd = 60.0"), ('yields_to = "data/state/traps_ingame_live/wants.json"', 'yields_to = ""')):
         assert text.count(x) == 1, x
         (tmp_path / "x.toml").write_text(text.replace(x, y))
         with pytest.raises(ValueError):
             tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
-    soccer = text.replace('"soccer", ', "")
-    (tmp_path / "x.toml").write_text(soccer)
-    assert tb.load_config(str(tmp_path / "x.toml"), live_flag=True).traps.skip_fams == ["nhl", "nfl"]                 # soccer only at 30 cents under the best bid (reports/197)
-    for y in ("gap_fams = { soccer = 0.25 }", "gap_fams = { tennis = 0.30 }", ""):
-        (tmp_path / "x.toml").write_text(soccer.replace("gap_fams = { soccer = 0.30 }", y))
-        with pytest.raises(ValueError):
-            tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
+    assert (c.traps.skip_fams, c.traps.gap_fams, c.traps.until_fams) == (["nhl", "nfl"], {}, {"soccer": 90.0})
+    was = "until_fams = { soccer = 90.0 }"
+    for y, ok in (("gap_fams = { soccer = 0.30 }", True), ("gap_fams = { soccer = 0.25 }", False), ("gap_fams = { tennis = 0.30 }", False), ("", False)):      # soccer only at 30 cents under the best bid (reports/197)
+        (tmp_path / "x.toml").write_text(text.replace(was, y))
+        if ok:
+            assert tb.load_config(str(tmp_path / "x.toml"), live_flag=True).traps.until_fams == {}
+        else:
+            with pytest.raises(ValueError):
+                tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
+    for y, ok in ((was, True), ("until_fams = { soccer = 60.0 }", True), ("until_fams = { soccer = 95.0 }", False), ("until_fams = { tennis = 90.0 }", False),
+                  ("until_fams = { soccer = 90 }", False), ("until_fams = { soccer = 20.0 }", False), ("until_fams = { soccer = 90.0, chess = 90.0 }", False)):
+        (tmp_path / "x.toml").write_text(text.replace(was, y))                                                      # or at 20 cents, gone before the end game (reports/207)
+        if ok:
+            assert tb.load_config(str(tmp_path / "x.toml"), live_flag=True).traps.gap_fams == {}
+        else:
+            with pytest.raises(ValueError):
+                tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
     with pytest.raises(ValueError):
         tb.load_config(LIVE)
     q = open(os.path.join(t.ROOT, "config", "traps_live.toml")).read().replace("[traps]\n", "[traps]\noffer = 0.3\nback = 0.9\n", 1)
@@ -455,3 +494,22 @@ def test_a_restart_offers_what_was_bought_before(tmp_path):
         (b2,), _, _, _ = bots(tmp_path, names=("top",))
         assert b2.pos["0xc1|0"]["n"] == 5 and b2.pos["0xc1|0"]["ask"] is None and b2.pos["0xc1|0"]["last"] == 0
     run(go())
+
+
+def test_when_places_are_short_esports_and_the_first_half_go_first(tmp_path):
+    """Reports/207: a bid of the upper ladder brings several times as much in the sports with few markets a game and in the markets of soccer's first half. The other ladders: the busiest markets first."""
+    (b,), _, _, _ = bots(tmp_path, names=("top",))
+    m = b.M.pop("0xc1")
+    for i, (fam, typ, vol) in enumerate((("esports", "moneyline", 900.0), ("soccer", "moneyline", 9000.0), ("soccer", "first_half_totals", 400.0), ("tennis", "moneyline", 3000.0), ("soccer", "totals", 99000.0),
+                                         ("soccer", "soccer_halftime_result", 500.0), ("cfb", "first_half_totals", 30000.0))):
+        c = f"0xm{i}"
+        b.M[c] = {**m, "cid": c, "fam": fam, "typ": typ, "vol": vol, "ev": f"g{i}", "bid": .85, "ask": .87}
+    b.c.max_bids = 16                                                             # four markets of seven, each with its four bids
+    b.rank_ingame()
+    assert list(dict.fromkeys(k[0] for k in b.order)) == ["0xm3", "0xm0", "0xm5", "0xm2"] and b.wants == 16
+    b.c.max_bids = 24
+    b.rank_ingame()
+    assert list(dict.fromkeys(k[0] for k in b.order)) == ["0xm3", "0xm0", "0xm5", "0xm2", "0xm4", "0xm6"]
+    b.c.role, b.c.max_bids = "mid", 16
+    b.rank_ingame()
+    assert list(dict.fromkeys(k[0] for k in b.order)) == ["0xm4", "0xm6", "0xm1", "0xm3"]

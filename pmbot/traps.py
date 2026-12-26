@@ -35,6 +35,9 @@ SPORTS = (("soccer", "soccer"), ("nfl", "nfl"), ("cfb", "cfb"), ("nba", "nba"), 
           ("esports", "esports"), ("basketball", "basketball"))
 LEAGUES = frozenset("nfl cfb nba cbb nhl cwbb mlb".split())
 FAMS = LEAGUES | {v for _, v in SPORTS} | {"other"}             # every name `sport_of` can give
+FIRST_HALF = ("first_half", "halftime")      # in the name of a kind of market (`typ`): decided when the first half ends
+MANY = frozenset(("soccer", "cfb", "cbb"))    # fifty to a hundred markets a game, most of them never swept: served last by the upper ladder when orders are short
+HALF_MIN = 35.0            # soccer: that is about 47 minutes after the listed start; the last bids of a ladder with `until_fams` leave these markets so many minutes after it (reports/207)
 G_CONST, G_TRADED, G_USD, G_BEST = -7.615 + 0.276, 0.876, -0.081 / 5, 0.507
 G_HOURS = ((1, 0.0), (3, -0.264), (6, -0.997), (12, -1.304), (24, -1.344), (1e9, -2.09))
 G_SPORT = {"esports": 1.823, "tennis": 1.213, "nba": 0.940, "soccer": -1.068, "nfl": -0.221, "cfb": -1.163, "cbb": -0.066, "mlb": 0.362, "nhl": 0.002, "basketball": 0.118}
