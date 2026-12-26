@@ -1,7 +1,8 @@
 # "Ловушки: верхние" with REAL MONEY (pmbot/bot/traps.py, what = "ingame", role = "top", reports/196): the third ladder during games, five shares at 60, 50, 40 and 30 cents, above those of "Ловушки: средние"
 # (20 and 12) and "Ловушки: во время игры" (6, 3 and 2), with its own money. The owner, 26 Dec 2026: "сделай как те коешльки которые зарабатывают но лучше что бы мы их обгоняли", "если ты уверен и все проверил я
 # даю тебе разрешение запускать все на деньги".
-# Only in the sports where few others sell on the same piece of news. In soccer, NHL and NFL half of the purchases this high come from the second and third seller after a goal, and the plus is gone.
+# Only where few others sell on the same piece of news. In NHL and NFL, and in soccer from about the 70th minute of play on, half of the purchases this high come from the second and third seller after a
+# goal, and the plus is gone.
 # Every order of a second counted, five shares a bid: August (nobody had looked at it) $18.9 -> +$11.0 a day, 83 % of the purchases won, 23 of 27 days; esports (28 days nobody had looked at) $24.0 -> +$9.7, 79 %, 25 of 28.
 journal_dir = "data/journal-traps-top-live"
 
@@ -9,16 +10,19 @@ journal_dir = "data/journal-traps-top-live"
 what = "ingame"
 role = "top"
 tags = ["games"]             # as the other two: every sport but fights and mlb, without the NBA (unheld)
-skip_fams = ["soccer", "nhl", "nfl"]      # soccer waits for the measurement of reports/197
-gap_fams = { soccer = 0.30 }
+skip_fams = ["nhl", "nfl"]
+until_fams = { soccer = 90.0 }            # soccer only before the end game (reports/207): no bid from 90 minutes after the listed start on (about the 70th minute of play), in the markets of the
+                             # first half from 35 on. Until then, five shares a bid and every later seller of the second counted: +47 % of the money in 16 weeks (chosen there), +49 % in June and July (9 of 9
+                             # weeks) and +28 % in August, rule and conditions written down before; after it they lost
 back_h = 14.0
 max_volume = 100000.0        # the markets of the test
-skip_types = ["tennis_completed_match"]
+skip_types = ["tennis_completed_match", "soccer_exact_score"]      # the exact score: 40 % of the soccer markets, a tenth of the income (reports/207)
 rungs = [[0.60, 3.0], [0.50, 2.5], [0.40, 2.0], [0.30, 1.5]]           # price, dollars: five shares each, the least the exchange takes
 gap = 0.20                   # a bid rests only while the best bid of its side is 20 cents above it; it goes two cents nearer
 lo = 0.40
 unheld = 0.0
-poll_s = 1.0
+poll_s = 2.0                 # with soccer 3 000 markets at once at 15:00 UTC on a Saturday: every other second, so that the three ladders stay under the 50 questions a second the exchange takes (reports/198). A fall
+                             # is told by `watch` within milliseconds
 pull_s = 0.6
 watch = true
 neighbours = ["data/state/traps_ingame_live/risk.json", "data/state/traps_mid_live/risk.json", "data/state/traps_games_live/risk.json", "data/state/pairs_live/risk.json"]      # shares and offers of the others in the same markets
@@ -30,7 +34,7 @@ ramp_from = 1500
 ramp_per_min = 120.0         # the pace of the orders themselves
 pace = 2.0                   # new bids a second; the six live bots together stay under the 40 the exchange takes from one wallet (reports/198). 3 until the coins came back (reports/199)
 shares = 5
-max_bids = 4000              # without soccer 1 200 are wanted on a Saturday morning; with it the 1 600 busiest markets of the afternoon
+max_bids = 4000              # without soccer 1 200 are wanted on a Saturday morning. Too few places or orders for all: esports, tennis and the like first, then soccer's first-half markets, then the busiest of the rest (Traps.first)
 max_event = 400
 max_event_positions = 4
 max_positions_usd = 25.0
