@@ -1,0 +1,5 @@
+# Twice the dollars only under dear sides. Written 26 Dec 2026, 10:59 UTC, before August was computed for it (the plain result of the live ladder in August was seen: $1 892 -> +$5 137, t 5.0, soccer + esports).
+Found on 1 Sep - 24 Dec 2026 (all sports without the NBA, every order of the second): the second dollar of the cheap ladder earns +776 % under sides that stood at 60 c or more before the fall ($8.2 a day -> +$64) and +258 % under
+sides at 40 - 60 c ($11.5 -> +$30). Twice the dollars from 60 c on: +$249 -> +$303 a day (first orders), +$259 -> +$319 (every order); chance of the -$30 stop within a fortnight 6 - 13 % -> 8 - 18 %.
+Test: soccer (all kinds of markets) and esports, 3 - 30 August 2026, the live ladder ($10 / 8 / 6 at 6 / 3 / 2 c), twice the dollars where the price of the side before the fall was >= 60 c. One look.
+Passed when the ADDED dollars, every order counted, (1) earn >= +100 % of their money with t >= 2 by game, (2) stay > 0 without the best one, (3) at least 3 of 4 weeks in plus.

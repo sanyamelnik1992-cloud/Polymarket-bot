@@ -1,0 +1,5 @@
+# The two cheapest bids stay longer. Written 26 Dec 2026, 10:58 UTC, before the band 20 - 28 cents was computed for August (August was opened before for other questions: 30 + 40 c, the third ladder, esports twice the dollars).
+Live since 26 Dec morning: bids at 6 / 3 / 2 c go in under a side from 40 c and are pulled when it falls under 28 c. Idea: the bids at 3 and 2 c stay until 20 c.
+Found on 1 Sep - 24 Dec 2026 (all sports but the NBA, fights, MLB), purchases with the lowest price of the side since it was at 40 c between 20 and 28 c, every order of the second counted:
+3 c $8.8 a day -> +$17.8 (t 2.5; without the five best +$6.0), 2 c $4.1 -> +$18.4 (t 2.6; +$4.9). 6 c: $29.5 -> +$33.5 (t 4.1), but with the -$30 stop it raises the chance of an early end from 18 to 40 %: not proposed.
+Test: soccer (all kinds of markets) and esports, 3 - 30 August 2026. One look. Passed when the added purchases at 3 and 2 c together (1) earn > 0 with t >= 2 by game, (2) stay > 0 without the best one, (3) at least 2 of 4 weeks are in plus.
