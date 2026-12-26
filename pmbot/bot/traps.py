@@ -964,7 +964,8 @@ class Traps:
         out = collections.Counter()
         for f in self.c.neighbours:
             try:
-                at = os.stat(f).st_mtime_ns
+                at = os.stat(f)
+                at = (at.st_mtime_ns, at.st_ino, at.st_size)   # the time alone stands still for some milliseconds: two sales in that time were one (a test on the server, 26 Dec, 06:35 UTC)
                 if self._theirs.get(f, (None,))[0] != at:
                     with open(f) as h:
                         d = json.load(h)

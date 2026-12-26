@@ -381,7 +381,8 @@ class Pairs:
         k, n = self.tok.get(token), 0.0
         for f in self.c.neighbours if k else ():
             try:
-                at = os.stat(f).st_mtime_ns
+                at = os.stat(f)
+                at = (at.st_mtime_ns, at.st_ino, at.st_size)   # as in traps.py: the time alone stands still for some milliseconds
                 if self._theirs.get(f, (None,))[0] != at:
                     with open(f) as h:
                         self._theirs[f] = (at, [(p["cid"], p["s"] if "s" in p else "UD".index(p["side"]), float(p.get("n") or 0.0)) for p in (json.load(h).get("positions") or {}).values() if p.get("cid")])
