@@ -29,13 +29,15 @@ pull_s = 0.6                 # a bid goes when the best bid was too near for 0.6
                              # twelve weeks, every month (reports/181), and doubles the chance that the test ends by bad luck
 watch = true                 # a process of its own follows the stream of the markets where our bids rest and tells a fall of the price within 50 ms: the bid is gone about 0.1 s after the price instead of 0.6 - 1.7. 26 Dec,
                              # NFL: 999 ms after a score somebody still found our bid (-$10). Two hours of recorded books: $20 lost instead of $48, the big orders met as often (reports/184). It fails: the asking goes on
-neighbours = ["data/state/traps_games_live/risk.json", "data/state/pairs_live/risk.json"]      # "Ловушки: спорт" can still hold shares of a market when the game begins, "Пары" buys and sells in the
+neighbours = ["data/state/traps_games_live/risk.json", "data/state/traps_mid_live/risk.json", "data/state/pairs_live/risk.json", "data/state/traps_top_live/risk.json"]      # "Ловушки: спорт" can still hold shares of a market when the game begins, "Ловушки: средние" and "Пары" buy and sell in the
                              # same markets: their shares are never taken for a purchase of this bot
 back = 0.9                   # sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the market
 min_volume = 0.0             # also markets where nobody has traded yet: 84 days, sweeps with less than $5 traded before them earned $32 a day more (89 fills, t 4.7, every month and sport; reports/179). The busiest
                              # come first when places are short (a Saturday afternoon), then these get none
 ramp_from = 2000
-ramp_per_min = 1400.0        # the pace of the orders themselves: 24 a second (Traps.PACE)
+ramp_per_min = 840.0         # the pace of the orders themselves: 14 a second (Traps.PACE)
+pace = 14.0                  # new bids a second; the five live ladders together stay under the 40 the exchange takes from one wallet (reports/198)
+slack = 0.12                 # a bid stays until the best bid of its side is under 28 cents (the line is 40): half the orders for the same bids, the same income in September and August (reports/198)
 shares = 5
 max_bids = 10000             # places on a Saturday or Sunday afternoon, when 5 000 markets are in play: with 5 000 bids 22 % of a Saturday afternoon's income and 13 % of a Sunday's went by, with 10 000 nothing (reports/186).
                              # On other days 1 000 - 3 000 are enough. A load test with 5 300 markets: the loop is 0.2 s late at the most. The exchange names no limit; the wallet had 16 900 orders at once
@@ -53,7 +55,7 @@ orders_file = true
 max_shares = 400             # one bid: ten dollars at three cents are 333 shares
 max_resting_usd = 100000.0    # the sum of all bids: bounded by their number, not by the wallet (the exchange counts the balance for each market separately). 25 Dec, 18:52 UTC: 5 000 stopped the bot at 1 490 bids
 reserve_usd = 60.0           # stays free for "Ступени" (at most 32 dollars open) and "Заявки заранее". The two other "Ловушки" stop at 120: this bot comes first for the money as it does for the places
-max_orders_hour = 95000      # a runaway guard above the pace of the bot itself (24 a second = 86 400): at 95 % of it no new bid until some are an hour old (TrapBroker.hot). 25 Dec, NBA, NFL and table tennis: 7.5 - 14 placements an hour for every resting bid
+max_orders_hour = 56000      # a runaway guard above the pace of the bot itself (14 a second = 50 400): at 95 % of it no new bid until some are an hour old (TrapBroker.hot)
 ttl_s = 3600                 # a bid expires by itself an hour after it was placed
 reconcile_every_s = 60.0
 

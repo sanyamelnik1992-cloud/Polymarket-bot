@@ -231,7 +231,7 @@ class RestBroker(MakerLiveBroker):
     def expiry(self, wall, end):
         return int(wall + self.lc.ttl_s)
 
-    def adopts(self, token, price):
+    def adopts(self, token, price, mo=None):
         """The cheap bids of "Ловушки: остальные рынки" (3 - 12 cents, reports/183) stand in the same markets."""
         return price > self.PRICE_LO - 0.02
 

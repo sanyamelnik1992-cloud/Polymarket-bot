@@ -252,7 +252,7 @@ def test_the_live_limits(tmp_path):
     assert c.traps.neighbours == [others[0].state_file, ops.bot_paths("pmbot-restbids-live")[1]] and others[0].traps.end_days > T.WIDE_DAYS                              # no market belongs to both
     src = open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()
     gap = float(re.search(r"PLACE_GAP_S = ([0-9.]+)", src).group(1))
-    assert tb.HOT * c.live.max_orders_hour > 3600 / gap / tb.Traps.PACE["wide"] and sum(1 / gap / x for x in tb.Traps.PACE.values()) < 40                               # all five bots together
+    assert tb.HOT * c.live.max_orders_hour > 3600 / gap / tb.Traps.PACE["wide"] and sum(1 / gap / x for k, x in tb.Traps.PACE.items() if k != "mid") < 40      # "mid" runs instead of this one and "updown" (reports/195)
     text = open(LIVE).read()
     for a, b in (("max_bids = 5000", "max_bids = 5001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 60.0", "max_positions_usd = 61.0"), ("test_stop = 30.0", "test_stop = 31.0"),
                  ("test_limit = 60.0", "test_limit = 61.0"), ("max_event = 60 ", "max_event = 61 "), ("max_event_positions = 3", "max_event_positions = 4"), ("reserve_usd = 120.0", "reserve_usd = 50.0"),

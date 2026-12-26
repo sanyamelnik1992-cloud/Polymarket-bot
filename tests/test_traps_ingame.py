@@ -504,7 +504,7 @@ def test_three_bots_together_stay_under_the_pace_of_the_exchange(tmp_path):
     assert tb.Traps.PLACE_GAP_S == 0.0                             # switched off for the other tests
     src = open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()
     gap = float(re.search(r"PLACE_GAP_S = ([0-9.]+)", src).group(1))
-    assert sum(1 / gap / tb.Traps.PACE[x] for x in ("ingame", "quiet", "games")) <= 36 and 1 / gap / tb.Traps.PACE["ingame"] > 20
+    assert gap == 0.085 and sum(1 / gap / tb.Traps.PACE[x] for x in ("ingame", "quiet", "games", "mid", "top")) < 40
 
     async def go():
         b, ck, j = t.make(tmp_path, live=True, n=12)
@@ -704,11 +704,46 @@ def test_no_bid_under_a_cheap_side(tmp_path):
     run(go())
 
 
+def test_a_bid_stays_through_a_flicker_of_twelve_cents(tmp_path):
+    """reports/198: the line is 40 cents. A bid goes in at 40 or more and stays down to 28; below that it goes at once, and comes back only at 40."""
+    async def go():
+        b, ck, j = make(tmp_path, at=(.41, .43), rungs=[[.06, 2.0], [.03, 2.0], [.02, 2.0]], lo=.40, slack=.12)
+        await settle(b, ck, n=6)
+        n = len(prices(b))
+        assert n == 3 and b.lines() == [.28] and b.wants == 6      # three on each side: the other one is at 57 cents
+        for v in (.36, .30, .285):
+            b.feed.set("0xc1", v, v + .02)
+            assert b.fallen("0xc1", 0, v, ck.t) == []
+            b.rank()                                               # it keeps its place in the list too
+            await settle(b, ck, n=4)
+            assert len(prices(b)) == n and b.wants == 6, v
+        gone = b.fallen("0xc1", 0, .27, ck.t)
+        assert len(gone) == n
+        for k in gone:
+            b.sides[k].busy = False
+        b.feed.set("0xc1", .27, .29)
+        await settle(b, ck, n=6)
+        assert prices(b) == []
+        b.feed.set("0xc1", .36, .38)
+        b.rank()
+        await settle(b, ck, n=6)
+        assert prices(b) == [] and b.wants == 3                    # 36 cents holds a bid, but does not bring a new one; only the other side needs places
+        b.feed.set("0xc1", .40, .42)
+        b.rank()
+        await settle(b, ck, n=6)
+        assert len(prices(b)) == n and b.wants == 6
+    run(go())
+    s = open(os.path.join(t.ROOT, "config", "traps_mid_live.toml")).read().replace("[traps]\n", "[traps]\nslack = 0.12\n", 1)
+    (tmp_path / "x.toml").write_text(s)
+    with pytest.raises(ValueError):
+        tb.load_config(str(tmp_path / "x.toml"), live_flag=True)   # the middle ladder failed August with it
+
+
 def test_the_watcher_knows_the_line_of_the_cheapest_side_allowed(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
     b = tb.Traps(c, J(), broker=tb.PaperTraps(c.live, journal=J(), clock=Clock()), clock=Clock(), get=None)
-    assert b.watch.cmd[-1:] == ["0.38"] and b.watch.cmd[-2] == "pmbot.bot.watch" and [b.line(d) for d, _ in b.rungs] == [.40] * 3
-    c.traps.lo = .10
+    assert b.watch.cmd[-1:] == ["0.28"] and b.watch.cmd[-2] == "pmbot.bot.watch" and [b.line(d) for d, _ in b.rungs] == [.40] * 3
+    c.traps.lo, c.traps.slack = .10, .02
     b = tb.Traps(c, J(), broker=tb.PaperTraps(c.live, journal=J(), clock=Clock()), clock=Clock(), get=None)
     assert b.watch.cmd[-3:] == ["0.2", "0.21", "0.24"]                                          # without the limit: 20 cents above each bid, less the slack
 
@@ -874,6 +909,8 @@ def test_a_purchase_the_stream_did_not_tell_is_found_in_the_wallet(tmp_path):
         assert await br.look_late() == () and len(br.late) == 3                # no answer is no answer: asked again two seconds later
         assert await br.look_late() == ()
         ck.t += 4
+        assert await br.look_late() == () and not b.pos                       # 53 shares of which nobody told: perhaps a sale that has not left the wallet yet, so once more
+        ck.t += 6
         assert await br.look_late() == set(yes.values()) and not br.late and not br.unsure
         assert b.pos["0xc1|0"]["n"] == n[0] + 20 and [(f["price"], f["size"]) for f in j.of("mm_exec")] == [(sorted(yes)[2], n[0]), (sorted(yes)[1], 20)]
     run(go())
@@ -964,8 +1001,8 @@ def test_one_bad_look_does_not_end_the_late_loop(tmp_path):
 
 def test_both_sports_bots_know_of_each_other():
     c = {n: tb.load_config(os.path.join(t.ROOT, "config", f"traps_{n}_live.toml"), live_flag=True) for n in ("ingame", "games")}
-    pairs = "data/state/pairs_live/risk.json"                                  # "Пары" (reports/194) buys and sells in the same markets
-    assert c["ingame"].traps.neighbours == [c["games"].state_file, pairs] and c["games"].traps.neighbours == [c["ingame"].state_file, pairs]
+    more = [f"data/state/{x}_live/risk.json" for x in ("traps_mid", "pairs", "traps_top")]     # "Ловушки: средние" (reports/195), "Пары" (194) and "Ловушки: верхние" (196) buy and sell in the same markets
+    assert c["ingame"].traps.neighbours == [c["games"].state_file, *more] and c["games"].traps.neighbours == [c["ingame"].state_file, *more]
 
 
 def test_the_bids_during_games_come_first_for_the_money(tmp_path):

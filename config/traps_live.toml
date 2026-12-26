@@ -19,6 +19,7 @@ no_x = 0.5                   # half of the dollars on "No": one piece of news en
 gap = 0.25                   # each rests only while the best bid of its side is 25 cents above it
 max_sides = 2000
 max_bids = 3000              # more bring nothing; what this bot really has: `portion` of what the bids during games leave of `together`
+pace = 3.3                   # new bids a second; the five live ladders together stay under the 40 the exchange takes from one wallet (reports/198)
 together = 25000             # all bids of the three traps bots of this wallet: room for the 10 000 of a Saturday afternoon beside these (reports/186). The exchange has taken 16 900 (26 Dec, 04:00 UTC), its limit is not known; a refusal (trap_full): this bot and "Ловушки: спорт" go down together
 yields_to = "data/state/traps_ingame_live/wants.json"      # a bid during a game earns five times as much an hour as one that waits before a game: that bot takes its places first
 portion = 0.38

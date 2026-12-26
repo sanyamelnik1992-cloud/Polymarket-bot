@@ -34,6 +34,7 @@ FIGHTS = frozenset("mma ufc boxing".split())       # their listed start is the f
 SPORTS = (("soccer", "soccer"), ("nfl", "nfl"), ("cfb", "cfb"), ("nba", "nba"), ("cbb", "cbb"), ("ncaa-basketball", "cbb"), ("nhl", "nhl"), ("tennis", "tennis"),
           ("esports", "esports"), ("basketball", "basketball"))
 LEAGUES = frozenset("nfl cfb nba cbb nhl cwbb mlb".split())
+FAMS = LEAGUES | {v for _, v in SPORTS} | {"other"}             # every name `sport_of` can give
 G_CONST, G_TRADED, G_USD, G_BEST = -7.615 + 0.276, 0.876, -0.081 / 5, 0.507
 G_HOURS = ((1, 0.0), (3, -0.264), (6, -0.997), (12, -1.304), (24, -1.344), (1e9, -2.09))
 G_SPORT = {"esports": 1.823, "tennis": 1.213, "nba": 0.940, "soccer": -1.068, "nfl": -0.221, "cfb": -1.163, "cbb": -0.066, "mlb": 0.362, "nhl": 0.002, "basketball": 0.118}

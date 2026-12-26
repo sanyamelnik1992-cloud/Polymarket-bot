@@ -561,7 +561,7 @@ class Client(FakeClient):
         return await super().cancel_market_orders(**kw)
 
     def list_open_orders(self, **kw):
-        return Pager([types.SimpleNamespace(id=k, asset_id=v["asset_id"], price=v.get("price"), size_matched=self.matched.get(k, 0)) for k, v in self.open.items() if k not in self.gone])
+        return Pager([types.SimpleNamespace(id=k, asset_id=v["asset_id"], price=v.get("price"), side=v.get("side"), size_matched=self.matched.get(k, 0)) for k, v in self.open.items() if k not in self.gone])
 
 
 class Taker:
@@ -1220,6 +1220,9 @@ def test_after_a_mass_removal_the_bids_come_back_at_once(tmp_path):
         n = len(cl.calls)
         for _ in range(70):                                                    # what late_loop does with them: one look into the wallet a token
             await br.look_late()
+        assert not b.pos and set(br.unsure) == {"y7"}                          # shares nobody told of are believed at the second look only
+        ck.t += 6
+        await br.look_late()
         assert set(b.pos) == {"0xc7|0"} and b.pos["0xc7|0"]["n"] == 5 and not br.late and not br.unsure and len(cl.calls) == n
         b.dirty |= set(b.sides)
         await steps(b)

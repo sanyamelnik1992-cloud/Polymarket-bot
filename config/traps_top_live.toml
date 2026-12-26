@@ -1,0 +1,57 @@
+# "Ловушки: верхние" with REAL MONEY (pmbot/bot/traps.py, what = "ingame", role = "top", reports/196): the third ladder during games, five shares at 60, 50, 40 and 30 cents, above those of "Ловушки: средние"
+# (20 and 12) and "Ловушки: во время игры" (6, 3 and 2), with its own money. The owner, 26 Dec 2026: "сделай как те коешльки которые зарабатывают но лучше что бы мы их обгоняли", "если ты уверен и все проверил я
+# даю тебе разрешение запускать все на деньги".
+# Only in the sports where few others sell on the same piece of news. In soccer, NHL and NFL half of the purchases this high come from the second and third seller after a goal, and the plus is gone.
+# Every order of a second counted, five shares a bid: August (nobody had looked at it) $18.9 -> +$11.0 a day, 83 % of the purchases won, 23 of 27 days; esports (28 days nobody had looked at) $24.0 -> +$9.7, 79 %, 25 of 28.
+journal_dir = "data/journal-traps-top-live"
+
+[traps]
+what = "ingame"
+role = "top"
+tags = ["games"]             # as the other two: every sport but fights and mlb, without the NBA (unheld)
+skip_fams = ["soccer", "nhl", "nfl"]      # soccer waits for the measurement of reports/197
+gap_fams = { soccer = 0.30 }
+back_h = 14.0
+max_volume = 100000.0        # the markets of the test
+skip_types = ["tennis_completed_match"]
+rungs = [[0.60, 3.0], [0.50, 2.5], [0.40, 2.0], [0.30, 1.5]]           # price, dollars: five shares each, the least the exchange takes
+gap = 0.20                   # a bid rests only while the best bid of its side is 20 cents above it; it goes two cents nearer
+lo = 0.40
+unheld = 0.0
+poll_s = 1.0
+pull_s = 0.6
+watch = true
+neighbours = ["data/state/traps_ingame_live/risk.json", "data/state/traps_mid_live/risk.json", "data/state/traps_games_live/risk.json", "data/state/pairs_live/risk.json"]      # shares and offers of the others in the same markets
+yields_to = "data/state/traps_ingame_live/wants.json"      # a refusal "no more orders" is told where the ladders look: they make room
+offer = 0.3                  # sold at the best price of the other sellers less a cent, never under 30 % of the price before the fall
+back = 0.9                   # less than five shares cannot be offered: sold when the best bid is back at 90 % of the price before, else held to the end
+min_volume = 0.0
+ramp_from = 1500
+ramp_per_min = 180.0         # the pace of the orders themselves: 3 a second (Traps.PACE)
+pace = 3.0                   # new bids a second; the five live ladders together stay under the 40 the exchange takes from one wallet (reports/198)
+shares = 5
+max_bids = 4000              # without soccer 1 200 are wanted on a Saturday morning; with it the 1 600 busiest markets of the afternoon
+max_event = 400
+max_event_positions = 4
+max_positions_usd = 25.0
+test_since = "2026-12-26"
+test_stop = 15.0
+test_limit = 25.0
+universe_every_s = 60.0
+parallel = 20
+orders_file = true
+
+[live]
+max_shares = 5
+max_resting_usd = 12000.0    # bounded by the number of bids, not by the wallet (the exchange counts the balance for each market separately)
+reserve_usd = 100.0          # stays free for the other live bots: "Ловушки: во время игры" stops at 60, so it comes first for the money
+max_orders_hour = 12500      # a runaway guard above the pace of the bot itself (3 a second = 10 900)
+ttl_s = 3600
+reconcile_every_s = 60.0
+
+[risk]
+state_file = "data/state/traps_top_live/risk.json"
+kill_file = "STOP"
+
+[execution]
+mode = "live"
