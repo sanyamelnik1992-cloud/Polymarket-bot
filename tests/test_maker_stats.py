@@ -475,7 +475,7 @@ def test_one_failed_heartbeat_is_not_an_alert_two_in_a_row_are_and_the_all_clear
     ok = a.render("heartbeat_ok", {"after": 3})
     assert ok.startswith("✅") and "3 heartbeat подряд" in ok and balanced(ok)
     assert a.render("heartbeat_ok", {"after": 1}) is None
-    assert a.render("api_error", {"op": "place", "err": "TransportError", "error": "x", "backoff_s": 2.0})   # other calls still alert
+    assert a.render("api_error", {"op": "place", "err": "UnexpectedResponseError", "error": "x", "backoff_s": 2.0})   # other calls still alert; a broken line only when it goes on (tests/test_conn.py)
     b = TelegramAlerts(token="", chat="", config_path="config/lock_99_live.toml", mode="live")
     assert b.render("heartbeat_error", {"error": "other brokers log no n"})                                   # unchanged for them
 

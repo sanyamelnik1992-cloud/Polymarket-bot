@@ -36,6 +36,7 @@ from .. import traps as T
 from ..config import GAMMA
 from ..http import get_json
 from .bookfeed import BookFeed, PollFeed
+from .conn import keep_fresh
 from .live import LiveGateError, TakerLiveBroker, check_env, check_geoblock
 from .maker_live import UNKNOWN_PLACE, LiveOrder, MakerLiveBroker, MakerLiveCfg, sdk_logger
 from .watch import Watch
@@ -69,7 +70,7 @@ class TrapCfg:
     near: float = 0.02               # a bid closer than depth - near is pulled at once
     far: float = 0.03                # a bid further than depth + far for calm_s is raised
     calm_s: float = 120.0
-    lo: float = 0.10                 # best bid of the side
+    lo: float = 0.10                 # best bid of the side. ingame: no bid rests under a side that is cheaper than this, whatever `gap` allows (reports/193); `hi` is for the bids that wait
     hi: float = 0.90
     shares: float = 5.0              # one bid; with `rungs` the smallest one
     rungs: list = field(default_factory=list)      # a ladder: [[depth, dollars], ...], the first depth = `depth`; each bid is so many dollars of shares (at least `shares`, at most live.max_shares)
@@ -101,10 +102,11 @@ class TrapCfg:
     extra: bool = False              # paper: also crypto and season markets (T.family), marked and outside the exam
     pull_s: float = 1.0              # ingame: a bid goes when the best bid was too near for so long (0 with the stream = at once, see on_best): quotes flicker all the time in a game (without it: 250 cancels a minute for 500 bids), and
                                      # a purchase right after the book fell is no loss either (real purchases of three wallets of this kind: +40 % on 4 683 of them)
+    no_x: float = 1.0                # quiet, games: this share of the dollars in bids on the second side ("No"): one piece of news ends a "No" at that moment and every bid on it is sold to (reports/187)
     gap: float = 0.20                # ingame: `rungs` = [[price, dollars], ...], cheaper and cheaper; a bid rests only while the best bid of its side is at least so much above it (the same for `cheap`)
     poll_s: float = 0.0              # ingame, live: the best prices are asked every so many seconds (PollFeed) instead of following every change of every book; 0 = follow
     watch: bool = False              # ingame, live, with poll_s: a process of its own follows the stream of the markets with our bids and tells a fall of the price at once (watch.py, reports/184)
-    unheld: float = 1.0              # ingame: this share of the dollars in markets where the exchange does not hold a taker's order for a second (the NBA): nobody is quick enough there (reports/185)
+    unheld: float = 1.0              # ingame: this share of the dollars in markets where the exchange does not hold a taker's order for a second (the NBA): nobody is quick enough there (reports/185); 0 = no bids in them at all
     high: float = 0.0                # ingame: where the best bid of a side is at least this (0 = nowhere), its bids are
     high_x: float = 1.0              # so many times the dollars: the higher the price before one order runs through the book, the oftener it comes back (reports/186)
     back: float = 0.0                # ingame: what was bought is sold as soon as the best bid is back at this share of its old value (0 = always held to the end)
@@ -216,18 +218,20 @@ def load_config(path, live_flag=False):
         r = [(float(q), float(u)) for q, u in c.rungs]
         if not 1 <= len(r) <= 6 or any(not a[0] > b[0] for a, b in zip(r, r[1:])) or not 0.01 <= r[-1][0] <= r[0][0] <= 0.60 or not all(1 <= u for _, u in r) or not 0.10 <= c.gap <= 0.40:
             raise ValueError("traps.rungs: one to six [price, dollars], cheaper and cheaper, 0.01 - 0.60, at least a dollar each; gap 0.10 - 0.40")
-        if not (c.high == 0 and c.high_x == 1 or 0.40 <= c.high <= 0.95 and 1 < c.high_x <= 4) or (c.high and c.rungs and c.high < r[0][0] + c.gap):
-            raise ValueError("traps.high 0.40 - 0.95 (at least the first rung + gap) with high_x over 1, up to 4; both or none")
+        if not (c.high == 0 and c.high_x == 1 or 0.40 <= c.high <= 0.95 and 1 < c.high_x <= 4) or (c.high and c.rungs and c.high < max(r[0][0] + c.gap, c.lo)):
+            raise ValueError("traps.high 0.40 - 0.95 (at least the first rung + gap, and lo) with high_x over 1, up to 4; both or none")
         if not 0 <= c.pull_s <= 5 or not (c.back == 0 or 0.5 <= c.back <= 1):
             raise ValueError("traps: pull_s 0 - 5, back 0 or 0.5 - 1")
         if mode == "live" and c.high_x * sum(u for _, u in r) > caps_of(c)["ladder_usd"] + 1e-9:
             raise ValueError(f"traps.rungs: {c.high_x * sum(u for _, u in r):g} dollars in one market side, at most {caps_of(c)['ladder_usd']}")
         if mode == "live" and c.gap < 0.20 - 1e-9:
             raise ValueError("traps.gap: a bid nearer than 20 cents under the best bid did not pass its test, no real money there")
-        if not 0.1 <= c.unheld <= 1:
-            raise ValueError("traps.unheld 0.1 - 1: a share of the dollars")
+        if not (c.unheld == 0 or 0.1 <= c.unheld <= 1):
+            raise ValueError("traps.unheld 0 (no bids in the markets without the second of hold) or 0.1 - 1: a share of the dollars")
         if not c.shares <= lc.max_shares <= 1000:
             raise ValueError("live.max_shares: traps.shares .. 1000")
+    if not 0.1 <= c.no_x <= 1 or c.no_x != 1 and c.what == "ingame":
+        raise ValueError("traps.no_x 0.1 - 1 (quiet, games): a share of the dollars")
     if c.cheap:
         r = [(float(q), float(u)) for q, u in c.cheap]
         if c.what == "ingame" or len(r) + len(c.rungs) > 6 or any(not a[0] > b[0] for a, b in zip(r, r[1:])) or not 0.01 <= r[-1][0] <= r[0][0] <= 0.20 or not all(1 <= u for _, u in r) or not 0.20 <= c.gap <= 0.40:
@@ -391,6 +395,7 @@ class TrapBroker(MakerLiveBroker):
             from polymarket import AsyncSecureClient
             self.client = await AsyncSecureClient.create(private_key=self._env["PMBOT_PRIVATE_KEY"], wallet=self._env.get("PMBOT_WALLET") or None,
                                                          logger=sdk_logger(self._note_lat))
+            self.fresh = await keep_fresh(self.client)         # a new connection before the exchange ends the old one (10 000 requests, within the hour)
         self.meta = getattr(getattr(self.client, "_ctx", None), "order_metadata", None)
         if hasattr(getattr(self.meta, "_markets", None), "_ttl_s"):
             self.meta._markets._ttl_s = META_S
@@ -405,6 +410,7 @@ class TrapBroker(MakerLiveBroker):
         return True
 
     meta = None                                # the library's memory of the markets
+    fresh = None                               # the connection of the orders (conn.py)
 
     def note_market(self, token, cid):
         """The library asks two questions before it signs an order for a token it does not know ("which market is this?", "its tick, its contract?") and the second one again every ten
@@ -876,7 +882,7 @@ class Traps:
         self.broker.urgent, self.broker.yields = c.what == "ingame", c.what != "ingame"
         if cfg.mode == "live" and (c.together or c.what == "ingame"):
             self.broker.on_full = lambda n: self.tell("full", n)
-        if c.what == "ingame":                                 # an order of the wallet at another price is another bot's (`kinds`: "Ловушки", games: "Пары", reports/187): never taken for a stray one of ours
+        if c.what == "ingame":                                 # an order of the wallet at another price is another bot's (`kinds`: "Ловушки", games: "Пары", reports/194): never taken for a stray one of ours
             self.broker.rungs = [q for q, _ in self.rungs]
         if c.neighbours:
             self.broker.others = self.shares_of_others
@@ -886,7 +892,7 @@ class Traps:
         # the message that says the price has gone pulls the bids itself, in the same moment. 25 Dec 2026, 23:41:48.369 UTC: DOGE jumps, 0.52 -> 0.12 in the short market; 207 ms later another bot sold to
         # our bid, which was to go after 300 - 600 ms. All three purchases of that evening were of this kind and all lost (reports/183). A cancel takes 35 ms, the stream is 11 ms late
         self.fast = c.what == "ingame" and not c.poll_s and c.pull_s == 0
-        self.watch, self._gone, self._near = Watch([d + c.gap - 0.02 for d, _ in self.rungs], self.on_fall) if c.watch else None, [], {}      # _near: condition id -> when a bid of ours was there last
+        self.watch, self._gone, self._near = Watch(sorted({round(self.line(d) - 0.02, 4) for d, _ in self.rungs}), self.on_fall) if c.watch else None, [], {}      # _near: condition id -> when a bid of ours was there last
         self.M, self.F, self.f_t = {}, {}, 0.0                 # condition id -> market; -> (read when, its orders of the last 14 days); the last full refresh
         self.sides, self.order = {}, []                        # (condition id, 0 / 1) -> Side; the chosen ones, best first
         self.expect = 0.0                                      # purchases a day the model expects of the bids that count
@@ -1004,11 +1010,21 @@ class Traps:
         """Has rung `r` a place under the best bid `b`?"""
         return T.bid_price(b, self.rungs[r][0]) is not None if r < self.hang else b >= self.rungs[r][0] + self.c.gap - 1e-9
 
+    def line(self, d):
+        """ingame: the best bid of its side under which a bid at the price `d` rests: `gap` above it, and never less than `lo`."""
+        return max(d + self.c.gap, self.c.lo)
+
+    def held(self, m):
+        """ingame: may this market have bids? With `unheld` = 0 only where the exchange holds a taker's order for a second (not the NBA)."""
+        return self.c.unheld > 0 or m.get("hold", 1.0) >= 1.0
+
     def lot(self, k, price):
         """Whole shares of a bid at `price`."""
         usd = self.rungs[k[2] if len(k) > 2 else 0][1]
         if self.c.unheld != 1.0 and self.M.get(k[0], {}).get("hold", 1.0) < 1.0:
             usd *= self.c.unheld
+        if k[1] == 1:
+            usd *= self.c.no_x
         if self.c.high and (self.best(k[0], k[1]) or 0.0) >= self.c.high - 1e-9:
             usd *= self.c.high_x
         return min(self.cfg.live.max_shares, max(self.c.shares, math.floor(usd / price + 1e-6)))
@@ -1049,7 +1065,7 @@ class Traps:
         gone = []
         for k in self.ladder(cid, s):
             x = self.sides.get(k)
-            if x is not None and v < x.d + self.c.gap - (0.02 if x.oid else 0.0) - 1e-9:
+            if x is not None and v < self.line(x.d) - (0.02 if x.oid else 0.0) - 1e-9:
                 x.hi_t = None
                 if x.oid and not x.busy:
                     x.busy, x.pt = True, now
@@ -1126,20 +1142,18 @@ class Traps:
         n, keys = collections.Counter(), []
         for m in sorted(self.M.values(), key=lambda m: (-m["vol"], m["cid"])):         # the busiest markets first: when there is no place for all, those are swept most often
             for s in (0, 1):
-                if n[m["ev"]] < self.c.max_event and "start" in m and m["min"] <= self.c.shares and m["vol"] >= self.c.min_volume and m["typ"] not in self.c.skip_types:
+                if n[m["ev"]] < self.c.max_event and "start" in m and m["min"] <= self.c.shares and m["vol"] >= self.c.min_volume and m["typ"] not in self.c.skip_types and self.held(m):
                     n[m["ev"]] += 1
                     keys += self.ladder(m["cid"], s)
         def may(k):
             t = self.feed.top.get(k[0]) or (self.M[k[0]]["bid"], self.M[k[0]]["ask"])
-            return (t[0] if k[1] == 0 else 1 - t[1]) >= self.rungs[k[2] if len(k) > 2 else 0][0] + self.c.gap - 0.02 - 1e-9
+            return (t[0] if k[1] == 0 else 1 - t[1]) >= self.line(self.rungs[k[2] if len(k) > 2 else 0][0]) - 0.02 - 1e-9
         fit = [may(k) for k in keys]
         if self.c.assets and len(keys) <= self.c.max_bids:     # a window of five minutes cannot wait a minute for the next list: all its places at once
             fit = [True] * len(keys)
-        if sum(fit) > self.c.max_bids:                         # not enough places (a Saturday afternoon): the first, dearest rung earns least a place, it waits behind the cheaper ones of all markets
-            keys = [k for k in keys if len(k) > 2] + [k for k in keys if len(k) == 2]
-            fit = [may(k) for k in keys]
         self.order, self.place, self.expect, self.wants = [], {}, 0.0, 0
-        for k, ok in zip(keys, fit):                           # a side whose price is too low for a bid now takes no place, but it is watched
+        for k, ok in zip(keys, fit):                           # a side whose price is too low for a bid now takes no place, but it is watched. Not enough places (a Saturday afternoon): the busiest markets
+            #                                                    keep all their bids, the last ones get none: 1 500 markets make 97 % of the income (reports/193)
             self.wants += ok
             if self.wants > self.c.max_bids:
                 self.wants = self.c.max_bids
@@ -1184,13 +1198,13 @@ class Traps:
         return self._places
 
     def want_ingame(self, k, x, m, now):
-        """A fixed price; the bid rests only while the best bid of its side is `gap` above it (two cents nearer before it is pulled). So only an order that starts up there and runs through the
+        """A fixed price; the bid rests only while the best bid of its side is `gap` above it and at least `lo` (two cents nearer before it is pulled). So only an order that starts up there and runs through the
         book down to us can reach it; whoever leaves a bid standing while the price walks down loses (research of 25 Dec 2026)."""
         b = self.best(x.cid, x.s) or 0.0
         if now < m["start"] or (self.c.assets and now >= m["end"] - self.c.stop_s) or f"{x.cid}|{x.s}|{x.d:g}" in self.done:
             x.hi_t = x.lo_t = None
             return None
-        if b >= x.d + self.c.gap - (0.02 if x.oid else 0.0) - 1e-9:
+        if b >= self.line(x.d) - (0.02 if x.oid else 0.0) - 1e-9:
             x.lo_t = None
             if x.oid:
                 if self.c.high and b >= self.c.high + 0.03 - 1e-9 and self.lot(k, x.d) > 1.5 * self.broker.orders[x.oid].size:
@@ -1719,7 +1733,7 @@ class Traps:
                         U, taken = await asyncio.to_thread(T.fetch_wide, self._get, now, self.c.kinds, self.c.max_volume), {c for (c, _), n in self.neighbours().items() if n > DUST}
                         U = [m for m in U if m["cid"] not in taken]
                     else:
-                        U = await asyncio.to_thread(T.fetch_ingame, self._get, now, self.c.back_h, self.c.max_volume, self.c.tags)
+                        U = [m for m in await asyncio.to_thread(T.fetch_ingame, self._get, now, self.c.back_h, self.c.max_volume, self.c.tags) if self.held(m)]
                     self.done = {c: t for c, t in self.done.items() if t > now - (9 if self.c.kinds else 2) * 86400}      # a rung of a market side buys once
                 else:
                     U = await asyncio.to_thread(T.fetch_universe, self._get, now, self.c.end_days, self.c.min_volume, self.c.min_event, 0.2, self.c.extra)
@@ -1756,11 +1770,11 @@ class Traps:
             await self.nap(self.c.universe_every_s)
 
     def log_status(self):
-        now, bids = self.clock(), [o for k, o in self.broker.orders.items() if k not in self.broker.sells]
+        now, bids, line = self.clock(), [o for k, o in self.broker.orders.items() if k not in self.broker.sells], getattr(self.broker, "fresh", None)
         marks = sum(p["n"] * (self.best(p["cid"], p["s"]) or 0.0) + p["got"] - p["paid"] for p in self.pos.values())
         self.journal.log("status", open_worst=round(self.open_cost(), 2), places=self._places, wants=self.wants, resting=len(bids), resting_usd=round(self.broker.open_usd(), 2), chosen=len(self.order), why=self.why,
                          positions=len(self.pos), marks=round(marks, 2), total=round(self.realized, 4), bets=self.bets, lost=self.lost, room=round(self.room(), 2),
-                         stats=dict(self.stats), broker=dict(self.broker.stats), latency=self.broker.latency_report(), feed=dict(self.feed.stats), feed_age=round(self.feed.age(), 1), watch=self.watch.report() if self.watch else None,
+                         stats=dict(self.stats), broker=dict(self.broker.stats), conn=[line.turns, line.n] if line else None, latency=self.broker.latency_report(), feed=dict(self.feed.stats), feed_age=round(self.feed.age(), 1), watch=self.watch.report() if self.watch else None,
                          oldest_h=round(max(((now - p["t"]) / 3600 for p in self.pos.values()), default=0.0), 1), loop_ms=self.spread(self.lates), pull_ms=self.spread(self.pulls))
 
     @staticmethod

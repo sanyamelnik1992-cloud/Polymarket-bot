@@ -1,4 +1,4 @@
-"""Run "Пары" (pmbot/bot/pairs.py, reports/187): two-sided bids in the markets of games being played.
+"""Run "Пары" (pmbot/bot/pairs.py, reports/194): two-sided bids in the markets of games being played.
 
   paper:  python scripts/run_pairs.py --config config/pairs.toml                 (no keys, no orders)
   live:   python scripts/run_pairs.py --config config/pairs_live.toml --live     (REAL MONEY)

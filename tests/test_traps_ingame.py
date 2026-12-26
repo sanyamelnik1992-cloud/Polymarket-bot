@@ -315,16 +315,16 @@ def test_two_bots_of_one_wallet_follow_each_other_in_a_market(tmp_path):
         ck.t = NOW + 7201                                          # the game begins
         await both(g, i, ck, n=5)
         mine = set(i.broker.orders)
-        assert len(mine) == 12 and mine == set(cl.open) and not g.broker.orders      # 12, 6 and 3 cents on both sides of two markets
+        assert len(mine) == 12 and mine == set(cl.open) and not g.broker.orders      # 6, 3 and 2 cents on both sides of two markets
         for _ in range(4):                                         # the bot of the hours before looks at its orders again and again: these are none of its own
             ck.t += 90
             await g.broker.reconcile()
             await i.broker.reconcile()
         assert set(cl.open) == mine and not g.journal.of("trap_stray") and not i.journal.of("trap_stray")
-        o = next(o for o in mine if i.broker.orders[o].token == "y1" and i.broker.orders[o].price == .12)
+        o = next(o for o in mine if i.broker.orders[o].token == "y1" and i.broker.orders[o].price == .06)
         cl.open.pop(o)
         for b in (g, i):                                           # both hear of every trade of the wallet
-            b.broker.handle_trade(t.trade("t1", "MATCHED", (o, 8, .12, t.WALLET, "y1")))
+            b.broker.handle_trade(t.trade("t1", "MATCHED", (o, 8, .06, t.WALLET, "y1")))
         assert not g.pos and len(i.pos) == 1 and not g.broker.taker.sales
         assert await g.broker.quiesce() == 0 and set(cl.open) == mine - {o}         # its stop leaves them alone too
         await i.broker.quiesce()
@@ -350,7 +350,7 @@ def test_before_the_start_a_lost_order_is_still_ours(tmp_path):
         ck.t = NOW + 7300                                          # during the game: only a purchase at one of our prices can be ours
         i.broker.handle_trade(t.trade("t2", "MATCHED", ("x1", 5, .33, t.WALLET, "y1")))
         assert not i.pos
-        i.broker.handle_trade(t.trade("t3", "MATCHED", ("x2", 8, .12, t.WALLET, "y1")))
+        i.broker.handle_trade(t.trade("t3", "MATCHED", ("x2", 8, .06, t.WALLET, "y1")))
         assert i.pos["0xc1|0"]["n"] == 8
     run(go())
 
@@ -373,7 +373,8 @@ def test_the_live_limits(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
     p = tb.load_config(INGAME)
     assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 60, 30, 60, 60)
-    assert c.traps.rungs == [[.12, 4.0], [.06, 10.0], [.03, 10.0]] and c.traps.poll_s + c.traps.pull_s <= 1.2 and {q for q, _ in c.traps.rungs} < {q for q, _ in p.traps.rungs} and c.traps.back == .9         # reports/181: without the bids at 30 and 20 cents; the paper twin keeps them
+    assert c.traps.rungs == [[.06, 10.0], [.03, 8.0], [.02, 6.0]] and c.traps.lo == .40 and c.traps.poll_s + c.traps.pull_s <= 1.2 and c.traps.back == .9         # reports/193: only under a side from 40 cents on
+    assert sum(u for _, u in c.traps.rungs) == tb.CAPS["ingame"]["ladder_usd"] == 24 and (p.traps.lo, max(q for q, _ in p.traps.rungs)) == (.10, .30)              # the paper twin keeps the old ladder
     assert (c.traps.gap, c.traps.back_h) == (p.traps.gap, p.traps.back_h) and set(c.traps.tags) <= set(p.traps.tags)
     assert (c.traps.max_volume, p.traps.max_volume) == (1e6, 1e5) and c.traps.skip_types == ["tennis_completed_match"]         # reports/179: the big markets passed their own test
     assert c.state_file != p.state_file and c.journal_dir == "data/journal-traps-ingame-live"
@@ -381,7 +382,7 @@ def test_the_live_limits(tmp_path):
     assert tb.HOT * c.live.max_orders_hour > 3600 / float(re.search(r"PLACE_GAP_S = ([0-9.]+)", src).group(1)) / tb.Traps.PACE["ingame"]
     text = open(LIVE).read()
     for a, b in (("max_bids = 10000", "max_bids = 10001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 60.0", "max_positions_usd = 61.0"), ("test_stop = 30.0", "test_stop = 31.0"), ("test_limit = 60.0", "test_limit = 61.0"),
-                 ("max_event = 400 ", "max_event = 401 "), ("max_event_positions = 6", "max_event_positions = 7"), ("reserve_usd = 60.0", "reserve_usd = 50.0"), ("[0.12, 4.0]", "[0.12, 8.0]"), ("gap = 0.20", "gap = 0.15"),
+                 ("max_event = 400 ", "max_event = 401 "), ("max_event_positions = 6", "max_event_positions = 7"), ("reserve_usd = 60.0", "reserve_usd = 50.0"), ("[0.06, 10.0], [", "[0.06, 14.0], ["), ("gap = 0.20", "gap = 0.15"),
                  ("max_resting_usd = 100000.0", "max_resting_usd = 5000.0"), ("poll_s = 0.5", "poll_s = 0.1"), ("poll_s = 0.5", "poll_s = 5.0")):
         assert text.count(a) == 1, a
         (tmp_path / "x.toml").write_text(text.replace(a, b))
@@ -398,21 +399,24 @@ def test_the_live_limits(tmp_path):
         tb.load_config(str(tmp_path / "x.toml"))
 
 
-def test_when_places_are_short_the_dearest_rung_waits(tmp_path):
+def test_when_places_are_short_the_busiest_markets_keep_all_their_bids(tmp_path):
     b, ck, j = make(tmp_path, n=10)
+    for i, m in enumerate(sorted(b.M.values(), key=lambda m: m["cid"])):
+        m["vol"] = 5000.0 + 100 * (i % 5) + i                                                                                              # the busiest are 0xc5 and its like, not the first of the list
+    busy = [m["cid"] for m in sorted(b.M.values(), key=lambda m: -m["vol"])]
     b.c.max_bids = 100
     b.rank()
-    assert len(b.order) == 100 and b.order[:5] == [("0xc1", 0), ("0xc1", 0, 1), ("0xc1", 0, 2), ("0xc1", 0, 3), ("0xc1", 0, 4)]      # a place for everybody
-    b.c.max_bids = 90
-    b.rank()
-    assert len(b.order) == 90 and sum(len(k) == 2 for k in b.order) == 10 and all(len(k) == 3 for k in b.order[:80])                 # ten of the 20 bids at 30 cents
+    assert len(b.order) == 100 and b.order[:5] == [(busy[0], 0), (busy[0], 0, 1), (busy[0], 0, 2), (busy[0], 0, 3), (busy[0], 0, 4)]  # a place for everybody
+    for places in (90, 40, 25):
+        b.c.max_bids = places
+        b.rank()
+        assert b.wants == len(b.order) == places
+        assert [k[0] for k in b.order] == [c for c in busy for _ in range(10)][:places]                                             # market by market, both sides with all their rungs, also the dearest one
+        assert sum(len(k) == 2 for k in b.order) == places // 5
     b.c.max_bids = 40
+    b.feed.set(busy[0], .15, .17)                                                                                                   # a side at 0.15 has no room for a bid: it is watched, but takes no place
     b.rank()
-    assert len(b.order) == 40 and all(len(k) == 3 for k in b.order) and len({k[:2] for k in b.order}) == 10                          # five markets, both sides, four bids each
-    assert b.wants == 40
-    b.feed.set("0xc1", .15, .17)                                                                                                    # a side at 0.15 has no room for a bid: it is watched, but takes no place
-    b.rank()
-    assert len(b.order) == 40 + 4 - 0 and b.wants == 40 and ("0xc1", 0, 2) in b.order
+    assert len(b.order) == 40 + 5 and b.wants == 40 and (busy[0], 0) in b.order and (busy[4], 0, 4) in b.order
 
 
 def test_the_ladders_make_room_for_the_bids_during_games(tmp_path):
@@ -548,7 +552,7 @@ def test_the_units_are_known_everywhere():
     assert "--config config/traps_ingame_live.toml --live" in svc(u) and "EnvironmentFile" in svc(u) and "--live" not in svc(p) and "EnvironmentFile" not in svc(p)
     assert ops.bot_paths(u) == ("data/journal-traps-ingame-live", "data/state/traps_ingame_live/risk.json", "live") and ops.bot_paths(p)[2] == "paper"
     lim = notify.limits(u)
-    assert "лесенка из 3 заявок по 4–10$" in lim and "10000 заявок" in lim and "не больше 60$ (один обвал может добавить до 24$)" in lim and "−30$" in lim
+    assert "лесенка из 3 заявок по 6–10$" in lim and "10000 заявок" in lim and "не больше 60$ (один обвал может добавить до 24$)" in lim and "−30$" in lim
 
 
 def test_near_the_hourly_guard_the_bot_waits_and_is_not_stopped(tmp_path, monkeypatch):
@@ -631,6 +635,10 @@ def test_a_quarter_of_the_dollars_where_the_exchange_does_not_hold_the_taker(tmp
         assert by["0xc1"] == [(.03, 83), (.06, 41), (.12, 8)]
         b.c.unheld = 1.0
         assert b.lot(("0xc1", 0, 2), .03) == 333
+        b.c.unheld = 0.0                                           # no bids at all there, also while the market stays in the list for the shares bought in it
+        b.rank()
+        await settle(b, ck)
+        assert {b.tok[o.token][0] for o in b.broker.orders.values()} == {"0xc2", "0xc3"} and "0xc1" in b.M and not b.held(b.M["0xc1"])
     run(go())
 
 
@@ -639,7 +647,7 @@ def test_the_list_knows_how_long_the_exchange_holds_a_taker(tmp_path):
     page = {"events": [game("nba-a-b", ("games", "nba"), start="2026-12-25T11:00:00Z", ms=ms)], "next_cursor": None}
     assert [m["hold"] for m in T.fetch_ingame(lambda url, q: page, NOW, 14.0, 1e6, ["games"], pause=0)] == [1.0, 0.0, 0.0, 0.0]
     live = tb.load_config(LIVE, live_flag=True).traps
-    assert live.unheld == .25 and live.watch
+    assert live.unheld == 0 and live.watch
     text = open(LIVE).read()
     for bad in ("0.05", "1.5", "-1"):
         p = tmp_path / "x.toml"
@@ -668,6 +676,41 @@ def test_more_dollars_where_the_price_is_high(tmp_path):
         await settle(b, ck, n=6)
         assert size("0xc1", 0) == [(.03, 666), (.06, 333), (.12, 66)] and not j.of("trap_error")
     run(go())
+
+
+def test_no_bid_under_a_cheap_side(tmp_path):
+    """reports/193: what falls from 25 cents seldom comes back, so a side cheaper than `lo` has no bid at all; two cents of slack before one that rests is taken off."""
+    async def go():
+        b, ck, j = make(tmp_path, rungs=[[.06, 10.0], [.03, 8.0], [.02, 6.0]], lo=.40, pull_s=.6, at=(.39, .41))      # YES 0.39: 33 cents above the dearest bid, but too cheap; NO 0.59
+        await settle(b, ck)
+        assert prices(b) == [] and prices(b, "D") == [.06, .03, .02]
+        assert {round(o.price, 2): o.size for o in b.broker.orders.values()} == {.06: 166, .03: 266, .02: 300}
+        b.feed.set("0xc1", .40, .42)
+        await settle(b, ck)
+        assert prices(b) == [.06, .03, .02]
+        b.feed.set("0xc1", .38, .40)
+        await settle(b, ck)
+        assert prices(b) == [.06, .03, .02] and not b.broker.stats["cancels"]
+        b.feed.set("0xc1", .37, .39)
+        await settle(b, ck)
+        assert prices(b) == [] and prices(b, "D") == [.06, .03, .02]
+        b.on_trade("0xc1", 0, "SELL", .01, 900, 0)
+        assert not b.pos
+        b.feed.set("0xc1", .70, .72)                               # now the other one is cheap
+        await settle(b, ck, n=6)
+        assert prices(b) == [.06, .03, .02] and prices(b, "D") == [] and not j.of("trap_error")
+        b.rank()
+        assert b.wants == 3 and {k[1] for k in b.order[:3]} == {0}  # places are counted for the side that can have bids only
+    run(go())
+
+
+def test_the_watcher_knows_the_line_of_the_cheapest_side_allowed(tmp_path):
+    c = tb.load_config(LIVE, live_flag=True)
+    b = tb.Traps(c, J(), broker=tb.PaperTraps(c.live, journal=J(), clock=Clock()), clock=Clock(), get=None)
+    assert b.watch.cmd[-1:] == ["0.38"] and b.watch.cmd[-2] == "pmbot.bot.watch" and [b.line(d) for d, _ in b.rungs] == [.40] * 3
+    c.traps.lo = .10
+    b = tb.Traps(c, J(), broker=tb.PaperTraps(c.live, journal=J(), clock=Clock()), clock=Clock(), get=None)
+    assert b.watch.cmd[-3:] == ["0.2", "0.21", "0.24"]                                          # without the limit: 20 cents above each bid, less the slack
 
 
 def test_the_settings_of_the_bigger_bids(tmp_path):
@@ -921,7 +964,7 @@ def test_one_bad_look_does_not_end_the_late_loop(tmp_path):
 
 def test_both_sports_bots_know_of_each_other():
     c = {n: tb.load_config(os.path.join(t.ROOT, "config", f"traps_{n}_live.toml"), live_flag=True) for n in ("ingame", "games")}
-    pairs = "data/state/pairs_live/risk.json"                                  # "Пары" (reports/187) buys and sells in the same markets
+    pairs = "data/state/pairs_live/risk.json"                                  # "Пары" (reports/194) buys and sells in the same markets
     assert c["ingame"].traps.neighbours == [c["games"].state_file, pairs] and c["games"].traps.neighbours == [c["ingame"].state_file, pairs]
 
 

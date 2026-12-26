@@ -1,4 +1,4 @@
-# 187. "Пары": two-sided bids in games being played, sold at the best ask (26 Dec 2026)
+# 194. "Пары": two-sided bids in games being played, sold at the best ask (26 Dec 2026)
 
 The owner, 25 Dec, before going to sleep: "ты говорил ты нашел кошельки которые делают похожее и зарабатывют номрально, так вот возьми и обойди их, что бы мы были лучше их", "возможно надйешь еще что то новое
 и еще запустишь, что бы зарабатывали как можно больше брат!", "я даю тебе все возможности так что думай и делай и зарабтывай!".
@@ -6,6 +6,11 @@ The owner, 25 Dec, before going to sleep: "ты говорил ты нашел �
 **What it is.** A new live unit, REAL MONEY: `pmbot-pairs-live` = `config/pairs_live.toml` (`pmbot/bot/pairs.py`, `scripts/run_pairs.py`). In up to 100 markets of games being played it keeps a post-only bid of ten
 shares on each of the two outcomes, one cent under the best bid and 1.5 cents or more under the middle. When one is filled the other goes, and the shares are offered at the best ask. One lot a market, at most $40 of
 open purchases, the test ends at -$15 for good. It is not proven: the study below says why it could earn, the live test says whether ours does.
+
+**Installed, NOT STARTED (26 Dec, 06:15 UTC).** A second look at the wallet's 4 591 round trips in soccer says that this place is the wrong one: where its bid stood 0 - 4 cents under the middle it earned 0.4 cents a
+share (+$208 on 48 000 shares); the money came from purchases 15 cents and more under the middle (9 cents a share, +$1 214 on 13 140 shares: one big order that ran through a thin book) and from those above the middle
+of the moment before (+$1 265). By the order that hit it: up to one cent into the book +0.6 cents a share, 3 - 8 cents +6.7, more than 20 cents +34. So the bids go deeper first, and the recording of the first soccer
+games of this morning (`rec-books`) decides where. The unit is off until then; the config in the repository is still the old place.
 
 ## Where the idea comes from
 
@@ -44,7 +49,7 @@ One wallet (0x0a20f9) was followed through every purchase of 28 Nov - 26 Dec aga
 
 ## Living beside the other bots
 
-- No order of this bot stands at 12, 6 or 3 cents (`pairs.foreign`), so neither bot takes the other's orders for its own (`TrapBroker.rungs` is now set for the bot of the games too). Each reads the other's shares
+- No order of this bot stands at 6, 3 or 2 cents (`pairs.foreign`), so neither bot takes the other's orders for its own (`TrapBroker.rungs` is now set for the bot of the games too). Each reads the other's shares
   from its state file (`neighbours`); shares of a decided market stay in `over` until they are paid out.
 - An order the bot does not know is adopted only after the first minute of the game: before that "Ловушки: спорт" has its bids there.
 - The phone gets one summary an hour (`notify.QUIET_SETTLES`), not a message for each of some hundred trades a day.

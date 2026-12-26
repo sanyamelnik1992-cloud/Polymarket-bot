@@ -1,4 +1,4 @@
-""" "Пары" (pmbot/bot/pairs.py, reports/187): a bid on each outcome a little under the best one, one lot a market, the way out at the best ask, everything off within the exchange's second."""
+""" "Пары" (pmbot/bot/pairs.py, reports/194): a bid on each outcome a little under the best one, one lot a market, the way out at the best ask, everything off within the exchange's second."""
 import asyncio
 import collections
 import json
@@ -343,23 +343,23 @@ def test_the_result_closes_what_was_not_sold_and_the_neighbour_hears_of_it(tmp_p
 
 
 def test_neither_bot_takes_the_orders_of_the_other(tmp_path):
-    """Both quote the same token: "Ловушки: во время игры" at 12, 6 and 3 cents, "Пары" everywhere else."""
+    """Both quote the same token: "Ловушки: во время игры" at 6, 3 and 2 cents, "Пары" everywhere else."""
     c = pb.load_config(LIVE, live_flag=True)
     g = tb.load_config(os.path.join(t.ROOT, "config", "traps_ingame_live.toml"), live_flag=True)
     assert c.pairs.foreign == [q for q, _ in g.traps.rungs] and c.state_file in g.traps.neighbours and g.state_file in c.pairs.neighbours
     b, ck, j = make(tmp_path, live=True)
     b.broker.tokens = {"y1": ("m1", "U", tb.FAR_END)}
-    assert [b.broker.adopts("y1", p) for p in (.12, .06, .03, .49)] == [False, False, False, True]
+    assert [b.broker.adopts("y1", p) for p in (.06, .03, .02, .49)] == [False, False, False, True]
     b.M["0xc1"]["start"] = ck.t + 60                                           # before the game "Ловушки: спорт" bids there, at any price
     assert not b.broker.adopts("y1", .49)
     b.M["0xc1"]["start"] = NOW - 1800
     x = tb.Traps(g, J(), broker=tb.TrapBroker(g.live, journal=J(), client=t.Client(), geoblock_get=OK_GEO, env=ENV, clock=ck), clock=ck, get=None, feed=object())
-    assert [x.broker.at_rung(p) for p in (.12, .06, .03, .49, .52)] == [True, True, True, False, False]
-    assert b.ask_at.__self__.clean(.12) is False and b.clean(.13)
+    assert [x.broker.at_rung(p) for p in (.06, .03, .02, .49, .52)] == [True, True, True, False, False]
+    assert b.ask_at.__self__.clean(.06) is False and b.clean(.13)
 
     async def go():                                                            # an order without an answer: only ours is swept
         cl = b.broker.client
-        cl.open = {"a": {"asset_id": "y1", "price": .12}, "b": {"asset_id": "y1", "price": .49}, "c": {"asset_id": "n1", "price": .30}}
+        cl.open = {"a": {"asset_id": "y1", "price": .06}, "b": {"asset_id": "y1", "price": .49}, "c": {"asset_id": "n1", "price": .30}}
         cl.list_open_orders = lambda asset_id=None, market=None: t.Pager([type("O", (), {"id": k, **v})() for k, v in cl.open.items() if v["asset_id"] == asset_id])
         b.broker.suspect, b.broker.markets = {"y1"}, {"y1": "0xc1"}
         await b.broker.resolve_suspect()
@@ -439,7 +439,7 @@ def test_the_limits_of_the_live_config(tmp_path):
     bad("max_positions_usd = 40.0", "max_positions_usd = 80.0", "max_positions_usd")
     bad("test_stop = 15.0", "test_stop = 30.0", "test_stop")
     bad("reserve_usd = 120.0", "reserve_usd = 60.0", "reserve_usd")
-    bad("foreign = [0.12, 0.06, 0.03]", "foreign = [0.20]", "lo")
+    bad("foreign = [0.06, 0.03, 0.02]", "foreign = [0.20]", "lo")
     bad("max_markets = 100", 'max_markets = 100\nskip_sports = ["tennis"]', "NBA")
     bad("max_markets = 100", "max_markets = 100\nnonsense = 1", "nonsense")
     bad("max_markets = 100", "max_markets = 200", "max_markets")

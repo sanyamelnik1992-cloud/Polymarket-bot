@@ -14,13 +14,15 @@ back_h = 14.0
 max_volume = 1000000.0       # was $100k until 25 Dec 21:30 UTC: 42 untouched days of markets that had traded more: 61 purchases, +200 % of the money, t by game 2.7 (two registered looks, reports/179); three real wallets with
                              # this trade earned +96 % there
 skip_types = ["tennis_completed_match"]      # "will the match be completed": the price falls only on real news (all three purchases of the history lost)
-rungs = [[0.12, 4.0], [0.06, 10.0], [0.03, 10.0]]     # price, dollars (at least 5 shares): $24 if one sweep takes them all. No bids at 30 and 20 cents (reports/181): on twelve weeks they brought 19 and 41 cents
-                             # a dollar (these three 82, 183, 222) with 43 % of the money, and took the places of the cheap ones; the paper twin keeps them
-                             # The two cheap ones were $5 until 25 Dec 21:15 UTC. Owner: "неделя-2 долго брат уже нужно" (and before "запускай больше акций"). 84 days: the added dollars earn more than the first ones (only deep
-                             # sweeps reach them), +34 % income, plus in every month and sport, t by game 6.2; with 30 % of the sweeps caught and half of every win $63 a day instead of $47, worst day -$31 instead
-                             # of -$19 (reports/179). The $60 at once and the stop at -$30 are the same
-unheld = 0.25                # a quarter of these dollars in the NBA. In every other sport the exchange holds a taker's order for one second, and our bid is gone 0.12 s after a fall of the price: nobody can sell to it then.
-                             # In the NBA there is no such second: 26 Dec, 76ers - Lakers, three strangers' orders 20 - 200 ms after the fall, -$23.91 (reports/185)
+rungs = [[0.06, 10.0], [0.03, 8.0], [0.02, 6.0]]      # price, dollars (at least 5 shares): $24 if one sweep takes them all, as before. Until 26 Dec 12 / 6 / 3 cents. The best stranger's bot of this kind
+                             # ($2 662 -> +$15 068 in 47 days) buys at 1 - 4 cents only, and on twelve weeks a dollar at 12 cents earned $1.15, at 6 cents $2.25, at 3 cents $4.54 (reports/193). No bids at 30 and
+                             # 20 cents since 25 Dec (reports/181); the paper twin keeps the old ladder
+lo = 0.40                    # no bid under a side that is cheaper than 40 cents, it goes at 38: what falls from 25 cents comes back seldom, what falls from 75 often (+37 % against +456 % of the money, steadily more
+                             # from step to step, in all twelve weeks). The cheaper sides took 47 % of the money and brought 20 % of the income. The $60 at once and the -$30 are the same, but bad luck ends the
+                             # test in 5 - 8 % of the fortnights instead of 24 - 41 % (reports/193)
+unheld = 0.0                 # no bids in the NBA. In every other sport the exchange holds a taker's order for one second, and our bid is gone 0.12 s after a fall of the price: nobody can sell to it then. In
+                             # the NBA there is no such second (76ers - Lakers, 26 Dec: three strangers' orders 20 - 200 ms after the fall, -$23.91; reports/185). Until 26 Dec a quarter of the dollars: five live
+                             # purchases, one won (+$54.09) and four lost (-$42.81). The NBA made 8 % of the income of the twelve weeks. Back to 0.25 when recorded books show that a bid gets away there (reports/193)
 gap = 0.20
 poll_s = 0.5                 # the best prices of all markets in play are asked twice a second: following every change of two NBA games took 14 - 30 % of a core, a Saturday has many times as many markets (reports/179)
 pull_s = 0.6                 # a bid goes when the best bid was too near for 0.6 seconds, with the asking about one. Four seconds (reports/178) save a fifth of the orders, but what is bought in those three seconds loses: -22 % on

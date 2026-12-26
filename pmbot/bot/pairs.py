@@ -1,4 +1,4 @@
-"""Two-sided bids in the markets of games that are being played ("Пары", reports/187). Paper mode on real books, and the same code with real orders.
+"""Two-sided bids in the markets of games that are being played ("Пары", reports/194). Paper mode on real books, and the same code with real orders.
 
 The model is a stranger's wallet (0x0a20f9, every one of its purchases of 28 Nov - 26 Dec 2026 against the official results): outside the NBA, tennis and fights $157 000 turned over with some hundred
 dollars at work, +$4 343, 29 of 29 days in plus. Its way:

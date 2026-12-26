@@ -11,7 +11,7 @@ ConditionPathExists=!__REPO__/data/state/off-pmbot-pairs-live
 User=__USER__
 WorkingDirectory=__REPO__
 EnvironmentFile=/etc/pmbot/pmbot.env
-# REAL MONEY (reports/187): started by hand once, a later stop or /off sticks.
+# REAL MONEY (reports/194): started by hand once, a later stop or /off sticks.
 ExecStart=__REPO__/.venv/bin/python scripts/run_pairs.py --config config/pairs_live.toml --live
 # a pulled bid waits for the processor; below the bids of "Ловушки: во время игры" (1000)
 CPUWeight=600
