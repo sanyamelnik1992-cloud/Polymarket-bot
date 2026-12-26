@@ -3,6 +3,10 @@
 # выйди на этот доход", "неделя-2 долго брат уже нужно", "анализируй чужие кошельки ... думай все", and when the plan of this bot was told: "все верно ... я даю тебе все возможности так что думай и делай и зарабтывай!".
 # The proof: a rule written down before the data were opened, 32 days nobody had looked at (10 Nov - 21 Dec): 415 sweeps, $1 018 of bids -> +$3 334, 26 of 32 days in plus, t by market 4.9; the late purchases
 # (the price fell up to a second before) earned nothing and lost nothing. A stranger's wallet with real money: +$555 on $278 in these markets on 21 - 25 Dec.
+# SECOND START on 26 Dec (reports/199). The first one lost $29.51 in an hour: three purchases that came 0.2 s and more after a jump, because our bids went only after 0.3 - 0.6 s. Now the message that says the
+# price has gone pulls them: the bots during games, which wait 50 ms on purpose, need 92 ms on the exchange's own clock from the fall to the empty place, so this one needs 40 - 50. In six recorded hours nobody sold to a fallen bid of these
+# coins sooner than 86 ms after the fall (BTC and ETH: after 3 - 60 ms, so they stay out). Half the dollars and a nearer stop than the first time. The owner: "если ты уверен и все проверил я даю тебе разрешение
+# запускать все на деньги", "сделай как те коешльки которые зарабатывают но лучше", "ты пока не заработаешь 100$ и не отобьешь не закрываешся а работаешь, так что думай давай".
 journal_dir = "data/journal-traps-updown-live"
 
 [traps]
@@ -11,8 +15,8 @@ assets = ["xau", "xag", "wti", "natgas", "zec", "hype", "bnb", "doge", "xrp"]   
 periods = ["5m", "15m", "1h", "4h"]
 ahead_s = 900.0              # the bids go in a quarter of an hour before the window opens: one sweep in ten comes before it, nearly all of those in the last minutes
 stop_s = 10.0                # and are taken off ten seconds before it ends
-rungs = [[0.12, 10.0], [0.06, 10.0], [0.03, 10.0]]      # price, dollars (at least 5 shares). The test had 4 dollars at 20 and 12 cents and 10 at 6 and 3. Without the 20 cents and with 10 dollars at 12 the
-                             # income is the same with a fifth less money, and the stop is met by bad luck in 12 % of the starts instead of 20 % (reports/182); the bot during games has no 20 cents either
+rungs = [[0.12, 5.0], [0.06, 5.0], [0.03, 5.0]]      # price, dollars (at least 5 shares). 41 days of public trades, a third to six tenths of the sweeps caught: $5 bids earn 80 % of what $10 bids earn, one sweep
+                             # costs at most $15 instead of $30, and a start meets the stop of $20 before +$100 in 2 - 4 % of the cases (reports/199)
 gap = 0.20                   # a bid rests only while the best bid of its side is 20 cents above it
 poll_s = 0.0                 # 0 = the stream of the exchange (100 changes a second, 2 % of a core; 11 ms late on the server). Asked four times a second until 26 Dec
 pull_s = 0.0                 # the message that says the price has gone pulls the bids at once. It was 0.3: on 25 Dec other bots sold to our bids 0.2 s after a jump, three purchases, all lost (reports/183)
@@ -23,19 +27,20 @@ shares = 5
 max_bids = 1000              # about 75 markets at a time = 450 bids; they stand beside the 20 000 the three other traps bots share
 max_event = 2                # both sides of a market
 max_event_positions = 2
-max_positions_usd = 60.0     # bought at once; most of it comes back within minutes
-test_since = "2026-12-26"
-test_stop = 30.0
-test_limit = 60.0
+max_positions_usd = 40.0     # bought at once; most of it comes back within minutes
+test_since = "2026-12-26 11:00 UTC"      # the second start (reports/199); the first one ended at -29.51
+test_stop = 20.0
+test_limit = 40.0
 universe_every_s = 60.0
 yields_to = "data/state/traps_ingame_live/wants.json"      # a refusal "no more orders" is told where the ladders look: they make room
 orders_file = true
+pace = 2.0                   # new bids a second; the six live bots together stay under the 40 the exchange takes from one wallet (reports/198)
 
 [live]
 max_shares = 400
 max_resting_usd = 12000.0    # bounded by the number of bids, not by the wallet (the exchange counts the balance for each market separately)
 reserve_usd = 120.0          # stays free for the other live bots of this wallet
-max_orders_hour = 14000      # a runaway guard: the pace of the bot is 3 a second = 10 600, its need about 3 000
+max_orders_hour = 9000       # a runaway guard: the pace of the bot is 2 a second = 7 200, its need about 2 100
 ttl_s = 3600                 # a bid expires by itself an hour after it was placed, and with its window
 reconcile_every_s = 60.0
 

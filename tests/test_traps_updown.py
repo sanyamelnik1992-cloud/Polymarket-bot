@@ -26,6 +26,7 @@ def make(tmp_path, windows=((0, 300),), at=(.50, .52), **kw):
     """The live bot with one market per window (seconds from now), its broker talks to an imitated exchange."""
     ck, cl, j = Clock(), t.Client(), J()
     cfg = tb.load_config(LIVE, live_flag=True)
+    cfg.traps.rungs = [[.12, 10.0], [.06, 10.0], [.03, 10.0]]                                    # the sizes these tests were written for; the live ones are looked at in test_the_live_limits
     for k, v in kw.items():
         setattr(cfg.traps, k, v)
     cfg.traps.yields_to = str(tmp_path / "ingame" / "wants.json")
@@ -270,18 +271,20 @@ def test_the_list_is_the_one_of_the_short_markets(tmp_path):
 
 def test_the_live_limits(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
-    assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 60, 30, 60, 120)
+    assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 40, 20, 40, 120)
     assert set(c.traps.assets) == T.UPDOWN_THIN and not set(c.traps.assets) & {"btc", "eth", "sol"} and c.traps.gap == .20 and c.traps.back == .9
     assert c.traps.poll_s == c.traps.pull_s == 0 and c.traps.feed_max_age_s <= 12 and c.traps.stop_s == 10
     others = [tb.load_config(os.path.join(t.ROOT, "config", f), live_flag=True) for f in ("traps_live.toml", "traps_games_live.toml", "traps_ingame_live.toml")]
     assert not {c.state_file, c.journal_dir} & {x for o in others for x in (o.state_file, o.journal_dir)} and c.traps.yields_to == os.path.dirname(others[2].state_file) + "/wants.json"
     src = open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()
     gap = float(re.search(r"PLACE_GAP_S = ([0-9.]+)", src).group(1))
-    assert tb.HOT * c.live.max_orders_hour > 3600 / gap / tb.Traps.PACE["updown"] and sum(1 / gap / x for k, x in tb.Traps.PACE.items() if k != "mid") < 40          # "mid" runs instead of "updown" and "wide" (reports/195); all four bots together under the pace of the exchange
+    assert c.traps.rungs == [[.12, 5.0], [.06, 5.0], [.03, 5.0]] and c.traps.test_since > "2026-12-26" and gap == .085                    # the second start (reports/199): half the dollars, its own count of losses
+    every = [c] + [tb.load_config(os.path.join(t.ROOT, "config", f"traps{x}_live.toml"), live_flag=True) for x in ("", "_games", "_ingame", "_mid", "_top")]
+    assert c.traps.pace == 2 and tb.HOT * c.live.max_orders_hour > 3600 * c.traps.pace and sum(x.traps.pace for x in every) < 40          # all six live bots together under the pace of the exchange
     text = open(LIVE).read()
-    for a, b in (("max_bids = 1000", "max_bids = 1201"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 60.0", "max_positions_usd = 61.0"), ("test_stop = 30.0", "test_stop = 31.0"), ("test_limit = 60.0", "test_limit = 61.0"),
-                 ("max_event = 2 ", "max_event = 3 "), ("max_event_positions = 2", "max_event_positions = 3"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("[0.12, 10.0]", "[0.12, 11.0]"), ("gap = 0.20", "gap = 0.15"),
-                 ("max_resting_usd = 12000.0", "max_resting_usd = 5000.0"), ("poll_s = 0.0 ", "poll_s = 0.1 "), ('assets = ["xau"', 'assets = ["btc", "xau"'), ('"hype", "bnb"', '"hype", "hype"'), ('"4h"]', '"1d"]'), ("ahead_s = 900.0", "ahead_s = 90000.0"),
+    for a, b in (("max_bids = 1000", "max_bids = 1201"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 40.0", "max_positions_usd = 61.0"), ("test_stop = 20.0", "test_stop = 31.0"), ("test_limit = 40.0", "test_limit = 61.0"),
+                 ("max_event = 2 ", "max_event = 3 "), ("max_event_positions = 2", "max_event_positions = 3"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("[0.12, 5.0]", "[0.12, 21.0]"), ("gap = 0.20", "gap = 0.15"),
+                 ("max_resting_usd = 12000.0", "max_resting_usd = 4000.0"), ("poll_s = 0.0 ", "poll_s = 0.1 "), ('assets = ["xau"', 'assets = ["btc", "xau"'), ('"hype", "bnb"', '"hype", "hype"'), ('"4h"]', '"1d"]'), ("ahead_s = 900.0", "ahead_s = 90000.0"),
                  ("stop_s = 10.0", "stop_s = 0.0"), ('what = "ingame"\n', 'what = "games"\n')):
         assert text.count(a) == 1, a
         (tmp_path / "x.toml").write_text(text.replace(a, b))
@@ -306,4 +309,4 @@ def test_the_unit_is_known_everywhere():
         assert f" {u} " in open(os.path.join(t.ROOT, "deploy", f)).read()
     assert ops.bot_paths(u) == ("data/journal-traps-updown-live", "data/state/traps_updown_live/risk.json", "live")
     lim = notify.limits(u)
-    assert "по 3 дешёвые заявки на 10$" in lim and "1000 заявок" in lim and "не больше 60$ (один обвал может добавить до 30$)" in lim and "−30$" in lim
+    assert "по 3 дешёвые заявки на 5$" in lim and "1000 заявок" in lim and "не больше 40$ (один обвал может добавить до 15$)" in lim and "−20$" in lim

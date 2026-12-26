@@ -1790,6 +1790,11 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
   - `reports/198_orders_a_second.md` (26 Dec): the exchange takes 40 new orders a second from the wallet, and quotes of thin soccer markets flicker: 50 placements a minute and game for the cheap ladder, 45 for the middle one. So the cheap
     ladder has `slack = 0.12` (a bid stays from 40 down to 28 cents: half the orders, the same income in September and August; the middle one FAILED August with it), and `pace` (orders a second) stands in the settings: 14 / 15 / 3 / 3.3 / 3.3,
     together under 40 (`tests/test_traps_top.py` adds them up).
+  - `reports/199_updown_second_start.md` (26 Dec 11:00 UTC, owner: "ты пока не заработаешь 100$ и не отобьешь не закрываешся а работаешь, так что думай давай"): `pmbot-traps-updown-live` runs AGAIN with REAL MONEY,
+    12 / 6 / 3 c at $5 each, $40 at once, stop -$20 counted from the second start (`test_since`), `pace` 2 a second (the upper ladder gave one: 3 -> 2). Measured on the exchange's own clock (recorded books, our own order
+    ids): from the fall of the best price to the empty place of our bid 92 ms in the median, 157 at 95 % for the bots during games, 50 of them are the patience of `watch.py`; the bot of the coins has none (40 - 50). On the
+    thin coins nobody sold to a fallen bid sooner than 86 ms after the fall, on BTC / ETH / SOL ten times within 3 - 90 ms: those stay out. A stranger's wallet with the same bids and slow pulls: sweeps $233 -> +$840, late
+    purchases $1 183 -> -$247. $5 bids keep 80 % of the income of $10 bids at half the loss of one sweep. Review at 30 closed purchases (>= +20 % -> $10 again, tell the owner; below zero -> off).
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at
