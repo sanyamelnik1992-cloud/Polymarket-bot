@@ -147,7 +147,7 @@ def test_the_live_limits(tmp_path):
     cfgs = {n: tb.load_config(os.path.join(t.ROOT, "config", f"traps_{n}_live.toml"), live_flag=True) for n in ("ingame", "games")}
     a = cfgs["ingame"].traps
     assert not {q for q, _ in a.rungs} & {q for q, _ in c.traps.rungs}                             # the price says whose an order is
-    assert (c.traps.tags, c.traps.skip_types, c.traps.back_h, c.traps.pull_s) == (a.tags, a.skip_types, a.back_h, a.pull_s) and a.unheld == 0      # the cheap ladder failed the test in the NBA (reports/201)
+    assert (c.traps.tags, c.traps.skip_types, c.traps.back_h, c.traps.unheld, c.traps.pull_s) == (a.tags, a.skip_types, a.back_h, a.unheld, a.pull_s)
     assert c.state_file == MID and MID in a.neighbours and MID in cfgs["games"].traps.neighbours and c.traps.neighbours == [INGAME, GAMES, PAIRS, TOP]
     assert c.traps.yields_to == os.path.dirname(INGAME) + "/wants.json" and c.journal_dir == "data/journal-traps-mid-live"
     src = open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()
@@ -184,21 +184,23 @@ def test_the_unit_is_known_everywhere_and_a_human_starts_it():
 
 
 def test_the_nba_is_the_only_sport_without_the_second_of_hold(tmp_path):
-    """Reports/201: the ladders with a role passed their test there; what else comes without the hold (a new sport, a market that does not say it) gets no bids. The cheap ladder stays out of the NBA."""
+    """Reports/201: the ladders passed their tests there; what else comes without the hold (a new sport, a market that does not say it) gets no real money."""
     async def go():
         i, m, ck, cl = pair(tmp_path)
         for b in (i, m):
-            b.c.unheld = tb.load_config(LIVE if b is m else os.path.join(t.ROOT, "config", "traps_ingame_live.toml"), live_flag=True).traps.unheld
             for c, x in b.M.items():
                 x["hold"] = 0.0
         ids = list(m.M)
         for b in (i, m):
             b.M[ids[0]]["fam"], b.M[ids[1]]["fam"] = "nba", "mlb"
-        assert [m.held(m.M[c]) for c in ids] == [True, False] and not any(i.held(x) for x in i.M.values())
+            assert [b.held(b.M[c]) for c in ids] == [True, False]
         m.M[ids[1]]["hold"] = 1.0
         assert m.held(m.M[ids[1]])
         for b in (i, m):
             b.rank()
         await g.both(i, m, ck)
-        assert {m.tok[o.token][0] for o in m.broker.orders.values()} == set(ids) and not i.broker.orders
+        assert {m.tok[o.token][0] for o in m.broker.orders.values()} == set(ids) and {i.tok[o.token][0] for o in i.broker.orders.values()} == {ids[0]}
+        assert sorted(o.size for o in i.broker.orders.values()) == [166, 266, 300]                     # all the dollars, as in the other sports (one side: the other one is under 40 cents)
+        i.c.unheld = m.c.unheld = 0.0
+        assert not i.held(i.M[ids[0]]) and not m.held(m.M[ids[0]]) and m.held(m.M[ids[1]])
     run(go())

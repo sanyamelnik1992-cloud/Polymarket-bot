@@ -20,9 +20,10 @@ rungs = [[0.06, 10.0], [0.03, 8.0], [0.02, 6.0]]      # price, dollars (at least
 lo = 0.40                    # no bid under a side that is cheaper than 40 cents, it goes at 38: what falls from 25 cents comes back seldom, what falls from 75 often (+37 % against +456 % of the money, steadily more
                              # from step to step, in all twelve weeks). The cheaper sides took 47 % of the money and brought 20 % of the income. The $60 at once and the -$30 are the same, but bad luck ends the
                              # test in 5 - 8 % of the fortnights instead of 24 - 41 % (reports/193)
-unheld = 0.0                 # no bids in the NBA. In every other sport the exchange holds a taker's order for one second, and our bid is gone 0.12 s after a fall of the price: nobody can sell to it then. In
-                             # the NBA there is no such second (76ers - Lakers, 26 Dec: three strangers' orders 20 - 200 ms after the fall, -$23.91; reports/185). Until 26 Dec a quarter of the dollars: five live
-                             # purchases, one won (+$54.09) and four lost (-$42.81). The NBA made 8 % of the income of the twelve weeks. Back to 0.25 when recorded books show that a bid gets away there (reports/193)
+unheld = 1.0                 # the NBA too, since 26 Dec 17:00 UTC, with all the dollars. There the exchange does not hold a taker's order for a second (76ers - Lakers, 26 Dec: three strangers' orders 20 - 200 ms after the fall,
+                             # -$23.91 with the old slow way out; five live purchases until then: one won, +$54.09, four lost, -$42.81), so the ladder was kept out. Every order of a second counted: 80 nights of this
+                             # season +532 % of the money (t 3.3); last season, which nobody had looked at: 33 nights +496 % but t 1.4 (missed its mark), then 93 other nights +293 %, t 4.8 (passed). On recorded books
+                             # of two games nobody sold to such a bid within 0.45 s after a fall, and it is gone after 0.1 (reports/201). 0 = no bids there
 gap = 0.20
 poll_s = 1.0                 # the best prices of all markets in play, once a second like the two other ladders during games. The exchange takes 50 such requests a second from this address; asked twice a second the 5 400 markets of today's
                              # 15:00 UTC would need 32 for this bot and 47 for all, once a second 30 for all. A fall is told by `watch` within 10 - 30 ms anyway; this only brings the bids back (reports/198)

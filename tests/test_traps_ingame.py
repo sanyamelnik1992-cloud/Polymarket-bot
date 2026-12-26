@@ -693,7 +693,7 @@ def test_the_list_knows_how_long_the_exchange_holds_a_taker(tmp_path):
     page = {"events": [game("nba-a-b", ("games", "nba"), start="2026-12-25T11:00:00Z", ms=ms)], "next_cursor": None}
     assert [m["hold"] for m in T.fetch_ingame(lambda url, q: page, NOW, 14.0, 1e6, ["games"], pause=0)] == [1.0, 0.0, 0.0, 0.0]
     live = tb.load_config(LIVE, live_flag=True).traps
-    assert live.unheld == 0 and live.watch
+    assert live.unheld == 1 and live.watch                         # the NBA too, since reports/201
     text = open(LIVE).read()
     for bad in ("0.05", "1.5", "-1"):
         p = tmp_path / "x.toml"

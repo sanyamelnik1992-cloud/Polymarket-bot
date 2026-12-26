@@ -1130,9 +1130,9 @@ class Traps:
         return sorted({round(max(d + g, self.c.lo) - self.c.slack, 4) for d, _ in self.rungs for g in (self.c.gap, *self.c.gap_fams.values())})
 
     def held(self, m):
-        """ingame: may this market have bids? With `unheld` = 0 only where the exchange holds a taker's order for a second (not the NBA). The ladders with a `role` passed their test in the NBA (reports/201), nowhere
-        else without that second."""
-        return m.get("hold", 1.0) >= 1.0 or self.c.unheld > 0 and (not self.c.role or m.get("fam") == "nba")
+        """ingame: may this market have bids? With `unheld` = 0 only where the exchange holds a taker's order for a second (not the NBA). With real money and more than 0 also in the NBA, where the three ladders passed
+        their tests (reports/201), and nowhere else without that second."""
+        return m.get("hold", 1.0) >= 1.0 or self.c.unheld > 0 and (m.get("fam") == "nba" or self.cfg.mode != "live")
 
     def lot(self, k, price):
         """Whole shares of a bid at `price`."""
