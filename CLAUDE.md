@@ -1793,8 +1793,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     sweeps caught and half (a third) of every gain a fortnight ends at -$30 in 6 (8) % of the cases instead of 24 (42) %, for the same money on average. Untouched September passed its four conditions (+376 % against
     +173 % a dollar, 8 against 19 % ended, 65 % of the income). Sides under 40 c: 47 % of the money, 20 % of the income. Prices often fall in two steps: 26 Dec 00:42 (PHI - LAL, -$23.91) the best bid was 0.49, then
     0.30 for a second (the old bids stay there by right), then one sale after another down to 0.02: the new line pulls at the first step. On the eight live purchases of 25 - 26 Dec the new rule would have been worse
-    (the +$54.09 win was an NBA side at 0.31): eight purchases prove nothing. 48 % of the purchases burn also by this rule, a tenth of them brings 78 % of the income. Real strangers' purchases: one order through the
-    whole book +164 %, a bid left standing alone -16 %. Review after 30 closed purchases (about ten days).
+    (the +$54.09 win was an NBA side at 0.31): eight purchases prove nothing. A tenth of the purchases brings 78 % of the income. Real strangers' purchases: one order through the whole book +164 %, a bid left standing
+    alone -16 %. Review after 30 closed purchases (about ten days). CORRECTED 26 Dec 05:50 UTC: public trades come NEWEST FIRST, also inside one second; a stable sort by the second alone (my `gsim.py`) reads them
+    backwards. In the right order (`193_tools/insec.py`) the rule holds in all 16 weeks at every speed; what is bought after the first order of a fall is worth about nothing (52 % of the purchases in plus, 71 % when the other
+    bids leave at once), and with fast pulls the old ladder too ends less often than written above (7 / 17 % against 1 / 1 %).
   - 26 Dec, "ошибки в Telegram" (owner: "постоянно какие-то ошибки присылает тг"): the exchange ends an HTTP/2 connection after 10 000 requests (`<ConnectionTerminated error_code:0, last_stream_id:19999>`: no error,
     but the orders and cancels under way are lost, about two breaks an hour in the evening). `pmbot/bot/conn.py` `FreshTransport` / `keep_fresh`: the orders of the traps bots move to a new connection after 9 000
     requests, opened beside the old one; status `conn` = [changes, requests on this one]. `alerts.passing`: a broken line, "rate limited" and 5xx are journalled, the phone hears of them only when they come in three
