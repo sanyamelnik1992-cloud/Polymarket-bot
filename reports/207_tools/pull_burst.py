@@ -6,12 +6,16 @@ from pres3 import volumes
 a, b = (calendar.timegm(time.strptime("2026-12-26 " + x, "%Y-%m-%d %H:%M")) * 1000 for x in sys.argv[1:3]); fam = sys.argv[3].split(",")
 M, Q = load(a, b, fam); B = b / 1000; V = volumes(); G = lambda s: (re.match(r"(.*?\d{4}-\d\d-\d\d)", s) or [s, s])[1]
 L = {"cheap": [(p, .40, .28) for p in (.06, .03, .02)], "mid": [(.20, .50, .48), (.12, .42, .40)], "top": [(p, p + .20, p + .18) for p in (.60, .50, .40, .30)]}
+TOP35 = set(); _g = collections.defaultdict(list)          # the upper ladder: at most 35 markets of a game, first-half markets with >= 100 shares first, then the busiest (Traps.first, max_event = 70)
+for s in Q:
+    if "exact" not in M[s][2]: _g[G(s)].append((0 if ("first-half" in s or "halftime" in s) and V.get(s, 0.) >= 100 else 1, -V.get(s, 0.), s))
+for v_ in _g.values(): TOP35 |= {x[2] for x in sorted(v_)[:35]}
 P = collections.defaultdict(list); N = collections.defaultdict(lambda: collections.Counter()); games = collections.Counter(G(s) for s in Q)
 for s, q in Q.items():
     if "exact" in M[s][2] or len(q) < 2: continue
     v = V.get(s, 0.); end = M[s][0] + 60 * (35 if "first-half" in s or "halftime" in s else 90)
     for nm, R in L.items():
-        if nm != "cheap" and v > 1e5: continue
+        if nm != "cheap" and v > 1e5 or nm == "top" and M[s][1] == "soccer" and s not in TOP35: continue
         qq = q if nm != "top" or M[s][1] != "soccer" else q[q[:, 0] < end]; e = B if nm != "top" or M[s][1] != "soccer" else min(B, end)
         if len(qq) < 2: continue
         for side in (0, 1):
