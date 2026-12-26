@@ -251,8 +251,9 @@ def load_config(path, live_flag=False):
     usd = [float(u) for _, u in [*c.rungs, *c.cheap]]
     if mode == "live" and usd and lc.max_resting_usd < c.max_bids * sum(usd) / len(usd):
         raise ValueError(f"live.max_resting_usd = {lc.max_resting_usd:g}: {c.max_bids} bids are worth about {c.max_bids * sum(usd) / len(usd):.0f} dollars, the bot would stop short of them")
-    if lc.ttl_s < 600 or lc.ttl_s > 7200 or (mode == "live" and lc.reserve_usd < 100):
-        raise ValueError("live: ttl_s 600 - 7200, reserve_usd >= 100")
+    least = 60 if c.what == "ingame" and not c.assets and not c.kinds else 100      # the bids during games come first for the money as they do for the places
+    if lc.ttl_s < 600 or lc.ttl_s > 7200 or (mode == "live" and lc.reserve_usd < least):
+        raise ValueError(f"live: ttl_s 600 - 7200, reserve_usd >= {least}")
     return Config(c, lc, mode, d["journal_dir"], risk["state_file"], risk["kill_file"])
 
 
@@ -302,6 +303,7 @@ class TrapBroker(MakerLiveBroker):
         self.taker = None
         self.held = lambda token: 0.0          # shares of a token in the bot's books (set by the bot)
         self.mine = lambda token, price=None: True      # may an order on this token that we do not know be ours? (set by the bot: Traps.is_mine)
+        self.holding = False                   # purchases are open (set by the bot): it must start whatever the wallet holds, they have to be sold
         self.others = lambda token: 0.0        # shares of a token that belong to another live bot of this wallet (set by the bot: Traps.shares_of_others)
         self.decided = collections.Counter()   # token -> shares of positions the result has closed: they lie in the wallet until somebody redeems them
         self.rungs = None                      # the prices of our bids, where another live bot can have orders in the same market (`kinds`): an order at any other price is never ours
@@ -396,7 +398,7 @@ class TrapBroker(MakerLiveBroker):
         self.taker = TakerLiveBroker(0.0, journal=self.journal, client=self.client, env=self._env)
         await self.read_balance()
         need = self.need_usd + self.lc.reserve_usd
-        if self.balance_usd is None or self.balance_usd < need:
+        if self.balance_usd is None or (self.balance_usd < need and not self.holding):
             raise LiveGateError(f"collateral {self.balance_usd} < {need:.2f} (positions {self.need_usd:.0f} + reserve {self.lc.reserve_usd:.0f} for the other live bots)")
         self.hb_ok_at = float("inf")
         self._tasks = [asyncio.create_task(self._user_stream()), asyncio.create_task(self._upkeep_loop())]
@@ -1330,8 +1332,11 @@ class Traps:
             return "feed_late"
         if self.room() < (self.again if self.why == "positions_full" else self.c.shares * 0.45):      # the usual price of a bid: a cheaper one could still fit, but the limit is reached
             return "positions_full"
-        ok, why = self.broker.health()
-        return why if not ok and why in ("broker_fatal", "low_balance") else ""
+        why, b = self.broker.health()[1], self.broker.balance_usd
+        if why in ("broker_fatal", "low_balance"):
+            return why
+        # "low_balance" pulled thousands of bids: they come back when there is money for a whole ladder, not for the next cent
+        return "low_balance" if self.why == "low_balance" and b is not None and b < self.cfg.live.reserve_usd + self.again else ""
 
     def step(self):
         """One pass: pull what must go, place what is missing, best first."""
@@ -1779,6 +1784,7 @@ class Traps:
             self.journal.log("trap_refused", reason=self.stopped)
             log.warning("the test is over: %s", self.stopped)
             return
+        self.broker.need_usd, self.broker.holding = self.again, bool(self.pos)       # `gate` keeps the bids off as long as the wallet has less than the reserve
         await self.broker.start()
         await self.broker.clear_leftovers(self.left)
         self.journal.log("start", mode=self.cfg.mode, depth=self.c.depth, shares=self.c.shares, rungs=self.c.rungs, cheap=self.c.cheap, max_bids=self.c.max_bids, max_positions_usd=self.c.max_positions_usd,

@@ -1745,6 +1745,8 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     When a game ends the exchange takes all bids of its markets off by itself (700 of ours for one NFL game): they are not asked for inside the cancel any more (the pulls of other games waited 0.8 s, 200 balance
     questions in ten seconds are the exchange's limit), but one wallet look a token later, at most eight a second (`TrapBroker.doubt`, `look_late`, `Traps.late_loop`); the place stays busy until then.
     That look leaves out the shares of the other sports bot (`neighbours` in both configs) and of positions a result has closed (`TrapBroker.decided`: they lie in the wallet until they are redeemed).
+    Money as well as places go to the in-game bot first: its `reserve_usd` is 60 (loader: >= 60 only for sports in play, >= 100 for the other traps bots, which keep 120). "low_balance" ends when there is money for a
+    whole ladder (`Traps.again`); a bot with open purchases starts whatever the wallet holds (`TrapBroker.holding`).
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at

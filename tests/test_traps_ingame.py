@@ -372,7 +372,7 @@ def test_after_a_crash_the_games_bot_leaves_the_running_games_alone(tmp_path):
 def test_the_live_limits(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
     p = tb.load_config(INGAME)
-    assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 60, 30, 60, 120)
+    assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 60, 30, 60, 60)
     assert c.traps.rungs == [[.12, 4.0], [.06, 10.0], [.03, 10.0]] and c.traps.poll_s + c.traps.pull_s <= 1.2 and {q for q, _ in c.traps.rungs} < {q for q, _ in p.traps.rungs} and c.traps.back == .9         # reports/181: without the bids at 30 and 20 cents; the paper twin keeps them
     assert (c.traps.gap, c.traps.back_h) == (p.traps.gap, p.traps.back_h) and set(c.traps.tags) <= set(p.traps.tags)
     assert (c.traps.max_volume, p.traps.max_volume) == (1e6, 1e5) and c.traps.skip_types == ["tennis_completed_match"]         # reports/179: the big markets passed their own test
@@ -381,7 +381,7 @@ def test_the_live_limits(tmp_path):
     assert tb.HOT * c.live.max_orders_hour > 3600 / float(re.search(r"PLACE_GAP_S = ([0-9.]+)", src).group(1)) / tb.Traps.PACE["ingame"]
     text = open(LIVE).read()
     for a, b in (("max_bids = 10000", "max_bids = 10001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 60.0", "max_positions_usd = 61.0"), ("test_stop = 30.0", "test_stop = 31.0"), ("test_limit = 60.0", "test_limit = 61.0"),
-                 ("max_event = 400 ", "max_event = 401 "), ("max_event_positions = 6", "max_event_positions = 7"), ("reserve_usd = 120.0", "reserve_usd = 50.0"), ("[0.12, 4.0]", "[0.12, 8.0]"), ("gap = 0.20", "gap = 0.15"),
+                 ("max_event = 400 ", "max_event = 401 "), ("max_event_positions = 6", "max_event_positions = 7"), ("reserve_usd = 60.0", "reserve_usd = 50.0"), ("[0.12, 4.0]", "[0.12, 8.0]"), ("gap = 0.20", "gap = 0.15"),
                  ("max_resting_usd = 100000.0", "max_resting_usd = 5000.0"), ("poll_s = 0.5", "poll_s = 0.1"), ("poll_s = 0.5", "poll_s = 5.0")):
         assert text.count(a) == 1, a
         (tmp_path / "x.toml").write_text(text.replace(a, b))
@@ -922,3 +922,48 @@ def test_one_bad_look_does_not_end_the_late_loop(tmp_path):
 def test_both_sports_bots_know_of_each_other():
     c = {n: tb.load_config(os.path.join(t.ROOT, "config", f"traps_{n}_live.toml"), live_flag=True) for n in ("ingame", "games")}
     assert c["ingame"].traps.neighbours == [c["games"].state_file] and c["games"].traps.neighbours == [c["ingame"].state_file]
+
+
+def test_the_bids_during_games_come_first_for_the_money(tmp_path):
+    """The wallet holds 219 dollars, the reserve of the other two "Ловушки" is 120: what they have bought may not stop the bot of the games, which stops at 60."""
+    c = {n: tb.load_config(os.path.join(t.ROOT, "config", f), live_flag=True) for n, f in (("ingame", "traps_ingame_live.toml"), ("games", "traps_games_live.toml"), ("quiet", "traps_live.toml"))}
+    assert c["ingame"].live.reserve_usd == 60 and c["games"].live.reserve_usd == c["quiet"].live.reserve_usd == 120
+
+    async def go():
+        b, ck, j = t.make(tmp_path, live=True, n=3)
+        br, low = b.broker, b.cfg.live.reserve_usd
+        await steps(b, 8)
+        n = len(br.client.open)
+        assert n and b.why == ""
+        for usd, why in ((low - .5, "low_balance"), (low + .5, "low_balance"), (low + b.again - .5, "low_balance"), (low + b.again + .5, ""), (low + .5, ""), (low - .5, "low_balance")):
+            br.balance_usd = usd
+            ck.t += 5
+            await steps(b, 8)
+            assert b.why == why and len(br.client.open) == (0 if why else n), usd
+        assert [e["why"] for e in j.of("trap_gate")] == ["low_balance", "", "low_balance"]          # it does not take off and put back its bids at every cent
+        br.fatal = "HTTP 401"
+        ck.t += 5
+        await steps(b, 2)
+        assert b.why == "broker_fatal"
+    run(go())
+
+
+def test_a_bot_with_purchases_starts_whatever_the_wallet_holds(tmp_path):
+    async def go():
+        for held, usd, ok in ((False, 60 + 10, False), (False, 60 + 20, True), (True, 5, True)):
+            b, ck, j = t.make(tmp_path, live=True, n=1)
+            cfg = tb.load_config(LIVE, live_flag=True)
+            br = b.broker = tb.TrapBroker(cfg.live, max_bids=300, need_usd=60, journal=j, client=t.Client(usd), geoblock_get=t.OK_GEO, env=t.ENV)
+            br._user_stream = br._upkeep_loop = lambda: asyncio.sleep(0)
+            b.again = 15.0
+            b.pos = {"0xc1|0": {"cid": "0xc1", "s": 0, "n": 41.0, "price": .06}} if held else {}
+            started = []
+
+            async def cut(tokens):
+                started.append(1)
+                raise KeyboardInterrupt
+            br.clear_leftovers = cut
+            with pytest.raises(KeyboardInterrupt if ok else tb.LiveGateError):
+                await b.run()
+            assert len(started) == ok
+    run(go())
