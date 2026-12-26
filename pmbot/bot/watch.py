@@ -34,6 +34,7 @@ from ..config import WS_CLOB_MARKET
 log = logging.getLogger("pmbot.watch")
 PATIENCE_S = 0.05          # after a score the quotes flicker: 0.56 -> 0.34 -> 0.53 within 6 ms. Without it twice as many bids go and come back, and they buy no less.
                            # In the short markets of coins (reports/200) nobody holds a taker's order back: there a bid goes at the first word (`traps.patience_s` = 0)
+HIT_S = 0.03               # a fall that comes with a trade is no flicker of quotes: no patience (reports/202). A trade heard so shortly before the fall belongs to it
 BEAT_S = 3.0               # so long without its word (one a second) and the process is not believed any more
 SLEEP_S = 0.002            # what comes within this time is read together
 SILENT_S = 20.0            # a connection that carries something and says nothing for so long is dead
@@ -43,9 +44,9 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 class Falls:
     """From the best prices to the falls. `lines` = the prices under which a bid has to go; a side that has come back above a line is told again when it falls again."""
 
-    def __init__(self, lines, tell, later, patience=PATIENCE_S):
-        self.lines, self.tell, self.later, self.patience = sorted(lines, reverse=True), tell, later, patience
-        self.top, self.told, self.due = {}, {}, set()
+    def __init__(self, lines, tell, later, patience=PATIENCE_S, mono=time.monotonic):
+        self.lines, self.tell, self.later, self.patience, self.mono = sorted(lines, reverse=True), tell, later, patience, mono
+        self.top, self.told, self.due, self.hit = {}, {}, set(), {}
 
     def level(self, v):
         return sum(v < x - 1e-9 for x in self.lines)
@@ -57,11 +58,18 @@ class Falls:
             if n < self.told.get(k, 0):
                 self.told[k] = n
             elif n > self.told.get(k, 0) and k not in self.due:
-                if self.patience <= 0:
+                if self.patience <= 0 or self.mono() - self.hit.get(i, -1e9) < HIT_S:
                     self.look(k)
                     continue
                 self.due.add(k)
                 self.later(self.patience, self.look, k)
+
+    def on_trade(self, i):
+        """Somebody has traded in this market: a fall that waits for its patience is told now."""
+        self.hit[i] = self.mono()
+        for s in (0, 1):
+            if (i, s) in self.due:
+                self.look((i, s))
 
     def look(self, k):
         self.due.discard(k)
@@ -75,6 +83,7 @@ class Falls:
 
     def forget(self, i):
         self.top.pop(i, None)
+        self.hit.pop(i, None)
         for s in (0, 1):
             self.told.pop((i, s), None)
 
@@ -167,18 +176,24 @@ class Line:
 
 
 class Stream:
-    """The best prices of the wanted markets from one connection -> on_best(id, bid, ask), only when they changed."""
+    """The best prices of the wanted markets from one connection -> on_best(id, bid, ask), only when they changed; with `on_trade` also every trade -> on_trade(id)."""
 
-    def __init__(self, on_best, connect=Line, mono=time.monotonic, wall=time.time):
-        self.on_best, self.connect, self.mono, self.wall = on_best, connect, mono, wall
+    def __init__(self, on_best, connect=Line, mono=time.monotonic, wall=time.time, on_trade=None):
+        self.on_best, self.on_trade, self.connect, self.mono, self.wall = on_best, on_trade, connect, mono, wall
         self.ids, self.yes, self.last, self.sent = {}, {}, {}, {}      # id -> tokens; id (bytes) -> how its yes token is written; -> the piece of text with its prices; id -> tokens the exchange was asked for
         self.ws, self.heard, self.lag, self.lag_at, self.pinged = None, 0.0, 0.0, -1e18, 0.0
-        self.stats, self.retry_at, self.back, self.asked = collections.Counter(), 0.0, 1.0, 0.0
+        self.stats, self.retry_at, self.back, self.asked, self.second = collections.Counter(), 0.0, 1.0, 0.0, set()
 
     def want(self, ids):
         self.ids = dict(ids)
         self.yes = {i.encode(): b'"asset_id":"%s"' % t[0].encode() for i, t in ids.items()}
         self.last = {i: x for i, x in self.last.items() if i in self.yes}
+        self.second = {t[1].encode() for t in ids.values()}
+
+    def tokens(self, xs):
+        """What to ask the exchange for. A message about prices names both tokens of its market and comes once, however many of them we ask for; a trade comes only under the token that the taker traded."""
+        xs = list(xs)
+        return [x[0] for x in xs] + ([x[1] for x in xs] if self.on_trade is not None else [])
 
     def age(self):
         return self.mono() - self.heard if self.ws is not None else 1e6 if self.ids else 0.0
@@ -191,7 +206,7 @@ class Stream:
                 try:
                     self.sent = dict(self.ids)
                     self.ws = self.connect()
-                    self.ws.send(json.dumps({"assets_ids": [x[0] for x in self.sent.values()], "type": "market"}))      # every message names both tokens of its market: the first one is enough
+                    self.ws.send(json.dumps({"assets_ids": self.tokens(self.sent.values()), "type": "market"}))
                     self.heard = self.pinged = self.asked = self.mono()
                     self.stats["connected"] += 1
                 except Exception as e:  # noqa: BLE001
@@ -204,7 +219,7 @@ class Stream:
                 self.asked = now
                 for word, xs in (("subscribe", {i: x for i, x in self.ids.items() if i not in self.sent}), ("unsubscribe", {i: x for i, x in self.sent.items() if i not in self.ids})):
                     if xs:
-                        self.ws.send(json.dumps({"assets_ids": [x[0] for x in xs.values()], "operation": word}))
+                        self.ws.send(json.dumps({"assets_ids": self.tokens(xs.values()), "operation": word}))
                 self.sent = dict(self.ids)
             if now - self.pinged >= 8:
                 self.pinged = now
@@ -260,11 +275,18 @@ class Stream:
             return
         if m[:1] not in (b"{", b"["):                          # PONG
             return
+        if len(m) > 4096 and self.known(m):
+            return
         d = json.loads(m)
         for e in d if isinstance(d, list) else [d]:
             i = str(e.get("market"))
             t = self.ids.get(i)
             if t is None:
+                continue
+            if e.get("event_type") == "last_trade_price":
+                if self.on_trade is not None:
+                    self.stats["trades"] += 1
+                    self.on_trade(i)
                 continue
             if e.get("event_type") == "book" and e.get("asset_id") == t[0]:
                 b, a = max((float(x["price"]) for x in e.get("bids") or []), default=0.0), min((float(x["price"]) for x in e.get("asks") or []), default=1.0)
@@ -277,13 +299,18 @@ class Stream:
             self.last.pop(i.encode(), None)
             self.on_best(i, b, a)
 
+    def known(self, m):
+        """Books of second tokens only (they come in the order in which the tokens were asked for): the first ones say the same, and 700 of them take 80 ms to read."""
+        k = [x + 12 for x in (m.find(b'"asset_id":"'), m.rfind(b'"asset_id":"')) if x >= 0]
+        return len(k) == 2 and all(m[x:m.find(b'"', x)] in self.second for x in k)
+
 
 def follow(lines, inp, write, stream=None, sleep=time.sleep, mono=time.monotonic, patience=PATIENCE_S):
     """The process: `inp` = the file number of the bot's words, `write` takes ours. Ends when the bot is gone."""
     due, ids, rest, beat, n = [], {}, b"", 0.0, 0
-    falls = Falls(lines, lambda i, b, a: write(f"F {i} {b:g} {a:g}\n"), lambda s, f, k: heapq.heappush(due, (mono() + s, len(due), k)), patience)
+    falls = Falls(lines, lambda i, b, a: write(f"F {i} {b:g} {a:g}\n"), lambda s, f, k: heapq.heappush(due, (mono() + s, len(due), k)), patience, mono)
     st = stream or Stream(None)
-    st.on_best = falls.on_best
+    st.on_best, st.on_trade = falls.on_best, falls.on_trade if patience > 0 else None
     while True:
         wait = 0.25 if not due else max(0.0, min(0.25, due[0][0] - mono()))
         r = select.select([inp] + ([st.ws] if st.ws is not None else []), [], [], wait)[0]

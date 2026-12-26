@@ -60,6 +60,42 @@ def test_a_fall_is_told_once_for_every_line_and_a_flicker_is_not():
     assert f.level(.30) == 0 and f.level(1 - .70) == 0 and f.level(.29) == 1                         # the line itself carries the bid
 
 
+def test_a_fall_that_comes_with_a_trade_is_told_at_once():
+    """26 Dec 2026, 12:12:20.789 UTC, Thai football: a taker takes the best bid of "draw at halftime" (80 cents), nobody is left above 21; 58 ms later 133 shares are sold down to our 20 cents: the bid was
+    waiting for the end of its 50 ms of patience (reports/202)."""
+    told, wait, now = [], [], [100.0]
+    f = W.Falls(LINES, lambda *a: told.append(a), lambda s, fn, k: wait.append((s, fn, k)), mono=lambda: now[0])
+
+    def later():
+        while wait:
+            s, fn, k = wait.pop(0)
+            fn(k)
+    f.on_best("a", .55, .60)
+    f.on_trade("a")                                             # the trade first, as the exchange sends it
+    now[0] += .011
+    f.on_best("a", .20, .60)
+    assert told == [("a", .20, .60)] and not wait and not f.due
+    f.on_best("a", .55, .60)
+    now[0] += W.HIT_S
+    f.on_best("a", .20, .60)                                    # that trade is an old one: a flicker, until somebody trades again
+    assert len(told) == 1 and len(wait) == 1
+    now[0] += .02
+    f.on_trade("b")                                             # in another market
+    assert len(told) == 1
+    f.on_trade("a")
+    assert told[1:] == [("a", .20, .60)] and not f.due
+    later()                                                     # the end of the patience tells nothing new
+    assert len(told) == 2
+    f.on_trade("a")                                             # trades without a fall
+    f.on_best("a", .20, .61)
+    assert len(told) == 2 and not wait
+    f.on_best("a", .55, .60)
+    f.on_best("a", .0, 1.0)                                     # both sides are empty: each is told
+    assert told[2:] == [("a", .0, 1.0)] * 2
+    f.forget("a")
+    assert not f.hit.get("a") and f.hit["b"]
+
+
 class Fake:
     """The stream of the exchange for follow(): what `script` does at its n-th reading."""
     ws, lag, lag_at = None, .02, 1e18
@@ -107,6 +143,7 @@ def test_the_process_follows_what_it_is_told_and_ends_with_the_bot():
     st = Fake(script)
     W.follow(LINES, r, out.append, stream=st, sleep=sleep, mono=lambda: now[0])
     os.close(r)
+    assert st.on_trade is not None                              # the trades are wanted too
     assert out[0] == "H 0.10 0.020 0 7\n" and [x for x in out if x[0] == "F"] == ["F 0xa 0.1 0.12\n"] and st.n == 16
 
 
@@ -139,6 +176,42 @@ def test_the_prices_are_read_by_their_places():
     st.want({B: ("333", "444")})
     st.message(change(A, ("111", "0.9", "0.95")))
     assert len(got) == 8 and A.encode() not in st.last
+
+
+def trade(cid, token):
+    return json.dumps({"market": cid, "asset_id": token, "price": "0.8", "size": "99", "fee_rate_bps": "0", "side": "BUY", "timestamp": "1798287140847", "event_type": "last_trade_price", "transaction_hash": ""},
+                      separators=(", ", ":")).encode()
+
+
+def test_the_trades_of_both_tokens_are_heard_and_books_that_say_nothing_new_are_not_read(monkeypatch):
+    got, hits = [], []
+    A, B = "0x" + "a" * 64, "0x" + "b" * 64
+    st = W.Stream(lambda *a: got.append(a), on_trade=hits.append)
+    st.want({A: ("111", "222"), B: ("333", "444")})
+    assert st.tokens(st.ids.values()) == ["111", "333", "222", "444"]                                   # the first ones first: the books come in this order
+    st.message(trade(A, "111"))
+    st.message(trade(B, "444"))
+    st.message(trade("0x" + "c" * 64, "555"))                                                           # not our market
+    st.message(b"[" + trade(A, "222") + b"]")
+    assert hits == [A, B, A] and st.stats["trades"] == 3 and got == []
+
+    def book(cid, token, n):
+        return {"market": cid, "asset_id": token, "timestamp": "1", "event_type": "book", "bids": [{"price": "0.1", "size": "1"}] * n, "asks": [{"price": "0.6", "size": "1"}]}
+    read, real = [], json.loads
+    monkeypatch.setattr(W.json, "loads", lambda m: (read.append(len(m)), real(m))[1])
+    one = lambda *x: json.dumps(x[0] if len(x) == 1 else list(x), separators=(",", ":")).encode()       # noqa: E731
+    st.message(one(book(A, "222", 200), book(B, "444", 200)))                                           # a long list, second tokens only
+    st.message(one(book(B, "444", 200)))
+    assert not read and got == []
+    st.message(one(book(B, "333", 200), book(A, "222", 200)))                                           # where the first ones end and the second ones begin
+    st.message(one(book(A, "111", 200)))
+    assert len(read) == 2 and got == [(B, .1, .6), (A, .1, .6)]
+    st.message(one(book(A, "222", 2)))                                                                  # a short one is read and says nothing
+    assert len(read) == 3 and len(got) == 2
+    plain = W.Stream(lambda *a: got.append(a))                                                          # without patience nobody wants the trades
+    plain.want({A: ("111", "222")})
+    plain.message(trade(A, "111"))
+    assert plain.tokens(plain.ids.values()) == ["111"] and not plain.stats["trades"]
 
 
 def server(handler):
@@ -250,8 +323,13 @@ def test_the_stream_asks_again_after_a_lost_connection_and_when_the_list_changes
     st.tend()
     assert lines[1] is None and st.stats["lost"] == 2
     now[0] += 10
+    st.on_trade = lambda i: None                                # with the trades: both tokens
     st.tend()
-    assert lines[2].sent == [{"assets_ids": ["3"], "type": "market"}]
+    assert lines[2].sent == [{"assets_ids": ["3", "4"], "type": "market"}]
+    st.want({A: ("1", "2")})
+    now[0] += 1
+    st.tend()
+    assert lines[2].sent[1:] == [{"assets_ids": ["1", "2"], "operation": "subscribe"}, {"assets_ids": ["3", "4"], "operation": "unsubscribe"}]
     now[0] += W.SILENT_S + 1
     st.tend()
     assert st.ws is None and lines[2].closed                    # a connection that says nothing for so long is dead
@@ -351,7 +429,7 @@ def test_without_patience_the_first_word_counts(monkeypatch):
     r, w = os.pipe()
     try:
         class St:
-            ws, ids, lag, lag_at, stats, n = None, {}, 0.0, -1e18, {"messages": 0}, 0
+            ws, ids, lag, lag_at, stats, n, on_trade = None, {}, 0.0, -1e18, {"messages": 0}, 0, 1
 
             def read(self):
                 self.n += 1
@@ -368,7 +446,9 @@ def test_without_patience_the_first_word_counts(monkeypatch):
             def age(self):
                 return 0.0
         os.write(w, b"+ 0xa 1 2\n.\n")
-        W.follow(LINES, r, out.append, stream=St(), sleep=lambda s: None, mono=lambda: now[0], patience=0.0)
+        st = St()
+        W.follow(LINES, r, out.append, stream=st, sleep=lambda s: None, mono=lambda: now[0], patience=0.0)
+        assert st.on_trade is None                                                                   # nothing to be hurried: only the first tokens, as before
         assert [x for x in out if x[0] == "F"] == ["F 0xa 0.1 0.3\n"]                                # no time has passed on its clock
     finally:
         os.close(r)

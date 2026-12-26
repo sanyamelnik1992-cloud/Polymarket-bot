@@ -1800,6 +1800,8 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     `watch.py` like the others (`patience_s = 0`): alone it was up to 0.36 s late when a price jumped; to check on its first 100 pulls. pUSD approvals of the wallet: the largest possible (needed from 29 Dec 2026).
   - `reports/201_nba.md` (26 Dec): the three ladders during games also bid in the NBA (`unheld = 1.0`; with real money no other sport without the exchange's second of hold is let in, `Traps.held`). Passed on last season's games that nobody had looked at. Not for the big markets
     ($100k - 1M) of the middle and the upper ladder, nothing in the first seconds of a game.
+  - `reports/202_fall_with_a_trade.md` (26 Dec): a bid during games waited 50 ms after a fall of the price (quotes flicker); when the fall comes with a trade it now goes at once (`watch.HIT_S`, `Falls.on_trade`; the stream is asked for both tokens, because
+    a trade comes only under the one the taker traded). Three of four late sales of 26 Dec came 44 - 83 ms after such a fall; flickers with a trade: 28 - 59 in 4 000 hours of a standing bid.
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at
