@@ -1787,7 +1787,8 @@ class Traps:
                 break
         bid = max((float(x["price"]) for x in book.get("bids") or []), default=0.0)
         q = old if best is None else math.ceil(best * 100 - 1e-6) / 100 - 0.01
-        return round(min(0.99, max(q, math.floor(bid * 100 + 1e-6) / 100 + 0.01, math.ceil(self.c.offer * old * 100 - 1e-6) / 100)), 2)
+        q = round(min(0.99, max(q, math.floor(bid * 100 + 1e-6) / 100 + 0.01, math.ceil(self.c.offer * old * 100 - 1e-6) / 100)), 2)
+        return None if bid >= q - 1e-9 else q                  # somebody pays 99 cents: no offer can stand above that
 
     async def offer(self, p, b, now):
         """ingame, `offer`. The shares stand at the best price of the other sellers less a cent, from the moment they can be sold to the end of the market. After one order that ran through a thin book the next buyer
@@ -1812,6 +1813,8 @@ class Traps:
             log.warning("book of %s: %s", p["slug"], str(e)[:120])
             return
         p["miss"] = 0
+        if q is None:                                          # 26 Dec 2026, 10:45 UTC: ten shares bought at 30 and 40 cents, worth 99 five seconds later; the offer at 99 was refused ("order crosses book") for half an hour
+            return await self.sell_back(p, b, now) if o is None else None
         if o is not None:
             p["up"] = (p["up"] or now) if q > o.price + 0.005 else 0
             if not (q < o.price - 0.005 or p["up"] and now - p["up"] >= OFFER_UP_S or p["n"] - o.remaining >= 1 or now - o.t > OFFER_TTL_S / 2):

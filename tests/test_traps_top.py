@@ -88,6 +88,7 @@ def test_the_price_of_an_offer(tmp_path):
     assert at(book([], [(.40, 10)])) == .80 and at(book()) == .80                     # nobody else sells: the price before
     assert at(book([], [(.90, 10)])) == .91 and at(book([(.999, 50)], [(.985, 10)])) == .99
     assert at(book([(.985, 50)], [(.40, 1)])) == .98                                  # markets with a tick of a tenth of a cent
+    assert at(book([], [(.99, 10)])) is None and at(book([(.999, 50)], [(.995, 10)])) is None       # somebody pays all an offer could ask
     o = tb.LiveOrder("y1", "m1", "U", .73, 25, 0, 0)
     assert at(book([(.73, 25), (.74, 20)], [(.40, 10)]), o) == .73                    # our own order is not somebody else
     assert at(book([(.73, 31), (.74, 20)], [(.40, 10)]), o) == .72                    # six more stand beside us
@@ -128,6 +129,20 @@ def test_bought_offered_followed_sold(tmp_path):
         bought(bs, cl)
         assert not b.pos and b.realized == pytest.approx(25 * (.74 - .20)) and b.journal.of("settle")[0]["how"] == "ask"
         assert not b.broker.taker.sales
+    run(go())
+
+
+def test_what_is_worth_99_cents_goes_to_the_bids(tmp_path):
+    """26 Dec 2026, 10:45:52 UTC, Counter-Strike: a sweep from 99 to 25 cents, five shares each at 40 and 30 cents, the price back at 99 at once: "invalid post-only order: order crosses book", 24 times."""
+    async def go():
+        bs, ck, cl, books = bots(tmp_path, names=("mid",))
+        b, books["y1"] = bs[0], book([], [(.99, 40)])
+        await g.both(b, b, ck)
+        assert hit(bs, cl, .20) == 25
+        b.feed.set("0xc1", .99, 1.0)
+        await tend(b, ck, 4)
+        assert not offers(b) and not b.journal.of("trap_ask_refused")
+        assert b.broker.taker.sales == [("y1", .97, 25)] and not b.pos                             # to the best bids, at most two cents under the first one
     run(go())
 
 
