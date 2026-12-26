@@ -28,7 +28,7 @@ ALERT_TYPES = {"start", "kill", "pause", "order_rejected", "cancel_failed", "hea
                "probe"}                                                              # the latency probe: session start / end, a fill (reports/119)
 LIVE_ONLY = {"start", "pause", "final", "settle", "existing_position", "geoblock_ok", "balance", "lock_hedge", "lock_excess_done",
              "mm_report", "probe", "peer_stop", "capital_stop", "cl_blind", "cl_back", "nr_off"}
-RATE_LIMITED = {"order_rejected", "cancel_failed", "heartbeat_error", "user_stream_error", "settle_timeout",
+RATE_LIMITED = {"order_rejected", "cancel_failed", "heartbeat_error", "user_stream_error", "settle_timeout", "line_down",
                 "api_error", "reset_failed", "order_failed", "order_pending", "mm_live_error", "fill_failed", "budget_error"}
 # the book moved during our latency: routine, not an alert (a maker's post-only bid would cross; a taker's FAK found
 # its ask already gone). The hourly report counts them ("продажи уже не было")
@@ -46,6 +46,25 @@ def quiet_glitch(kind, rec):
     if kind == "heartbeat_ok":
         return (rec.get("after") or 0) < 2
     return False
+
+
+LINE_ERRORS = {"TransportError", "ConnectionLostError", "TimeoutError", "RateLimitError"}
+LINE = re.compile(r"ConnectionTerminated|Request failed|Server disconnected|connection attempts failed|connection reset|StreamReset|timed ?out|rate limited|too many requests", re.I)
+
+
+def passing(kind, rec):
+    """The line to the exchange broke for a moment, or the exchange had no room for a request. The bots repair that by themselves: a cancel is sent again at once, an order without an answer is looked for and
+    taken off (26 Dec 2026: two such messages every hour, "постоянно какие-то ошибки присылает тг"). It is counted in the journal and in the hourly report; a message only when it goes on (`_lasting`)."""
+    if kind not in ("api_error", "mm_live_error"):
+        return False
+    return rec.get("err") in LINE_ERRORS or (rec.get("status") or 0) >= 500 or bool(LINE.search(str(rec.get("error") or "")))
+
+
+def goodbye(kind, rec):
+    """A stopping bot takes its bids off in several rounds; one refused round ("too many requests") is no news, bids that are left at the end are."""
+    return kind == "mm_live_error" and rec.get("where") in ("quiesce", "quiesce_cancel") and "still open" not in str(rec.get("error") or "")
+
+
 ERROR_EVERY_S = 600
 QUIET_EVERY_S = 3600      # a unit of notify.QUIET_SETTLES: one summary of its closed windows an hour, not one message each
 
@@ -67,6 +86,7 @@ class TelegramAlerts:
                 self.unit = None
         self._last_err = {}       # kind -> last sent ts
         self._skipped = {}        # kind -> messages not sent since then
+        self._line = set()        # the ten-second stretches of the last two minutes in which the line to the exchange broke (passing())
         self._quiet = None        # QUIET_SETTLES: windows closed since the last summary {"since", "n", "won", "pnl"}
         self._quiet_total = {"n": 0, "won": 0, "pnl": 0.0}     # ... and since this process started
         self.q = queue.Queue(maxsize=500)
@@ -80,8 +100,12 @@ class TelegramAlerts:
             return None
         if kind == "order_rejected" and rec.get("code") in NORMAL_REJECTS:
             return None
-        if quiet_glitch(kind, rec):
+        if quiet_glitch(kind, rec) or goodbye(kind, rec):
             return None                          # before the rate limit: a skipped glitch must not use up the slot of a real alert
+        if passing(kind, rec):
+            if not self._lasting():
+                return None
+            kind = "line_down"
         if kind in LIVE_ONLY and self.mode != "live" and not (kind == "settle" and self.per_window):
             return None
         if kind == "settle" and not self.per_window:
@@ -105,6 +129,12 @@ class TelegramAlerts:
         if msg and self._skipped.get(kind):
             msg += f"\n(ещё таких же за {ERROR_EVERY_S // 60} мин: {self._skipped.pop(kind)})"
         return msg
+
+    def _lasting(self):
+        """Has the line broken in three different ten-second stretches of the last two minutes?"""
+        b = int(self.clock() // 10)
+        self._line = {x for x in self._line if b - x < 12} | {b}
+        return len(self._line) >= 3
 
     def _quiet_settle(self, rec):
         """Count a closed window of a QUIET_SETTLES unit; once QUIET_EVERY_S passed since the first uncounted one, the summary."""

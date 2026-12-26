@@ -36,6 +36,7 @@ from .. import traps as T
 from ..config import GAMMA
 from ..http import get_json
 from .bookfeed import BookFeed, PollFeed
+from .conn import keep_fresh
 from .live import LiveGateError, TakerLiveBroker, check_env, check_geoblock
 from .maker_live import UNKNOWN_PLACE, LiveOrder, MakerLiveBroker, MakerLiveCfg, sdk_logger
 from .watch import Watch
@@ -392,6 +393,7 @@ class TrapBroker(MakerLiveBroker):
             from polymarket import AsyncSecureClient
             self.client = await AsyncSecureClient.create(private_key=self._env["PMBOT_PRIVATE_KEY"], wallet=self._env.get("PMBOT_WALLET") or None,
                                                          logger=sdk_logger(self._note_lat))
+            self.fresh = await keep_fresh(self.client)         # a new connection before the exchange ends the old one (10 000 requests, within the hour)
         self.meta = getattr(getattr(self.client, "_ctx", None), "order_metadata", None)
         if hasattr(getattr(self.meta, "_markets", None), "_ttl_s"):
             self.meta._markets._ttl_s = META_S
@@ -406,6 +408,7 @@ class TrapBroker(MakerLiveBroker):
         return True
 
     meta = None                                # the library's memory of the markets
+    fresh = None                               # the connection of the orders (conn.py)
 
     def note_market(self, token, cid):
         """The library asks two questions before it signs an order for a token it does not know ("which market is this?", "its tick, its contract?") and the second one again every ten
@@ -1761,11 +1764,11 @@ class Traps:
             await self.nap(self.c.universe_every_s)
 
     def log_status(self):
-        now, bids = self.clock(), [o for k, o in self.broker.orders.items() if k not in self.broker.sells]
+        now, bids, line = self.clock(), [o for k, o in self.broker.orders.items() if k not in self.broker.sells], getattr(self.broker, "fresh", None)
         marks = sum(p["n"] * (self.best(p["cid"], p["s"]) or 0.0) + p["got"] - p["paid"] for p in self.pos.values())
         self.journal.log("status", open_worst=round(self.open_cost(), 2), places=self._places, wants=self.wants, resting=len(bids), resting_usd=round(self.broker.open_usd(), 2), chosen=len(self.order), why=self.why,
                          positions=len(self.pos), marks=round(marks, 2), total=round(self.realized, 4), bets=self.bets, lost=self.lost, room=round(self.room(), 2),
-                         stats=dict(self.stats), broker=dict(self.broker.stats), latency=self.broker.latency_report(), feed=dict(self.feed.stats), feed_age=round(self.feed.age(), 1), watch=self.watch.report() if self.watch else None,
+                         stats=dict(self.stats), broker=dict(self.broker.stats), conn=[line.turns, line.n] if line else None, latency=self.broker.latency_report(), feed=dict(self.feed.stats), feed_age=round(self.feed.age(), 1), watch=self.watch.report() if self.watch else None,
                          oldest_h=round(max(((now - p["t"]) / 3600 for p in self.pos.values()), default=0.0), 1), loop_ms=self.spread(self.lates), pull_ms=self.spread(self.pulls))
 
     @staticmethod
