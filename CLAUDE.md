@@ -1749,6 +1749,13 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     95 c, 7 days and more to the end, 3 000 places) instead of the ladder. Tape 15 Oct - 24 Dec with the live ranking: +$20.8 a day on $6.6 (t 4.3) against +$20.9 on $27.3 with 5 500 places; real books of last winter
     "Yes" +370 % / "No" +264 % against +66 % of the ladder. "No" earns as much a dollar, but one piece of news ends it at once: with half of the dollars the worst purchase is $15 = the test stop. Limits in dollars
     unchanged ($40 at once, -$15). Review at 20 closed purchases: >= +50 % -> bigger, below zero -> the ladder again. The other columns (days to the end, volumes, age) do not improve the ranking: WEIGHTS stay.
+  - `reports/193_only_under_dear_sides.md` (26 Dec, owner: "Нужно что то исправить , очень много минусов ночю"): the bot during games, REAL MONEY, only stricter, dollar limits as before: bids at 6 / 3 / 2 c ($10 /
+    $8 / $6) and only under a side from 40 c (`lo = 0.40`, pulled under 38 c; `Traps.line`), no bids in the NBA (`unheld = 0`, `Traps.held`). Twelve weeks: $43 -> +$231 a day against $162 -> +$323; with 30 % of the
+    sweeps caught and half (a third) of every gain a fortnight ends at -$30 in 6 (8) % of the cases instead of 24 (42) %, for the same money on average. Untouched September passed its four conditions (+376 % against
+    +173 % a dollar, 8 against 19 % ended, 65 % of the income). Sides under 40 c: 47 % of the money, 20 % of the income. Prices often fall in two steps: 26 Dec 00:42 (PHI - LAL, -$23.91) the best bid was 0.49, then
+    0.30 for a second (the old bids stay there by right), then one sale after another down to 0.02: the new line pulls at the first step. On the eight live purchases of 25 - 26 Dec the new rule would have been worse
+    (the +$54.09 win was an NBA side at 0.31): eight purchases prove nothing. 48 % of the purchases burn also by this rule, a tenth of them brings 78 % of the income. Real strangers' purchases: one order through the
+    whole book +164 %, a bid left standing alone -16 %. Review after 30 closed purchases (about ten days).
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at

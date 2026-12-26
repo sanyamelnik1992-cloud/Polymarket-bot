@@ -187,7 +187,7 @@ def test_no_levels_while_the_window_cannot_enter(tmp_path):
 
 
 def test_the_decision_is_the_same_with_and_without_the_wakes(tmp_path):
-    """The switch only moves the moment: the same inputs give the same lock_state records (apart from the wake field)."""
+    """The switch only moves the moment: the same inputs give the same lock_state records (apart from the wake field and the window's number: the two halves can begin in different seconds)."""
     out = []
     for i, react in enumerate((True, False)):
         cfg = load_lock_config(os.path.join(CFG, "lock15_live.toml"), overrides={
@@ -196,7 +196,7 @@ def test_the_decision_is_the_same_with_and_without_the_wakes(tmp_path):
         w, now = _closing_minute(bot)
         _quiet_signal(bot, p=0.975)
         asyncio.run(bot.decide_once(now))
-        out.append([{k: v for k, v in kw.items() if k != "wake"} for kw in bot.j.of("lock_state")])
+        out.append([{k: v for k, v in kw.items() if k not in ("wake", "key")} for kw in bot.j.of("lock_state")])
     assert out[0] == out[1] and out[0]
 
 
