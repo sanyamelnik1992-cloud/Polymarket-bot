@@ -1,0 +1,675 @@
+From 7c72a16609c68a40c47f5cbb82072dc383879bbe Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 17:49:30 +0000
+Subject: [PATCH 3/3] Free recorder of the falls of prices during games
+ (reports/211): public data only, no orders, no keys, until 3 January
+
+pmbot-falls cuts every fall out of the stream of the games in play: best prices and trades from 12 s before to 15 s after, in
+milliseconds of the exchange, and the best prices up to 30 minutes later; a few hundred kilobytes a day go along with the hourly
+report. While the bot during games runs with real money its own tape is read instead of a second stream. Needed to decide with new
+data how long a cheap bid should stay after the best price fell. No bot, no limit and no rule changes.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0146ryAzy3GLt8frSyenufGo
+---
+ .venv                      |   1 +
+ deploy/autoupdate.sh       |   4 +
+ deploy/install_units.sh    |   7 +-
+ deploy/pmbot-falls.service |  21 ++++
+ pmbot/fallrec.py           | 195 +++++++++++++++++++++++++++++++++++++
+ pmbot/notify.py            |   1 +
+ pmbot/ops.py               |   4 +-
+ scripts/record_falls.py    | 137 ++++++++++++++++++++++++++
+ scripts/research_export.py |  12 ++-
+ tests/test_fallrec.py      | 132 +++++++++++++++++++++++++
+ tests/test_ops.py          |   1 +
+ 11 files changed, 509 insertions(+), 6 deletions(-)
+ create mode 120000 .venv
+ create mode 100644 deploy/pmbot-falls.service
+ create mode 100644 pmbot/fallrec.py
+ create mode 100644 scripts/record_falls.py
+ create mode 100644 tests/test_fallrec.py
+
+diff --git a/.venv b/.venv
+new file mode 120000
+index 00000000..a176adbc
+--- /dev/null
++++ b/.venv
+@@ -0,0 +1 @@
++/home/user/Polymarket-bot/.venv
+\ No newline at end of file
+diff --git a/deploy/autoupdate.sh b/deploy/autoupdate.sh
+index 0959eca8..1e3bf166 100644
+--- a/deploy/autoupdate.sh
++++ b/deploy/autoupdate.sh
+@@ -100,6 +100,10 @@ if grep -qE '^(pmbot/soccer.py|pmbot/hoops.py|scripts/run_soccer.py|scripts/run_
+    && systemctl is-active -q pmbot-soccer; then
+   systemctl restart --no-block pmbot-soccer; RESTARTED+=("pmbot-soccer")
+ fi
++if grep -qE '^(pmbot/fallrec.py|pmbot/bot/watch.py|scripts/record_falls.py|deploy/pmbot-falls.service)$' <<< "$CHANGED" \
++   && systemctl is-active -q pmbot-falls; then
++  systemctl restart --no-block pmbot-falls; RESTARTED+=("pmbot-falls")
++fi
+ if grep -qE '^(pmbot/dates.py|scripts/run_dates.py|config/dates.toml|deploy/pmbot-dates.service)$' <<< "$CHANGED" \
+    && systemctl is-active -q pmbot-dates; then
+   systemctl restart --no-block pmbot-dates; RESTARTED+=("pmbot-dates")
+diff --git a/deploy/install_units.sh b/deploy/install_units.sh
+index 6eb0273c..55687011 100644
+--- a/deploy/install_units.sh
++++ b/deploy/install_units.sh
+@@ -19,7 +19,7 @@ done
+ 
+ # the Telegram bot may start/stop/restart exactly these units and trigger an update -- nothing else
+ CMDS=""
+-for u in pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-99-live pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-15-live pmbot-lock-early pmbot-lock-15-early pmbot-lock-15-early-live pmbot-lock-15-early-alt pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-1h-early-live pmbot-lock-1h-tier pmbot-lock-4h-early pmbot-lock-4h-early-live pmbot-lock-1d-early pmbot-lock-1d-early-live pmbot-above pmbot-range pmbot-daily pmbot-daily-live pmbot-restbids-live pmbot-traps pmbot-traps-games pmbot-traps-live pmbot-traps-games-live pmbot-traps-ingame pmbot-traps-ingame-live pmbot-traps-updown-live pmbot-traps-wide-live pmbot-traps-mid-live pmbot-traps-top-live pmbot-pairs-live pmbot-daily-wide pmbot-daily-long pmbot-hour-above pmbot-lock-touch pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-fair-fut pmbot-lock-15-fair pmbot-lock-99-sigma pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-maker-live pmbot-rewards pmbot-rewards-live pmbot-weather-rec pmbot-feedrec pmbot-release-rec pmbot-findaily pmbot-gpu-index pmbot-hoops pmbot-dates pmbot-stocks pmbot-dips pmbot-soccer pmbot-latprobe pmbot-arb pmbot-hourly pmbot-hourly-last pmbot-recorder pmbot-tg pmbot-autoupdate.service; do
++for u in pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-tier pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-99-live pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-15-live pmbot-lock-early pmbot-lock-15-early pmbot-lock-15-early-live pmbot-lock-15-early-alt pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-1h-early-live pmbot-lock-1h-tier pmbot-lock-4h-early pmbot-lock-4h-early-live pmbot-lock-1d-early pmbot-lock-1d-early-live pmbot-above pmbot-range pmbot-daily pmbot-daily-live pmbot-restbids-live pmbot-traps pmbot-traps-games pmbot-traps-live pmbot-traps-games-live pmbot-traps-ingame pmbot-traps-ingame-live pmbot-traps-updown-live pmbot-traps-wide-live pmbot-traps-mid-live pmbot-traps-top-live pmbot-pairs-live pmbot-daily-wide pmbot-daily-long pmbot-hour-above pmbot-lock-touch pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-fair-fut pmbot-lock-15-fair pmbot-lock-99-sigma pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-maker-live pmbot-rewards pmbot-rewards-live pmbot-weather-rec pmbot-feedrec pmbot-release-rec pmbot-findaily pmbot-gpu-index pmbot-hoops pmbot-dates pmbot-stocks pmbot-dips pmbot-soccer pmbot-latprobe pmbot-arb pmbot-hourly pmbot-hourly-last pmbot-recorder pmbot-tg pmbot-autoupdate.service pmbot-falls; do
+   for a in start restart stop; do CMDS="$CMDS, /usr/bin/systemctl $a --no-block $u"; done
+ done
+ echo "$USER_NAME ALL=(root) NOPASSWD: ${CMDS#, }" > /etc/sudoers.d/pmbot
+@@ -160,7 +160,8 @@ done
+ # reports/170: "Акции США" (pmbot-stocks), the paper bot of the US stocks on the last session of their market, no orders, no keys: starts once.
+ # reports/171: "Резкий провал" (pmbot-dips), the paper bot of the sudden dips in quiet markets, no orders, no keys: starts once.
+ # reports/172: "Сколько голов" (pmbot-soccer), the paper log of the soccer totals that are almost decided, no orders, no keys: starts once.
+-START_ONCE="pmbot-feedrec pmbot-lock-99-sigma pmbot-maker-v2 pmbot-lock-15-early-live pmbot-maker-live pmbot-maker-v3 pmbot-maker-live@test2 pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-live@test3 pmbot-maker-v6 pmbot-maker-v2f pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-lock-15-early-alt pmbot-maker-v2h pmbot-maker-v3h pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-lock-15-early-stop pmbot-release-rec pmbot-findaily pmbot-latprobe pmbot-lock-touch pmbot-range pmbot-lock-1h-tier pmbot-lock-15-live@restart-1213 pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live pmbot-latprobe@nex-1219 pmbot-maker-v2n pmbot-maker-v8n pmbot-maker-v2nx pmbot-lock-15-tier@pyth-1223 pmbot-daily pmbot-daily-wide pmbot-hour-above pmbot-gpu-index pmbot-daily-long pmbot-daily-live@owner-1224 pmbot-restbids-live pmbot-hoops pmbot-dates pmbot-stocks pmbot-dips pmbot-soccer pmbot-traps pmbot-traps-games pmbot-traps-live pmbot-traps-games-live pmbot-traps-ingame pmbot-traps-ingame-live pmbot-traps-updown-live pmbot-traps-wide-live"
++# reports/211: the recorder of the falls during games (pmbot-falls), public data only, no orders, no keys, ends by itself on 3 January 2027: starts once.
++START_ONCE="pmbot-feedrec pmbot-lock-99-sigma pmbot-maker-v2 pmbot-lock-15-early-live pmbot-maker-live pmbot-maker-v3 pmbot-maker-live@test2 pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-live@test3 pmbot-maker-v6 pmbot-maker-v2f pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-above pmbot-lock-15-early-alt pmbot-maker-v2h pmbot-maker-v3h pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-lock-15-early-stop pmbot-release-rec pmbot-findaily pmbot-latprobe pmbot-lock-touch pmbot-range pmbot-lock-1h-tier pmbot-lock-15-live@restart-1213 pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live pmbot-latprobe@nex-1219 pmbot-maker-v2n pmbot-maker-v8n pmbot-maker-v2nx pmbot-lock-15-tier@pyth-1223 pmbot-daily pmbot-daily-wide pmbot-hour-above pmbot-gpu-index pmbot-daily-long pmbot-daily-live@owner-1224 pmbot-restbids-live pmbot-hoops pmbot-dates pmbot-stocks pmbot-dips pmbot-soccer pmbot-traps pmbot-traps-games pmbot-traps-live pmbot-traps-games-live pmbot-traps-ingame pmbot-traps-ingame-live pmbot-traps-updown-live pmbot-traps-wide-live pmbot-falls"
+ for e in $START_ONCE; do
+   u="${e%%@*}"
+   [ -e "$REPO/deploy/$u.service" ] || continue
+@@ -187,7 +188,7 @@ done
+ # back by themselves after a server reboot. A unit of this list that is RUNNING now is enabled at boot; one that is stopped (/off, or a
+ # live unit that exited after two stop days in a row and waits for /restart) is disabled, so a reboot never starts what a human or a stop
+ # rule switched off. A crash is already covered by Restart=on-failure. Retired and paused units never get here.
+-AUTOSTART="pmbot-lock-15-live pmbot-lock-15-early-live pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live pmbot-lock-15-tier pmbot-lock-15-early pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-lock-1h-tier pmbot-lock-99-sigma pmbot-daily pmbot-daily-live pmbot-restbids-live pmbot-daily-wide pmbot-hour-above pmbot-gpu-index pmbot-daily-long pmbot-hoops pmbot-dates pmbot-stocks pmbot-dips pmbot-soccer pmbot-traps pmbot-traps-games pmbot-traps-live pmbot-traps-games-live pmbot-traps-ingame pmbot-traps-ingame-live pmbot-traps-updown-live pmbot-traps-wide-live pmbot-traps-mid-live pmbot-traps-top-live pmbot-pairs-live"
++AUTOSTART="pmbot-lock-15-live pmbot-lock-15-early-live pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live pmbot-lock-15-tier pmbot-lock-15-early pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-lock-1h-tier pmbot-lock-99-sigma pmbot-daily pmbot-daily-live pmbot-restbids-live pmbot-daily-wide pmbot-hour-above pmbot-gpu-index pmbot-daily-long pmbot-hoops pmbot-dates pmbot-stocks pmbot-dips pmbot-soccer pmbot-traps pmbot-traps-games pmbot-traps-live pmbot-traps-games-live pmbot-traps-ingame pmbot-traps-ingame-live pmbot-traps-updown-live pmbot-traps-wide-live pmbot-traps-mid-live pmbot-traps-top-live pmbot-pairs-live pmbot-falls"
+ sleep 3                                                           # the START_ONCE / RESUME_ONCE starts above do not block
+ for u in $AUTOSTART; do
+   [ -e "$REPO/deploy/$u.service" ] || continue
+diff --git a/deploy/pmbot-falls.service b/deploy/pmbot-falls.service
+new file mode 100644
+index 00000000..60aabe09
+--- /dev/null
++++ b/deploy/pmbot-falls.service
+@@ -0,0 +1,21 @@
++[Unit]
++Description=pmbot recorder of the falls of prices during games, public data only (no orders, no keys; reports/211)
++After=network-online.target
++Wants=network-online.target
++
++[Service]
++User=__USER__
++WorkingDirectory=__REPO__
++# Until 3 January 2027, then it ends by itself. While the bot during games runs with real money its tape is read (data/watch-ingame), else a stream of its own is written down for three hours (data/falls/tape).
++# What is left: data/falls/falls/<hour>.jsonl.gz, a few hundred kilobytes a day, and the hourly report takes them along.
++ExecStart=__REPO__/.venv/bin/python scripts/record_falls.py data/falls 2027-01-03
++Nice=10
++CPUWeight=20
++MemoryMax=900M
++Restart=on-failure
++RestartSec=60
++KillSignal=SIGINT
++TimeoutStopSec=60
++
++[Install]
++WantedBy=multi-user.target
+diff --git a/pmbot/fallrec.py b/pmbot/fallrec.py
+new file mode 100644
+index 00000000..a7fe544d
+--- /dev/null
++++ b/pmbot/fallrec.py
+@@ -0,0 +1,195 @@
++"""The falls of the prices during games, cut out of the tape of pmbot/bot/watch.py for the research (reports/211): no orders, no keys, public data only.
++
++A fall = somebody sells a side at 62 cents or less, 15 cents or more under its best bid of the last ten seconds, and that best bid was 40 cents or more. Around each: every change of the best prices and every trade of the
++market from 12 s before to 15 s after, on the exchange's clock in milliseconds, and the best prices 30 s to 30 min later. That is enough to count any ladder of cheap bids with any speed of its pulls afterwards, and it is a
++thousandth of the tape: small enough for the public report."""
++import collections
++import gzip
++import heapq
++import itertools
++import json
++import os
++import time
++
++BACK_MS, LOOK_MS, TAIL_MS = 12_000, 10_000, 15_000
++LOW, GAP, TOP = 0.40, 0.15, 0.62
++AFTER_S = (30, 60, 120, 300, 600, 1800)
++FACTS = ("slug", "typ", "fam", "ev", "start", "vol", "hold")
++
++
++class Market:
++    __slots__ = ("q", "t", "e")
++
++    def __init__(self):
++        self.q, self.t, self.e = collections.deque(), collections.deque(), None      # best prices (ms, bid, ask) and trades (ms, token, B / S, price, size) of the last seconds; the fall that is being written down
++
++
++class Extract:
++    """Lines of the tape in, falls out. `facts(id)` -> what is known of a market, `write(fall)` takes a finished one."""
++
++    def __init__(self, facts, write):
++        self.facts, self.write = facts, write
++        self.m, self.num, self.open, self.due, self.ids = {}, {}, {}, [], itertools.count()
++        self.now, self.looked, self.n = 0, 0, collections.Counter()
++
++    def new_file(self):
++        self.num = {}                                          # the numbers of the markets begin again in every file
++
++    def line(self, raw):
++        a = raw.split(",")
++        if a[0] == "M" and len(a) >= 4:
++            self.num[a[2]] = a[3]
++            return
++        cid = self.num.get(a[3]) if len(a) >= 6 else None
++        if cid is None:
++            return
++        try:
++            ms = int(a[1]) if a[1].isdigit() and int(a[1]) else int(a[2])
++            row = (ms, float(a[4]), float(a[5])) if a[0] == "Q" else (ms, int(a[4]), a[5][:1], float(a[6]), float(a[7]))
++        except (ValueError, IndexError):
++            return
++        m = self.m.get(cid)
++        if m is None:
++            m = self.m[cid] = Market()
++        self.now = max(self.now, ms)
++        if a[0] == "Q":
++            m.q.append(row)
++            while len(m.q) > 1 and m.q[1][0] < ms - BACK_MS:   # the one that was valid when the window began stays
++                m.q.popleft()
++            if m.e:
++                m.e["q"].append(row)
++        elif a[0] == "T":
++            m.t.append(row)
++            while m.t[0][0] < ms - BACK_MS:
++                m.t.popleft()
++            if m.e:
++                m.e["x"].append(row)
++            self.sale(cid, m, row)
++        if self.now - self.looked >= 1000:
++            self.tick()
++
++    def sale(self, cid, m, row):
++        ms, token, act, price, _ = row
++        s, p = (token, price) if act == "S" else (1 - token, 1 - price)      # who buys Yes at 0.94 sells No at 0.06
++        if p > TOP + 1e-9:
++            return
++        was = 0.0
++        for i, (t, b, a) in enumerate(m.q):
++            if i + 1 < len(m.q) and m.q[i + 1][0] <= ms - LOOK_MS:
++                continue
++            was = max(was, b if s == 0 else 1 - a if 0 < a < 1 else 0.0)
++        if was < LOW - 1e-9 or was < p + GAP - 1e-9:
++            return
++        if m.e is None:
++            m.e = self.open[cid] = {"cid": cid, "t0": ms, "t1": ms, "sides": [], "q": list(m.q), "x": list(m.t), "after": {}}
++            self.n["falls"] += 1
++        m.e["t1"] = max(m.e["t1"], ms)
++        if s not in m.e["sides"]:
++            m.e["sides"].append(s)
++
++    def tick(self):
++        self.looked = self.now
++        for cid in [c for c, e in self.open.items() if self.now > e["t1"] + TAIL_MS]:
++            e = self.open.pop(cid)
++            self.m[cid].e = None
++            for s in AFTER_S:
++                heapq.heappush(self.due, (e["t1"] + 1000 * s, next(self.ids), s, e))
++        while self.due and self.due[0][0] <= self.now:
++            at, _, s, e = heapq.heappop(self.due)
++            q = self.m[e["cid"]].q
++            e["after"][s] = next((list(r[1:]) for r in reversed(q) if r[0] <= at), list(q[0][1:]) if q else None)
++            if s == AFTER_S[-1]:
++                self.done(e)
++
++    def done(self, e):
++        t0, last, q = e["t0"], e["t1"] + TAIL_MS, []
++        for ms, b, a in e["q"]:
++            if ms <= last and (not q or q[-1][1:] != [b, a]):
++                q.append([ms - t0, b, a])
++        f = self.facts(e["cid"]) or {}
++        self.write({**{k: f.get(k) for k in FACTS}, "t": t0, "sides": e["sides"], "q": q, "x": [[ms - t0, *r] for ms, *r in e["x"] if ms <= last], "after": {str(k): v for k, v in sorted(e["after"].items())}})
++
++    def forget(self, keep):
++        """Markets that are in no list any more."""
++        busy = {x[3]["cid"] for x in self.due} | set(self.open)
++        for cid in [c for c in self.m if c not in keep and c not in busy]:
++            del self.m[cid]
++
++
++class Follow:
++    """Reads the tape while it is being written: the newest file of the folder, then the next one."""
++
++    def __init__(self, folder, ex):
++        self.folder, self.ex, self.name, self.at, self.rest = folder, ex, None, 0, b""
++
++    def names(self):
++        try:
++            return sorted(f for f in os.listdir(self.folder) if f.endswith(".csv"))
++        except OSError:
++            return []
++
++    def read(self, most=8_000_000):
++        """-> bytes read; 0 = nothing new."""
++        if self.name is None:
++            n = self.names()
++            if not n:
++                return 0
++            self._open(n[-1])
++        try:
++            with open(os.path.join(self.folder, self.name), "rb") as f:
++                f.seek(self.at)
++                x = f.read(most)
++        except OSError:
++            x = b""
++        if not x:
++            later = [n for n in self.names() if n > self.name]
++            if later:
++                self._open(later[0])
++            return 0
++        self.at += len(x)
++        *got, self.rest = (self.rest + x).split(b"\n")
++        for g in got:
++            self.ex.line(g.decode("ascii", "replace"))
++        return len(x)
++
++    def _open(self, name):
++        self.name, self.at, self.rest = name, 0, b""
++        self.ex.new_file()
++
++
++class Store:
++    """falls/<yyyymmddhh>.jsonl while the hour of a fall is young, .jsonl.gz when nothing can come any more. The same fall twice (a restart reads the hour again) is written once."""
++
++    def __init__(self, folder, wall=time.time):
++        self.folder, self.wall, self.seen = folder, wall, set()
++
++    def add(self, e):
++        k = (e["slug"], e["t"])
++        if k in self.seen:
++            return
++        self.seen.add(k)
++        os.makedirs(self.folder, exist_ok=True)
++        with open(os.path.join(self.folder, time.strftime("%Y%m%d%H", time.gmtime(e["t"] / 1000)) + ".jsonl"), "a") as f:
++            f.write(json.dumps(e, separators=(",", ":")) + "\n")
++
++    def pack(self, wait_s=2700):
++        if not os.path.isdir(self.folder):
++            return
++        for f in sorted(os.listdir(self.folder)):
++            p = os.path.join(self.folder, f)
++            if not f.endswith(".jsonl") or self.wall() < os.path.getmtime(p) + wait_s or f[:10] >= time.strftime("%Y%m%d%H", time.gmtime(self.wall() - wait_s)):
++                continue
++            rows = {}
++            for g, o in ((p + ".gz", gzip.open), (p, open)):
++                if os.path.exists(g):
++                    with o(g, "rt") as h:
++                        for x in h:
++                            try:
++                                d = json.loads(x)
++                            except ValueError:
++                                continue                       # cut off by a crash
++                            rows.setdefault((d["slug"], d["t"]), x)
++            with open(p + ".tmp", "wb") as h, gzip.GzipFile("", "wb", 9, h, mtime=0) as z:
++                z.write("".join(rows[k] for k in sorted(rows, key=lambda k: (k[1], str(k[0])))).encode())
++            os.replace(p + ".tmp", p + ".gz")
++            os.remove(p)
+diff --git a/pmbot/notify.py b/pmbot/notify.py
+index 7bfdfeee..fb160d00 100644
+--- a/pmbot/notify.py
++++ b/pmbot/notify.py
+@@ -82,6 +82,7 @@ BOTS = {
+     "pmbot-gpu-index": ("🎛", "Видеокарты · индекс", "бумага: цена аренды видеокарт на бирже Perps догоняет свой суточный индекс с опозданием; раз в час, без заявок и ключей (отчёт 165)"),
+     "pmbot-hoops": ("🏀", "Почти решённый матч", "бумага: студенческий баскетбол США, лидер за последние минуты матча, когда его шанс по счёту от 98 %, а цена ниже; покупка по живым стаканам, без заявок и ключей (отчёт 173)"),
+     "pmbot-soccer": ("⚽", "Сколько голов", "бумага: футбол, второй тайм; ставит «голов будет меньше», когда шанс по счёту и минуте от 98 %, а цена ниже; покупка по живым стаканам, без заявок и ключей (отчёт 172)"),
++    "pmbot-falls": ("📼", "Запись обвалов", "бесплатная запись: как падают цены в матчах и когда приходят продажи, до 3 января; заявок и денег нет"),
+     "pmbot-dates": ("📅", "Вопросы с датой", "бумага: «случится ли до такого-то числа?»; покупает «ничего не случится», когда эта сторона за сутки упала с 0.90+ до 0.65–0.85, продаёт по 0.93 или ждёт выплаты; без заявок и ключей (отчёт 169)"),
+     "pmbot-stocks": ("📈", "Акции США", "бумага: рынки «закроется ли акция выше уровня / вверх или вниз» в их последний день; сторона с шансом по истории от 99.5 % по цене 0.95–0.99, до выплаты; без заявок и ключей (отчёт 170)"),
+     "pmbot-dips": ("🕳", "Резкий провал", "бумага: в тихом рынке (без спорта и цен) сторона вдруг подешевела на 20+ центов против цены часовой давности; покупает её из стакана (сразу первым или вслед за чужой покупкой) и продаёт почти по старой цене или через сутки; без заявок и ключей (отчёт 171)"),
+diff --git a/pmbot/ops.py b/pmbot/ops.py
+index 3446498b..c692e172 100644
+--- a/pmbot/ops.py
++++ b/pmbot/ops.py
+@@ -24,12 +24,12 @@ REWARD_LIVE_UNITS = ["pmbot-rewards-live"]  # the live test of the rewards rule:
+ WEATHER_UNITS = ["pmbot-weather-rec"]       # weather recorder: public data only, no orders (reports/78)
+ # recorders and measurements (reports/87: price sources; reports/119: the FOMC / CPI release recorder and the finance daily paper
+ # logger, public data only, no orders; the latency probe, REAL 5-share bids 20+ c under the price inside a few sessions, <= $1 resting)
+-RESEARCH_UNITS = ["pmbot-feedrec", "pmbot-release-rec", "pmbot-findaily", "pmbot-latprobe", "pmbot-gpu-index", "pmbot-hoops", "pmbot-dates", "pmbot-stocks", "pmbot-dips", "pmbot-soccer"]
++RESEARCH_UNITS = ["pmbot-feedrec", "pmbot-release-rec", "pmbot-findaily", "pmbot-latprobe", "pmbot-gpu-index", "pmbot-hoops", "pmbot-dates", "pmbot-stocks", "pmbot-dips", "pmbot-soccer", "pmbot-falls"]
+ STATUS_FILES = {"pmbot-release-rec": "data/release/status.json", "pmbot-findaily": "data/findaily/status.json",
+                 "pmbot-latprobe": "data/latprobe-nex/status.json",
+                 "pmbot-gpu-index": "data/gpuidx/status.json", "pmbot-hoops": "data/hoops/status.json",
+                 "pmbot-dates": "data/dates/status.json", "pmbot-stocks": "data/stocks/status.json", "pmbot-dips": "data/dips/status.json",
+-                "pmbot-soccer": "data/soccer/status.json"}   # {"t", "note"}: the one-line /status note the unit writes itself
++                "pmbot-soccer": "data/soccer/status.json", "pmbot-falls": "data/falls/status.json"}   # {"t", "note"}: the one-line /status note the unit writes itself
+ # (the probe writes to data/latprobe-nex since its NEX run of reports/153; the old engine's 7 Dec session stays in data/latprobe)
+ ALL_UNITS = BOT_UNITS + REWARD_UNITS + REWARD_LIVE_UNITS + WEATHER_UNITS + RESEARCH_UNITS + ["pmbot-arb", "pmbot-recorder", "pmbot-tg"]
+ KILL_FILE = os.path.join(REPO, "STOP")
+diff --git a/scripts/record_falls.py b/scripts/record_falls.py
+new file mode 100644
+index 00000000..95b81912
+--- /dev/null
++++ b/scripts/record_falls.py
+@@ -0,0 +1,137 @@
++"""reports/211: writes down every fall of a price during games (pmbot/fallrec.py), free of charge: no orders, no keys. While the bot during games runs with real money its own tape is read, else a second process of the kind
++that watches for the bot (pmbot/bot/watch.py) writes one: the same stream is never taken twice.
++
++    python scripts/record_falls.py OUT_DIR UNTIL(YYYY-MM-DD) [SECONDS]"""
++import asyncio
++import calendar
++import collections
++import json
++import logging
++import os
++import signal
++import sys
++import time
++import tomllib
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++sys.path.insert(0, ROOT)
++
++from pmbot import fallrec as F  # noqa: E402
++from pmbot import traps as T  # noqa: E402
++from pmbot.bot.watch import Watch  # noqa: E402
++from pmbot.http import get_json  # noqa: E402
++
++log = logging.getLogger("falls")
++LIVE = os.path.join(ROOT, "data", "watch-ingame")              # the tape of the live bot (config/traps_ingame_live.toml, `tape`)
++MOST, FRESH_S, KEEP_H = 2500, 30.0, 3                          # the busiest markets: 97 % of the income of the ladders was in 1 500; a live tape is written every second; hours of our own tape
++
++
++class Rec:
++    def __init__(self, out, live=LIVE, get=get_json, wall=time.time):
++        self.out, self.live, self.get, self.wall, self.stop = out, live, get, wall, False
++        self.tape = os.path.join(out, "tape")
++        with open(os.path.join(ROOT, "config", "traps_ingame_live.toml"), "rb") as f:
++            c = tomllib.load(f)["traps"]
++        self.tags, self.vol = c["tags"], float(c.get("max_volume", 1e6))
++        self.M, self.t0 = {}, wall()
++        self.store = F.Store(os.path.join(out, "falls"), wall)
++        self.ex = F.Extract(self.M.get, self.store.add)
++        self.follow = None
++        self.watch = Watch([0.01], lambda *a: None, tape=self.tape)
++        self.n = collections.Counter()
++
++    def fresh(self):
++        """Is the bot with real money writing its tape right now?"""
++        try:
++            return any(self.wall() - os.path.getmtime(os.path.join(self.live, f)) < FRESH_S for f in os.listdir(self.live))
++        except OSError:
++            return False
++
++    def source(self):
++        folder = self.live if self.fresh() else self.tape
++        if self.follow is None or self.follow.folder != folder:
++            self.follow = F.Follow(folder, self.ex)
++        return folder
++
++    def busiest(self):
++        return {} if self.source() == self.live else {m["cid"]: tuple(m["tok"]) for m in sorted(self.M.values(), key=lambda m: -(m.get("vol") or 0))[:MOST]}
++
++    def status(self):
++        day = time.strftime("%Y%m%d", time.gmtime(self.wall()))
++        w = self.watch.report()
++        note = f"обвалов за сутки {self.n[day]}, рынков {len(self.M)}, цены: {'лента живого бота' if self.follow and self.follow.folder == self.live else 'своя запись' if w['ok'] else 'НЕТ СВЯЗИ'}"
++        os.makedirs(self.out, exist_ok=True)
++        p = os.path.join(self.out, "status.json")
++        with open(p + ".tmp", "w") as f:
++            json.dump({"t": round(self.wall()), "note": note, "falls": self.ex.n["falls"], "days": dict(self.n), "watch": {k: w.get(k) for k in ("starts", "hung", "errors", "markets", "messages")}}, f, ensure_ascii=False)
++        os.replace(p + ".tmp", p)
++
++    async def lists(self):
++        while not self.stop:
++            try:
++                U = await asyncio.to_thread(T.fetch_ingame, self.get, self.wall(), 14.0, self.vol, self.tags)
++                self.M.clear()
++                self.M.update({m["cid"]: m for m in U})
++                self.ex.forget(set(self.M))
++            except Exception as e:  # noqa: BLE001
++                log.warning("list: %s", repr(e)[:200])
++            for _ in range(60):
++                if self.stop:
++                    return
++                await asyncio.sleep(1)
++
++    async def read(self):
++        store, add = self.store, self.store.add
++
++        def count(e):
++            self.n[time.strftime("%Y%m%d", time.gmtime(e["t"] / 1000))] += (e["slug"], e["t"]) not in store.seen
++            add(e)
++        self.ex.write = count
++        told = 0.0
++        while not self.stop:
++            self.source()
++            while self.follow.read():
++                await asyncio.sleep(0)
++            if time.monotonic() - told >= 10:
++                told = time.monotonic()
++                self.watch.want(self.busiest())
++                self.store.pack()
++                self.sweep()
++                self.status()
++            await asyncio.sleep(1)
++
++    def sweep(self):
++        old = time.strftime("%Y%m%d%H", time.gmtime(self.wall() - KEEP_H * 3600))
++        if os.path.isdir(self.tape):
++            for f in os.listdir(self.tape):
++                if f.endswith(".csv") and f[:10] < old:
++                    os.remove(os.path.join(self.tape, f))
++
++    async def run(self, end):
++        tasks = [asyncio.create_task(f()) for f in (self.lists, self.read, self.watch.run)]
++        while not self.stop and self.wall() < end:
++            await asyncio.sleep(0.5)
++        self.stop = self.watch.stop = True
++        await self.watch.end()
++        for x in tasks:
++            x.cancel()
++        await asyncio.gather(*tasks, return_exceptions=True)
++        self.status()
++
++
++def main(argv):
++    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
++    end = calendar.timegm(time.strptime(argv[1], "%Y-%m-%d"))
++    if len(argv) > 2:
++        end = min(end, time.time() + float(argv[2]))
++    r = Rec(argv[0])
++
++    async def go():
++        for s in (signal.SIGINT, signal.SIGTERM):
++            asyncio.get_running_loop().add_signal_handler(s, lambda: setattr(r, "stop", True))
++        await r.run(end)
++    asyncio.run(go())
++
++
++if __name__ == "__main__":
++    main(sys.argv[1:])
+diff --git a/scripts/research_export.py b/scripts/research_export.py
+index ff6bc3ac..60175b80 100644
+--- a/scripts/research_export.py
++++ b/scripts/research_export.py
+@@ -18,6 +18,8 @@ server report (branch server-reports, deploy/push_reports.sh), so they can be an
+   DATA_DIR/stocks/           -> OUT_DIR/stocks/           the same files of the stock bot (reports/170); its minute prices of the stocks
+                                                           (state.json) stay on the server
+   DATA_DIR/dips/             -> OUT_DIR/dips/             the same files of the bot of the sudden dips (reports/171)
++  DATA_DIR/falls/            -> OUT_DIR/falls/            status.json and <yyyymmddhh>.jsonl.gz: the falls of prices during games, public prices and trades,
++                                                          no wallets (reports/211); the tape itself stays on the server
+   DATA_DIR/gpuidx/           -> OUT_DIR/gpuidx/           summary.txt and trades.csv (the paper trades at the exchange's prices); the index
+                                                           series itself (rows.csv, state.json) stays on the server (reports/165)
+ 
+@@ -147,10 +149,18 @@ def export_dates(src, out):
+     return n + sum(copy(os.path.join(src, "rows", f), os.path.join(out, "rows", f)) for f in rows if f.endswith(".jsonl.gz"))   # packed by the bot when the day is over
+ 
+ 
++def export_falls(src, out):
++    try:
++        rows = sorted(os.listdir(os.path.join(src, "falls")))
++    except OSError:
++        rows = []
++    return copy(os.path.join(src, "status.json"), os.path.join(out, "status.json")) + sum(copy(os.path.join(src, "falls", f), os.path.join(out, f)) for f in rows if f.endswith(".jsonl.gz"))      # packed when its hour is over
++
++
+ def main(data_dir, out_dir, now=None):
+     n = 0
+     for name, fn in (("release", export_release), ("findaily", export_findaily), ("latprobe", export_latprobe),
+-                     ("latprobe-nex", export_latprobe), ("gpuidx", export_gpuidx), ("hoops", export_hoops), ("soccer", export_hoops), ("dates", export_dates), ("stocks", export_dates), ("dips", export_dates)):
++                     ("latprobe-nex", export_latprobe), ("gpuidx", export_gpuidx), ("hoops", export_hoops), ("soccer", export_hoops), ("dates", export_dates), ("stocks", export_dates), ("dips", export_dates), ("falls", export_falls)):
+         src = os.path.join(data_dir, name)
+         if not os.path.isdir(src):
+             continue
+diff --git a/tests/test_fallrec.py b/tests/test_fallrec.py
+new file mode 100644
+index 00000000..e8683444
+--- /dev/null
++++ b/tests/test_fallrec.py
+@@ -0,0 +1,132 @@
++"""The recorder of the falls during games (reports/211): pmbot/fallrec.py, scripts/record_falls.py."""
++import gzip
++import importlib.util
++import json
++import os
++import re
++
++from pmbot import fallrec as F
++from pmbot import notify, ops
++from scripts import research_export as X
++
++ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
++T0 = 1_798_300_800_000
++CID = "0x" + "ab" * 32
++
++
++def tape(rows, n="1"):
++    out = [f"M,{T0},{n},{CID},11,22"]
++    for r in rows:
++        out.append(f"Q,{T0 + r[1]},{T0 + r[1] + 40},{n},{r[2]:g},{r[3]:g}" if r[0] == "Q" else f"T,{T0 + r[1]},{T0 + r[1] + 40},{n},{r[2]},{r[3]},{r[4]:g},{r[5]:g}")
++    return out
++
++
++def cut(rows, end=2_000_000):
++    got = []
++    ex = F.Extract({CID: {"slug": "elc-a-b-total-2pt5", "typ": "totals", "fam": "soccer", "ev": "g1", "start": 1.0, "vol": 900.0, "hold": 1.0}}.get, got.append)
++    for x in tape(rows + [("Q", end, .01, .99)]):
++        ex.line(x)
++    return got, ex
++
++
++def test_a_sale_far_under_the_best_price_of_a_moment_ago_is_written_down():
++    rows = [("Q", -60_000, .30, .34), ("Q", -30_000, .30, .33), ("Q", 0, .10, .88), ("T", 25, 1, "SELL", .20, 40), ("T", 25, 1, "SELL", .06, 300), ("T", 900, 0, "BUY", .97, 50), ("Q", 40_000, .02, .55)]
++    (e,), ex = cut(rows)                                                     # side 1 (Under) was sold at 1 - .33 = .67; a goal, and its best bid is 1 - .88 = .12
++    assert e["slug"] == "elc-a-b-total-2pt5" and e["fam"] == "soccer" and e["t"] == T0 + 25 and e["sides"] == [1]
++    assert e["q"] == [[-30_025, .30, .33], [-25, .10, .88]]                  # the price that was valid when the window began, then the fall
++    assert e["x"] == [[0, 1, "S", .20, 40], [0, 1, "S", .06, 300], [875, 0, "B", .97, 50]]      # who buys Over at 97 cents sells Under at 3
++    assert e["after"]["30"] == [.10, .88] and e["after"]["60"] == [.02, .55] and list(e["after"]) == [str(s) for s in F.AFTER_S]
++    assert ex.n["falls"] == 1 and not ex.open and not ex.due
++
++
++def test_ordinary_trades_are_left_out():
++    q = ("Q", -60_000, .50, .52)
++    for t in [("T", 10, 0, "SELL", .50, 9), ("T", 10, 0, "SELL", .40, 9), ("T", 10, 0, "BUY", .52, 9), ("T", 10, 1, "BUY", .60, 9)]:
++        assert not cut([q, t])[0], t                                          # not 15 cents under the best price
++    assert not cut([("Q", -60_000, .36, .40), ("T", 10, 0, "SELL", .05, 9)])[0]      # a side that was cheap before
++    assert not cut([q, ("Q", -11_000, .10, .12), ("T", 10, 0, "SELL", .05, 9)])[0]   # it fell more than ten seconds ago
++    assert not cut([("Q", -60_000, .90, .92), ("T", 10, 0, "SELL", .70, 9)])[0]      # above every ladder
++    assert len(cut([q, ("Q", -9_000, .10, .12), ("T", 10, 0, "SELL", .05, 9)])[0]) == 1
++
++
++def test_sales_within_fifteen_seconds_are_one_fall_and_the_next_one_is_another():
++    q = [("Q", -60_000, .50, .52), ("T", 0, 0, "SELL", .05, 9), ("T", 14_000, 0, "SELL", .06, 9), ("Q", 20_000, .50, .52), ("T", 28_000, 0, "SELL", .04, 9), ("Q", 60_000, .50, .52), ("T", 90_000, 0, "SELL", .04, 9)]
++    got, _ = cut(q)
++    assert [len(e["x"]) for e in got] == [3, 1] and got[1]["t"] == T0 + 90_000
++
++
++def test_the_tape_is_followed_from_file_to_file(tmp_path):
++    got = []
++    ex = F.Extract({CID: {"slug": "s"}}.get, got.append)
++    f = F.Follow(str(tmp_path), ex)
++    assert f.read() == 0
++    a = "\n".join(tape([("Q", -5000, .50, .52)])) + "\n"
++    (tmp_path / "2026122616.csv").write_text(a[:-9])
++    f.read()
++    with open(tmp_path / "2026122616.csv", "a") as h:                        # the rest of a line comes later
++        h.write(a[-9:])
++    assert f.read() == 9 and ex.m[CID].q[-1][1:] == (.50, .52)
++    (tmp_path / "2026122617.csv").write_text("\n".join(tape([("T", 0, 0, "SELL", .05, 9), ("Q", 2_000_000, .01, .99)], n="7")) + "\n")      # another number for the same market
++    assert f.read() == 0 and f.read() > 0 and len(got) == 1 and got[0]["x"] == [[0, 0, "S", .05, 9]]
++
++
++def test_a_finished_hour_is_packed_once_and_exported_without_ids(tmp_path):
++    now = [T0 / 1000 + 60]
++    s = F.Store(str(tmp_path / "falls" / "falls"), lambda: now[0])
++    e = {"slug": "s", "t": T0, "q": [], "x": []}
++    s.add(e)
++    s.add(e)
++    s.pack()
++    p = tmp_path / "falls" / "falls"
++    os.utime(p / "2026122616.jsonl", (now[0], now[0]))
++    s.pack()
++    assert os.listdir(p) == ["2026122616.jsonl"]                             # its hour is not over
++    now[0] += 7200
++    s.pack()
++    assert os.listdir(p) == ["2026122616.jsonl.gz"] and len(gzip.open(p / "2026122616.jsonl.gz", "rt").read().splitlines()) == 1
++    F.Store(str(p), lambda: now[0]).add(e)                                    # a restart reads the same hour again
++    F.Store(str(p), lambda: now[0]).add({**e, "t": T0 + 5, "note": CID})
++    os.utime(p / "2026122616.jsonl", (now[0] - 7000, now[0] - 7000))
++    s.pack()
++    assert [json.loads(x)["t"] for x in gzip.open(p / "2026122616.jsonl.gz", "rt")] == [T0, T0 + 5]
++    (tmp_path / "falls" / "status.json").write_text("{}")
++    assert X.main(str(tmp_path), str(tmp_path / "out")) == 2 and X.main(str(tmp_path), str(tmp_path / "out")) == 0
++    assert sorted(os.listdir(tmp_path / "out" / "falls")) == ["2026122616.jsonl.gz", "status.json"]
++
++
++def rec(tmp_path, **kw):
++    spec = importlib.util.spec_from_file_location("record_falls", os.path.join(ROOT, "scripts", "record_falls.py"))
++    mod = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(mod)
++    return mod, mod.Rec(str(tmp_path / "out"), live=str(tmp_path / "live"), **kw)
++
++
++def test_the_stream_is_not_taken_twice(tmp_path):
++    now = [1000.0]
++    mod, r = rec(tmp_path, wall=lambda: now[0])
++    r.M.update({str(i): {"cid": str(i), "tok": ["a", "b"], "vol": i} for i in range(3000)})
++    assert r.source() == r.tape and len(r.busiest()) == mod.MOST and "2999" in r.busiest() and "0" not in r.busiest()
++    os.makedirs(tmp_path / "live")
++    f = tmp_path / "live" / "1970010100.csv"
++    f.write_text("")
++    os.utime(f, (990, 990))
++    assert r.source() == r.live and r.busiest() == {}                         # the bot with real money writes its tape: that one is read
++    now[0] += 60
++    assert r.source() == r.tape and r.busiest()
++    r.status()
++    assert "НЕТ СВЯЗИ" in json.loads((tmp_path / "out" / "status.json").read_text())["note"]
++    for h in ("1969123121", "1970010100"):
++        os.makedirs(r.tape, exist_ok=True)
++        open(os.path.join(r.tape, h + ".csv"), "w").close()
++    now[0] = 3 * 3600 + 60.0
++    r.sweep()
++    assert os.listdir(r.tape) == ["1970010100.csv"]
++
++
++def test_the_unit_has_no_keys_and_ends_by_itself():
++    svc = open(os.path.join(ROOT, "deploy", "pmbot-falls.service")).read()
++    assert "record_falls.py data/falls 2027-01-03" in svc and "--live" not in svc and "EnvironmentFile" not in svc and "Restart=on-failure" in svc and "Nice=10" in svc
++    assert "pmbot-falls" in ops.RESEARCH_UNITS and "pmbot-falls" in notify.BOTS and ops.STATUS_FILES["pmbot-falls"] == "data/falls/status.json"
++    inst = open(os.path.join(ROOT, "deploy", "install_units.sh")).read()
++    for k in ("START_ONCE", "AUTOSTART"):
++        assert "pmbot-falls" in re.search(rf'^{k}="([^"]*)"', inst, re.M).group(1).split()
+diff --git a/tests/test_ops.py b/tests/test_ops.py
+index 8cf99f4a..ca67601f 100644
+--- a/tests/test_ops.py
++++ b/tests/test_ops.py
+@@ -179,6 +179,7 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
+               "pmbot-dates",         # 24 Dec (reports/169): the questions with a date, paper bot, no orders, no keys
+               "pmbot-stocks",        # 24 Dec (reports/170): US stocks on the last session of their market, paper bot, no orders, no keys
+               "pmbot-dips",          # 24 Dec (reports/171): the sudden dips in quiet markets, paper bot, no orders, no keys
++              "pmbot-falls",         # 26 Dec (reports/211): records the falls of prices during games until 3 January, public data only, no orders, no keys
+               "pmbot-soccer",        # 25 Dec (reports/172): the soccer totals that are almost decided, paper log, no orders, no keys
+               "pmbot-gpu-index",     # 24 Dec (reports/165): the GPU rental perpetuals and their slow index, paper log, no orders, no keys
+               }
+-- 
+2.43.0
+
