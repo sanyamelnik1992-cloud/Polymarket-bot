@@ -1,47 +1,11 @@
-run: /home/pmbot/Polymarket-bot/data/journal-hour-above/20261226-070529
-mode: paper  duration: 57.6 min  events: {'start': 1, 'gc_freeze': 2, 'hour_event': 4, 'lock_state': 1000, 'status': 115, 'settle': 1, 'lock_miss': 2, 'quote_trace': 4, 'fill': 2, 'lock_entry': 2, 'hour_mark': 4}
+run: /home/pmbot/Polymarket-bot/data/journal-hour-above/20261226-090225
+mode: paper  duration: 0.5 min  events: {'start': 1, 'gc_freeze': 1, 'hour_event': 2, 'lock_state': 77, 'status': 1}
 
-lock orders: sent 4  filled 2  ask gone 2  errors 0
-  signal -> exchange answer, ms: median 313  p90 313  max 313
-  decision -> order sent, ms: median 2  p90 3  max 3
-  GC pause per 30 s, ms: median 0  p90 0  max 22
-  fill price minus the ask we saw, cents: mean +0.00  worst +0.0
-  misses came 3477-3595 s before the end; model p 0.000-0.000
-
-fair entries by edge, c: orders / filled / settled / won (expected at the paid prices) / pnl
-        >=35:    4 /    2 ( 50 %) /    0 /    0 (   0.0) /    +0.00
-
-fair entries by ask size, shares: orders / filled / settled / won (expected at the paid prices) / pnl
-        0-10:    3 /    1 ( 33 %) /    0 /    0 (   0.0) /    +0.00
-      50-200:    1 /    1 (100 %) /    0 /    0 (   0.0) /    +0.00
-
-fair entries by signal age, ms: orders / filled / settled / won (expected at the paid prices) / pnl
-           ?:    4 /    2 ( 50 %) /    0 /    0 (   0.0) /    +0.00
-
-fair entries by what woke the decision (section 17): orders / filled / settled / won (expected at the paid prices) / pnl
-        book:    2 /    1 ( 50 %) /    0 /    0 (   0.0) /    +0.00
-       timer:    2 /    1 ( 50 %) /    0 /    0 (   0.0) /    +0.00
-
-окна, где модель была уверена (p >= 0.99): вход 1; без входа:
-
-экзамен «Часового порога» (все запуски): заявок 280, исполнено 158 (56 %)
+экзамен «Часового порога» (все запуски): заявок 283, исполнено 161 (57 %)
   все покупки      с итогом  156: акций   1336,   +16.33$, на акцию  +1.2 c, t по часам +0.3
-  первая половина  с итогом   79: акций    655,   +40.02$, на акцию  +6.1 c, t по часам +1.2
-  вторая половина  с итогом   77: акций    681,   -23.69$, на акцию  -3.5 c, t по часам -0.7
+  первая половина  с итогом   80: акций    665,   +42.23$, на акцию  +6.3 c, t по часам +1.2
+  вторая половина  с итогом   76: акций    671,   -25.90$, на акцию  -3.9 c, t по часам -0.8
   цена нашей стороны позже, центов к цене покупки: середина книги / за сколько её сразу купят (покупок)
-    все          10 с -2.9 / -9.1 (158)   60 с -2.2 / -7.3 (158)   300 с -1.9 / -7.4 (151)   900 с +3.0 / -2.8 (134)
-    книга до 3 c 10 с -1.3 / -2.5 (6)   60 с +7.8 / +6.5 (6)   300 с +1.8 / +0.6 (7)   900 с -5.5 / -6.4 (7)
-
-fills: 2  shares: 16  notional: $4.16
-           fills  shares  notional  avg_price  med_rel
-asset                                                 
-btc@49400      1     6.0      1.26       0.21  124.385
-eth@1570       1    10.0      2.90       0.29   29.346
-
-settled windows:
-           windows   cost    pnl  pnl_ex_rebate  rebate  win_rate  worst   best  roi
-asset                                                                               
-btc@49200        1  2.016 -2.016         -2.016     0.0       0.0 -2.016 -2.016 -1.0
-
-TOTAL pnl $-2.02 (ex-rebate $-2.02) on cost $2.02 -> ROI -100.00%; windows 1, t-stat +nan
-max drawdown $0.00; hedged windows (both sides filled): 0
+    все          10 с -2.9 / -9.0 (161)   60 с -2.3 / -7.4 (160)   300 с -1.9 / -7.4 (154)   900 с +3.2 / -2.6 (137)
+    книга до 3 c 10 с -1.9 / -3.1 (7)   60 с +5.9 / +4.5 (7)   300 с +1.8 / +0.6 (7)   900 с -5.5 / -6.4 (7)
+no fills
