@@ -12,12 +12,13 @@ kinds = ["crypto", "culture", "tweets", "mentions", "updown", "sport", "finance"
 neighbours = ["data/state/traps_live/risk.json", "data/state/restbids_live/risk.json"]      # "Ловушки" and "Заявки заранее" can have shares in the same markets
 rungs = [[0.12, 4.0], [0.06, 10.0], [0.03, 10.0]]       # price, dollars (at least 5 shares), as during games: with 10 at 12 cents $4 a day more, a third more money and bad luck meets the stop in 26 % of the starts, not 20 %
 gap = 0.20                   # a bid rests only while the best bid of its side is 20 cents above it
-poll_s = 1.0                 # five requests a second ask the best prices of all these markets
-pull_s = 0.3                 # what was hit up to two seconds after the price fell still earned (163 purchases)
+poll_s = 0.0                 # 0 = the stream of the exchange
+pull_s = 0.0                 # the message that says the price has gone pulls the bids at once. On public trades what came up to two seconds later still earned a little, but they do not show what is sold only
+                             # because our bid still stands ("Ловушки: вверх/вниз", 25 Dec: three purchases, all of that kind, all lost)
 back = 0.9                   # sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the market
 min_volume = 20.0
 max_volume = 1000000.0
-feed_max_age_s = 15.0        # no prices for fifteen seconds: every bid is pulled
+feed_max_age_s = 15.0        # no word for fifteen seconds, or the stream two seconds behind: every bid is pulled
 shares = 5
 max_bids = 5000              # 5 024 wanted on Christmas night, half of them "by 31 December"; they stand beside the 20 000 the three older traps bots share
 max_event = 60               # sides of the markets of one event

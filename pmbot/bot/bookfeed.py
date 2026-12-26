@@ -19,6 +19,7 @@ from ..config import CLOB, WS_CLOB_MARKET
 log = logging.getLogger("pmbot.bookfeed")
 PER_CONN = 4000
 BEST = re.compile(r'"asset_id":"(\d+)"[^{}]*?"best_bid":"([\d.]*)","best_ask":"([\d.]*)"')
+STAMP = re.compile(r'"timestamp":"?(\d{13})')
 
 
 def post_books(tokens):
@@ -36,6 +37,7 @@ def tops(book):
 class _Conn:
     def __init__(self):
         self.want, self.sent, self.ws, self.heard, self.up = set(), set(), None, 0.0, False
+        self.lag, self.lag_at = 0.0, -1e18         # how old its last message was on arrival, by the exchange's own time stamp, and when that was looked at
 
 
 class BookFeed:
@@ -75,15 +77,25 @@ class BookFeed:
             return 0.0
         return self.mono() - max((c.heard for c in self.conns), default=0.0)
 
+    def lag(self):
+        """Seconds the stream is behind the exchange's clock: its worst connection in the last five seconds. Never silent and yet late is what an overloaded line looks like (17 s on 25 Dec 2026 on
+        the owner's computer, on the server 0.01)."""
+        now = self.mono()
+        return max((c.lag for c in self.conns if now - c.lag_at < 5), default=0.0)
+
     def _set(self, i, b, a):
         if self.top.get(i) != (b, a):
             self.top[i] = (b, a)
             self.on_best(i, b, a)
 
-    def message(self, raw):
-        """One message of the exchange."""
+    def message(self, raw, c=None):
+        """One message of the exchange (on connection c)."""
         if '"price_changes"' in raw[:200]:
             self.stats["changes"] += 1
+            if c is not None and c.heard - c.lag_at > 0.2:
+                m = STAMP.search(raw, max(0, len(raw) - 200))
+                if m:
+                    c.lag, c.lag_at = time.time() - int(m.group(1)) / 1000, c.heard
             for t, b, a in BEST.findall(raw):
                 x = self.tok.get(t)
                 if x is not None and x[1] == 0:
@@ -118,7 +130,7 @@ class BookFeed:
                     self.need |= {self.tok[t][0] for t in sent if t in self.tok}       # changes were missed while we were away
                     async for raw in ws:
                         c.heard = self.mono()
-                        self.message(raw)
+                        self.message(raw, c)
                 raise ConnectionError("closed")
             except asyncio.CancelledError:
                 raise

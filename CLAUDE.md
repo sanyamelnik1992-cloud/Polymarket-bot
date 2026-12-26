@@ -1721,6 +1721,11 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     state files of "Ловушки" and "Заявки заранее", which can hold shares of the same markets: the bot stays out of such a market and leaves their shares out of its account; `RestBroker.adopts` and
     `TrapBroker.at_rung` keep each bot from taking the other's order for its own. All traps bots ask `want()` once more right before an order goes out. Review as for the updown bot (30 closed purchases).
     Markets that closed long before their listed end flatter every test by end date (only those where the event happened are seen): count the last week before the LISTED end only.
+    **Public trades never show what is sold only because our bid still stands.** `pmbot-traps-updown-live` lost all three purchases of its first hour that way (25 Dec 22:48 - 23:54 UTC, -$29.51; paused by hand,
+    `data/state/off-pmbot-traps-updown-live`): DOGE jumped, 207 ms later another bot sold to a bid that was to go after 300 - 600 ms. Since then `poll_s = 0` + `pull_s = 0` = the stream's own message pulls the bids
+    (`Traps.fast`, `on_best`; stream 11 ms late on the server, a cancel 35 ms), and a stream 2 s behind the exchange's clock closes the gate (`BookFeed.lag`, `feed_late`). Both bots with `assets` / `kinds` work so;
+    the one during games still asks twice a second. No bids on coins (`T.KINDS_JUMPY`) in the last hour before the listed end. Recorders on the server: `rec-updown`, `rec-wide`, `rec-game` (transient units,
+    `/home/pmbot/rec-updown`, exchange milliseconds); the updown bot goes on only if the new rule earns there.
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at

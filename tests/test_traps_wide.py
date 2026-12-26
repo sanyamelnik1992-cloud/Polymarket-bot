@@ -101,6 +101,22 @@ def test_finance_and_politics_only_until_twelve_hours_before_the_listed_end(tmp_
     run(go())
 
 
+def test_no_bids_on_coins_in_the_last_hour(tmp_path):
+    async def go():
+        b, ck, cl, j = make(tmp_path, n=4)
+        for i, (kind, left) in enumerate((("crypto", 3700), ("updown", 3000), ("culture", 3000), ("crypto", -60)), 1):
+            b.M[f"0xc{i}"].update(typ=kind, listed=NOW + left)
+        await settle(b, ck)
+        assert [len(at(cl, f"y{i}")) for i in (1, 2, 3, 4)] == [3, 0, 3, 3]                          # after the listed end the price is known: whoever sells cheap then makes a present
+        ck.t = NOW + 110
+        await settle(b, ck)
+        assert [len(at(cl, f"y{i}")) for i in (1, 2, 3, 4)] == [0, 0, 3, 3]
+        ck.t = NOW + 3701
+        await settle(b, ck)
+        assert [len(at(cl, f"y{i}")) for i in (1, 2, 3, 4)] == [3, 3, 3, 3]
+    run(go())
+
+
 def test_three_cheap_bids_on_each_side_while_the_price_is_far_above(tmp_path):
     async def go():
         b, ck, cl, j = make(tmp_path, n=2)
@@ -240,7 +256,7 @@ def test_the_live_limits(tmp_path):
     text = open(LIVE).read()
     for a, b in (("max_bids = 5000", "max_bids = 5001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 60.0", "max_positions_usd = 61.0"), ("test_stop = 30.0", "test_stop = 31.0"),
                  ("test_limit = 60.0", "test_limit = 61.0"), ("max_event = 60 ", "max_event = 61 "), ("max_event_positions = 3", "max_event_positions = 4"), ("reserve_usd = 120.0", "reserve_usd = 50.0"),
-                 ("[0.12, 4.0]", "[0.12, 11.0]"), ("gap = 0.20", "gap = 0.15"), ("max_resting_usd = 46000.0", "max_resting_usd = 5000.0"), ("poll_s = 1.0", "poll_s = 0.25"), ('"politics"]', '"politics", "tech"]'),
+                 ("[0.12, 4.0]", "[0.12, 11.0]"), ("gap = 0.20", "gap = 0.15"), ("max_resting_usd = 46000.0", "max_resting_usd = 5000.0"), ("poll_s = 0.0 ", "poll_s = 0.25 "), ('"politics"]', '"politics", "tech"]'),
                  ('"politics"]', '"politics", "crypto"]'), ('"politics"]', '"politics", "games"]'), ('neighbours = ["data/state/traps_live/risk.json", "data/state/restbids_live/risk.json"]', "neighbours = []"),
                  ('yields_to = "data/state/traps_ingame_live/wants.json"', 'yields_to = ""'), ('what = "ingame"\n', 'what = "games"\n'), ("[traps]\n", '[traps]\nassets = ["hype"]\n')):
         assert text.count(a) == 1, a

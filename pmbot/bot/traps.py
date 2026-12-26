@@ -49,6 +49,7 @@ LIVE_EVENT = 4             # paper: every candidate also gets the place it would
 FRESH = {"askp": 0.0, "next": 0, "no": 0, "lowered": 0}      # how the sale of a position goes: price of the ask, no try before, refusals in a row, last lowered
 CAP_S = 21600.0            # the exchange said "no more" ("open order limit reached", "not enough balance"): no attempt above the new number for six hours
 META_S = 6 * 3600          # the library may remember a market for so long (its own limit: ten minutes)
+LATE_S = 2.0               # a stream so far behind the exchange's clock is worth nothing: every bid goes until it has caught up
 CHUNK, PACE_S = 50, 1.4    # the exchange takes 120 cancels at once from a wallet and 80 a second after that; after an update two bots of this wallet pull their bids at the same time (25 Dec: "rate limited")
 OLD_S = 5.0                # ingame: "the price before the sweep" = the highest best bid of the last five seconds
 MASS = 30                  # so many orders gone at the same look = the exchange took them all (the heartbeat of another bot of this key ended), not one of ours was filled
@@ -94,7 +95,7 @@ class TrapCfg:
     rank_event: int = LIVE_EVENT     # paper: the cap of bids an event in the list a purchase is placed in (`rank`)
     parallel: int = 2                # paper: orders on their way at the same time
     extra: bool = False              # paper: also crypto and season markets (T.family), marked and outside the exam
-    pull_s: float = 1.0              # ingame: a bid goes when the best bid was too near for so long: quotes flicker all the time in a game (without it: 250 cancels a minute for 500 bids), and
+    pull_s: float = 1.0              # ingame: a bid goes when the best bid was too near for so long (0 with the stream = at once, see on_best): quotes flicker all the time in a game (without it: 250 cancels a minute for 500 bids), and
                                      # a purchase right after the book fell is no loss either (real purchases of three wallets of this kind: +40 % on 4 683 of them)
     gap: float = 0.20                # ingame: `rungs` = [[price, dollars], ...], cheaper and cheaper; a bid rests only while the best bid of its side is at least so much above it (the same for `cheap`)
     poll_s: float = 0.0              # ingame, live: the best prices are asked every so many seconds (PollFeed) instead of following every change of every book; 0 = follow
@@ -792,6 +793,9 @@ class Traps:
         if c.orders_file and cfg.mode == "live" and getattr(journal, "dir", None):
             self.broker.oplog = OrderLog(journal.dir, clock)
         self.feed = feed or (PollFeed(self.on_best, c.poll_s, first=self.at_work) if c.poll_s else BookFeed(self.on_best, self.on_trade))
+        # the message that says the price has gone pulls the bids itself, in the same moment. 25 Dec 2026, 23:41:48.369 UTC: DOGE jumps, 0.52 -> 0.12 in the short market; 207 ms later another bot sold to
+        # our bid, which was to go after 300 - 600 ms. All three purchases of that evening were of this kind and all lost (reports/183). A cancel takes 35 ms, the stream is 11 ms late
+        self.fast = c.what == "ingame" and not c.poll_s and c.pull_s == 0
         self.M, self.F, self.f_t = {}, {}, 0.0                 # condition id -> market; -> (read when, its orders of the last 14 days); the last full refresh
         self.sides, self.order = {}, []                        # (condition id, 0 / 1) -> Side; the chosen ones, best first
         self.expect = 0.0                                      # purchases a day the model expects of the bids that count
@@ -913,7 +917,7 @@ class Traps:
         return self.best(*k) if k else None
 
     def on_best(self, cid, b, a):
-        now, ingame = self.clock(), self.c.what == "ingame"
+        now, ingame, gone = self.clock(), self.c.what == "ingame", []
         for s, v in ((0, b), (1, 1 - a)):
             if ingame or self.c.cheap:
                 w = self.was.setdefault((cid, s), collections.deque())
@@ -928,10 +932,19 @@ class Traps:
                 self.ref[(cid, s)] = (v, now)
             for k in self.ladder(cid, s):
                 x = self.sides.get(k)
-                if x is not None:
+                if x is not None and self.fast:                # the rest (new bids, renewals) has time until the next pass
+                    if v < x.d + self.c.gap - (0.02 if x.oid else 0.0) - 1e-9:
+                        x.hi_t = None
+                        if x.oid and not x.busy:
+                            x.busy, x.pt = True, now
+                            gone.append(k)
+                elif x is not None:
                     self.dirty.add(k)
                     if x.oid and not x.busy:
                         self.wake.set()
+        if gone:
+            self.stats["fast_pulls"] += len(gone)
+            self.spawn(self._pull(gone))
 
     def before(self, cid, s):
         """The best bid of this side before what has just happened to it (ingame, `cheap`)."""
@@ -1112,8 +1125,8 @@ class Traps:
             m = self.M.get(x.cid)
             if m is None or (x.oid and self.broker.orders[x.oid].remaining < self.broker.orders[x.oid].size - DUST):
                 return None
-            if c.kinds and now >= m["end"] - (0 if x.oid else 150):       # finance and politics: twelve hours before the listed end (T.fetch_wide)
-                return None
+            if c.kinds and (now >= m["end"] - (0 if x.oid else 150) or (m["typ"] in T.KINDS_JUMPY and 0 <= m.get("listed", 0) - now < T.JUMPY_S)):
+                return None                                    # finance and politics: twelve hours before the listed end (T.fetch_wide); coins: not in the last hour
             if f"{x.cid}|{x.s}" not in self.pos and sum(p["ev"] == m["ev"] for p in self.pos.values()) >= c.max_event_positions:
                 return None
             return self.want_ingame(k, x, m, now)
@@ -1165,6 +1178,8 @@ class Traps:
             return "kill_file"
         if self.feed.age() > self.c.feed_max_age_s:
             return "feed_silent"
+        if self.fast and self.feed.lag() > LATE_S:
+            return "feed_late"
         if self.room() < (self.again if self.why == "positions_full" else self.c.shares * 0.45):      # the usual price of a bid: a cheaper one could still fit, but the limit is reached
             return "positions_full"
         ok, why = self.broker.health()

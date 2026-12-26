@@ -214,6 +214,8 @@ KINDS = (("fights", {"ufc", "mma", "boxing"}), ("mentions", {"mention-markets"})
 KINDS_LIVE = frozenset("mentions tweets updown crypto sport culture finance politics".split())          # passed their tests; tech earned nothing in its last week, weather lost
 KINDS_EARLY = frozenset({"finance", "politics"})      # these passed only while more than twelve hours are left to the listed end and $300 had been traded: later the price falls on news and closing prices
 EARLY_S, EARLY_USD = 12 * 3600, 300
+KINDS_JUMPY, JUMPY_S = frozenset({"crypto", "updown"}), 3600       # in the last hour the price of these jumps with the coin, and whoever is faster sells to the bid that still stands: 71 days of public trades show no
+                                                                  # income there (10 purchases, +$74), and what is sold only because our bid stands they cannot show
 NOT_WIDE = frozenset("games daily-temperature 5M 15M 1H 4H 5m 15m 1h 4h hourly".split())      # single games and the short Up / Down markets have bots of their own
 
 
@@ -242,7 +244,7 @@ def fetch_wide(get, now, kinds, max_volume=1e6, pause=0.1):
                 if x and 20 <= x["vol"] < max_volume and float(m.get("volume24hr") or 0) > 0 and now - 86400 <= x["end"] <= now + WIDE_DAYS * 86400:
                     end = x["end"] - EARLY_S if kind in KINDS_EARLY else max(x["end"], now) + 86400
                     if kind not in KINDS_EARLY or (end > now and x["vol"] >= EARLY_USD):
-                        x.update(start=0.0, end=end, typ=kind, fam=kind)
+                        x.update(start=0.0, listed=x["end"], end=end, typ=kind, fam=kind)
                         out.append(x)
         cur = r.get("next_cursor")
         if not cur or not r["events"]:

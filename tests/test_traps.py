@@ -253,13 +253,16 @@ def test_the_answer_of_the_price_list(monkeypatch):
 # ------------------------------------------------------------------------------------------------ the bot
 class Feed:
     def __init__(self, bot):
-        self.bot, self.top, self.silent, self.stats, self.stop = bot, {}, 0.0, collections.Counter(), False
+        self.bot, self.top, self.silent, self.late, self.stats, self.stop = bot, {}, 0.0, 0.0, collections.Counter(), False
 
     def want(self, ids):
         self.ids = ids
 
     def age(self):
         return self.silent
+
+    def lag(self):
+        return self.late
 
     async def run(self):
         while not self.stop:
