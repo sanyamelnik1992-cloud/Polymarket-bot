@@ -290,7 +290,7 @@ def test_the_live_limits(tmp_path):
     with pytest.raises(ValueError):
         tb.load_config(LIVE)
     text = open(os.path.join(t.ROOT, "config", "traps_ingame_live.toml")).read()                       # thousands of markets are not asked four times a second
-    (tmp_path / "x.toml").write_text(text.replace("poll_s = 0.5 ", "poll_s = 0.25 "))
+    (tmp_path / "x.toml").write_text(text.replace("\npoll_s = 1.0 ", "\npoll_s = 0.25 "))
     with pytest.raises(ValueError):
         tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
 

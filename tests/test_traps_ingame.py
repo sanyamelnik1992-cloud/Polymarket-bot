@@ -373,7 +373,7 @@ def test_the_live_limits(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
     p = tb.load_config(INGAME)
     assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 60, 30, 60, 60)
-    assert c.traps.rungs == [[.06, 10.0], [.03, 8.0], [.02, 6.0]] and c.traps.lo == .40 and c.traps.poll_s + c.traps.pull_s <= 1.2 and c.traps.back == .9         # reports/193: only under a side from 40 cents on
+    assert c.traps.rungs == [[.06, 10.0], [.03, 8.0], [.02, 6.0]] and c.traps.lo == .40 and c.traps.poll_s + c.traps.pull_s <= 1.7 and c.traps.watch and c.traps.back == .9         # reports/193: only under a side from 40 cents on
     assert sum(u for _, u in c.traps.rungs) == tb.CAPS["ingame"]["ladder_usd"] == 24 and (p.traps.lo, max(q for q, _ in p.traps.rungs)) == (.10, .30)              # the paper twin keeps the old ladder
     assert (c.traps.gap, c.traps.back_h) == (p.traps.gap, p.traps.back_h) and set(c.traps.tags) <= set(p.traps.tags)
     assert (c.traps.max_volume, p.traps.max_volume) == (1e6, 1e5) and c.traps.skip_types == ["tennis_completed_match"]         # reports/179: the big markets passed their own test
@@ -383,7 +383,7 @@ def test_the_live_limits(tmp_path):
     text = open(LIVE).read()
     for a, b in (("max_bids = 10000", "max_bids = 10001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 60.0", "max_positions_usd = 61.0"), ("test_stop = 30.0", "test_stop = 31.0"), ("test_limit = 60.0", "test_limit = 61.0"),
                  ("max_event = 400 ", "max_event = 401 "), ("max_event_positions = 6", "max_event_positions = 7"), ("reserve_usd = 60.0", "reserve_usd = 50.0"), ("[0.06, 10.0], [", "[0.06, 14.0], ["), ("gap = 0.20", "gap = 0.15"),
-                 ("max_resting_usd = 100000.0", "max_resting_usd = 5000.0"), ("poll_s = 0.5", "poll_s = 0.1"), ("poll_s = 0.5", "poll_s = 5.0")):
+                 ("max_resting_usd = 100000.0", "max_resting_usd = 5000.0"), ("\npoll_s = 1.0", "\npoll_s = 0.1"), ("\npoll_s = 1.0", "\npoll_s = 5.0")):
         assert text.count(a) == 1, a
         (tmp_path / "x.toml").write_text(text.replace(a, b))
         with pytest.raises(ValueError):
@@ -391,7 +391,7 @@ def test_the_live_limits(tmp_path):
     with pytest.raises(ValueError):
         tb.load_config(LIVE)
     a, b = (tb.Traps(x, J(), broker=tb.PaperTraps(x.live, journal=J(), clock=Clock()), clock=Clock(), get=None) for x in (c, p))
-    assert isinstance(a.feed, tb.PollFeed) and a.feed.every == 0.5 and isinstance(b.feed, tb.BookFeed)            # paper needs the public trades: it follows the stream
+    assert isinstance(a.feed, tb.PollFeed) and a.feed.every == 1.0 and isinstance(b.feed, tb.BookFeed)            # paper needs the public trades: it follows the stream
     text = open(INGAME).read()
     assert text.count("gap = 0.20") == 1
     (tmp_path / "x.toml").write_text(text.replace("gap = 0.20", "gap = 0.20\npoll_s = 1.5"))
