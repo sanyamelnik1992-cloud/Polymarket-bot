@@ -44,7 +44,7 @@ def main():
                     if d is None or d <= PULL: got = ms
                     minute = (ms - st) / 60000; cut = sp == "soccer" and minute >= (35 if any(h in m[0] for h in HALF) else 90)
                     rows.append([ms, lad, p, d, z, sp, m[0], s, minute, cut, None, max(x for x, _ in v), low])
-    rows.sort(); sl = sorted({r[6] for r in rows}); R = {}; c = httpx.Client(headers={"User-Agent": "Mozilla/5.0 (compatible; research-script)"}, timeout=20)
+    rows.sort(key=lambda r: (r[0], str(r[1:4]))); sl = sorted({r[6] for r in rows}); R = {}; c = httpx.Client(headers={"User-Agent": "Mozilla/5.0 (compatible; research-script)"}, timeout=20)
     for i in range(0, len(sl), 20):
         for cl in ("true", "false"):
             r = c.get("https://gamma-api.polymarket.com/markets", params=[("slug", x) for x in sl[i:i + 20]] + [("closed", cl), ("limit", 50)])
