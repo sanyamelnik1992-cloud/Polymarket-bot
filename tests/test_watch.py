@@ -224,7 +224,7 @@ def test_the_stream_asks_again_after_a_lost_connection_and_when_the_list_changes
     st.want({A: ("1", "2")})
     assert st.age() > 1e5
     st.tend()
-    assert lines[0].sent == [{"assets_ids": ["1", "2"], "type": "market"}] and st.age() == 0
+    assert lines[0].sent == [{"assets_ids": ["1"], "type": "market"}] and st.age() == 0
     lines[0].inbox = [change(A, ("1", "0.5", "0.6"))]
     st.read()
     assert got == [(A, .5, .6)] and st.lag == pytest.approx(.48, abs=.01)
@@ -236,7 +236,7 @@ def test_the_stream_asks_again_after_a_lost_connection_and_when_the_list_changes
     st.want({B: ("3", "4")})
     now[0] += 1
     st.tend()
-    assert lines[0].sent[1:] == [{"assets_ids": ["3", "4"], "operation": "subscribe"}, {"assets_ids": ["1", "2"], "operation": "unsubscribe"}]
+    assert lines[0].sent[1:] == [{"assets_ids": ["3"], "operation": "subscribe"}, {"assets_ids": ["1"], "operation": "unsubscribe"}]
     now[0] += 8
     st.tend()
     assert lines[0].sent[-1] == "PING"
@@ -251,7 +251,7 @@ def test_the_stream_asks_again_after_a_lost_connection_and_when_the_list_changes
     assert lines[1] is None and st.stats["lost"] == 2
     now[0] += 10
     st.tend()
-    assert lines[2].sent == [{"assets_ids": ["3", "4"], "type": "market"}]
+    assert lines[2].sent == [{"assets_ids": ["3"], "type": "market"}]
     now[0] += W.SILENT_S + 1
     st.tend()
     assert st.ws is None and lines[2].closed                    # a connection that says nothing for so long is dead
@@ -417,6 +417,26 @@ def test_a_fall_while_the_order_is_on_its_way(tmp_path):
     run(go())
 
 
+def test_the_markets_with_bids_first_then_the_best_of_the_list(tmp_path, monkeypatch):
+    async def go():
+        b, ck, cl, j = slow(tmp_path)
+        cid = "0xhype-updown-5m-1"
+        for i in range(5):
+            b.M[f"m{i}"] = {**b.M[cid], "cid": f"m{i}"}
+        b.order = [(f"m{i}", s, r) for i in range(5) for s in (0, 1) for r in (1, 2)] + [("gone", 0)]
+        b.at_work = lambda: {"m4"}
+        monkeypatch.setattr(tb, "WATCHED", 3)
+        b.tell_watch(ck.t)
+        assert list(b.watch.ids) == ["m4", "m0", "m1"]
+        b.at_work = lambda: {"m1", "m2", "m3", "m4", cid}
+        b.tell_watch(ck.t)
+        assert set(b.watch.ids) == {"m1", "m2", "m3", "m4", cid}                                     # none with a bid is left out
+        monkeypatch.setattr(tb, "WATCHED", 100)
+        b.tell_watch(ck.t)
+        assert set(b.watch.ids) == {"m0", "m1", "m2", "m3", "m4", cid}
+    run(go())
+
+
 def test_a_score_moves_many_markets_and_they_go_in_a_few_requests(tmp_path):
     async def go():
         b, ck, cl, j = slow(tmp_path, windows=tuple((0, 300) for _ in range(1)))
@@ -443,11 +463,13 @@ def test_only_the_bot_that_asks_the_prices_has_it(tmp_path):
     assert json.dumps(W.Watch(LINES, None).report())                                                 # it goes into the journal
 
 
-TELLS = """import sys,time
+TELLS = """import os,sys,time
 for l in sys.stdin:
     a = l.split()
     if a[0] == "+":
-        print("H 0.0 0.01 1 5", flush=True); time.sleep(.3); print("F", a[1], "0.10", "0.12", flush=True)
+        print("H 0.0 0.01 1 5", flush=True)
+        while not os.path.exists(sys.argv[1]): time.sleep(.01)
+        print("F", a[1], "0.10", "0.12", flush=True)
 """
 
 
@@ -467,16 +489,17 @@ def test_the_whole_run_with_the_process_beside_it(tmp_path, monkeypatch):
         j = t.J()
         b = tb.Traps(cfg, j, broker=tb.PaperTraps(cfg.live, max_bids=100, per_token=3, journal=j, delay_s=0), get=lambda url, q=None: page)
         assert isinstance(b.feed, bf.PollFeed) and b.watch is not None
-        b.watch.cmd = [sys.executable, str(p)]
+        b.watch.cmd = [sys.executable, str(p), str(tmp_path / "fall")]
         b.feed._post = lambda tokens: {x: (.50, .52) for x in tokens}
         task = asyncio.create_task(b.run())
 
         async def until(f, s=8):
             end = time.monotonic() + s
             while not f():
-                assert time.monotonic() < end, (dict(b.stats), b.watch.report(), [x for x in j.rows if x[0] in ("trap_error", "feed_error")])
+                assert time.monotonic() < end, (dict(b.stats), b.watch.report(), j.of("trap_error"))
                 await asyncio.sleep(.005)
         await until(lambda: len(b.broker.orders) == 6)                                               # 12, 6 and 3 cents on both sides
+        (tmp_path / "fall").write_text("now")
         await until(lambda: b.stats["fast_pulls"] == 3)                                              # Up at 10 cents
         await until(lambda: len(b.broker.orders) == 3 and {o.side for o in b.broker.orders.values()} == {"D"})
         await until(lambda: len(b.broker.orders) == 6)                                               # the prices asked after it say 50 cents: they are back

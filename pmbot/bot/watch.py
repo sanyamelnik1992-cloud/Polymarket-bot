@@ -187,7 +187,7 @@ class Stream:
                 try:
                     self.sent = dict(self.ids)
                     self.ws = self.connect()
-                    self.ws.send(json.dumps({"assets_ids": [t for x in self.sent.values() for t in x], "type": "market"}))
+                    self.ws.send(json.dumps({"assets_ids": [x[0] for x in self.sent.values()], "type": "market"}))      # every message names both tokens of its market: the first one is enough
                     self.heard = self.pinged = self.asked = self.mono()
                     self.stats["connected"] += 1
                 except Exception as e:  # noqa: BLE001
@@ -200,7 +200,7 @@ class Stream:
                 self.asked = now
                 for word, xs in (("subscribe", {i: x for i, x in self.ids.items() if i not in self.sent}), ("unsubscribe", {i: x for i, x in self.sent.items() if i not in self.ids})):
                     if xs:
-                        self.ws.send(json.dumps({"assets_ids": [t for x in xs.values() for t in x], "operation": word}))
+                        self.ws.send(json.dumps({"assets_ids": [x[0] for x in xs.values()], "operation": word}))
                 self.sent = dict(self.ids)
             if now - self.pinged >= 8:
                 self.pinged = now

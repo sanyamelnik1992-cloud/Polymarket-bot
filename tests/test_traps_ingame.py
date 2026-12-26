@@ -615,3 +615,32 @@ def test_a_market_stays_in_the_list_until_a_million_was_traded():
     c = tb.load_config(LIVE, live_flag=True).traps
     assert [m["slug"] for m in T.fetch_ingame(lambda url, q: page, NOW, c.back_h, c.max_volume, c.tags, pause=0)] == ["m1", "m2"]
 
+
+
+def test_a_quarter_of_the_dollars_where_the_exchange_does_not_hold_the_taker(tmp_path):
+    """The NBA is the only sport without the second in which a taker's order waits (reports/185): our bid cannot leave in time there."""
+    async def go():
+        b, ck, j = make(tmp_path, n=3, rungs=[[.12, 4.0], [.06, 10.0], [.03, 10.0]], unheld=.25)
+        b.M["0xc1"]["hold"], b.M["0xc2"]["hold"] = 0.0, 1.0                                          # the third one does not say it: the bots of the other markets do not know the word
+        b.cfg.live.max_shares = 400
+        await settle(b, ck)
+        by = {c: sorted((round(o.price, 2), o.size) for o in b.broker.orders.values() if b.tok[o.token] == (c, 0)) for c in b.M}
+        assert by["0xc2"] == by["0xc3"] == [(.03, 333), (.06, 166), (.12, 33)]
+        assert by["0xc1"] == [(.03, 83), (.06, 41), (.12, 8)]
+        b.c.unheld = 1.0
+        assert b.lot(("0xc1", 0, 2), .03) == 333
+    run(go())
+
+
+def test_the_list_knows_how_long_the_exchange_holds_a_taker(tmp_path):
+    ms = [gm(1, start="2026-12-25 11:00:00+00", secondsDelay=1), gm(2, start="2026-12-25 11:00:00+00", secondsDelay=0), gm(3, start="2026-12-25 11:00:00+00"), gm(4, start="2026-12-25 11:00:00+00", secondsDelay="x")]
+    page = {"events": [game("nba-a-b", ("games", "nba"), start="2026-12-25T11:00:00Z", ms=ms)], "next_cursor": None}
+    assert [m["hold"] for m in T.fetch_ingame(lambda url, q: page, NOW, 14.0, 1e6, ["games"], pause=0)] == [1.0, 0.0, 0.0, 0.0]
+    live = tb.load_config(LIVE, live_flag=True).traps
+    assert live.unheld == .25 and live.watch
+    text = open(LIVE).read()
+    for bad in ("0.05", "1.5", "-1"):
+        p = tmp_path / "x.toml"
+        p.write_text(re.sub(r"(?m)^unheld = [0-9.]+", f"unheld = {bad}", text))
+        with pytest.raises(ValueError, match="unheld"):
+            tb.load_config(str(p), live_flag=True)

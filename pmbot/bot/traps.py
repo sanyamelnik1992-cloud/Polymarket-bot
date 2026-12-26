@@ -56,6 +56,7 @@ OLD_S = 5.0                # ingame: "the price before the sweep" = the highest 
 MASS = 30                  # so many orders gone at the same look = the exchange took them all (the heartbeat of another bot of this key ended), not one of ours was filled
 FULL_S = 90.0              # bots that share their places (`together`): no new bid for so long after "open order limit reached", then the ladders have made room
 HOT = 0.95                 # of live.max_orders_hour: no new bids above that share of the runaway guard
+WATCHED = 2500             # markets the process beside the bot follows (watch.py), more only when more of them have bids of ours
 LEAVE = 50                 # places the other live bots of this wallet get when the exchange counts the orders of the whole account
 
 
@@ -101,6 +102,7 @@ class TrapCfg:
     gap: float = 0.20                # ingame: `rungs` = [[price, dollars], ...], cheaper and cheaper; a bid rests only while the best bid of its side is at least so much above it (the same for `cheap`)
     poll_s: float = 0.0              # ingame, live: the best prices are asked every so many seconds (PollFeed) instead of following every change of every book; 0 = follow
     watch: bool = False              # ingame, live, with poll_s: a process of its own follows the stream of the markets with our bids and tells a fall of the price at once (watch.py, reports/184)
+    unheld: float = 1.0              # ingame: this share of the dollars in markets where the exchange does not hold a taker's order for a second (the NBA): nobody is quick enough there (reports/185)
     back: float = 0.0                # ingame: what was bought is sold as soon as the best bid is back at this share of its old value (0 = always held to the end)
     back_h: float = 14.0             # ingame: games that began at most so many hours ago
     max_volume: float = 100000.0     # ingame: markets that have traded less than this
@@ -216,6 +218,8 @@ def load_config(path, live_flag=False):
             raise ValueError(f"traps.rungs: {sum(u for _, u in r)} dollars in one market side, at most {caps_of(c)['ladder_usd']}")
         if mode == "live" and c.gap < 0.20 - 1e-9:
             raise ValueError("traps.gap: a bid nearer than 20 cents under the best bid did not pass its test, no real money there")
+        if not 0.1 <= c.unheld <= 1:
+            raise ValueError("traps.unheld 0.1 - 1: a share of the dollars")
         if not c.shares <= lc.max_shares <= 1000:
             raise ValueError("live.max_shares: traps.shares .. 1000")
     if c.cheap:
@@ -915,6 +919,8 @@ class Traps:
     def lot(self, k, price):
         """Whole shares of a bid at `price`."""
         usd = self.rungs[k[2] if len(k) > 2 else 0][1]
+        if self.c.unheld != 1.0 and self.M.get(k[0], {}).get("hold", 1.0) < 1.0:
+            usd *= self.c.unheld
         return min(self.cfg.live.max_shares, max(self.c.shares, math.floor(usd / price + 1e-6)))
 
     def best_of_token(self, token):
@@ -980,11 +986,18 @@ class Traps:
             self.spawn(self._pull(ks[i:i + CHUNK]))
 
     def tell_watch(self, now):
-        """The markets it has to follow: where bids of ours rest, are on their way or did so in the last minute (they come back three seconds after a flicker)."""
+        """The markets it has to follow: where bids of ours rest, are on their way or did so in the last minute (they come back three seconds after a flicker), then the best of the list, where the next
+        ones may go."""
         for cid in self.at_work() | {x.cid for x in self.sides.values() if x.nx is not None}:
             self._near[cid] = now
         self._near = {c: t for c, t in self._near.items() if now - t < 60 and c in self.M}
-        self.watch.want({c: tuple(self.M[c]["tok"]) for c in self._near})
+        ids = dict.fromkeys(self._near)
+        for k in self.order:
+            if len(ids) >= WATCHED:
+                break
+            if k[0] in self.M:
+                ids.setdefault(k[0])
+        self.watch.want({c: tuple(self.M[c]["tok"]) for c in ids})
 
     def before(self, cid, s):
         """The best bid of this side before what has just happened to it (ingame, `cheap`)."""

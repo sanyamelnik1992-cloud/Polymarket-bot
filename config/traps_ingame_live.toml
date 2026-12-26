@@ -19,6 +19,8 @@ rungs = [[0.12, 4.0], [0.06, 10.0], [0.03, 10.0]]     # price, dollars (at least
                              # The two cheap ones were $5 until 25 Dec 21:15 UTC. Owner: "неделя-2 долго брат уже нужно" (and before "запускай больше акций"). 84 days: the added dollars earn more than the first ones (only deep
                              # sweeps reach them), +34 % income, plus in every month and sport, t by game 6.2; with 30 % of the sweeps caught and half of every win $63 a day instead of $47, worst day -$31 instead
                              # of -$19 (reports/179). The $60 at once and the stop at -$30 are the same
+unheld = 0.25                # a quarter of these dollars in the NBA. In every other sport the exchange holds a taker's order for one second, and our bid is gone 0.12 s after a fall of the price: nobody can sell to it then.
+                             # In the NBA there is no such second: 26 Dec, 76ers - Lakers, three strangers' orders 20 - 200 ms after the fall, -$23.91 (reports/185)
 gap = 0.20
 poll_s = 0.5                 # the best prices of all markets in play are asked twice a second: following every change of two NBA games took 14 - 30 % of a core, a Saturday has many times as many markets (reports/179)
 pull_s = 0.6                 # a bid goes when the best bid was too near for 0.6 seconds, with the asking about one. Four seconds (reports/178) save a fifth of the orders, but what is bought in those three seconds loses: -22 % on

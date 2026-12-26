@@ -1732,6 +1732,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     01:44 UTC: -$10 at 999 ms). On 1.9 h of recorded books: pulled after 0.1 s 2 purchases -$20, after 1.2 s 5 purchases -$48, no good one lost. The asking twice a second stays (it places the bids, and pulls them when
     the process is silent; an answer asked for before a fall does not count, `PollFeed.tell`). `watch.Line` reads a WebSocket in bulk: 38 against 87 microseconds of the server's processor a message with the
     `websockets` library: use it when a stream is heavy. The gamma API answers 406 to `limit` above 50 without `Accept-Encoding: gzip` (`requests` sends it by itself).
+  - `reports/185_one_second_of_hold.md` (26 Dec 02:45 UTC): **in every sport but the NBA the exchange holds a taker's order for one second** (`secondsDelay` 1, NBA 0), so a bid that leaves within that second cannot be
+    hit after the price fell. The old pull took 1.19 s (median), the watcher takes 0.12 s. `unheld = 0.25`: a quarter of the dollars where there is no hold (`traps.held_s`, `Traps.lot`). The watcher also follows the best
+    2 500 markets of the list in advance (`WATCHED`), one token a market. Past trades of 84 days in the sports with the hold: +$284 a day if every big order is caught, 82 of 84 days in plus. A trap for studies: the
+    final volume of a market is not known in advance and picks the winners (tennis favourites in play: +2 c under $100k, -4 to -8 c above).
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at

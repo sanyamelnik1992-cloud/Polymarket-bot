@@ -144,6 +144,15 @@ def fetch_ingame(get, now, back_h=14.0, max_volume=100000.0, tags=("esports",), 
     return list(out.values())
 
 
+def held_s(m):
+    """How many seconds the exchange holds a taker's order in this market before it can trade: 1 in every sport of autumn 2026 but the NBA (0). In that second a maker can still take his bid off
+    (docs.polymarket.com/concepts/order-lifecycle, reports/185)."""
+    try:
+        return float(m.get("secondsDelay") or 0.0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def _ingame_of(get, now, back_h, max_volume, tag, pause):
     out, cur, iso = [], None, lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
     while True:
@@ -163,6 +172,7 @@ def _ingame_of(get, now, back_h, max_volume, tag, pause):
                     continue
                 if x and x["vol"] < max_volume and now - back_h * 3600 <= start <= now + 120:
                     x.update(end=start + 86400, start=start, typ=m.get("sportsMarketType") or "", fam=sport_of(e["slug"], tags), ev=str(e.get("gameId") or e["slug"]))
+                    x["hold"] = held_s(m)
                     out.append(x)
         cur = r.get("next_cursor")
         if not cur or not r["events"]:
