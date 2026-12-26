@@ -1,0 +1,572 @@
+From c2df9342d6d89188d38c63a841b9b70742cae746 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 17:30:32 +0000
+Subject: [PATCH] Traps: the bids leave under guard when a bot stops or takes
+ no more (reports/210)
+
+26 Dec 2026, 16:20:16 UTC: the in-game bot was told to stop, closed the stream of prices at once and took 9 500 bids off for 4 min 20 s. 1.7 s
+later a goal fell in Dundee and three bids stood there ten seconds longer: -$23.96. Now no new bid goes out, the bids leave in turn (the dearest
+first, 60 a second, 40 - 80 of the wallet's cancels stay free), a bid whose price falls goes before all others, and the stream and the watcher
+stay until the last bid is gone (seven minutes at most). The same when the money is out, the loss limit is reached or the STOP file appears.
+A silent stream still pulls everything at once. No limit, price or amount changes.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0146ryAzy3GLt8frSyenufGo
+---
+ deploy/pmbot-traps-games-live.service   |   1 +
+ deploy/pmbot-traps-ingame-live.service  |   3 +-
+ deploy/pmbot-traps-live.service         |   1 +
+ deploy/pmbot-traps-mid-live.service     |   3 +-
+ deploy/pmbot-traps-top-live.service     |   3 +-
+ deploy/pmbot-traps-updown-live.service  |   3 +-
+ deploy/pmbot-traps-weather-live.service |   3 +-
+ deploy/pmbot-traps-wide-live.service    |   3 +-
+ pmbot/bot/traps.py                      |  65 ++++++++-
+ pmbot/bot/watch.py                      |   4 +-
+ tests/test_traps.py                     |  14 ++
+ tests/test_traps_ingame.py              | 186 ++++++++++++++++++++++++
+ 12 files changed, 277 insertions(+), 12 deletions(-)
+
+diff --git a/deploy/pmbot-traps-games-live.service b/deploy/pmbot-traps-games-live.service
+index 4fae4524..19eb3356 100644
+--- a/deploy/pmbot-traps-games-live.service
++++ b/deploy/pmbot-traps-games-live.service
+@@ -18,6 +18,7 @@ Restart=on-failure
+ RestartSec=30
+ # SIGINT = pull every order, then exit; what was bought stays in the state file and is offered again after the next start
+ KillSignal=SIGINT
++KillMode=mixed
+ # 9 000 bids go in ~4-5 minutes at the pace the exchange allows two bots of one wallet (25 Dec 2026: 3 300 took 109 s)
+ TimeoutStopSec=600
+ 
+diff --git a/deploy/pmbot-traps-ingame-live.service b/deploy/pmbot-traps-ingame-live.service
+index 1c7022fa..9f0c74bb 100644
+--- a/deploy/pmbot-traps-ingame-live.service
++++ b/deploy/pmbot-traps-ingame-live.service
+@@ -19,8 +19,9 @@ Restart=on-failure
+ RestartSec=30
+ # SIGINT = pull every order, then exit; what was bought stays in the state file and is held to its end
+ KillSignal=SIGINT
++KillMode=mixed
+ # up to 10 000 bids, a pace of 50 every 1.4 s, and the other bots of the wallet cancel at the same time
+-TimeoutStopSec=300
++TimeoutStopSec=600
+ 
+ [Install]
+ WantedBy=multi-user.target
+diff --git a/deploy/pmbot-traps-live.service b/deploy/pmbot-traps-live.service
+index 2ac20714..e6d4eba6 100644
+--- a/deploy/pmbot-traps-live.service
++++ b/deploy/pmbot-traps-live.service
+@@ -18,6 +18,7 @@ Restart=on-failure
+ RestartSec=30
+ # SIGINT = pull every order, then exit; what was bought stays in the state file and is offered again after the next start
+ KillSignal=SIGINT
++KillMode=mixed
+ # 5 500 bids go in ~3 minutes at the pace the exchange allows two bots of one wallet (25 Dec 2026: 3 300 took 103 s)
+ TimeoutStopSec=600
+ 
+diff --git a/deploy/pmbot-traps-mid-live.service b/deploy/pmbot-traps-mid-live.service
+index f70e8331..4b54816f 100644
+--- a/deploy/pmbot-traps-mid-live.service
++++ b/deploy/pmbot-traps-mid-live.service
+@@ -19,8 +19,9 @@ Restart=on-failure
+ RestartSec=30
+ # SIGINT = pull every order, then exit; what was bought stays in the state file and is held to its end or sold when the price comes back
+ KillSignal=SIGINT
++KillMode=mixed
+ # thousands of bids, and the other bots of the wallet cancel at the same time
+-TimeoutStopSec=300
++TimeoutStopSec=600
+ 
+ [Install]
+ WantedBy=multi-user.target
+diff --git a/deploy/pmbot-traps-top-live.service b/deploy/pmbot-traps-top-live.service
+index 4cd33f1a..c61d3383 100644
+--- a/deploy/pmbot-traps-top-live.service
++++ b/deploy/pmbot-traps-top-live.service
+@@ -19,8 +19,9 @@ Restart=on-failure
+ RestartSec=30
+ # SIGINT = pull every order, then exit; what was bought stays in the state file and is offered again after the next start
+ KillSignal=SIGINT
++KillMode=mixed
+ # thousands of bids, and the other bots of the wallet cancel at the same time
+-TimeoutStopSec=300
++TimeoutStopSec=600
+ 
+ [Install]
+ WantedBy=multi-user.target
+diff --git a/deploy/pmbot-traps-updown-live.service b/deploy/pmbot-traps-updown-live.service
+index 90760e13..0de1b9ce 100644
+--- a/deploy/pmbot-traps-updown-live.service
++++ b/deploy/pmbot-traps-updown-live.service
+@@ -18,8 +18,9 @@ Restart=on-failure
+ RestartSec=30
+ # SIGINT = pull every order, then exit; what was bought stays in the state file and is held to its end
+ KillSignal=SIGINT
++KillMode=mixed
+ # up to a thousand bids, and the other bots of the wallet cancel at the same time
+-TimeoutStopSec=300
++TimeoutStopSec=600
+ 
+ [Install]
+ WantedBy=multi-user.target
+diff --git a/deploy/pmbot-traps-weather-live.service b/deploy/pmbot-traps-weather-live.service
+index 85787e2e..8cc2d3b5 100644
+--- a/deploy/pmbot-traps-weather-live.service
++++ b/deploy/pmbot-traps-weather-live.service
+@@ -19,8 +19,9 @@ Restart=on-failure
+ RestartSec=30
+ # SIGINT = pull every order, then exit; what was bought stays in the state file and is offered again after the next start
+ KillSignal=SIGINT
++KillMode=mixed
+ # thousands of bids, and the other bots of the wallet cancel at the same time
+-TimeoutStopSec=300
++TimeoutStopSec=600
+ 
+ [Install]
+ WantedBy=multi-user.target
+diff --git a/deploy/pmbot-traps-wide-live.service b/deploy/pmbot-traps-wide-live.service
+index 6cf64c4a..67311691 100644
+--- a/deploy/pmbot-traps-wide-live.service
++++ b/deploy/pmbot-traps-wide-live.service
+@@ -18,8 +18,9 @@ Restart=on-failure
+ RestartSec=30
+ # SIGINT = pull every order, then exit; what was bought stays in the state file and is held to its end or sold when the price comes back
+ KillSignal=SIGINT
++KillMode=mixed
+ # thousands of bids, and the other bots of the wallet cancel at the same time
+-TimeoutStopSec=300
++TimeoutStopSec=600
+ 
+ [Install]
+ WantedBy=multi-user.target
+diff --git a/pmbot/bot/traps.py b/pmbot/bot/traps.py
+index 27a38284..59bc0019 100644
+--- a/pmbot/bot/traps.py
++++ b/pmbot/bot/traps.py
+@@ -61,6 +61,7 @@ META_S = 6 * 3600          # the library may remember a market for so long (its
+ LATE_S = 2.0               # a stream so far behind the exchange's clock is worth nothing: every bid goes until it has caught up
+ TWICE_S = 5.0              # the second look into the wallet before shares nobody has told of are believed to be ours
+ LOOK_S = 1.5               # an order that was gone when we cancelled it: the account stream has so long to tell a purchase, then the wallet is asked
++CANCELS = contextvars.ContextVar("cancels", default=False)    # True while a cancel is under way: what the exchange says then is how many cancels it would still take
+ ORDERS = contextvars.ContextVar("orders", default=False)      # True in a task that sends a new order: the exchange says "remaining" of the orders to it, of the cancels to the others
+ LOW, SPARE, SPARE_WAIT, FAST, SLOW, HEARD_S = 10, 25, 45, 0.3, 3.0, 1.0      # Traps.gap_s: orders that may go at once (60 at rest, 40 more a second)
+ SMALL, CANCELS_S = 20, 80.0      # bids during games: cancels in one request; what the exchange allows in a second (docs.polymarket.com, "trading rate limits", the lowest tier)
+@@ -68,6 +69,10 @@ CHUNK, PACE_S = 50, 1.4    # the exchange takes 120 cancels at once from a walle
+ OLD_S = 5.0                # ingame: "the price before the sweep" = the highest best bid of the last five seconds
+ MASS = 30                  # so many orders gone at the same look = the exchange took them all (the heartbeat of another bot of this key ended), not one of ours was filled
+ FULL_S = 90.0              # bots that share their places (`together`): no new bid for so long after "open order limit reached", then the ladders have made room
++# reports/210: no bid may rest any more, but nothing is wrong with the prices: the bids leave in turn, so many a second, and whatever falls meanwhile goes before them
++IN_TURN, LEAVE_S, LEAVE_MOST_S = ("stop", "kill_file", "test_stopped", "positions_full", "low_balance"), 60.0, 420.0      # why; how fast; after the word to stop the stream of prices stays open no longer than this (the units
++                           # of systemd give ten minutes, and the rest has to be taken off as well)
++KEEP = {"ingame": 40.0, "quiet": 80.0, "games": 80.0}      # so many of the 120 cancels the exchange takes at once stay free for the bids whose price falls; the other bots 60. After an update all bots leave at the same time
+ HOT = 0.95                 # of live.max_orders_hour: no new bids above that share of the runaway guard
+ WATCHED = 2500             # markets the process beside the bot follows (watch.py), more only when more of them have bids of ours
+ ROUND_S, PARTS = 5.0, 20   # every place is looked at once in so many seconds; bids during games: in so many parts, thousands of places at one go hold the loop, and a bid that has to go waits for it (reports/203)
+@@ -482,8 +487,16 @@ class TrapBroker(MakerLiveBroker):
+ 
+     left, left_t, left_low = None, 0.0, None      # so many new orders the whole wallet might send at once, said with the last answer to an order of ours; when; the lowest since the last status
+ 
++    free, free_t = None, 0.0                   # so many cancels it would have taken after our last one; when
++
++    def free_cancels(self):
++        """So many cancels the exchange would take at once now, as far as we know: 80 more every second, 120 at most, one count for all bots of the wallet. None: not heard yet."""
++        return None if self.free is None else min(120.0, self.free + CANCELS_S * (time.monotonic() - self.free_t))
++
+     def on_room(self, u):
+-        if ORDERS.get() and u.remaining is not None:
++        if CANCELS.get() and u.remaining is not None:
++            self.free, self.free_t = float(u.remaining), time.monotonic()
++        elif ORDERS.get() and u.remaining is not None:
+             self.left, self.left_t = float(u.remaining), time.monotonic()
+             self.left_low = self.left if self.left_low is None else min(self.left_low, self.left)
+ 
+@@ -659,7 +672,11 @@ class TrapBroker(MakerLiveBroker):
+             full, lost = 40 if self.urgent else 5, 5               # how often it may be sent again for either reason
+             while True:
+                 try:
+-                    late = await super().cancel(oids, now_ms, count)
++                    mark = CANCELS.set(True)
++                    try:
++                        late = await super().cancel(oids, now_ms, count)
++                    finally:
++                        CANCELS.reset(mark)
+                     if not count:
+                         for oid in late:
+                             self.doubt(oid)
+@@ -667,6 +684,8 @@ class TrapBroker(MakerLiveBroker):
+                 except Exception as e:  # noqa: BLE001
+                     kind = type(e).__name__
+                     full, lost = full - (kind == "RateLimitError"), lost - (kind == "TransportError")
++                    if kind == "RateLimitError":
++                        self.free, self.free_t = float(getattr(getattr(e, "rate_limit", None), "remaining", None) or 0.0), time.monotonic()
+                     if min(full, lost) < 0 or kind not in ("RateLimitError", "TransportError"):
+                         raise
+                     if kind == "TransportError":                   # the exchange closes a connection after 10 000 requests, the ones under way are lost: at once again, a pulled bid has less than a second
+@@ -1029,6 +1048,8 @@ class Traps:
+         self.left = []                                         # tokens an earlier run may have left orders on
+         self.why, self.stats, self.wake = "", collections.Counter(), asyncio.Event()
+         self._stop, self._kill, self._bg = False, (0.0, False), set()
++        self._turn, self._line, self._turn_t, self._looked_t, self._bye = set(), collections.deque(), None, 0.0, None      # `turns`: the places whose bid has to leave now; the ones behind them; since when;
++                                                               # when somebody last looked for forgotten ones; when `run` was told to stop
+         self.done = {}                                         # games: condition id -> start of a market where something was bought: never again
+         self._sem = asyncio.Semaphore((3 if c.what == "ingame" else 1) if cfg.mode == "live" else c.parallel)      # real orders on their way at once (an answer takes 50 - 90 ms); how many a second: PACE
+         self.t0, self.sellable = clock(), None
+@@ -1455,8 +1476,8 @@ class Traps:
+     def want(self, k, now):
+         """The price a bid should have here now, None = no bid."""
+         x, c = self.sides[k], self.c
+-        if k not in self._chosen or self.why:
+-            return None
++        if k not in self._chosen or (self.why and (self._turn_t is None or not x.oid or k in self._turn)):
++            return None                                        # (no bid may rest any more, but this one's turn to leave has not come: until then it goes by its own rule)
+         if c.what == "ingame":
+             m = self.M.get(x.cid)
+             if m is None or (x.oid and self.broker.orders[x.oid].remaining < self.broker.orders[x.oid].size - DUST):
+@@ -1558,6 +1579,8 @@ class Traps:
+         if why != self.why:
+             self.journal.log("trap_gate", why=self.why, before=why)
+             self.dirty |= set(self.sides)
++            self._turn_t = None
++        self.turns(now)
+         pull, renew = [], self.cfg.live.ttl_s * 0.6
+         for k in list(self.dirty):
+             x = self.sides.get(k)
+@@ -1614,6 +1637,38 @@ class Traps:
+                 self._quiet = now + 0.1                        # no other waiting place could have a bid: thousands of them are not asked again on every change of a quote
+         return len(pull)
+ 
++    def turns(self, now):
++        """All bids have to go, thousands of them, and the exchange takes 80 cancels a second. 26 Dec 2026, 16:20:16 UTC: the bot was told to stop, closed the stream of prices and took 9 500 bids off one after the other,
++        4 minutes 20 seconds; 1.7 s after its first cancel a goal fell in Dundee, three bids stood there ten seconds longer: -$23.96. Now they leave in turn, the dearest first, and until its turn has come a bid
++        goes by its own rule: when the price falls it goes at once, before all others. Real money only, and only when the prices can be trusted: with a silent stream all go at once as before."""
++        if self.why not in IN_TURN or self.cfg.mode != "live" or self.feed.age() > self.c.feed_max_age_s or (self.fast and self.feed.lag() > LATE_S):
++            if self._turn_t is not None:
++                self._turn_t = None
++                self.dirty |= set(self.sides)                  # nobody would tell of a fall any more
++            return
++        if self._turn_t is None:
++            self._turn, self._turn_t, self._looked_t = set(), now, now
++            self._line = collections.deque(sorted((k for k, x in self.sides.items() if x.oid), key=lambda k: -(self.sides[k].price or 0.0)))
++        elif not self._line and now - self._looked_t >= 1:     # an order that was on its way when the gate closed
++            self._looked_t = now
++            self._line.extend(k for k, x in self.sides.items() if x.oid and k not in self._turn)
++        n = CHUNK + int(max(0.0, now - self._turn_t) * LEAVE_S) - len(self._turn)
++        free = self.broker.free_cancels()
++        if n < min(SMALL, len(self._line)) or (free is not None and free < KEEP.get(name_of(self.c), 60.0)):
++            return
++        for _ in range(min(n, CHUNK, len(self._line))):        # never more than half of what the exchange takes at once, also after a pause
++            k = self._line.popleft()
++            self._turn.add(k)
++            self.dirty.add(k)
++
++    def bids_left(self):
++        """After the word to stop: does a bid of ours still rest? As long as one does the loop goes on (`turns`), with the stream of prices and without new bids."""
++        if self.cfg.mode != "live" or self.broker.fatal:
++            return False
++        t = time.monotonic()
++        self._bye = self._bye or t
++        return t - self._bye < LEAVE_MOST_S and any(x.oid and x.oid not in self._waits and self.broker.is_resting(x.oid) for x in self.sides.values())
++
+     def lasts(self, x, now):
+         """Games, `kinds`: the order already lives as long as it may (it expires at the cut): no renewal."""
+         m = self.M.get(x.cid) if self.c.what == "games" or self.c.kinds else None
+@@ -2079,7 +2134,7 @@ class Traps:
+         tasks = [asyncio.create_task(f()) for f in (self.feed.run, self.universe_loop, self.position_loop, self.result_loop, self.pulse, self.late_loop, *([self.watch.run] if self.watch else []))]
+         status, scan, told = time.monotonic(), 0.0, 0.0
+         try:
+-            while not self._stop and not (self.stopped and not self.pos):
++            while (not self._stop and not (self.stopped and not self.pos)) or self.bids_left():
+                 try:
+                     await asyncio.wait_for(self.wake.wait(), 0.25)
+                 except asyncio.TimeoutError:
+diff --git a/pmbot/bot/watch.py b/pmbot/bot/watch.py
+index 77d402f5..04fe7da2 100644
+--- a/pmbot/bot/watch.py
++++ b/pmbot/bot/watch.py
+@@ -23,6 +23,7 @@ import json
+ import logging
+ import os
+ import select
++import signal
+ import socket
+ import ssl
+ import sys
+@@ -398,10 +399,11 @@ def follow(lines, inp, write, stream=None, sleep=time.sleep, mono=time.monotonic
+ 
+ def main(argv):
+     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
++    signal.signal(signal.SIGINT, signal.SIG_IGN)               # a stop of the unit reaches every process of it, and the bot needs us until its last bid is gone (reports/210): we end when it closes our input
+     try:
+         wait, tape = next((float(x[1:]) for x in argv if x.startswith("p")), PATIENCE_S), next((x[1:] for x in argv if x.startswith("t")), None)
+         follow([float(x) for x in argv if x[:1] not in "pt"], sys.stdin.fileno(), lambda s: (sys.stdout.write(s), sys.stdout.flush()), patience=wait, tape=Tape(tape) if tape else None)
+-    except (KeyboardInterrupt, BrokenPipeError):               # a stop of the unit reaches every process of it
++    except (KeyboardInterrupt, BrokenPipeError):
+         pass
+ 
+ 
+diff --git a/tests/test_traps.py b/tests/test_traps.py
+index cce83c91..8226909e 100644
+--- a/tests/test_traps.py
++++ b/tests/test_traps.py
+@@ -314,6 +314,15 @@ async def steps(b, n=3):
+             await asyncio.sleep(0)
+ 
+ 
++async def leave(b, ck, most=60):
++    """No bid may rest any more: with real money they leave in turn, 50 at once and then 36 - 60 a second (reports/210)."""
++    for _ in range(most):
++        if not bids(b):
++            return
++        ck.t += 1
++        await steps(b, 1)
++
++
+ def bids(b):
+     return {(o.key, o.side): round(o.price, 2) for k, o in b.broker.orders.items() if k not in b.broker.sells}
+ 
+@@ -431,6 +440,7 @@ def test_no_more_bids_when_the_money_is_in_positions(tmp_path):
+             b.broker.client.open.pop(oid)
+             b.broker.handle_trade(trade(f"t{i}", "MATCHED", (oid, 5, .30, WALLET, f"y{i}")))
+             await steps(b, 1)
++        await leave(b, ck)
+         assert 37 <= b.open_cost() <= 40.01 and not bids(b) and b.why == "positions_full" and j.of("trap_gate")[-1]["why"] == "positions_full"
+         assert not b.broker.client.open
+     run(go())
+@@ -448,6 +458,7 @@ def test_the_test_stops_for_good_at_its_loss(tmp_path):
+             b.broker.handle_trade(trade(f"t{n}", "MATCHED", (oid, 5, .30, WALLET, f"y{n}")))
+             b.sold(b.pos[f"0xc{n}|0"], 5, .0, 0.0, "result")
+             await steps(b, 2)
++        await leave(b, ck)
+         assert n == 10 and b.realized == pytest.approx(-15) and len(j.of("kill")) == 1 and not bids(b)
+         b2, _, _ = make(tmp_path, live=True, n=3, clock=ck)
+         assert b2.stopped and b2.realized == pytest.approx(-15)
+@@ -478,6 +489,7 @@ def test_purchases_that_are_worth_nothing_count_for_the_stop_before_their_market
+         assert b.why == "" and bids(b)                                         # not two minutes yet
+         ck.t += 30
+         await steps(b, 4)
++        await leave(b, ck)
+         assert b.sunk(ck.t) == pytest.approx(15) and b.why == "test_stopped" and not bids(b) and not b.stopped
+         assert len(j.of("kill")) == 1 and "закрыто +0.00$, ещё 15.00$" in j.of("kill")[0]["reason"]
+         assert len(b.pos) == 12                                                # they are still for sale
+@@ -1375,6 +1387,7 @@ def test_ten_shares_bought_in_parts_are_offered_and_counted_whole(tmp_path):
+             cl.open.pop(oid)
+             br.handle_trade(trade(f"u{i}", "MATCHED", (oid, 10, .30, WALLET, f"y{i}")))
+             await steps(b, 1)
++        await leave(b, ck)
+         assert 34 <= b.open_cost() <= 40.01 and not bids(b) and b.why == "positions_full"
+     run(go())
+ 
+@@ -1581,6 +1594,7 @@ def test_the_ladder_keeps_to_its_places_and_its_money(tmp_path):
+             for q in (.42, .32, .22):
+                 b.broker.client.open.pop(by[q])
+             await steps(b, 3)
++        await leave(b, ck)
+         assert n == 3 and b.open_cost() == pytest.approx(3 * 16.8, abs=.01) and not bids(b)             # the limit of $40 is passed by at most one ladder
+     run(go())
+ 
+diff --git a/tests/test_traps_ingame.py b/tests/test_traps_ingame.py
+index fd751f16..94ab06ce 100644
+--- a/tests/test_traps_ingame.py
++++ b/tests/test_traps_ingame.py
+@@ -3,6 +3,8 @@ import asyncio
+ import json
+ import os
+ import re
++import signal
++import sys
+ import time
+ 
+ import pytest
+@@ -1174,3 +1176,187 @@ def test_a_bot_that_its_losses_have_stopped_follows_only_its_purchases(tmp_path)
+         b.tell_watch(now + 70)
+         assert len(b.watch.told) == 6
+     run(go())
++
++
++def leaving(tmp_path, n=100):
++    """A bot with real money and 6 bids in each of n games: three prices on both sides."""
++    b, ck, j = make(tmp_path, n=n, rungs=[[.06, 10.0], [.03, 8.0], [.02, 6.0]], lo=.40, slack=.12, max_event=1000, max_event_positions=100, ramp_from=10000, watch=False)
++    b.cfg.mode, b.slow, b.cfg.live = "live", 0.0, tb.load_config(LIVE, live_flag=True).live
++    b.broker = real_broker(b.cfg, t.Client(), ck, j)
++    b.broker.urgent = True
++    return b, ck, j
++
++
++def test_when_all_bids_have_to_go_the_dearest_leave_first_and_a_fall_goes_before_them_all(tmp_path):
++    """26 Dec 2026, 16:20:16 UTC: the bot was told to stop, closed the stream of prices and took 9 500 bids off one after the other for 4 minutes 20 seconds. 1.7 s after the first of them a goal fell in Dundee, three
++    bids stood there ten seconds longer: -$23.96 (reports/210)."""
++    async def go():
++        for why, stop in (("stop", lambda b: setattr(b, "_stop", True)), ("positions_full", lambda b: setattr(b, "room", lambda: 0.0)), ("kill_file", lambda b: open(b.cfg.kill_file, "w").close())):
++            b, ck, j = leaving(tmp_path / why)
++            os.makedirs(tmp_path / why, exist_ok=True)
++            await settle(b, ck, n=40)
++            assert len(b.broker.orders) == 600 and b.why == ""
++            stop(b)
++            ck.t += 1
++            placed = b.stats["placed"]
++            await steps(b, 3)
++            left = prices(b) + prices(b, "D")
++            assert b.why == why and len(left) == 600 - tb.CHUNK and left.count(.06) == 200 - tb.CHUNK and left.count(.02) == 200, why       # the dearest first, no more than the exchange takes at once
++            cid = next(o.key for o in b.broker.orders.values() if o.price == .06 and o.side == "U")
++            b.feed.tell = lambda *a: None
++            b.on_fall("0xc" + cid[1:], .10, .12)                                        # the price of a side falls: its bids go now, whoever is next in the line; those of the other side stay
++            while b._bg or b._gone:
++                await asyncio.sleep(0)                                                  # no pass of the loop in between
++            left = [(o.key, o.side) for o in b.broker.orders.values()]
++            assert (cid, "U") not in left and left.count((cid, "D")) >= 2 and len(left) >= 600 - tb.CHUNK - 3
++            for _ in range(20):
++                ck.t += 1
++                b.dirty |= set(b.sides)
++                await steps(b, 1)
++            assert not b.broker.orders and not b.broker.client.open and b.stats["placed"] == placed, why                              # all gone after 11 - 16 s, no new bid meanwhile
++    run(go())
++
++
++def test_when_there_is_room_again_the_bids_that_have_not_left_yet_stay(tmp_path):
++    async def go():
++        b, ck, j = leaving(tmp_path)
++        await settle(b, ck, n=40)
++        room, b.room = b.room, lambda: 0.0
++        ck.t += 1
++        await steps(b, 3)
++        assert b.why == "positions_full" and len(b.broker.orders) == 600 - tb.CHUNK
++        b.room = room
++        ck.t += 5
++        await steps(b, 1)
++        assert b.why == "" and len(b.broker.orders) >= 600 - tb.CHUNK and b.broker.stats["cancels"] <= tb.CHUNK
++        await settle(b, ck, n=20)
++        assert len(b.broker.orders) == 600                                             # and the places that had left have their bids again
++    run(go())
++
++
++def test_with_a_silent_stream_all_bids_go_at_once(tmp_path):
++    async def go():
++        b, ck, j = leaving(tmp_path)
++        await settle(b, ck, n=40)
++        b.feed.age = lambda: 1e9
++        ck.t += 1
++        await steps(b, 1)
++        assert b.why == "feed_silent" and not b.broker.orders                         # nobody would tell of a fall: no bid may wait for its turn
++    run(go())
++
++
++def test_the_stream_of_prices_stays_open_until_the_last_bid_is_gone(tmp_path, monkeypatch):
++    async def go():
++        b, ck, j = leaving(tmp_path, n=40)
++        monkeypatch.setattr(tb, "ROUND_S", 0.2)
++        br, seen = b.broker, []
++
++        async def nothing(*a, **k):
++            return 0
++        for x in ("start", "clear_leftovers", "stop"):
++            setattr(br, x, nothing)
++        for x in ("result_loop", "position_loop", "late_loop"):
++            setattr(b, x, nothing)
++        M, tok = b.M, b.tok
++
++        async def universe():
++            b.M, b.tok = M, tok                                                       # `run` begins with the markets of its purchases only
++            b.rank()
++        b.universe_loop = universe
++
++        async def stop():
++            seen.append((b.feed.stop, len(br.orders), br._stopping))
++        br.stop = stop
++
++        async def clock():
++            while True:
++                await asyncio.sleep(0.01)
++                ck.t += 0.1
++        c, task = asyncio.create_task(clock()), asyncio.create_task(b.run())
++        for _ in range(3000):
++            if len(br.orders) == 240:
++                break
++            await asyncio.sleep(0.01)
++        assert len(br.orders) == 240
++        b._stop, closed = True, []
++        while not task.done():
++            closed.append((len(br.orders), b.feed.stop))
++            await asyncio.sleep(0.005)
++        await task
++        c.cancel()
++        assert seen == [(True, 0, True)] and not any(stop for n, stop in closed if n) and max(n for n, _ in closed) > 0      # with bids the stream was never closed; the exchange is asked for forgotten ones at the end
++    run(go())
++
++
++def test_a_goodbye_ends_even_when_a_bid_does_not_go(tmp_path):
++    async def go():
++        b, ck, j = leaving(tmp_path, n=1)
++        await settle(b, ck, n=6)
++        assert b.bids_left()
++        b._bye -= tb.LEAVE_MOST_S + 1
++        assert not b.bids_left()                                                      # then `quiesce` tries, and what it cannot take off either expires by itself
++        b._bye = None
++        b.cfg.mode = "paper"
++        assert not b.bids_left()
++    run(go())
++    for f in os.listdir(os.path.join(t.ROOT, "deploy")):
++        if re.fullmatch(r"pmbot-traps-.*live\.service", f) or f == "pmbot-traps-live.service":
++            with open(os.path.join(t.ROOT, "deploy", f)) as h:
++                assert int(re.search(r"TimeoutStopSec=(\d+)", h.read()).group(1)) >= tb.LEAVE_MOST_S + 120, f      # systemd must not kill a bot that is still taking its bids off
++
++
++def test_the_leaving_bids_keep_cancels_free_for_the_ones_whose_price_falls(tmp_path):
++    """The exchange takes 120 cancels at once and 80 a second from the wallet and says with every answer how many are left. After an update all bots leave at the same time."""
++    async def go():
++        b, ck, j = leaving(tmp_path)
++        await settle(b, ck, n=40)
++        br = b.broker
++        assert br.free_cancels() is None and tb.KEEP[tb.name_of(b.c)] == 40 and tb.KEEP["quiet"] > tb.KEEP["ingame"]
++        br.free_cancels = lambda: 30.0                                                # another bot of the wallet has just taken off 90
++        b._stop = True
++        ck.t += 1
++        await steps(b, 3)
++        assert b.why == "stop" and len(br.orders) == 600
++        cid = next(o.key for o in br.orders.values() if o.price == .06 and o.side == "U")
++        b.feed.tell = lambda *a: None
++        b.on_fall("0xc" + cid[1:], .10, .12)
++        while b._bg or b._gone:
++            await asyncio.sleep(0)
++        assert 597 <= len(br.orders) < 600 and (cid, "U") not in [(o.key, o.side) for o in br.orders.values()]
++        br.free_cancels = lambda: 120.0
++        ck.t += 9
++        await steps(b, 1)
++        assert len(br.orders) >= 597 - tb.CHUNK                                       # after a pause too no more than the exchange takes at once
++        del br.free_cancels
++        mark = tb.CANCELS.set(True)
++        br.on_room(t.types.SimpleNamespace(remaining=20))
++        tb.CANCELS.reset(mark)
++        assert 20 <= br.free_cancels() < 40 and br.left is None
++        br.free_t -= 5
++        assert br.free_cancels() == 120
++        mark = tb.ORDERS.set(True)
++        br.on_room(t.types.SimpleNamespace(remaining=7))                              # the count of the new orders is another one
++        tb.ORDERS.reset(mark)
++        assert br.left == 7 and br.free_cancels() == 120
++    run(go())
++
++
++def test_the_watcher_goes_on_after_the_word_to_stop_and_ends_with_the_bot():
++    """systemd sends the word to every process of the unit; until 26 Dec 2026 the one that watches the prices was the first to go."""
++    async def go():
++        p = await asyncio.create_subprocess_exec(sys.executable, "-m", "pmbot.bot.watch", "0.4", stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE, cwd=t.ROOT)
++        try:
++            assert (await asyncio.wait_for(p.stdout.readline(), 60)).startswith(b"H ")
++            p.send_signal(signal.SIGINT)
++            for _ in range(2):
++                assert (await asyncio.wait_for(p.stdout.readline(), 60)).startswith(b"H ")
++            p.stdin.close()
++            assert await asyncio.wait_for(p.wait(), 60) == 0
++        finally:
++            if p.returncode is None:
++                p.kill()
++    run(go())
++    for f in os.listdir(os.path.join(t.ROOT, "deploy")):
++        if re.fullmatch(r"pmbot-traps-(.*-)?live\.service", f):
++            with open(os.path.join(t.ROOT, "deploy", f)) as h:
++                assert "KillMode=mixed\n" in h.read(), f
+-- 
+2.43.0
+
