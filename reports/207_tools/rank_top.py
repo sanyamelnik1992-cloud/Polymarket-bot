@@ -5,6 +5,7 @@ K = {"volume (live)": lambda x: (0, x[6]), "others, half, rest": lambda x: (2 if
      "others, half + winner, rest": lambda x: (2 if not soc(x) else 1 if x[5] or ("moneyline" in x[4] and x[6] >= 300) else 0, x[6]), "all but exact by volume": lambda x: (0 if "exact" in x[4] else 1, x[6]), "others + half, rest": lambda x: (1 if not soc(x) or x[5] else 0, x[6]),
      "others but college, half, rest": lambda x: (2 if not soc(x) and x[3] not in ("cfb", "cbb") else 1 if soc(x) and x[5] else 0, x[6]),
      "others but college + half, rest": lambda x: (1 if (not soc(x) and x[3] not in ("cfb", "cbb")) or (soc(x) and x[5]) else 0, x[6]),
+     "others but college, half from 100, rest": lambda x: (2 if not soc(x) and x[3] not in ("cfb", "cbb") else 1 if soc(x) and x[5] and x[6] >= 100 else 0, x[6]),
      "others but college + half, rest without exact": lambda x: (1 if (not soc(x) and x[3] not in ("cfb", "cbb")) or (soc(x) and x[5]) else -1 if "exact" in x[4] else 0, x[6])}
 WD = "" ; fs = sys.argv[1:] or sorted(glob.glob("places/w*.pkl")); PL, B = load(fs)
 sat = lambda t: time.gmtime(t).tm_wday == 5 and 12 <= time.gmtime(t).tm_hour < 21

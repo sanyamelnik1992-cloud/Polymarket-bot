@@ -35,7 +35,8 @@ ramp_per_min = 120.0         # the pace of the orders themselves
 pace = 2.0                   # new bids a second; the six live bots together stay under the 40 the exchange takes from one wallet (reports/198). 3 until the coins came back (reports/199)
 shares = 5
 max_bids = 4000              # without soccer 1 200 are wanted on a Saturday morning. Too few places or orders for all: esports, tennis and the like first, then soccer's first-half markets, then the busiest of the rest (Traps.first)
-max_event = 400
+max_event = 70               # sides = 35 markets of one game, the best by `Traps.first`. When a goal falls nearly all bids of this ladder in the game have to go at once, and the exchange takes 120 cancels at once from the
+                             # wallet, for all bots: at most ~100 of ours in one game. The whole income of August stays, 81 % of June and July (the World Cup; reports/207)
 max_event_positions = 4
 max_positions_usd = 25.0
 test_since = "2026-12-26"

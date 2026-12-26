@@ -1136,8 +1136,8 @@ class Traps:
 
     def first(self, m):
         """ingame: who gets the places and the next order when there are too few for all: the busiest markets, those are swept most often. In the upper ladder the sports without `T.MANY` markets a game come first,
-        then the markets of soccer's first half, then the rest: a bid of the first two kinds brings several times as much (reports/207)."""
-        n = 0 if self.c.role != "top" or m["fam"] not in T.MANY else 1 if m["fam"] == "soccer" and any(x in m["typ"] for x in T.FIRST_HALF) else 2
+        then the markets of soccer's first half once a hundred shares were traded in them, then the rest: a bid of the first two kinds brings several times as much (reports/207)."""
+        n = 0 if self.c.role != "top" or m["fam"] not in T.MANY else 1 if m["fam"] == "soccer" and m["vol"] >= 100 and any(x in m["typ"] for x in T.FIRST_HALF) else 2
         return n, -m["vol"], m["cid"]
 
     def closing(self, m, now):

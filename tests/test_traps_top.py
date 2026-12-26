@@ -501,7 +501,7 @@ def test_when_places_are_short_esports_and_the_first_half_go_first(tmp_path):
     (b,), _, _, _ = bots(tmp_path, names=("top",))
     m = b.M.pop("0xc1")
     for i, (fam, typ, vol) in enumerate((("esports", "moneyline", 900.0), ("soccer", "moneyline", 9000.0), ("soccer", "first_half_totals", 400.0), ("tennis", "moneyline", 3000.0), ("soccer", "totals", 99000.0),
-                                         ("soccer", "soccer_halftime_result", 500.0), ("cfb", "first_half_totals", 30000.0))):
+                                         ("soccer", "soccer_halftime_result", 500.0), ("cfb", "first_half_totals", 30000.0), ("soccer", "first_half_totals", 90.0))):
         c = f"0xm{i}"
         b.M[c] = {**m, "cid": c, "fam": fam, "typ": typ, "vol": vol, "ev": f"g{i}", "bid": .85, "ask": .87}
     b.c.max_bids = 16                                                             # four markets of seven, each with its four bids
@@ -510,6 +510,14 @@ def test_when_places_are_short_esports_and_the_first_half_go_first(tmp_path):
     b.c.max_bids = 24
     b.rank_ingame()
     assert list(dict.fromkeys(k[0] for k in b.order)) == ["0xm3", "0xm0", "0xm5", "0xm2", "0xm4", "0xm6"]
+    b.c.max_bids = 100
+    b.rank_ingame()
+    assert list(dict.fromkeys(k[0] for k in b.order))[6:] == ["0xm1", "0xm7"]                    # nobody trades there: last, first half or not
     b.c.role, b.c.max_bids = "mid", 16
     b.rank_ingame()
-    assert list(dict.fromkeys(k[0] for k in b.order)) == ["0xm4", "0xm6", "0xm1", "0xm3"]
+    assert list(dict.fromkeys(k[0] for k in b.order)) == ["0xm4", "0xm6", "0xm1", "0xm3"]                    # the other ladders: the busiest first
+    b.c.role, b.c.max_bids, b.c.max_event = "top", 100, 2
+    for m in b.M.values():
+        m["ev"] = "one game"
+    b.rank_ingame()
+    assert list(dict.fromkeys(k[0] for k in b.order)) == ["0xm3"]                                 # two sides = one market of a game: the first one
