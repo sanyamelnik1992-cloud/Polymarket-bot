@@ -2,11 +2,12 @@
 # Prepared on 26 Dec 2026, NOT STARTED: its start is a word of the owner.
 # The idea: such a book is thin. One order "Yes" that is bigger than what stands there runs up to 90 cents and more, "No" falls to a few cents for some seconds and then comes back. A bid that rests there buys it, a bid
 # on "Yes" does not earn (whoever sells "Yes" cheaply mostly knows the new reading). Rules written down before the data were opened, each period opened once:
-#   1 Apr - 19 Nov 2026, public trades, 12 / 6 / 3 cents on "No"      $20.8 a day -> +$53.8, t 9.8, 8 of 8 months in plus (reports/192)
-#   1 Aug - 19 Nov, eight prices from 60 to 3 cents                   $89.5 -> +$57.1, t 7.0; 20 Nov - 24 Dec $49.3 -> +$18.9, t 4.1, with every later seller of the same second counted still +1 %
-#   Oct 2025 - Mar 2026 on real books, bids gone 0.15 s after the fall $3 768 -> +$5 686, t 5.4; each price by itself t 3 and more
-# With this ladder and these limits on 1 Oct - 24 Dec: +$22 a day if every purchase is caught, +$1.5 .. +5 if half of them are and half of every gain is left. The dearer bids of the tests (20 - 60 cents) earn nothing more
-# inside $40: they hold the money the cheap ones need.
+#   1 Apr - 19 Nov 2026, public trades, 12 / 6 / 3 cents on "No", until 14:00 UTC of the market's day     $20.8 a day -> +$53.8, t 9.8, 8 of 8 months in plus (reports/192)
+#   1 Aug - 24 Dec, the same bids from 14:00 UTC until the exchange closes the market                     $7.2 a day -> +$19.4, t 5.5, 5 of 5 months; every later seller of the same second counted +86 % of the money, t 4.4
+#   Oct 2025 - Mar 2026 on real books, eight prices from 60 to 3 cents, gone 0.15 s after the fall        $3 768 -> +$5 686, t 5.4; each price by itself t 3 and more
+# This ladder within these limits: 1 Aug - 24 Dec +$49 a day if every purchase is caught, 20 Nov - 24 Dec +$12; +$9 and +$1.5 if half of them are and half of every gain is left (+$2.6 and -$0.5 when every
+# later seller of the same second reaches us too). The dearer bids of the tests (20 - 60 cents)
+# earn nothing more inside $40: they hold the money the cheap ones need.
 journal_dir = "data/journal-traps-weather-live"
 
 [traps]
@@ -25,7 +26,7 @@ min_volume = 0.0
 max_volume = 1000000.0
 feed_max_age_s = 12.0        # no word for twelve seconds: every bid is pulled
 shares = 5
-max_bids = 1500              # the 500 busiest of about 2 400 markets, 97 % of the income of the last five weeks; they stand beside the places the other traps bots share
+max_bids = 3000              # the 1 000 busiest of about 2 500 markets: all of the income of the last five weeks, 92 % since August (500 markets: 89 and 67 %); they stand beside the places the other traps bots share
 max_event = 12               # the markets of one city and day
 max_event_positions = 2      # one reading of the thermometer decides all of them
 max_positions_usd = 40.0     # bought at once; most of it comes back within hours
@@ -35,13 +36,13 @@ test_limit = 40.0
 universe_every_s = 900.0
 yields_to = "data/state/traps_ingame_live/wants.json"      # a refusal "no more orders" is told where the ladders look: they make room
 orders_file = true
-pace = 0.3                   # new bids a second, up to one a second while the others leave the exchange idle (Traps.gap_s): the list is full after half an hour. The seven live bots together stay under the 40 of the wallet
+pace = 0.3                   # new bids a second, up to one a second while the others leave the exchange idle (Traps.gap_s): the list is full after an hour. The seven live bots together stay under the 40 of the wallet
 
 [live]
 max_shares = 400
-max_resting_usd = 12000.0    # bounded by the number of bids, not by the wallet (the exchange counts the balance for each market separately)
+max_resting_usd = 24000.0    # bounded by the number of bids, not by the wallet (the exchange counts the balance for each market separately)
 reserve_usd = 100.0          # stays free for the other live bots of this wallet
-max_orders_hour = 6000       # a runaway guard: 1 500 bids renewed every 72 minutes are 1 250 an hour, the moves come on top
+max_orders_hour = 6000       # a runaway guard: 3 000 bids renewed every 72 minutes are 2 500 an hour, the moves come on top
 ttl_s = 7200                 # a bid expires by itself two hours after it was placed
 reconcile_every_s = 60.0
 

@@ -183,7 +183,7 @@ CAPS = {"quiet": {"shares": 10.0, "max_bids": 5500, "max_event": 8, "max_event_p
         # коешльки которые зарабатывают но лучше что бы мы их обгоняли", "если ты уверен и все проверил я даю тебе разрешение запускать все на деньги"
         "top": {"shares": 5.0, "max_bids": 4000, "max_event": 400, "max_event_positions": 4, "max_positions_usd": 25.0, "test_stop": 15.0, "test_limit": 25.0, "ladder_usd": 9.0},
         # the bids of 12, 6 and 3 cents on "No" in the markets on the daily temperature of the cities (`kinds` = ["temperature"], reports/208): a bot of its own, prepared on 26 Dec, not started; its start is the owner's word
-        "weather": {"shares": 5.0, "max_bids": 2000, "max_event": 24, "max_event_positions": 2, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0, "ladder_usd": 20.0}}
+        "weather": {"shares": 5.0, "max_bids": 3000, "max_event": 24, "max_event_positions": 2, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0, "ladder_usd": 20.0}}
 ROLES = {"mid": 0.30, "top": 0.20}                             # role -> the least `gap` with real money
 TOP_OUT = frozenset(("nhl", "nfl"))                            # "top" with real money: not here. A score is sold by many at the same moment, the second of them meets a bid that is still on its way out (reports/196)
 TOP_SOCCER = 0.30                                              # and in soccer only this far under the best bid (reports/197): a quarter of the later sellers may reach us then, at 20 cents not so many

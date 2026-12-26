@@ -269,7 +269,8 @@ def fetch_wide(get, now, kinds, max_volume=1e6, pause=0.1):
 # ---- the daily temperature of the cities, bids on "No" only (reports/192, 208)
 TEMP, TEMP_SLUGS = "temperature", ("highest-temperature-", "lowest-temperature-")      # the kind of these markets in `kinds`, by itself in its bot; the names of their events
 TEMP_DAYS = 3.2            # the markets of a day open two to three days before it, and all of them are listed to end at 12:00 UTC of the day
-TEMP_AFTER_S = 7200        # the bids go two hours after that: so far reach the trades the tests saw. In America the warmest hour comes later, the exchange closes those markets at night
+TEMP_AFTER_S = 86400       # the bids go a day after that at the latest. The exchange closes a market when the city's day is over: half of them within 11 hours, 97 of 100 within 24, and then it leaves this list; half of the
+                           # income lies in those hours, the afternoon of America (reports/208, test 4)
 
 
 def fetch_temperature(get, now, max_volume=1e6, pause=0.1):

@@ -48,11 +48,11 @@ def at(cl, tok=None):
     return sorted(float(v["price"]) for v in cl.open.values() if v["side"] == "BUY" and tok in (None, v["asset_id"]))
 
 
-def test_the_list_holds_the_open_temperature_markets_until_two_hours_after_the_listed_end():
+def test_the_list_holds_the_open_temperature_markets_until_a_day_after_the_listed_end():
     iso = lambda s: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW + s))  # noqa: E731
     m = lambda i, end, **kw: t.gamma_market(i, endDate=iso(end), **kw)  # noqa: E731
     ev = lambda slug, ms: {"slug": slug, "tags": [{"slug": "weather"}], "endDate": iso(DAY), "markets": ms, "volume": 9e5}  # noqa: E731
-    pages = [{"events": [ev("highest-temperature-in-paris-on-x", [m(1, DAY), m(2, -HOUR, volumeNum=3), m(3, -7200), m(4, DAY, closed=True), m(5, DAY, volumeNum=1000000), m(6, DAY, outcomes='["Up", "Down"]')]),
+    pages = [{"events": [ev("highest-temperature-in-paris-on-x", [m(1, DAY), m(2, -HOUR, volumeNum=3), m(3, -DAY), m(4, DAY, closed=True), m(5, DAY, volumeNum=1000000), m(6, DAY, outcomes='["Up", "Down"]')]),
                          ev("precipitation-in-nyc-in-december", [m(7, DAY)]), {"slug": None, "markets": [m(8, DAY)]}], "next_cursor": "x"},
              {"events": [ev("lowest-temperature-in-oslo-on-x", [m(9, 3 * DAY)])], "next_cursor": None}]
     asked = []
@@ -62,9 +62,9 @@ def test_the_list_holds_the_open_temperature_markets_until_two_hours_after_the_l
         return pages[len(asked) - 1]
     U = T.fetch_temperature(get, NOW, pause=0)
     assert [(x["slug"], x["ev"], x["typ"], x["fam"], x["start"], x["listed"] - NOW, x["end"] - NOW) for x in U] == [
-        ("m1", "highest-temperature-in-paris-on-x", "temperature", "temperature", 0.0, DAY, DAY + 7200), ("m2", "highest-temperature-in-paris-on-x", "temperature", "temperature", 0.0, -HOUR, HOUR),
-        ("m9", "lowest-temperature-in-oslo-on-x", "temperature", "temperature", 0.0, 3 * DAY, 3 * DAY + 7200)]
-    assert asked[0]["tag_slug"] == "weather" and asked[0]["end_date_min"] == iso(-7200) and asked[0]["end_date_max"] == iso(3.2 * DAY) and asked[1]["after_cursor"] == "x"
+        ("m1", "highest-temperature-in-paris-on-x", "temperature", "temperature", 0.0, DAY, 2 * DAY), ("m2", "highest-temperature-in-paris-on-x", "temperature", "temperature", 0.0, -HOUR, 23 * HOUR),
+        ("m9", "lowest-temperature-in-oslo-on-x", "temperature", "temperature", 0.0, 3 * DAY, 4 * DAY)]
+    assert asked[0]["tag_slug"] == "weather" and asked[0]["end_date_min"] == iso(-DAY) and asked[0]["end_date_max"] == iso(3.2 * DAY) and asked[1]["after_cursor"] == "x"
     assert not T.kind_of(["weather", "daily-temperature"]) and T.family(["weather", "daily-temperature"]) is None                      # the two other bots of this kind stay out of them
 
 
@@ -81,7 +81,7 @@ def test_only_no_gets_bids(tmp_path):
     run(go())
 
 
-def test_the_bids_go_two_hours_after_the_listed_end(tmp_path):
+def test_the_bids_go_at_the_end_of_the_record(tmp_path):
     async def go():
         b, ck, cl, j = make(tmp_path)
         await settle(b, ck)
@@ -136,9 +136,9 @@ def test_the_live_limits(tmp_path):
     run_now = [x.traps.pace for x in every if tb.name_of(x.traps) != "wide"]                        # "wide" is off since 26 Dec
     assert len(run_now) == 7 and sum(run_now) < 40 and tb.HOT * c.live.max_orders_hour > 3600 * c.traps.pace / tb.FAST
     text = open(LIVE).read()
-    for a, b in (("max_bids = 1500", "max_bids = 2001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
+    for a, b in (("max_bids = 3000", "max_bids = 3001"), ("\nshares = 5\n", "\nshares = 6\n"), ("max_positions_usd = 40.0", "max_positions_usd = 41.0"), ("test_stop = 15.0", "test_stop = 16.0"),
                  ("test_limit = 40.0", "test_limit = 41.0"), ("max_event_positions = 2", "max_event_positions = 3"), ("reserve_usd = 100.0", "reserve_usd = 90.0"), ("[0.12, 4.0]", "[0.12, 4.5]"),
-                 ("gap = 0.20", "gap = 0.15"), ("max_resting_usd = 12000.0", "max_resting_usd = 5000.0"), ("sides = [1]", "sides = [0, 1]"), ("sides = [1]", "sides = [0]"), ("sides = [1]", "sides = []"),
+                 ("gap = 0.20", "gap = 0.15"), ("max_resting_usd = 24000.0", "max_resting_usd = 12000.0"), ("sides = [1]", "sides = [0, 1]"), ("sides = [1]", "sides = [0]"), ("sides = [1]", "sides = []"),
                  ('\nkinds = ["temperature"]\n', '\nkinds = ["temperature", "crypto"]\n'), ('\nkinds = ["temperature"]\n', '\nkinds = ["weather"]\n'), ("pace = 0.3 ", "pace = 0.2 "),
                  ('neighbours = ["data/state/traps_live/risk.json", "data/state/traps_wide_live/risk.json"]', "neighbours = []"), ('\nwhat = "ingame"\n', '\nwhat = "games"\n')):
         assert text.count(a) == 1, a
@@ -160,4 +160,4 @@ def test_the_unit_is_known_everywhere_and_a_human_starts_it():
         assert f" {u} " in open(os.path.join(t.ROOT, "deploy", f)).read()
     assert ops.bot_paths(u) == ("data/journal-traps-weather-live", "data/state/traps_weather_live/risk.json", "live")
     lim = notify.limits(u)
-    assert "лесенка из 3 заявок по 4–8$" in lim and "1500 заявок" in lim and "не больше 40$ (один обвал может добавить до 20$)" in lim and "−15$" in lim
+    assert "лесенка из 3 заявок по 4–8$" in lim and "3000 заявок" in lim and "не больше 40$ (один обвал может добавить до 20$)" in lim and "−15$" in lim
