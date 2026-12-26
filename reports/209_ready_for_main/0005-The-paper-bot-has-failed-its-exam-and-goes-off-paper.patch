@@ -1,0 +1,59 @@
+From 4da6589df4d44c57c8e0423a9c3de963dd9dded5 Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 15:19:26 +0000
+Subject: [PATCH] =?UTF-8?q?The=20paper=20bot=20"=D0=A7=D0=B0=D1=81=D0=BE?=
+ =?UTF-8?q?=D0=B2=D0=BE=D0=B9=20=D0=BF=D0=BE=D1=80=D0=BE=D0=B3"=20has=20fa?=
+ =?UTF-8?q?iled=20its=20exam=20and=20goes=20off=20(paper=20only,=20no=20mo?=
+ =?UTF-8?q?ney)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+reports/164, rule written on 24 Dec: after 100 purchases less than +1 cent a share = closed. 26 Dec 15:05 UTC: 303 orders, 172 filled (57 %),
+170 closed, +0.1 cent a share (first half +6.4, second half -6.0). Its live version was never started and stays off.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0146ryAzy3GLt8frSyenufGo
+---
+ deploy/install_units.sh | 5 +++--
+ tests/test_ops.py       | 1 -
+ 2 files changed, 3 insertions(+), 3 deletions(-)
+
+diff --git a/deploy/install_units.sh b/deploy/install_units.sh
+index 5622ab1f..8aa47069 100644
+--- a/deploy/install_units.sh
++++ b/deploy/install_units.sh
+@@ -33,7 +33,8 @@ systemctl daemon-reload
+ # day stop started the old makers A and C, L2 and the 5m early bot, still enabled at boot, next to the live bots. A paper unit
+ # of this list is also stopped; a live one only disabled, unless it is in STOP_LIVE. Bring one back by hand: /restart <unit>
+ # (it stays off at boot).
+-RETIRED="pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-early pmbot-lock-fair-fut pmbot-hourly pmbot-hourly-last pmbot-arb pmbot-weather-rec pmbot-rewards pmbot-rewards-live pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-15-fair pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-maker-live pmbot-maker-v2n pmbot-maker-v8n pmbot-maker-v2nx pmbot-above pmbot-range pmbot-findaily pmbot-lock-touch pmbot-lock-15-early-alt"
++RETIRED="pmbot-5m pmbot-5m-b pmbot-5m-c pmbot-5m-d pmbot-5m-e pmbot-5m-f pmbot-5m-g pmbot-5m-g2 pmbot-5m-h pmbot-5m-live pmbot-lock pmbot-lock-wide pmbot-lock-15 pmbot-lock-maker pmbot-lock-maker2 pmbot-lock-tier pmbot-lock-tier-wide pmbot-lock-15-alt pmbot-lock-maker3 pmbot-lock-99 pmbot-lock-tier-pb pmbot-lock-tier-late pmbot-lock-live pmbot-lock-early pmbot-lock-fair-fut pmbot-hourly pmbot-hourly-last pmbot-arb pmbot-weather-rec pmbot-rewards pmbot-rewards-live pmbot-lock-fair pmbot-lock-fair-live pmbot-lock-15-fair pmbot-maker pmbot-maker-safe pmbot-maker-v2 pmbot-maker-v2f pmbot-maker-v2h pmbot-maker-v3 pmbot-maker-v3h pmbot-maker-v4 pmbot-maker-v5 pmbot-maker-v6 pmbot-maker-v7 pmbot-maker-v7e pmbot-maker-v7f pmbot-maker-v8 pmbot-maker-live pmbot-maker-v2n pmbot-maker-v8n pmbot-maker-v2nx pmbot-above pmbot-range pmbot-findaily pmbot-lock-touch pmbot-lock-15-early-alt pmbot-hour-above"
++# 26 Dec (reports/164 section 8): the paper bot "Часовой порог" (pmbot-hour-above) failed its exam: 170 purchases, +0.1 c a share where +1 c was asked for.
+ # 8 Dec (reports/124, owner: "забери пожалуйста отчеты постоянные по мейкеру так как эта тема получается уже закрыта"): the maker
+ # direction is closed. Every paper maker (v2, v2h, v7, v8 were running; the paused ones too) and the live maker test are retired, and
+ # so is the exchange latency probe (pmbot-latprobe, reports/119: it measured how fast a MAKER can pull its bids; its sessions of 9 and
+@@ -189,7 +190,7 @@ done
+ # back by themselves after a server reboot. A unit of this list that is RUNNING now is enabled at boot; one that is stopped (/off, or a
+ # live unit that exited after two stop days in a row and waits for /restart) is disabled, so a reboot never starts what a human or a stop
+ # rule switched off. A crash is already covered by Restart=on-failure. Retired and paused units never get here.
+-AUTOSTART="pmbot-lock-15-live pmbot-lock-15-early-live pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live pmbot-lock-15-tier pmbot-lock-15-early pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-lock-1h-tier pmbot-lock-99-sigma pmbot-daily pmbot-daily-live pmbot-restbids-live pmbot-daily-wide pmbot-hour-above pmbot-gpu-index pmbot-daily-long pmbot-hoops pmbot-dates pmbot-stocks pmbot-dips pmbot-soccer pmbot-traps pmbot-traps-games pmbot-traps-live pmbot-traps-games-live pmbot-traps-ingame pmbot-traps-ingame-live pmbot-traps-updown-live pmbot-traps-wide-live pmbot-traps-mid-live pmbot-traps-top-live pmbot-traps-weather-live pmbot-pairs-live"
++AUTOSTART="pmbot-lock-15-live pmbot-lock-15-early-live pmbot-lock-1h-early-live pmbot-lock-4h-early-live pmbot-lock-1d-early-live pmbot-lock-15-tier pmbot-lock-15-early pmbot-lock-15-early-stop pmbot-lock-1h-early pmbot-lock-4h-early pmbot-lock-1d-early pmbot-lock-1h-tier pmbot-lock-99-sigma pmbot-daily pmbot-daily-live pmbot-restbids-live pmbot-daily-wide pmbot-gpu-index pmbot-daily-long pmbot-hoops pmbot-dates pmbot-stocks pmbot-dips pmbot-soccer pmbot-traps pmbot-traps-games pmbot-traps-live pmbot-traps-games-live pmbot-traps-ingame pmbot-traps-ingame-live pmbot-traps-updown-live pmbot-traps-wide-live pmbot-traps-mid-live pmbot-traps-top-live pmbot-traps-weather-live pmbot-pairs-live"
+ sleep 3                                                           # the START_ONCE / RESUME_ONCE starts above do not block
+ for u in $AUTOSTART; do
+   [ -e "$REPO/deploy/$u.service" ] || continue
+diff --git a/tests/test_ops.py b/tests/test_ops.py
+index e05a582f..53b3382e 100644
+--- a/tests/test_ops.py
++++ b/tests/test_ops.py
+@@ -171,7 +171,6 @@ KEEP_UNITS = {"pmbot-lock-99-live", "pmbot-lock-15-live", "pmbot-feedrec", "pmbo
+               "pmbot-daily", "pmbot-daily-live", "pmbot-daily-wide", "pmbot-daily-long",   # 24 Dec (reports/162): both 12:00 ET families priced by history, paper twin + REAL MONEY unit
+               "pmbot-restbids-live",   # 25 Dec (reports/168): "Заявки заранее", resting bids on the daily markets, REAL MONEY, 5 shares, a $40 test
+               "pmbot-traps", "pmbot-traps-games", "pmbot-traps-live", "pmbot-traps-games-live", "pmbot-traps-ingame", "pmbot-traps-ingame-live", "pmbot-traps-updown-live", "pmbot-traps-wide-live", "pmbot-traps-mid-live", "pmbot-traps-top-live", "pmbot-traps-weather-live", "pmbot-pairs-live",   # 25 Dec (reports/174): "Ловушки", far bids in quiet markets and (reports/175) before games: paper twins + REAL MONEY, 10 shares
+-              "pmbot-hour-above",    # 24 Dec (reports/164): "Часовой порог", the hourly BTC / ETH ladders priced by history, paper
+               "pmbot-lock-1h-tier",  # 5 Dec (reports/121): "Ступени · 1 час", the live 15m Ступени rule on the hourly markets, paper
+               "pmbot-lock-15-early-stop",  # 4 Dec (reports/114 section 8): the twin of the live early 15m rule + the sale on a reversal, paper
+               "pmbot-release-rec",   # 5 Dec (reports/119): recording of the FOMC / CPI releases, no orders
+-- 
+2.43.0
+
