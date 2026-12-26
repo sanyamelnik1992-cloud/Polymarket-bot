@@ -1,0 +1,26 @@
+[Unit]
+Description=pmbot "Ловушки: погода" LIVE (config/traps_weather_live.toml: bids at 12, 6 and 3 cents on "No" in the daily temperature markets, REAL MONEY, open positions up to $40)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+# a Telegram /off survives a reboot and an automatic restart
+ConditionPathExists=!__REPO__/data/state/off-pmbot-traps-weather-live
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# REAL MONEY (reports/208): a human starts it once (the installer does not); a later stop or /off sticks.
+ExecStart=__REPO__/.venv/bin/python scripts/run_traps.py --config config/traps_weather_live.toml --live
+# below the bots during games (1000, 700): their pulls come first
+CPUWeight=400
+Restart=on-failure
+RestartSec=30
+# SIGINT = pull every order, then exit; what was bought stays in the state file and is offered again after the next start
+KillSignal=SIGINT
+# thousands of bids, and the other bots of the wallet cancel at the same time
+TimeoutStopSec=300
+
+[Install]
+WantedBy=multi-user.target

@@ -436,7 +436,8 @@ def trap_report(d, ev):
     short = "traps-updown" in folder                           # the bids during games, in the short Up / Down markets (reports/182)
     wide = "traps-wide" in folder                              # and in the other kinds of markets in their last week (reports/183)
     mid = "traps-mid" in folder or "traps-top" in folder       # and the second and third ladder during games (reports/195, 196)
-    what = "ingame" if "traps-ingame" in folder or short or wide or mid else "games" if "traps-games" in folder else "quiet"
+    weather = "traps-weather" in folder                        # and on "No" in the daily temperature markets (reports/208)
+    what = "ingame" if "traps-ingame" in folder or short or wide or mid or weather else "games" if "traps-games" in folder else "quiet"
     most = {"quiet": 1000, "games": 3000}.get(what, 1e9)
     for run in sorted(glob.glob(os.path.join(os.path.dirname(os.path.normpath(d)), "*", "events.jsonl"))):
         expect, before = 0.0, None
@@ -482,7 +483,7 @@ def trap_report(d, ev):
         n, usd = sum(e["shares"] for e in r), sum(e.get("cost") or 0 for e in r)
         print(f"  {name}: куплено {len(xs)}, закрыто {len(r)}" + (f" (в минус {sum(e['pnl'] < 0 for e in r)}), на акцию {100 * sum(e['pnl'] for e in r) / n:+.1f} ц, итог "
               f"{sum(e['pnl'] for e in r):+.2f}$" + (f" на {usd:.2f}$" if usd else "") + f", держали {np.median([e['held_h'] for e in r]):.1f} ч" if n else ""))
-    print(f"\nловушки (все запуски{ ', рынки «вверх/вниз»' if short else ', остальные рынки в последнюю неделю' if wide else ', во время матчей, вторая лесенка' if mid else {'games': ', до начала матчей', 'ingame': ', во время матчей'}.get(what, '') }): заявки стояли {24 * stood:.1f} ч"
+    print(f"\nловушки (все запуски{ ', рынки «вверх/вниз»' if short else ', остальные рынки в последнюю неделю' if wide else ', температура в городах, только «Нет»' if weather else ', во время матчей, вторая лесенка' if mid else {'games': ', до начала матчей', 'ingame': ', во время матчей'}.get(what, '') }): заявки стояли {24 * stood:.1f} ч"
           + (f", покупок {len(bets)}" if what == "ingame" else f", рейтинг ждал за это время {hoped:.1f} покупок, пришло {len(exam)}"))
     if last:
         lat = last.get("latency") or {}

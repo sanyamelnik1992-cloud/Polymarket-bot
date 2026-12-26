@@ -266,6 +266,33 @@ def fetch_wide(get, now, kinds, max_volume=1e6, pause=0.1):
         time.sleep(pause)
 
 
+# ---- the daily temperature of the cities, bids on "No" only (reports/192, 208)
+TEMP, TEMP_SLUGS = "temperature", ("highest-temperature-", "lowest-temperature-")      # the kind of these markets in `kinds`, by itself in its bot; the names of their events
+TEMP_DAYS = 3.2            # the markets of a day open two to three days before it, and all of them are listed to end at 12:00 UTC of the day
+TEMP_AFTER_S = 7200        # the bids go two hours after that: so far reach the trades the tests saw. In America the warmest hour comes later, the exchange closes those markets at night
+
+
+def fetch_temperature(get, now, max_volume=1e6, pause=0.1):
+    """Every open market "Highest / Lowest temperature in CITY on DATE" -> records like fetch_wide(): `start` = 0, `listed` = the listed end, `end` = TEMP_AFTER_S after it, `typ` = `fam` = TEMP. There is no $20 a day here
+    as in fetch_wide(): a new market is swept too, and the busiest ones get the places anyway."""
+    out, cur, iso = [], None, lambda t: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+    while True:
+        q = {"closed": "false", "limit": 100, "tag_slug": "weather", "end_date_min": iso(now - TEMP_AFTER_S), "end_date_max": iso(now + TEMP_DAYS * 86400)}
+        if cur:
+            q["after_cursor"] = cur
+        r = get(GAMMA + "/events/keyset", q)
+        for e in r["events"]:
+            for m in (e.get("markets") or []) if str(e.get("slug")).startswith(TEMP_SLUGS) else []:
+                x = market_of(m, e, ())
+                if x and x["vol"] < max_volume and [n.lower() for n in x["names"]] == ["yes", "no"] and now < x["end"] + TEMP_AFTER_S:
+                    x.update(start=0.0, listed=x["end"], end=x["end"] + TEMP_AFTER_S, typ=TEMP, fam=TEMP)
+                    out.append(x)
+        cur = r.get("next_cursor")
+        if not cur or not r["events"]:
+            return out
+        time.sleep(pause)
+
+
 def expected_game(m, hours, best):
     """Purchases a day a bid 20 c under `best` can expect in a market of fetch_games(), `hours` before its start."""
     x = G_CONST + next(w for h, w in G_HOURS if hours <= h) + G_SPORT.get(m["fam"], 0.0) + G_TYPE.get(m["typ"], 0.0) + G_BEST * (best - 0.5)

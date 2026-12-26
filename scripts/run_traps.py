@@ -8,6 +8,7 @@
   the third ladder during games (reports/196): config/traps_top_live.toml --live (REAL MONEY)
   the short Up / Down markets of thin coins and commodities (reports/182): config/traps_updown_live.toml --live (REAL MONEY)
   the other kinds of markets in their last week (reports/183): config/traps_wide_live.toml --live (REAL MONEY)
+  "No" in the daily temperature markets (reports/208): config/traps_weather_live.toml --live (REAL MONEY)
 
 Stop with Ctrl+C / SIGTERM: every order of the bot is pulled, open positions stay in the state file and are sold after the next start.
 The kill file STOP pulls the bids and keeps selling what was bought.

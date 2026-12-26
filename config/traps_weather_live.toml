@@ -1,0 +1,53 @@
+# "Ловушки: погода" with REAL MONEY (pmbot/bot/traps.py, what = "ingame" with kinds = ["temperature"], reports/208): cheap bids on "No" in the daily markets "Highest / Lowest temperature in CITY on DATE".
+# Prepared on 26 Dec 2026, NOT STARTED: its start is a word of the owner.
+# The idea: such a book is thin. One order "Yes" that is bigger than what stands there runs up to 90 cents and more, "No" falls to a few cents for some seconds and then comes back. A bid that rests there buys it, a bid
+# on "Yes" does not earn (whoever sells "Yes" cheaply mostly knows the new reading). Rules written down before the data were opened, each period opened once:
+#   1 Apr - 19 Nov 2026, public trades, 12 / 6 / 3 cents on "No"      $20.8 a day -> +$53.8, t 9.8, 8 of 8 months in plus (reports/192)
+#   1 Aug - 19 Nov, eight prices from 60 to 3 cents                   $89.5 -> +$57.1, t 7.0; 20 Nov - 24 Dec $49.3 -> +$18.9, t 4.1, with every later seller of the same second counted still +1 %
+#   Oct 2025 - Mar 2026 on real books, bids gone 0.15 s after the fall $3 768 -> +$5 686, t 5.4; each price by itself t 3 and more
+# With this ladder and these limits on 1 Oct - 24 Dec: +$22 a day if every purchase is caught, +$1.5 .. +5 if half of them are and half of every gain is left. The dearer bids of the tests (20 - 60 cents) earn nothing more
+# inside $40: they hold the money the cheap ones need.
+journal_dir = "data/journal-traps-weather-live"
+
+[traps]
+what = "ingame"
+kinds = ["temperature"]
+sides = [1]                  # only "No"
+neighbours = ["data/state/traps_live/risk.json", "data/state/traps_wide_live/risk.json"]      # neither of them has bids in these markets (T.NOT, T.NOT_WIDE); if one has shares there, this bot stays out
+rungs = [[0.12, 4.0], [0.06, 8.0], [0.03, 8.0]]       # price, dollars (at least 5 shares): one sweep costs at most $20
+gap = 0.20                   # a bid rests only while the best bid of its side is 20 cents above it
+poll_s = 2.0                 # the best prices for the new bids: every two seconds is enough, these quotes move little (one bid in 750 markets goes every ten seconds); a fall is told by `watch`
+pull_s = 0.0
+watch = true                 # the bids go at the first word of the stream, which a process of its own reads. The exchange holds no order back in these markets
+patience_s = 0.0
+back = 0.9                   # sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the market
+min_volume = 0.0
+max_volume = 1000000.0
+feed_max_age_s = 12.0        # no word for twelve seconds: every bid is pulled
+shares = 5
+max_bids = 1500              # the 500 busiest of about 2 400 markets, 97 % of the income of the last five weeks; they stand beside the places the other traps bots share
+max_event = 12               # the markets of one city and day
+max_event_positions = 2      # one reading of the thermometer decides all of them
+max_positions_usd = 40.0     # bought at once; most of it comes back within hours
+test_since = "2026-12-26"
+test_stop = 15.0
+test_limit = 40.0
+universe_every_s = 900.0
+yields_to = "data/state/traps_ingame_live/wants.json"      # a refusal "no more orders" is told where the ladders look: they make room
+orders_file = true
+pace = 0.3                   # new bids a second, up to one a second while the others leave the exchange idle (Traps.gap_s): the list is full after half an hour. The seven live bots together stay under the 40 of the wallet
+
+[live]
+max_shares = 400
+max_resting_usd = 12000.0    # bounded by the number of bids, not by the wallet (the exchange counts the balance for each market separately)
+reserve_usd = 100.0          # stays free for the other live bots of this wallet
+max_orders_hour = 6000       # a runaway guard: 1 500 bids renewed every 72 minutes are 1 250 an hour, the moves come on top
+ttl_s = 7200                 # a bid expires by itself two hours after it was placed
+reconcile_every_s = 60.0
+
+[risk]
+state_file = "data/state/traps_weather_live/risk.json"
+kill_file = "STOP"
+
+[execution]
+mode = "live"
