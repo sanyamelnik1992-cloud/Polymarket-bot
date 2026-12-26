@@ -41,3 +41,14 @@ A purchase = shares sold a cent or more under our price by one order; the refere
 
 Sample: games that ended 3 - 30 August 2026. One look.
 Passed when: (1) income > 0 with t >= 2 by game; (2) at least +10 % of the money; (3) at least 3 of the 4 weeks in plus.
+# Twice the dollars in esports. Written 26 Dec 2026, 10:09 UTC, before any esports trade of August 2026 was loaded by this session.
+Found on 1 Sep - 24 Dec 2026 (109 days), every order of the same second counted, volume as known at the moment, held to the result, all caught; esports is the only sport where late sales earn at every price:
+ - 20 c and 12 c at $5 each (live "Средние"): $27.9 a day -> +$39.6 (each price alone); at $10 each: $45.8 -> +$57.7.
+ - 60 / 50 / 40 / 30 c, five shares (live "Верхние"): $29.2 -> +$9.9 (t 8.1); ten shares: $53.3 -> +$16.6 (t 7.4).
+
+Rule: games of esports (tag esports), both sides, from the start of the game to 14 h after it, markets under 100 k shares traded so far, lines as live (20 c from 50 c, 12 c from 42 c, 60 / 50 / 40 / 30 c from 80 / 70 / 60 / 50 c; never above 98.5 c).
+Doubled: $10 at 20 c, $10 at 12 c, ten shares at 60, 50, 40 and 30 c. A purchase as in the other rules of this file set (a cent through our price, highest first price of the second as the reference, one a price, side and market).
+
+Sample: esports games that ended 3 - 30 August 2026. One look.
+Passed when, at the doubled stake: (1) "middle" and "top" each earn > 0 with t >= 2 by series; (2) the SECOND half of the dollars (doubled minus live stake) earns at least +20 % of itself in both; (3) at least 3 of the 4 weeks in plus for the two together.
+Note (before the data): markets that ended above 1 M shares (they pass 100 k before or right after the start) are not loaded.
