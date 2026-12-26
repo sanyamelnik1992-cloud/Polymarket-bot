@@ -457,7 +457,7 @@ def test_without_patience_the_first_word_counts(monkeypatch):
     monkeypatch.setattr(W.sys, "stdin", t.types.SimpleNamespace(fileno=lambda: 0))
     W.main(["p0", "0.3", "0.24"])
     W.main(["0.3"])
-    assert seen == [([.3, .24], {"patience": 0.0}), ([.3], {"patience": W.PATIENCE_S})]
+    assert seen == [([.3, .24], {"patience": 0.0, "tape": None}), ([.3], {"patience": W.PATIENCE_S, "tape": None})]
 
 
 def test_the_bot_of_the_short_markets_as_it_runs(tmp_path):
@@ -646,3 +646,68 @@ def test_the_whole_run_with_the_process_beside_it(tmp_path, monkeypatch):
         assert not b.broker.orders and b.watch.proc is None and proc.returncode is not None and not b.stats["step_error"]
         assert j.of("status")[-1]["watch"]["falls"] == 1
     run(go())
+
+
+def test_what_the_process_hears_is_written_down_an_hour_a_file(tmp_path):
+    A, B = "0x" + "a" * 64, "0x" + "b" * 64
+    ck = {"wall": 1798290000.0, "mono": 0.0}                         # 26 Dec 2026, 13:00:00 UTC
+    tape = W.Tape(str(tmp_path / "tape"), wall=lambda: ck["wall"], mono=lambda: ck["mono"])
+    got = []
+    st = W.Stream(lambda *a: got.append(a), connect=lambda: None, on_trade=lambda i: got.append(i))
+    st.tape = tape
+    st.want({A: ("111", "112"), B: ("222", "223")})
+    st.message(change(A, ("111", "0.3", "0.4"), ("112", "0.6", "0.7")))
+    st.message(change(A, ("111", "0.3", "0.4"), ("112", "0.6", "0.7")))      # nothing new at the top of the book
+    st.message(change(B, ("222", "0.1", "0.2"), ("223", "0.8", "0.9")))
+    st.message(trade(A, "112"))
+    tape.flush()                                                     # the first second is not over
+    f = tmp_path / "tape" / "2026122613.csv"
+    assert not f.exists()
+    ck["mono"] = 1.1
+    tape.flush()
+    rows = [x.split(",") for x in f.read_text().splitlines()]
+    assert [r[0] for r in rows] == ["M", "Q", "M", "Q", "T"] and rows[0][2:] == ["1", A, "111", "112"]
+    assert rows[1][1].isdigit() and rows[1][2:] == ["1798290000000", "1", "0.3", "0.4"] and rows[3][3:] == ["2", "0.1", "0.2"]
+    assert rows[4] == ["T", "1798287140847", "1798290000000", "1", "1", "BUY", "0.8", "99"] and got[-1] == A
+    ck.update(wall=1798293601.0, mono=3700.0)
+    old = tmp_path / "tape" / "2026122200.csv"
+    old.write_text("")
+    os.utime(old, (1798293601 - 4 * 86400,) * 2)
+    tape.flush()                                                     # the hour is over: the next words open a new file, and the markets get their numbers again
+    st.message(change(A, ("111", "0.31", "0.4"), ("112", "0.6", "0.69")))
+    ck["mono"] = 3702.0
+    tape.flush()
+    assert not old.exists() and (tmp_path / "tape" / "2026122614.csv").read_text().split("\n")[0].startswith("M,") and len(f.read_text().splitlines()) == 5
+
+
+def test_a_tape_that_cannot_write_stops_and_the_falls_are_told(tmp_path):
+    A = "0x" + "a" * 64
+    (tmp_path / "x").write_text("a file, not a folder")
+    ck = {"mono": 0.0}
+    tape, got = W.Tape(str(tmp_path / "x"), mono=lambda: ck["mono"]), []
+    st = W.Stream(lambda *a: got.append(a), connect=lambda: None)
+    st.tape = tape
+    st.want({A: ("111", "112")})
+    st.message(change(A, ("111", "0.3", "0.4")))
+    ck["mono"] = 2.0
+    tape.flush()
+    assert tape.off and not tape.out
+    st.message(change(A, ("111", "0.2", "0.4")))
+    tape.flush()
+    assert not tape.out and [x[1] for x in got] == [.3, .2]
+
+
+def test_only_the_bot_during_games_writes_down_what_it_hears(tmp_path):
+    root = os.path.join(t.ROOT, "config")
+    c = tb.load_config(os.path.join(root, "traps_ingame_live.toml"), live_flag=True)
+    assert c.traps.tape == "data/watch-ingame"
+    b = tb.Traps(c, t.J(), broker=tb.PaperTraps(c.live, journal=t.J(), clock=t.Clock()), clock=t.Clock(), get=None)
+    assert b.watch.cmd[2:5] == ["pmbot.bot.watch", "tdata/watch-ingame", "p0.05"]
+    for x in ("mid", "top", "updown"):
+        assert not tb.load_config(os.path.join(root, f"traps_{x}_live.toml"), live_flag=True).traps.tape
+    text = open(os.path.join(root, "traps_ingame_live.toml")).read()
+    for bad in ("/etc/x", "data/../x", "../data", "data/"):
+        p = tmp_path / "x.toml"
+        p.write_text(text.replace('tape = "data/watch-ingame"', f'tape = "{bad}"'))
+        with pytest.raises(ValueError, match="tape"):
+            tb.load_config(str(p), live_flag=True)

@@ -788,7 +788,7 @@ def test_a_bid_stays_through_a_flicker_of_twelve_cents(tmp_path):
 def test_the_watcher_knows_the_line_of_the_cheapest_side_allowed(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
     b = tb.Traps(c, J(), broker=tb.PaperTraps(c.live, journal=J(), clock=Clock()), clock=Clock(), get=None)
-    assert b.watch.cmd[-3:] == ["pmbot.bot.watch", "p0.05", "0.28"] and [b.line(d) for d, _ in b.rungs] == [.40] * 3
+    assert b.watch.cmd[-2:] == ["p0.05", "0.28"] and [b.line(d) for d, _ in b.rungs] == [.40] * 3
     c.traps.lo, c.traps.slack = .10, .02
     b = tb.Traps(c, J(), broker=tb.PaperTraps(c.live, journal=J(), clock=Clock()), clock=Clock(), get=None)
     assert b.watch.cmd[-3:] == ["0.2", "0.21", "0.24"]                                          # without the limit: 20 cents above each bid, less the slack

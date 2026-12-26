@@ -28,6 +28,7 @@ import logging
 import math
 import os
 import random
+import re
 import time
 from dataclasses import dataclass, field, fields
 
@@ -118,6 +119,7 @@ class TrapCfg:
     poll_s: float = 0.0              # ingame, live: the best prices are asked every so many seconds (PollFeed) instead of following every change of every book; 0 = follow
     watch: bool = False              # ingame, live, with poll_s: a process of its own follows the stream of the markets with our bids and tells a fall of the price at once (watch.py, reports/184)
     patience_s: float = 0.05         # with `watch`: so long the price has to stay under the line of a bid; 0 = the first word counts (the short markets of coins: nobody holds an order back there, reports/200)
+    tape: str = ""                   # with `watch`: the folder in data/ where the process that follows the stream writes the best prices and the trades down, for the research (watch.Tape)
     unheld: float = 1.0              # ingame: this share of the dollars in markets where the exchange does not hold a taker's order for a second (the NBA): nobody is quick enough there (reports/185); 0 = no bids in them at all; the ladders with a `role` 0 or 1 (reports/201)
     high: float = 0.0                # ingame: where the best bid of a side is at least this (0 = nowhere), its bids are
     high_x: float = 1.0              # so many times the dollars: the higher the price before one order runs through the book, the oftener it comes back (reports/186)
@@ -228,6 +230,8 @@ def load_config(path, live_flag=False):
         raise ValueError("traps.watch: only with poll_s (who follows the stream himself needs nobody who does it for him)")
     if not 0 <= c.patience_s <= 0.2 or (c.patience_s != 0.05 and not c.watch):
         raise ValueError("traps.patience_s 0 - 0.2, only with watch")
+    if c.tape and not (c.watch and re.fullmatch(r"data/[a-z0-9-]{3,40}", c.tape)):
+        raise ValueError("traps.tape: a folder in data/, only with watch")
     if c.assets:
         if c.what != "ingame" or len(set(c.assets)) != len(c.assets) or not c.periods or set(c.periods) - set(T.UPDOWN_S) or not 0 <= c.ahead_s <= 3600 or not 5 <= c.stop_s <= 60:
             raise ValueError(f"traps.assets: only with what = \"ingame\"; periods of {list(T.UPDOWN_S)}, ahead_s 0 - 3600, stop_s 5 - 60")
@@ -998,7 +1002,7 @@ class Traps:
         # the message that says the price has gone pulls the bids itself, in the same moment. 25 Dec 2026, 23:41:48.369 UTC: DOGE jumps, 0.52 -> 0.12 in the short market; 207 ms later another bot sold to
         # our bid, which was to go after 300 - 600 ms. All three purchases of that evening were of this kind and all lost (reports/183). A cancel takes 35 ms, the stream is 11 ms late
         self.fast = c.what == "ingame" and not c.poll_s and c.pull_s == 0
-        self.watch, self._gone, self._near = Watch(self.lines(), self.on_fall, patience=c.patience_s) if c.watch else None, [], {}      # _near: condition id -> when a bid of ours was there last
+        self.watch, self._gone, self._near = Watch(self.lines(), self.on_fall, patience=c.patience_s, tape=c.tape) if c.watch else None, [], {}      # _near: condition id -> when a bid of ours was there last
         self.M, self.F, self.f_t = {}, {}, 0.0                 # condition id -> market; -> (read when, its orders of the last 14 days); the last full refresh
         self.sides, self.order = {}, []                        # (condition id, 0 / 1) -> Side; the chosen ones, best first
         self.expect = 0.0                                      # purchases a day the model expects of the bids that count

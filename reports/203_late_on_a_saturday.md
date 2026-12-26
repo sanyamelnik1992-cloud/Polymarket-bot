@@ -39,3 +39,8 @@ Now:
 - the process beside the bot hears the whole list every five seconds and a new bid in a market it does not follow within a second, as before;
 - the list of waiting places is looked through ten times a second, not after every order;
 - a bot that its losses have stopped follows only the markets of its purchases: 24 Mbit/s and a seventh of a processor less.
+
+## 4. No more recorders beside the bots
+
+The process beside "Ловушки: во время игры" writes down what it hears anyway (`tape = "data/watch-ingame"`, `watch.Tape`): best prices and trades with the time of the exchange and ours, a file an hour, three days are kept. Fifty seconds beside
+`rec-game2`, 1 397 markets: all 19 551 of its best prices and all 226 trades are in the tape, delay 14 / 35 / 109 ms (50 / 90 / 99 %). A line costs nothing on the wire; the recorder took 25 Mbit/s and a tenth of a processor.
