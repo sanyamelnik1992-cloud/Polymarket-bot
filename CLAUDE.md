@@ -1795,6 +1795,10 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     0.30 for a second (the old bids stay there by right), then one sale after another down to 0.02: the new line pulls at the first step. On the eight live purchases of 25 - 26 Dec the new rule would have been worse
     (the +$54.09 win was an NBA side at 0.31): eight purchases prove nothing. 48 % of the purchases burn also by this rule, a tenth of them brings 78 % of the income. Real strangers' purchases: one order through the
     whole book +164 %, a bid left standing alone -16 %. Review after 30 closed purchases (about ten days).
+  - 26 Dec, "ошибки в Telegram" (owner: "постоянно какие-то ошибки присылает тг"): the exchange ends an HTTP/2 connection after 10 000 requests (`<ConnectionTerminated error_code:0, last_stream_id:19999>`: no error,
+    but the orders and cancels under way are lost, about two breaks an hour in the evening). `pmbot/bot/conn.py` `FreshTransport` / `keep_fresh`: the orders of the traps bots move to a new connection after 9 000
+    requests, opened beside the old one; status `conn` = [changes, requests on this one]. `alerts.passing`: a broken line, "rate limited" and 5xx are journalled, the phone hears of them only when they come in three
+    different ten-second stretches within two minutes ("биржа отвечает с перебоями"); a stop reports only the bids it could not take off. Refused access, stops, fills that failed: at once as before.
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at
