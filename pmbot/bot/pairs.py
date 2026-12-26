@@ -237,7 +237,7 @@ class PairBroker(TrapBroker):
     def at_rung(self, price):
         return not any(abs(float(price or 0) - q) < 5e-4 for q in self.foreign)
 
-    def adopts(self, token, price):
+    def adopts(self, token, price, mo=None):
         return self.at_rung(price) and self.mine(token, price)
 
     async def place_ask(self, token, key, side, price, size, ttl_s=None):

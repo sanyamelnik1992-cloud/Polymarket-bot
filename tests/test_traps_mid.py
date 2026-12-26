@@ -13,7 +13,7 @@ from pmbot.bot import traps as tb
 from test_traps import NOW, Clock, Feed, J, gm, run, steps
 
 LIVE = os.path.join(t.ROOT, "config", "traps_mid_live.toml")
-MID, INGAME, GAMES, PAIRS = (f"data/state/{x}/risk.json" for x in ("traps_mid_live", "traps_ingame_live", "traps_games_live", "pairs_live"))
+MID, INGAME, GAMES, PAIRS, TOP = (f"data/state/{x}/risk.json" for x in ("traps_mid_live", "traps_ingame_live", "traps_games_live", "pairs_live", "traps_top_live"))
 
 
 def pair(tmp_path, n=2, at=(.60, .62)):
@@ -91,15 +91,21 @@ def test_a_run_through_the_book_reaches_both_and_each_counts_its_own(tmp_path):
         assert m.pos["0xc1|0"]["n"] == 66 and i.pos["0xc1|0"]["n"] == 166
         p = m.pos["0xc1|0"]
         for b in (i, m):
-            b.feed.set("0xc1", .53, .56)
+            b.feed.set("0xc1", .40, .58)
+            b._get = lambda url, q: {"bids": [{"price": ".40", "size": "50"}], "asks": [{"price": ".58", "size": "50"}]}
         await m.tend(p)
-        assert not m.broker.taker.sales                                                           # 53 is less than 90 % of 60
-        for b in (i, m):
-            b.feed.set("0xc1", .56, .58)
+        await i.tend(i.pos["0xc1|0"])
+        assert not m.broker.sells                                                                 # a fresh purchase cannot be sold for some seconds
         ck.t += 10
         await m.tend(p)
-        sales = m.broker.taker.sales
-        assert len(sales) == 1 and "0xc1|0" not in m.pos and m.realized > 0 and i.pos["0xc1|0"]["n"] == 166                 # it sells its own 66 shares and no more
+        await i.tend(i.pos["0xc1|0"])
+        (oid, o), = [(k, o) for k, o in m.broker.orders.items() if k in m.broker.sells]           # it offers its own 66 shares and no more, a cent under the others (reports/196)
+        assert (round(o.price, 2), o.size) == (.57, 66) and not i.broker.sells and not i.broker.taker.sales and not m.broker.taker.sales      # the cheap ladder goes on waiting for 90 % of the old price
+        cl.open.pop(oid)
+        cl.shares["y1"] -= 66
+        for b in (i, m):
+            b.broker.handle_trade(t.trade("sold", "MATCHED", (oid, 66, .57, t.WALLET, "y1")))
+        assert "0xc1|0" not in m.pos and m.realized == pytest.approx(66 * .57 - 25 * .20 - 41 * .12) and i.pos["0xc1|0"]["n"] == 166
     run(go())
 
 
@@ -137,12 +143,12 @@ def test_the_live_limits(tmp_path):
     c = tb.load_config(LIVE, live_flag=True)
     assert tb.name_of(c.traps) == "mid" and tb.caps_of(c.traps)["max_positions_usd"] == 40
     assert (c.traps.what, c.traps.shares, c.traps.max_positions_usd, c.traps.test_stop, c.traps.test_limit, c.live.reserve_usd) == ("ingame", 5, 40, 15, 40, 100)
-    assert c.traps.rungs == [[.20, 5.0], [.12, 5.0]] and c.traps.gap == .30 and c.traps.back == .9 and c.traps.unheld == 0 and c.traps.watch                      # the rule of the test (reports/195)
+    assert c.traps.rungs == [[.20, 5.0], [.12, 5.0]] and c.traps.gap == .30 and c.traps.back == .9 and c.traps.offer == .3 and c.traps.unheld == 0 and c.traps.watch      # the rule of the test (reports/195), its sale since reports/196
     cfgs = {n: tb.load_config(os.path.join(t.ROOT, "config", f"traps_{n}_live.toml"), live_flag=True) for n in ("ingame", "games")}
     a = cfgs["ingame"].traps
     assert not {q for q, _ in a.rungs} & {q for q, _ in c.traps.rungs}                             # the price says whose an order is
     assert (c.traps.tags, c.traps.skip_types, c.traps.back_h, c.traps.unheld, c.traps.pull_s) == (a.tags, a.skip_types, a.back_h, a.unheld, a.pull_s)
-    assert c.state_file == MID and MID in a.neighbours and MID in cfgs["games"].traps.neighbours and c.traps.neighbours == [INGAME, GAMES, PAIRS]
+    assert c.state_file == MID and MID in a.neighbours and MID in cfgs["games"].traps.neighbours and c.traps.neighbours == [INGAME, GAMES, PAIRS, TOP]
     assert c.traps.yields_to == os.path.dirname(INGAME) + "/wants.json" and c.journal_dir == "data/journal-traps-mid-live"
     src = open(os.path.join(t.ROOT, "pmbot", "bot", "traps.py")).read()
     gap, pace = float(re.search(r"PLACE_GAP_S = ([0-9.]+)", src).group(1)), tb.Traps.PACE
@@ -154,7 +160,7 @@ def test_the_live_limits(tmp_path):
                  ("test_limit = 40.0", "test_limit = 41.0"), ("max_event = 400\n", "max_event = 401\n"), ("max_event_positions = 4", "max_event_positions = 5"), ("reserve_usd = 100.0", "reserve_usd = 60.0"),
                  ("[0.12, 5.0]", "[0.12, 6.0]"), ("gap = 0.30", "gap = 0.25"), ("max_resting_usd = 20000.0", "max_resting_usd = 5000.0"), ("unheld = 0.0", "unheld = 0.25"), ('\nrole = "mid"\n', '\nrole = "more"\n'),
                  ('what = "ingame"\n', 'what = "games"\n'), ('\nrole = "mid"\n', '\nrole = "mid"\nkinds = ["crypto"]\n'), ('\nrole = "mid"\n', '\nrole = "mid"\nassets = ["hype"]\n'),
-                 ('yields_to = "data/state/traps_ingame_live/wants.json"', 'yields_to = ""'), (f'neighbours = ["{INGAME}", "{GAMES}", "{PAIRS}"]', "neighbours = []")):
+                 ('yields_to = "data/state/traps_ingame_live/wants.json"', 'yields_to = ""'), (f'neighbours = ["{INGAME}", "{GAMES}", "{PAIRS}", "{TOP}"]', "neighbours = []")):
         assert text.count(x) == 1, x
         (tmp_path / "x.toml").write_text(text.replace(x, y))
         with pytest.raises(ValueError):

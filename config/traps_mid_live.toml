@@ -18,9 +18,11 @@ unheld = 0.0
 poll_s = 1.0                 # the best prices of all markets in play, once a second ("Ловушки: во время игры" asks twice, the exchange takes 50 requests a second from this address); a fall is told by `watch`
 pull_s = 0.6
 watch = true
-neighbours = ["data/state/traps_ingame_live/risk.json", "data/state/traps_games_live/risk.json", "data/state/pairs_live/risk.json"]      # they can have shares in the same markets
+neighbours = ["data/state/traps_ingame_live/risk.json", "data/state/traps_games_live/risk.json", "data/state/pairs_live/risk.json", "data/state/traps_top_live/risk.json"]      # they can have shares in the same markets
 yields_to = "data/state/traps_ingame_live/wants.json"      # a refusal "no more orders" is told where the ladders look: they make room
-back = 0.9                   # sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the market
+offer = 0.3                  # what was bought is offered at the best price of the other sellers less a cent and follows it, never under 30 % of the price before the fall (reports/196: every order counted +$132 a day on the
+                             # history instead of +$100 with the sale at 90 % below, the worst day -35 instead of -70; confirmed on August and September)
+back = 0.9                   # less than five shares cannot be offered: sold as soon as the best bid is back at 90 % of the price before the sweep, else held to the end of the market
 min_volume = 0.0
 ramp_from = 2000
 ramp_per_min = 350.0         # the pace of the orders themselves: 5.9 a second (Traps.PACE)

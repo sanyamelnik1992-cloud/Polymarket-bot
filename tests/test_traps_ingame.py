@@ -874,6 +874,8 @@ def test_a_purchase_the_stream_did_not_tell_is_found_in_the_wallet(tmp_path):
         assert await br.look_late() == () and len(br.late) == 3                # no answer is no answer: asked again two seconds later
         assert await br.look_late() == ()
         ck.t += 4
+        assert await br.look_late() == () and not b.pos                       # 53 shares of which nobody told: perhaps a sale that has not left the wallet yet, so once more
+        ck.t += 6
         assert await br.look_late() == set(yes.values()) and not br.late and not br.unsure
         assert b.pos["0xc1|0"]["n"] == n[0] + 20 and [(f["price"], f["size"]) for f in j.of("mm_exec")] == [(sorted(yes)[2], n[0]), (sorted(yes)[1], 20)]
     run(go())
@@ -964,7 +966,7 @@ def test_one_bad_look_does_not_end_the_late_loop(tmp_path):
 
 def test_both_sports_bots_know_of_each_other():
     c = {n: tb.load_config(os.path.join(t.ROOT, "config", f"traps_{n}_live.toml"), live_flag=True) for n in ("ingame", "games")}
-    more = ["data/state/traps_mid_live/risk.json", "data/state/pairs_live/risk.json"]          # "Ловушки: средние" (reports/195) and "Пары" (reports/194) buy and sell in the same markets
+    more = [f"data/state/{x}_live/risk.json" for x in ("traps_mid", "pairs", "traps_top")]     # "Ловушки: средние" (reports/195), "Пары" (194) and "Ловушки: верхние" (196) buy and sell in the same markets
     assert c["ingame"].traps.neighbours == [c["games"].state_file, *more] and c["games"].traps.neighbours == [c["ingame"].state_file, *more]
 
 

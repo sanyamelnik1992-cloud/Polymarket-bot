@@ -1,0 +1,26 @@
+[Unit]
+Description=pmbot "Ловушки: верхние" LIVE (config/traps_top_live.toml: bids at 60, 50, 40 and 30 cents during games without soccer, NHL, NFL and NBA, REAL MONEY, 5 shares a bid, open positions up to $25)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=600
+StartLimitBurst=5
+# a Telegram /off survives a reboot and an automatic restart
+ConditionPathExists=!__REPO__/data/state/off-pmbot-traps-top-live
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+EnvironmentFile=/etc/pmbot/pmbot.env
+# REAL MONEY (reports/196): a human starts it once (the installer does not); a later stop or /off sticks.
+ExecStart=__REPO__/.venv/bin/python scripts/run_traps.py --config config/traps_top_live.toml --live
+# a pulled bid waits for the processors, like those of "Ловушки: во время игры" (1000)
+CPUWeight=700
+Restart=on-failure
+RestartSec=30
+# SIGINT = pull every order, then exit; what was bought stays in the state file and is offered again after the next start
+KillSignal=SIGINT
+# thousands of bids, and the other bots of the wallet cancel at the same time
+TimeoutStopSec=300
+
+[Install]
+WantedBy=multi-user.target

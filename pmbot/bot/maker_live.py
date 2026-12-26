@@ -684,8 +684,8 @@ class MakerLiveBroker:
         if self.on_fill:
             self.on_fill(fill)
 
-    def adopts(self, token, price):
-        """May an unknown order of this wallet on a token we quote be ours?"""
+    def adopts(self, token, price, mo=None):
+        """May an unknown order of this wallet on a token we quote be ours? (mo = its part of the trade)"""
         return True
 
     def handle_trade(self, pl):
@@ -701,7 +701,7 @@ class MakerLiveBroker:
             if o is None:
                 mine = self.wallet and str(getattr(mo, "maker_address", "") or "").lower() == self.wallet
                 tok = str(getattr(mo, "asset_id", "") or "")
-                if not mine or tok not in self.tokens or status == "FAILED" or not self.adopts(tok, float(mo.price)):
+                if not mine or tok not in self.tokens or status == "FAILED" or not self.adopts(tok, float(mo.price), mo):
                     continue                               # another maker's order (we were the taker), or not a quoted token
                 key, side, _ = self.tokens[tok]
                 size = max(float(mo.matched_amount), self.lc.max_shares)       # its later fills count too (up to one order)

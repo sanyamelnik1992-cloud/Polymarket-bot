@@ -394,7 +394,7 @@ def trap_report(d, ev):
     folder = os.path.abspath(d)
     short = "traps-updown" in folder                           # the bids during games, in the short Up / Down markets (reports/182)
     wide = "traps-wide" in folder                              # and in the other kinds of markets in their last week (reports/183)
-    mid = "traps-mid" in folder                                # and the second ladder during games (reports/195)
+    mid = "traps-mid" in folder or "traps-top" in folder       # and the second and third ladder during games (reports/195, 196)
     what = "ingame" if "traps-ingame" in folder or short or wide or mid else "games" if "traps-games" in folder else "quiet"
     most = {"quiet": 1000, "games": 3000}.get(what, 1e9)
     for run in sorted(glob.glob(os.path.join(os.path.dirname(os.path.normpath(d)), "*", "events.jsonl"))):
