@@ -62,6 +62,7 @@ class Leg:
         self.p = None                # a line: (lowest, highest) chance of its outcome 0 in the present state of the game
         self.hot = None              # a line: the outcome whose book we listen to
         self.noted = False
+        self.rules = None            # rules of its own instead of those of the config (scripts/run_dota.py)
 
 
 class Live:
@@ -429,9 +430,13 @@ class Bot:
                         if v != L.x:
                             L.x = v
                             self.row(s, "x", **v)
+                        self.on_line(s, L, j)
             except Exception as e:  # noqa: BLE001
                 log.warning("score socket: %s %s", type(e).__name__, str(e)[:80])
             await self._sleep(5)
+
+    def on_line(self, s, L, j):
+        """A message of the exchange's score socket about a watched game, for a sport that lives on it."""
 
     # ------------------------------------------------------------------------------------------------------------------ books
     async def books_loop(self):
@@ -666,7 +671,7 @@ class Bot:
         side, ch, x = self.chance(leg, L)
         if side is None:
             return
-        band = H.allowed(ch, self.cfg.rules, leg.fee)
+        band = H.allowed(ch, leg.rules or self.cfg.rules, leg.fee)
         bids, asks = leg.books[side]["b"], leg.books[side]["a"]
         if band is None or not asks or not bids and min(asks) < 0.5:
             return

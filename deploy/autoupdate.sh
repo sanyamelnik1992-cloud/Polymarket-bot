@@ -90,6 +90,11 @@ if grep -qE '^(pmbot/soccer.py|pmbot/hoops.py|scripts/run_soccer.py|scripts/run_
    && systemctl is-active -q pmbot-soccer; then
   systemctl restart --no-block pmbot-soccer; RESTARTED+=("pmbot-soccer")
 fi
+# reports/187: the same runner once more (after a restart the running game is known again within a minute)
+if grep -qE '^(pmbot/dota.py|pmbot/hoops.py|scripts/run_dota.py|scripts/run_hoops.py|config/dota.toml|config/dota_model.json|deploy/pmbot-dota.service)$' <<< "$CHANGED" \
+   && systemctl is-active -q pmbot-dota; then
+  systemctl restart --no-block pmbot-dota; RESTARTED+=("pmbot-dota")
+fi
 if grep -qE '^(pmbot/dates.py|scripts/run_dates.py|config/dates.toml|deploy/pmbot-dates.service)$' <<< "$CHANGED" \
    && systemctl is-active -q pmbot-dates; then
   systemctl restart --no-block pmbot-dates; RESTARTED+=("pmbot-dates")

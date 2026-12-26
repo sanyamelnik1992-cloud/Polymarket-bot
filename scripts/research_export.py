@@ -13,6 +13,7 @@ server report (branch server-reports, deploy/push_reports.sh), so they can be an
                                                           that are over (the exchange's public books and trades and our paper orders; no
                                                           wallets; the score rows of ESPN stay on the server) (reports/173)
   DATA_DIR/soccer/           -> OUT_DIR/soccer/           the same files of the soccer totals (reports/172); the score rows stay on the server too
+  DATA_DIR/dota/             -> OUT_DIR/dota/             the same files of the Dota 2 games (reports/187); the states of the games stay on the server
   DATA_DIR/dates/            -> OUT_DIR/dates/            summary.txt, summary.json, positions.csv; rows/<UTC date>.jsonl.gz of the days that
                                                           are over (public books, our paper purchases; no wallets) (reports/169)
   DATA_DIR/stocks/           -> OUT_DIR/stocks/           the same files of the stock bot (reports/170); its minute prices of the stocks
@@ -150,7 +151,7 @@ def export_dates(src, out):
 def main(data_dir, out_dir, now=None):
     n = 0
     for name, fn in (("release", export_release), ("findaily", export_findaily), ("latprobe", export_latprobe),
-                     ("latprobe-nex", export_latprobe), ("gpuidx", export_gpuidx), ("hoops", export_hoops), ("soccer", export_hoops), ("dates", export_dates), ("stocks", export_dates), ("dips", export_dates)):
+                     ("latprobe-nex", export_latprobe), ("gpuidx", export_gpuidx), ("hoops", export_hoops), ("soccer", export_hoops), ("dota", export_hoops), ("dates", export_dates), ("stocks", export_dates), ("dips", export_dates)):
         src = os.path.join(data_dir, name)
         if not os.path.isdir(src):
             continue

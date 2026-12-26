@@ -1,0 +1,20 @@
+[Unit]
+Description=pmbot Dota 2 games that are almost decided, PAPER log (no orders, no keys; reports/187)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=__USER__
+WorkingDirectory=__REPO__
+# No orders and no keys: public data only (Gamma, the exchange's public book and score sockets, OpenDota's list of live games once a minute while a series runs).
+# Started once by install_units.sh; restarts keep its state (data/dota/state.json).
+ExecStart=__REPO__/.venv/bin/python scripts/run_dota.py config/dota.toml
+Nice=10
+CPUWeight=20
+Restart=on-failure
+RestartSec=60
+KillSignal=SIGINT
+TimeoutStopSec=60
+
+[Install]
+WantedBy=multi-user.target

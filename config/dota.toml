@@ -1,0 +1,10 @@
+# reports/187: PAPER logger of the almost decided Dota 2 games (pmbot/dota.py). No orders, no keys: Gamma, the exchange's public books and scores,
+# OpenDota's public list of live league games (one question a minute while a series runs, 2 000 a day are free). Unit pmbot-dota, started once.
+# Both rules were written down on 25 - 26 Dec 2026 before the first bet: do not tune them during the exam.
+out_dir = "data/dota"
+model = "config/dota_model.json"
+rules = [[0.98, 0.01, 0.90, 0.985], [0.99, 0.005, 0.95, 0.995]]      # F: chance, cents left after the fee, ask from, to
+wide = [[0.95, 0.0, 0.90, 0.985]]                                    # W: the ask is not above the chance after the fee; positions of its own
+shares = 100
+max_open_usd = 10000                                                 # paper: every bet of the rules should be seen; the summary works out small wallets
+exec_ms = 1300
