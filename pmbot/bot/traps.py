@@ -103,6 +103,8 @@ class TrapCfg:
     poll_s: float = 0.0              # ingame, live: the best prices are asked every so many seconds (PollFeed) instead of following every change of every book; 0 = follow
     watch: bool = False              # ingame, live, with poll_s: a process of its own follows the stream of the markets with our bids and tells a fall of the price at once (watch.py, reports/184)
     unheld: float = 1.0              # ingame: this share of the dollars in markets where the exchange does not hold a taker's order for a second (the NBA): nobody is quick enough there (reports/185)
+    high: float = 0.0                # ingame: where the best bid of a side is at least this (0 = nowhere), its bids are
+    high_x: float = 1.0              # so many times the dollars: the higher the price before one order runs through the book, the oftener it comes back (reports/186)
     back: float = 0.0                # ingame: what was bought is sold as soon as the best bid is back at this share of its old value (0 = always held to the end)
     back_h: float = 14.0             # ingame: games that began at most so many hours ago
     max_volume: float = 100000.0     # ingame: markets that have traded less than this
@@ -212,10 +214,12 @@ def load_config(path, live_flag=False):
         r = [(float(q), float(u)) for q, u in c.rungs]
         if not 1 <= len(r) <= 6 or any(not a[0] > b[0] for a, b in zip(r, r[1:])) or not 0.01 <= r[-1][0] <= r[0][0] <= 0.60 or not all(1 <= u for _, u in r) or not 0.10 <= c.gap <= 0.40:
             raise ValueError("traps.rungs: one to six [price, dollars], cheaper and cheaper, 0.01 - 0.60, at least a dollar each; gap 0.10 - 0.40")
+        if not (c.high == 0 and c.high_x == 1 or 0.40 <= c.high <= 0.95 and 1 < c.high_x <= 4) or (c.high and c.rungs and c.high < r[0][0] + c.gap):
+            raise ValueError("traps.high 0.40 - 0.95 (at least the first rung + gap) with high_x over 1, up to 4; both or none")
         if not 0 <= c.pull_s <= 5 or not (c.back == 0 or 0.5 <= c.back <= 1):
             raise ValueError("traps: pull_s 0 - 5, back 0 or 0.5 - 1")
-        if mode == "live" and sum(u for _, u in r) > caps_of(c)["ladder_usd"] + 1e-9:
-            raise ValueError(f"traps.rungs: {sum(u for _, u in r)} dollars in one market side, at most {caps_of(c)['ladder_usd']}")
+        if mode == "live" and c.high_x * sum(u for _, u in r) > caps_of(c)["ladder_usd"] + 1e-9:
+            raise ValueError(f"traps.rungs: {c.high_x * sum(u for _, u in r):g} dollars in one market side, at most {caps_of(c)['ladder_usd']}")
         if mode == "live" and c.gap < 0.20 - 1e-9:
             raise ValueError("traps.gap: a bid nearer than 20 cents under the best bid did not pass its test, no real money there")
         if not 0.1 <= c.unheld <= 1:
@@ -921,6 +925,8 @@ class Traps:
         usd = self.rungs[k[2] if len(k) > 2 else 0][1]
         if self.c.unheld != 1.0 and self.M.get(k[0], {}).get("hold", 1.0) < 1.0:
             usd *= self.c.unheld
+        if self.c.high and (self.best(k[0], k[1]) or 0.0) >= self.c.high - 1e-9:
+            usd *= self.c.high_x
         return min(self.cfg.live.max_shares, max(self.c.shares, math.floor(usd / price + 1e-6)))
 
     def best_of_token(self, token):
@@ -1095,6 +1101,8 @@ class Traps:
         if b >= x.d + self.c.gap - (0.02 if x.oid else 0.0) - 1e-9:
             x.lo_t = None
             if x.oid:
+                if self.c.high and b >= self.c.high + 0.03 - 1e-9 and self.lot(k, x.d) > 1.5 * self.broker.orders[x.oid].size:
+                    return None                                # the side has gone up: a bid with the dollars of its new price instead. One that came down keeps its size until it is renewed
                 return x.d
             x.hi_t = x.hi_t or now
             return x.d if now - x.hi_t >= SETTLE_S else None

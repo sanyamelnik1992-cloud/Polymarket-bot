@@ -644,3 +644,42 @@ def test_the_list_knows_how_long_the_exchange_holds_a_taker(tmp_path):
         p.write_text(re.sub(r"(?m)^unheld = [0-9.]+", f"unheld = {bad}", text))
         with pytest.raises(ValueError, match="unheld"):
             tb.load_config(str(p), live_flag=True)
+
+
+def test_more_dollars_where_the_price_is_high(tmp_path):
+    """A run through the book from 70 cents comes back far oftener than one from 35 (reports/186): the bids of such a side are bigger; when the price climbs there, a resting small bid makes room."""
+    async def go():
+        b, ck, j = make(tmp_path, n=2, rungs=[[.12, 4.0], [.06, 10.0], [.03, 10.0]], high=.5, high_x=2.0, at=(.45, .56))
+        b.cfg.live.max_shares = 700
+        b.feed.set("0xc2", .70, .72)                                                                # Down at 28 cents has room for the two cheap ones only
+        size = lambda c, s: sorted((round(o.price, 2), o.size) for o in b.broker.orders.values() if b.tok[o.token] == (c, s))
+        await settle(b, ck, n=6)
+        assert size("0xc1", 0) == [(.03, 333), (.06, 166), (.12, 33)] == size("0xc1", 1)
+        assert size("0xc2", 0) == [(.03, 666), (.06, 333), (.12, 66)] and size("0xc2", 1) == [(.03, 333), (.06, 166)]
+        b.feed.set("0xc1", .51, .53)                                                                # just over the line: what rests stays
+        await settle(b, ck, n=6)
+        assert size("0xc1", 0) == [(.03, 333), (.06, 166), (.12, 33)]
+        b.feed.set("0xc1", .53, .55)
+        await settle(b, ck, n=8)
+        assert size("0xc1", 0) == [(.03, 666), (.06, 333), (.12, 66)]
+        b.feed.set("0xc1", .40, .42)                                                                # down again: they keep their size
+        await settle(b, ck, n=6)
+        assert size("0xc1", 0) == [(.03, 666), (.06, 333), (.12, 66)] and not j.of("trap_error")
+    run(go())
+
+
+def test_the_settings_of_the_bigger_bids(tmp_path):
+    text = open(LIVE).read()
+    def load(add, **kw):
+        p, u = tmp_path / "x.toml", text
+        for k, v in kw.items():
+            u = re.sub(rf"(?m)^{k} = [0-9.]+", f"{k} = {v}", u)
+        p.write_text(u.replace("\ngap = 0.20\n", f"\ngap = 0.20\n{add}\n"))
+        return tb.load_config(str(p), live_flag=True).traps
+    base = load("")
+    for bad in ("high = 0.5", "high_x = 2.0", "high = 0.3\nhigh_x = 2.0", "high = 0.5\nhigh_x = 5.0", "high = 0.99\nhigh_x = 1.5"):
+        with pytest.raises(ValueError, match="high"):
+            load(bad)
+    most = tb.CAPS["ingame"]["ladder_usd"] / sum(u for _, u in base.rungs)                          # the dollars of one market side are capped with the bigger bids counted in
+    with pytest.raises(ValueError, match="dollars in one market side"):
+        load(f"high = 0.5\nhigh_x = {most + .1:.2f}")
