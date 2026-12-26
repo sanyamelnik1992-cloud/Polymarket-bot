@@ -365,7 +365,7 @@ def text(s, cfg):
     for rule, name in (("F", "строгое правило (шанс от 98 %)"), ("W", "широкое правило (шанс от 95 %)")):
         x = s["rules"][rule]
         n, lost, v = x["exam"]
-        L.append(f"{name}: экзамен (правила от 26 Dec 2026, отчёт 187) {n} ставок, проиграно {lost}: {v or 'идёт'}")
+        L.append(f"{name}: экзамен (правила от 26 Dec 2026, отчёт 189) {n} ставок, проиграно {lost}: {v or 'идёт'}")
         a = x.get("all")
         if not a:
             continue
