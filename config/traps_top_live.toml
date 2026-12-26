@@ -9,7 +9,8 @@ journal_dir = "data/journal-traps-top-live"
 what = "ingame"
 role = "top"
 tags = ["games"]             # as the other two: every sport but fights and mlb, without the NBA (unheld)
-skip_fams = ["soccer", "nhl", "nfl"]
+skip_fams = ["soccer", "nhl", "nfl"]      # soccer waits for the measurement of reports/197
+gap_fams = { soccer = 0.30 }
 back_h = 14.0
 max_volume = 100000.0        # the markets of the test
 skip_types = ["tennis_completed_match"]
@@ -26,9 +27,9 @@ offer = 0.3                  # sold at the best price of the other sellers less 
 back = 0.9                   # less than five shares cannot be offered: sold when the best bid is back at 90 % of the price before, else held to the end
 min_volume = 0.0
 ramp_from = 1500
-ramp_per_min = 120.0         # the pace of the orders themselves: 2 a second (Traps.PACE)
+ramp_per_min = 230.0         # the pace of the orders themselves: 3.9 a second (Traps.PACE)
 shares = 5
-max_bids = 1500
+max_bids = 4000              # without soccer 1 200 are wanted on a Saturday morning; with it the 1 600 busiest markets of the afternoon
 max_event = 400
 max_event_positions = 4
 max_positions_usd = 25.0
@@ -41,9 +42,9 @@ orders_file = true
 
 [live]
 max_shares = 5
-max_resting_usd = 5000.0     # bounded by the number of bids, not by the wallet (the exchange counts the balance for each market separately)
+max_resting_usd = 12000.0    # bounded by the number of bids, not by the wallet (the exchange counts the balance for each market separately)
 reserve_usd = 100.0          # stays free for the other live bots: "Ловушки: во время игры" stops at 60, so it comes first for the money
-max_orders_hour = 8500       # a runaway guard above the pace of the bot itself (2 a second = 7 200)
+max_orders_hour = 16000      # a runaway guard above the pace of the bot itself (3.9 a second = 14 100)
 ttl_s = 3600
 reconcile_every_s = 60.0
 

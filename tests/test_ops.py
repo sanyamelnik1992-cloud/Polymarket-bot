@@ -359,3 +359,23 @@ def test_running_fleet_is_enabled_at_boot_and_a_stopped_unit_is_not():
     assert "pmbot-lock-99-live" not in auto                       # off since 11 Dec: it comes back on the owner's word
     tail = inst[inst.index('AUTOSTART="'):]
     assert "active|activating) systemctl enable -q" in tail and "*) systemctl disable -q" in tail and "start" not in tail.split("for u in $AUTOSTART")[1]
+
+
+def test_a_change_of_settings_restarts_only_the_bots_that_read_them(tmp_path):
+    """reports/197: deploy/autoupdate.sh, the part that restarts. Code, or a file that is no settings file: every running bot, as before."""
+    import subprocess
+    ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    up = open(os.path.join(ROOT, "deploy", "autoupdate.sh")).read()
+    a, z = up.index("RESTARTED=()"), up.index("# reports/119: the release recorder")
+    def restarted(changed):
+        sh = f"""systemctl() {{ [ "$1" = is-active ] && case "$3" in pmbot-traps-top-live|pmbot-traps-mid-live|pmbot-traps-live|pmbot-lock-15-live|pmbot-tg) return 0;; *) return 1;; esac; return 0; }}
+sleep() {{ :; }}
+{up[a:z]}
+echo "${{RESTARTED[*]:-}}" """
+        return set(subprocess.run(["bash", "-c", sh], capture_output=True, text=True, check=True, env={**os.environ, "REPO": ROOT, "CHANGED": changed}).stdout.split())
+    everyone = restarted("pmbot/bot/traps.py")
+    assert {"pmbot-traps-top-live", "pmbot-traps-mid-live", "pmbot-traps-live", "pmbot-lock-15-live"} <= everyone
+    assert restarted("config/traps_top_live.toml") - {"pmbot-tg"} == {"pmbot-traps-top-live"}
+    assert restarted("config/traps_top_live.toml\nreports/1.md\ntests/test_ops.py") - {"pmbot-tg"} == {"pmbot-traps-top-live"}
+    assert restarted("config/traps_live.toml\nconfig/traps_mid_live.toml") - {"pmbot-tg"} == {"pmbot-traps-live", "pmbot-traps-mid-live"}
+    assert restarted("config/traps_top_live.toml\npmbot/ops.py") == everyone and restarted("config/lock_tables.npz") == everyone and restarted("reports/1.md") == set()

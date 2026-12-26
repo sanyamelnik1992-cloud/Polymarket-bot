@@ -133,6 +133,7 @@ class TrapCfg:
     offer: float = 0.0               # ingame: above 0 = what was bought is offered at the best price of the other sellers less a cent and follows it, never under this share of the price before the fall (reports/196).
                                      # Less than five shares cannot be offered: they are sold by `back`
     skip_fams: list = field(default_factory=list)       # ingame: sports without a bid (T.sport_of)
+    gap_fams: dict = field(default_factory=dict)        # ingame: sport -> a gap of its own, wider than `gap`
 
 
 @dataclass
@@ -165,9 +166,10 @@ CAPS = {"quiet": {"shares": 10.0, "max_bids": 5500, "max_event": 8, "max_event_p
         "mid": {"shares": 5.0, "max_bids": 3000, "max_event": 400, "max_event_positions": 4, "max_positions_usd": 40.0, "test_stop": 15.0, "test_limit": 40.0, "ladder_usd": 10.0},
         # 26 Dec: a third ladder, 60 to 30 cents, the smallest orders the exchange takes, only in the sports where few others sell on the same news (reports/196). The owner: "я же етбя просил сделай как те
         # коешльки которые зарабатывают но лучше что бы мы их обгоняли", "если ты уверен и все проверил я даю тебе разрешение запускать все на деньги"
-        "top": {"shares": 5.0, "max_bids": 1500, "max_event": 400, "max_event_positions": 4, "max_positions_usd": 25.0, "test_stop": 15.0, "test_limit": 25.0, "ladder_usd": 9.0}}
+        "top": {"shares": 5.0, "max_bids": 4000, "max_event": 400, "max_event_positions": 4, "max_positions_usd": 25.0, "test_stop": 15.0, "test_limit": 25.0, "ladder_usd": 9.0}}
 ROLES = {"mid": 0.30, "top": 0.20}                             # role -> the least `gap` with real money
-TOP_OUT = frozenset(("soccer", "nhl", "nfl"))                  # "top" with real money: not here. A goal is sold by many at the same moment, the second of them meets a bid that is still on its way out (reports/196)
+TOP_OUT = frozenset(("nhl", "nfl"))                            # "top" with real money: not here. A score is sold by many at the same moment, the second of them meets a bid that is still on its way out (reports/196)
+TOP_SOCCER = 0.30                                              # and in soccer only this far under the best bid (reports/197): a quarter of the later sellers may reach us then, at 20 cents not so many
 WHAT = ("quiet", "games", "ingame")
 
 
@@ -229,6 +231,10 @@ def load_config(path, live_flag=False):
         raise ValueError(f'traps.role: {" | ".join(ROLES)}, only with what = "ingame", without `assets`, `kinds` and the NBA (unheld = 0); a live bot needs `neighbours`, `yields_to` and the gap of its test ({ROLES})')
     if c.role == "top" and mode == "live" and (TOP_OUT - set(c.skip_fams) or not c.offer):
         raise ValueError(f"traps.role top: no real money in {sorted(TOP_OUT - set(c.skip_fams))}, and only with `offer` (reports/196)")
+    if c.role == "top" and mode == "live" and "soccer" not in c.skip_fams and c.gap_fams.get("soccer", c.gap) < TOP_SOCCER - 1e-9:
+        raise ValueError(f"traps.role top: soccer with real money needs gap_fams.soccer >= {TOP_SOCCER} (reports/197)")
+    if c.gap_fams and (c.what != "ingame" or c.assets or c.kinds or set(c.gap_fams) - T.FAMS or not all(isinstance(v, float) and c.gap <= v <= 0.40 for v in c.gap_fams.values())):
+        raise ValueError(f"traps.gap_fams (ingame): sport of {sorted(T.FAMS)} = {c.gap} - 0.40")
     if (c.offer or c.skip_fams) and c.what != "ingame" or not (c.offer == 0 or 0.2 <= c.offer <= 0.9 and c.back) or set(c.skip_fams) - T.FAMS:
         raise ValueError(f"traps (ingame): offer 0 or 0.2 - 0.9 with `back` for what is too small to be offered; skip_fams of {sorted(T.FAMS)}")
     if c.together and (c.what == "ingame" or not c.yields_to or not 1000 <= c.together <= 25000 or not 0 < c.portion <= 1):
@@ -938,8 +944,8 @@ class Side:
 class Traps:
     PULL_AGAIN_S = 1.0
     PLACE_GAP_S = 0.085        # live: ~12 bids a second for each of the three bots of this kind, which fill their lists at the same time after an update (the exchange takes 40 orders a second from a
-    PACE = {"ingame": 0.5, "quiet": 2.9, "games": 2.9, "mid": 2.0, "top": 5.9, "updown": 4.0, "wide": 4.0}      # wallet); so divided that the bids during games, worth the most, go in at 24 a
-                               # second, those of the two ladders at 4.1 each, those of the second ladder during games at 5.9 and of the third at 2: 40 in all. "updown" and "wide" (3 each) are off since
+    PACE = {"ingame": 0.52, "quiet": 3.5, "games": 3.5, "mid": 2.0, "top": 3.0, "updown": 4.0, "wide": 4.0}      # wallet); so divided that the bids during games, worth the most, go in at 22.6 a
+                               # second, those of the two ladders at 3.4 each, those of the second ladder during games at 5.9 and of the third at 3.9: 39 in all. "updown" and "wide" (3 each) are off since
                                # 26 Dec, there is no room for them beside "mid"
 
     def __init__(self, cfg, journal, broker=None, clock=time.time, get=get_json, feed=None):
@@ -964,7 +970,7 @@ class Traps:
         # the message that says the price has gone pulls the bids itself, in the same moment. 25 Dec 2026, 23:41:48.369 UTC: DOGE jumps, 0.52 -> 0.12 in the short market; 207 ms later another bot sold to
         # our bid, which was to go after 300 - 600 ms. All three purchases of that evening were of this kind and all lost (reports/183). A cancel takes 35 ms, the stream is 11 ms late
         self.fast = c.what == "ingame" and not c.poll_s and c.pull_s == 0
-        self.watch, self._gone, self._near = Watch(sorted({round(self.line(d) - 0.02, 4) for d, _ in self.rungs}), self.on_fall) if c.watch else None, [], {}      # _near: condition id -> when a bid of ours was there last
+        self.watch, self._gone, self._near = Watch(self.lines(), self.on_fall) if c.watch else None, [], {}      # _near: condition id -> when a bid of ours was there last
         self.M, self.F, self.f_t = {}, {}, 0.0                 # condition id -> market; -> (read when, its orders of the last 14 days); the last full refresh
         self.sides, self.order = {}, []                        # (condition id, 0 / 1) -> Side; the chosen ones, best first
         self.expect = 0.0                                      # purchases a day the model expects of the bids that count
@@ -1093,9 +1099,14 @@ class Traps:
         """Has rung `r` a place under the best bid `b`?"""
         return T.bid_price(b, self.rungs[r][0]) is not None if r < self.hang else b >= self.rungs[r][0] + self.c.gap - 1e-9
 
-    def line(self, d):
-        """ingame: the best bid of its side under which a bid at the price `d` rests: `gap` above it, and never less than `lo`."""
-        return max(d + self.c.gap, self.c.lo)
+    def line(self, d, cid=None):
+        """ingame: the best bid of its side under which a bid at the price `d` rests: `gap` above it (some sports have their own, `gap_fams`), and never less than `lo`."""
+        gap = self.c.gap_fams.get((self.M.get(cid) or {}).get("fam"), self.c.gap) if self.c.gap_fams else self.c.gap
+        return max(d + gap, self.c.lo)
+
+    def lines(self):
+        """The prices under which a bid of ours can have to go, for the process that follows the stream."""
+        return sorted({round(max(d + g, self.c.lo) - 0.02, 4) for d, _ in self.rungs for g in (self.c.gap, *self.c.gap_fams.values())})
 
     def held(self, m):
         """ingame: may this market have bids? With `unheld` = 0 only where the exchange holds a taker's order for a second (not the NBA)."""
@@ -1148,7 +1159,7 @@ class Traps:
         gone = []
         for k in self.ladder(cid, s):
             x = self.sides.get(k)
-            if x is not None and v < self.line(x.d) - (0.02 if x.oid else 0.0) - 1e-9:
+            if x is not None and v < self.line(x.d, cid) - (0.02 if x.oid else 0.0) - 1e-9:
                 x.hi_t = None
                 if x.oid and not x.busy:
                     x.busy, x.pt = True, now
@@ -1230,7 +1241,7 @@ class Traps:
                     keys += self.ladder(m["cid"], s)
         def may(k):
             t = self.feed.top.get(k[0]) or (self.M[k[0]]["bid"], self.M[k[0]]["ask"])
-            return (t[0] if k[1] == 0 else 1 - t[1]) >= self.line(self.rungs[k[2] if len(k) > 2 else 0][0]) - 0.02 - 1e-9
+            return (t[0] if k[1] == 0 else 1 - t[1]) >= self.line(self.rungs[k[2] if len(k) > 2 else 0][0], k[0]) - 0.02 - 1e-9
         fit = [may(k) for k in keys]
         if self.c.assets and len(keys) <= self.c.max_bids:     # a window of five minutes cannot wait a minute for the next list: all its places at once
             fit = [True] * len(keys)
@@ -1287,7 +1298,7 @@ class Traps:
         if now < m["start"] or (self.c.assets and now >= m["end"] - self.c.stop_s) or f"{x.cid}|{x.s}|{x.d:g}" in self.done:
             x.hi_t = x.lo_t = None
             return None
-        if b >= self.line(x.d) - (0.02 if x.oid else 0.0) - 1e-9:
+        if b >= self.line(x.d, x.cid) - (0.02 if x.oid else 0.0) - 1e-9:
             x.lo_t = None
             if x.oid:
                 if self.c.high and b >= self.c.high + 0.03 - 1e-9 and self.lot(k, x.d) > 1.5 * self.broker.orders[x.oid].size:

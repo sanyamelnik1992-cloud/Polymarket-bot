@@ -362,11 +362,37 @@ def test_a_run_that_died_leaves_an_offer(tmp_path):
 
 
 def test_not_in_the_sports_of_the_second_seller(tmp_path):
-    for fam, n in (("soccer", 0), ("nhl", 0), ("nfl", 0), ("tennis", 4), ("esports", 4), ("cfb", 4)):
+    for fam, n in (("nhl", 0), ("nfl", 0), ("tennis", 4), ("esports", 4), ("cfb", 4)):
         (b,), ck, cl, books = bots(tmp_path / fam, names=("top",), fam=fam)
         assert b.wants == n, fam
     (m,), ck, cl, books = bots(tmp_path / "m", names=("mid",), fam="soccer")
     assert m.wants == 2
+
+
+def test_soccer_has_a_gap_of_its_own(tmp_path):
+    """Reports/197: 30 cents there, 20 elsewhere. Best bid 80 cents: 50, 40 and 30 may rest, 60 needs 90."""
+    async def go():
+        cfg = tb.load_config(LIVE, live_flag=True)
+        for fam, want in (("soccer", [.50, .40, .30]), ("tennis", [.60, .50, .40, .30])):
+            c = tb.load_config(LIVE, live_flag=True)
+            c.traps.skip_fams = ["nhl", "nfl"]
+            c.state_file, c.kill_file, c.journal_dir, c.traps.neighbours = str(tmp_path / fam / "risk.json"), str(tmp_path / "STOP"), str(tmp_path / "j"), []
+            c.traps.yields_to, ck, cl, j = str(tmp_path / "w" / "wants.json"), Clock(), t.Client(), J()
+            b = tb.Traps(c, j, broker=g.real_broker(c, cl, ck, j), clock=ck, get=None, feed=object())
+            b.feed, b.watch = Feed(b), None
+            m = T.market_of(gm(1, endDate="2026-12-25T18:00:00Z"), {"slug": "e1", "volume": 900}, [])
+            b.M["0xc1"] = {**m, "start": NOW - 600, "end": NOW + 86400, "typ": "moneyline", "fam": fam, "ev": "g1"}
+            b.tok = {"y1": ("0xc1", 0), "n1": ("0xc1", 1)}
+            b.feed.set("0xc1", .80, .82)
+            b.rank()
+            await g.both(b, b, ck)
+            rest = lambda: sorted((round(o.price, 2) for o in b.broker.orders.values()), reverse=True)
+            assert rest() == want and b.wants == len(want), fam
+            gone = {k[2] if len(k) > 2 else 0 for k in b.fallen("0xc1", 0, .775, ck.t)}              # 77.5 cents: under the line of 50 in soccer (80, two cents nearer), over that of 60 elsewhere (80, the same)
+            assert gone == ({1} if fam == "soccer" else {0}), fam
+            assert b.lines() == [.48, .58, .68, .78, .88]
+        assert cfg.traps.gap_fams == {"soccer": .30} and "soccer" in cfg.traps.skip_fams
+    run(go())
 
 
 def test_the_live_limits(tmp_path):
@@ -381,11 +407,18 @@ def test_the_live_limits(tmp_path):
     pace = {k: 1 / gap / v for k, v in tb.Traps.PACE.items()}
     assert sum(pace[x] for x in ("ingame", "quiet", "games", "mid", "top")) < 40 and tb.HOT * c.live.max_orders_hour > 3600 * pace["top"]                     # the exchange takes 40 a second from a wallet
     text = open(LIVE).read()
-    for x, y in (("max_bids = 1500", "max_bids = 1501"), ("max_positions_usd = 25.0", "max_positions_usd = 26.0"), ("test_stop = 15.0", "test_stop = 16.0"), ("test_limit = 25.0", "test_limit = 26.0"),
-                 ("[0.30, 1.5]", "[0.30, 2.0]"), ("gap = 0.20", "gap = 0.15"), ('"soccer", ', ""), ('"nhl", ', ""), (', "nfl"]', "]"), ("\noffer = 0.3", "\noffer = 0.0"), ("\noffer = 0.3", "\noffer = 0.95"),
+    for x, y in (("max_bids = 4000", "max_bids = 4001"), ("gap_fams = { soccer = 0.30 }", "gap_fams = { soccer = 0.10 }"), ("gap_fams = { soccer = 0.30 }", "gap_fams = { chess = 0.30 }"), ("max_positions_usd = 25.0", "max_positions_usd = 26.0"), ("test_stop = 15.0", "test_stop = 16.0"), ("test_limit = 25.0", "test_limit = 26.0"),
+                 ("[0.30, 1.5]", "[0.30, 2.0]"), ("\ngap = 0.20", "\ngap = 0.15"), ('"nhl", ', ""), (', "nfl"]', "]"), ("\noffer = 0.3", "\noffer = 0.0"), ("\noffer = 0.3", "\noffer = 0.95"),
                  ("\nback = 0.9", "\nback = 0.0"), ('"nfl"]', '"nfl", "chess"]'), ("unheld = 0.0", "unheld = 0.25"), ("reserve_usd = 100.0", "reserve_usd = 60.0"), ('yields_to = "data/state/traps_ingame_live/wants.json"', 'yields_to = ""')):
         assert text.count(x) == 1, x
         (tmp_path / "x.toml").write_text(text.replace(x, y))
+        with pytest.raises(ValueError):
+            tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
+    soccer = text.replace('"soccer", ', "")
+    (tmp_path / "x.toml").write_text(soccer)
+    assert tb.load_config(str(tmp_path / "x.toml"), live_flag=True).traps.skip_fams == ["nhl", "nfl"]                 # soccer only at 30 cents under the best bid (reports/197)
+    for y in ("gap_fams = { soccer = 0.25 }", "gap_fams = { tennis = 0.30 }", ""):
+        (tmp_path / "x.toml").write_text(soccer.replace("gap_fams = { soccer = 0.30 }", y))
         with pytest.raises(ValueError):
             tb.load_config(str(tmp_path / "x.toml"), live_flag=True)
     with pytest.raises(ValueError):
@@ -407,7 +440,7 @@ def test_the_unit_is_known_everywhere_and_a_human_starts_it():
         assert f" {u} " in open(os.path.join(t.ROOT, "deploy", f)).read()
     assert ops.bot_paths(u) == ("data/journal-traps-top-live", TOP, "live")
     lim = notify.limits(u)
-    assert "1500 заявок" in lim and "не больше 25$" in lim and "−15$" in lim and "Ловушки: верхние" in notify.label(u)
+    assert "4000 заявок" in lim and "не больше 25$" in lim and "−15$" in lim and "Ловушки: верхние" in notify.label(u)
 
 
 def test_a_restart_offers_what_was_bought_before(tmp_path):

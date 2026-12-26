@@ -1784,6 +1784,9 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     the same sale FAILED for "Во время игры" (keeps `back` 0.9). (2) a new live unit, REAL MONEY, **`pmbot-traps-top-live`** = `config/traps_top_live.toml` (`role = "top"`, "Ловушки: верхние"): 5 shares at 60 / 50 / 40 / 30 c, no
     soccer / NHL / NFL / NBA, at most $25 at once, stop -$15; August +$11 a day (t 6.8), esports +$10 (t 6.5), both untouched days. $5 a bid failed September. Installed by the deploy, started by hand.
     An unknown SELL order is never ours by its price (`TrapBroker.may_be_ours`): the ladders offer shares at each other's bid prices. Review at 60 closed purchases.
+  - `reports/197_soccer_for_the_third_ladder.md` (26 Dec): soccer for `pmbot-traps-top-live` waits for one measurement: which part h of the later sales comes within 250 ms after the fall (the first recorded goal: none, they came
+    0.7 - 2.2 s later, at the end of the hold). h <= 0.25 passed September and August (+24 / +34 a day, five shares, gap 30 c), more failed. On = take "soccer" out of `skip_fams` (the loader wants `gap_fams.soccer` >= 0.30).
+    **`deploy/autoupdate.sh`: a push that changes only `config/*.toml` (and documents, tests) restarts only the bots whose unit names these files.**
   - The hourly run text of these bots, of "Заявки заранее" and the exam of "Часовой порог": `trap_report`, `bids_report`, `hour_report` in `scripts/report_journal.py`.
 - **`reports/173_almost_decided_games.md` (24 Dec; PAPER, on the server since 25 Dec 08:01 UTC on the owner's "Вылаживай"; first games 27 Dec 19:00 UTC)**: "Почти решённый матч". Near the end of US college
   basketball games (Gamma series 10470 men, 10471 women) the almost certain side is sold too cheaply. Rule (frozen): chance >= 98 % at an ask of 0.90-0.985 with >= 1 c left after the fee, or >= 99 % at
