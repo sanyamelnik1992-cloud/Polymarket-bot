@@ -1,5 +1,5 @@
 """The exchange's own result of the wallets behind deep fills (tags only). python who2/pnl.py N"""
-import sys; sys.path[:0] = ["/tmp/claude-0/s/591621585521/scratchpad/hourlive_wt"]
+import sys; sys.path[:0] = ["/home/user/Polymarket-bot"]
 import collections, glob, json, pickle, time
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np
