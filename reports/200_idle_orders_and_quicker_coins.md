@@ -46,6 +46,11 @@ So the coin bot now works like the ones during games: `watch = true`, a process 
 
 To check: the same table for the first 100 pulls of the new way. Worse than 90 ms at 75 % or 190 ms at 90 % -> back to `poll_s = 0.0`, `watch = false`.
 
+**Checked (11:00:48 - 11:10:40 UTC, 127 pulls): 37 ms in the median, 47 at 75 %, 78 at 90 %, 139 at 95 %, at most 238; 93 % within 86 ms, the quickest a sale has ever come after a fall there (before: 72 %). It stays.**
+The nine slow ones: the exchange's own messages were late by 0.1 - 0.3 s in six of them.
+
+The shared pace at the same restart: the cheap ladder during games had its 1 290 bids after 45 seconds (30 a second), the middle one its 860 after 30, the quiet one goes at ten a second (its ramp).
+
 ## 4. The rule of 29 December
 
 From 29 Dec 2026 the exchange refuses orders of wallets whose approval of the money is not the largest possible one (docs.polymarket.com/changelog). Read on 26 Dec: all four contracts have the largest one. Nothing to do.
