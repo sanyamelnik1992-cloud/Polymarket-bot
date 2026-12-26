@@ -1,0 +1,114 @@
+From 7b5dd3217ccdc1498338b398df460ea5977739db Mon Sep 17 00:00:00 2001
+From: Claude <noreply@anthropic.com>
+Date: Sat, 26 Dec 2026 17:38:35 +0000
+Subject: [PATCH] Paper sport bots: the phone and the summary say why the
+ scores do not come
+
+26 Dec 2026: 3 404 of 3 404 requests of pmbot-soccer for the scores had failed on the server, /status said "matches now 0" on a football Saturday. The
+same request from another machine works. Only the message changes: a site that refuses automated requests is left alone.
+
+Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_0146ryAzy3GLt8frSyenufGo
+---
+ scripts/run_hoops.py  | 20 ++++++++++++++++----
+ scripts/run_soccer.py |  4 ++--
+ tests/test_hoops.py   | 21 +++++++++++++++++++++
+ 3 files changed, 39 insertions(+), 6 deletions(-)
+
+diff --git a/scripts/run_hoops.py b/scripts/run_hoops.py
+index c190e27a..cc88f950 100644
+--- a/scripts/run_hoops.py
++++ b/scripts/run_hoops.py
+@@ -169,7 +169,8 @@ class Bot:
+         now = time.time()
+         s = self.summary(now)
+         s["n"] = self.n
+-        for name, body in (("summary.txt", self.M.text(s, self.cfg)), ("summary.json", json.dumps(s, indent=1))):
++        deaf = f"\nСчёт матчей не приходит: ошибок {self.n['espn_err']}, последняя: {self.n['espn_last']}" if self.deaf() else ""
++        for name, body in (("summary.txt", self.M.text(s, self.cfg) + deaf), ("summary.json", json.dumps(s, indent=1))):
+             with open(os.path.join(self.dir, name + ".tmp"), "w") as f:
+                 f.write(body)
+             os.replace(os.path.join(self.dir, name + ".tmp"), os.path.join(self.dir, name))
+@@ -180,10 +181,21 @@ class Bot:
+                 w.writerow([p.get(c) for c in self.COLS])
+         os.replace(os.path.join(self.dir, "positions.csv.tmp"), os.path.join(self.dir, "positions.csv"))
+         a = s.get("all")
+-        note = f"ставок {s['games'] + s['open']}, матчей идёт {s['live']}" + (f"; итог {a['pnl']:+.2f}$, проиграно {a['lost']} из {a['games']}" if a else "")
++        note = (f"СЧЁТ МАТЧЕЙ НЕ ПРИХОДИТ ({self.n['espn_last']}); " if self.deaf() else "") + f"ставок {s['games'] + s['open']}, матчей идёт {s['live']}" + (f"; итог {a['pnl']:+.2f}$, проиграно {a['lost']} из {a['games']}" if a else "")
+         json.dump({"t": round(now), "note": note, "err": self.n["espn_err"]}, open(os.path.join(self.dir, "status.json"), "w"), ensure_ascii=False)
+         self.dirty = False
+ 
++    def heard(self, e=None):
++        """An answer of the source of the scores, or its refusal `e`. 26 Dec 2026: 3 404 of 3 404 requests of pmbot-soccer had failed on the server, the phone said "matches now 0" on a football Saturday, and nobody could
++        see why. A site that refuses automated requests is left alone: this only says so."""
++        if e is None:
++            self.n["espn_ok"], self.n["espn_row"] = self.n["espn_ok"] + 1, 0
++        else:
++            self.n["espn_err"], self.n["espn_row"], self.n["espn_last"] = self.n["espn_err"] + 1, self.n.get("espn_row", 0) + 1, (str(e) or type(e).__name__)[:80]
++
++    def deaf(self):
++        return self.n.get("espn_row", 0) >= 20
++
+     def summary(self, now):
+         return self.M.summarize(self.pos, self.cfg, now, sum(1 for L in self.live.values() if L.st and L.st["st"] == "in"))
+ 
+@@ -352,9 +364,9 @@ class Bot:
+                     if r.status_code != 200:
+                         raise ValueError(f"HTTP {r.status_code}")
+                     board += H.espn_games(r.json())
+-                    self.n["espn_ok"] += 1
++                    self.heard()
+                 except (httpx.HTTPError, ValueError) as e:
+-                    self.n["espn_err"] += 1
++                    self.heard(e)
+                     log.warning("espn %s %s: %s", lg.name, d, str(e)[:80] or type(e).__name__)
+                     board = None
+                     break
+diff --git a/scripts/run_soccer.py b/scripts/run_soccer.py
+index 231e110c..ec4d6527 100644
+--- a/scripts/run_soccer.py
++++ b/scripts/run_soccer.py
+@@ -136,9 +136,9 @@ class Bot(RH.Bot):
+                     if r.status_code != 200:
+                         raise ValueError(f"HTTP {r.status_code}")
+                     games += S.board(r.json())
+-                    self.n["espn_ok"] += 1
++                    self.heard()
+                 except (httpx.HTTPError, ValueError) as e:
+-                    self.n["espn_err"] += 1
++                    self.heard(e)
+                     whole = False
+                     log.warning("espn %s: %s", d, str(e)[:80] or type(e).__name__)
+             if games:
+diff --git a/tests/test_hoops.py b/tests/test_hoops.py
+index 9199b30a..58f683e7 100644
+--- a/tests/test_hoops.py
++++ b/tests/test_hoops.py
+@@ -741,3 +741,24 @@ def test_unit_file_registration_and_export(tmp_path):
+     (tmp_path / "data" / "hoops" / "state.json").write_text("{}")
+     assert ex.main(str(tmp_path / "data"), str(tmp_path / "out"), now=1798500000) == 2
+     assert sorted(os.path.relpath(os.path.join(r, f), tmp_path / "out") for r, _, fs in os.walk(tmp_path / "out") for f in fs) == ["hoops/games/2026-12-27.pub.jsonl.gz", "hoops/summary.txt"]
++
++
++def test_the_phone_says_when_the_scores_do_not_come(tmp_path):
++    mod, c = runner(), cfg(tmp_path)
++
++    async def go():
++        bot, s, L = await in_game(mod, c, p0=0.4)
++        note = lambda: json.loads((tmp_path / "hoops" / "status.json").read_text())["note"]
++        for _ in range(19):
++            bot.heard(ValueError("HTTP 403"))
++        bot.save()
++        assert note().startswith("ставок")                                        # some errors are normal
++        bot.heard(TimeoutError())
++        bot.save()
++        assert note().startswith("СЧЁТ МАТЧЕЙ НЕ ПРИХОДИТ (TimeoutError); ставок") and "ошибок 20, последняя: TimeoutError" in (tmp_path / "hoops" / "summary.txt").read_text()
++        bot.heard()
++        bot.save()
++        assert note().startswith("ставок") and bot.n["espn_ok"] >= 1
++        if bot.f:
++            bot.f.close()
++    asyncio.run(go())
+-- 
+2.43.0
+
