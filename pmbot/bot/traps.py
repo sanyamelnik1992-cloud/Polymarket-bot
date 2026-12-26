@@ -178,7 +178,7 @@ def load_config(path, live_flag=False):
     if c.assets:
         if c.what != "ingame" or len(set(c.assets)) != len(c.assets) or not c.periods or set(c.periods) - set(T.UPDOWN_S) or not 0 <= c.ahead_s <= 3600 or not 5 <= c.stop_s <= 60:
             raise ValueError(f"traps.assets: only with what = \"ingame\"; periods of {list(T.UPDOWN_S)}, ahead_s 0 - 3600, stop_s 5 - 60")
-        fast = not c.poll_s and c.pull_s <= 0.1                # every change of a price is heard, and a bid that comes too near goes at once
+        fast = not c.poll_s and c.pull_s <= 0.1                # every change of a price is heard, and a bid that stays too near for a tenth of a second goes
         if mode == "live" and set(c.assets) - T.UPDOWN_THIN - (T.UPDOWN_FAST if fast else set()):
             raise ValueError(f"traps.assets: {sorted(set(c.assets) - T.UPDOWN_THIN)} did not pass the test of reports/182 (eth, sol: with poll_s 0 and pull_s up to 0.1, reports/183), no real money there")
         if mode == "live" and not c.poll_s and (not fast or not 0 < c.feed_max_age_s <= 5):
@@ -789,8 +789,8 @@ class Traps:
         self.t0, self.sellable = clock(), None
         self.was = {}                                          # ingame, `cheap`: (condition id, side) -> its last best bids [(since, price)]
         self._of, self._free_at, self._quiet = None, 0.0, 0.0
-        self.react = collections.deque(maxlen=400)             # `assets`: seconds from the word of a new best price to the decision to pull the bid
-        self.pause = 0.004 if c.assets and not c.poll_s else 0.05      # between two passes: a bid that follows the stream must not wait for the next one
+        self.react = collections.deque(maxlen=400)             # `assets`: seconds the decision to pull a bid came later than `pull_s` after the word of the price that was too near
+        self.pause, self.idle = (0.004, 0.02) if c.assets and not c.poll_s else (0.05, 0.25)      # between two passes, and without news: a bid that follows the stream must not wait
         self.wants, self._places, self._looked = 0, None, -1e9      # ingame: bids that may rest now; quiet, games: the places this bot has now, read when
         self._hot = False
         self.again = max(c.shares * 0.45, min(sum(u for _, u in self.rungs), 0.25 * c.max_positions_usd))      # "positions_full" pulled thousands of bids: they come back when there is money for a
@@ -996,7 +996,8 @@ class Traps:
                 return x.d
             x.hi_t = x.hi_t or now
             return x.d if now - x.hi_t >= SETTLE_S else None
-        x.lo_t = x.lo_t or now
+        w = self.was.get((x.cid, x.s)) if self.c.assets else None
+        x.lo_t = x.lo_t or (w[-1][0] if w and 0 <= now - w[-1][0] < 1 else now)      # since the word of that price, not since the pass that saw it
         if now - x.lo_t < self.c.pull_s:                       # maybe only a flicker of the quotes: what rests stays, what waits goes on waiting
             return x.d if x.oid else None
         x.hi_t = None
@@ -1160,8 +1161,8 @@ class Traps:
                 w = self.want(k, now)
                 if w is None or abs(w - x.price) > 1e-9 or (now - x.t > renew and not self.lasts(x, now)):
                     pull.append(k)
-                    if w is None and self.c.assets and self.was.get(k[:2]) and now - self.was[k[:2]][-1][0] < 1:
-                        self.react.append(now - self.was[k[:2]][-1][0])
+                    if w is None and self.c.assets and x.lo_t is not None:
+                        self.react.append(max(0.0, now - x.lo_t - self.c.pull_s))
                 elif x.hi_t is None and x.lo_t is None:
                     self.dirty.discard(k)
             else:
@@ -1519,7 +1520,7 @@ class Traps:
                          oldest_h=round(max(((now - p["t"]) / 3600 for p in self.pos.values()), default=0.0), 1), **({"speed": self.speed()} if self.c.assets else {}))
 
     def speed(self):
-        """How old a price is when we hear it and how long the decision to pull a bid takes after that, ms: median and 95 % (the exchange's own time for a cancel is in `latency`)."""
+        """How old a price is when we hear it and how much later than `pull_s` after that the bid is pulled, ms: median and 95 % (the exchange's own time for a cancel is in `latency`)."""
         q = lambda v, a: round(1000 * sorted(v)[min(len(v) - 1, int(a * len(v)))], 1)  # noqa: E731
         r, f = list(self.react), list(getattr(self.feed, "late", ()))
         return {"n": len(r), **({"react": q(r, .5), "react95": q(r, .95)} if r else {}), **({"heard": q(f, .5), "heard95": q(f, .95)} if f else {})}
@@ -1549,7 +1550,7 @@ class Traps:
         try:
             while not self._stop and not (self.stopped and not self.pos):
                 try:
-                    await asyncio.wait_for(self.wake.wait(), 0.25)
+                    await asyncio.wait_for(self.wake.wait(), self.idle)
                 except asyncio.TimeoutError:
                     pass
                 self.wake.clear()

@@ -1747,10 +1747,11 @@ Research + trading bots for Polymarket 5-minute crypto Up/Down markets. Docs: `P
     0.25 s, pulled after 0.3 s and 10 s before the window ends. Its bids stand beside the common 20 000 of the others. Review at 30 closed purchases: >= +20 % of the money -> 20 / 20 / 10, below zero -> stop and
     examine. Rejected: a pause after a price spike (`Heat - Celtics` loss of 25 Dec): such purchases lose more often and still earn in both halves of 84 days. Temperature markets (local morning only) passed a test
     of their own by a hair ($9 - 13 a day with the volume counted): not live.
-  - `reports/183_short_updown_stream.md` (26 Dec): the same bot follows the STREAM of prices (`poll_s = 0`, `pull_s = 0`, `feed_max_age_s = 3`): a bid is gone ~0.1 s after the price came near instead of 0.3 - 0.8 s, and
-    ETH and SOL join (`T.UPDOWN_FAST`: the loader takes them live only with the fast pull; BTC stays out). Real books ETH + SOL + XRP 5m, 28 Nov - 20 Dec, $10 a bid (upper bound): gone after 0.12 s 3.7 purchases a day,
-    $19 in, +$70; after 0.6 s 22.9, $98 in, +$41 (without 20 Dec +$25 on $13 against -$1 on $88): late purchases tie up the money and earn nothing. The limits in dollars are unchanged. The hourly report prints the
-    speed (price heard / decision to pull); 95 % over 100 ms or many silences of the stream = back to `poll_s = 0.25`, without ETH and SOL.
+  - `reports/183_short_updown_stream.md` (26 Dec): the same bot follows the STREAM of prices (`poll_s = 0`, `feed_max_age_s = 3`) and pulls a bid when the price stayed too near for 0.1 s (`pull_s = 0.1`), gone after
+    ~0.16 s instead of ~0.55; ETH and SOL join (`T.UPDOWN_FAST`: the loader takes them live only with the fast pull; BTC stays out). Real books ETH + SOL + XRP 5m, 28 Nov - 20 Dec, $10 a bid (upper bound): 4.7
+    purchases a day, $22 in, +$70 (without 20 Dec +$26 on $17); as slowly as before 20.1, $84 in, +$51 (+$10 on $76). NEVER `pull_s = 0`: quotes flicker for a millisecond before a sweep, a bid pulled at the first
+    flicker misses the good ones (+$48, without 20 Dec +$3). Dollar limits unchanged. The hourly report prints the speed (price heard / lateness of the pull); 95 % over 100 ms or many silences of the stream = back
+    to `poll_s = 0.25`, without ETH and SOL.
   - `reports/186_quiet_two_cheap_bids.md` (26 Dec): quiet and finance markets, `traps_live.toml`: two bids at fixed prices, 15 c and 5 c at $15 each (`cheap`, gap 25 c, best bid up to 95 c, 3 days and more to the
     end, 3 000 places) instead of the ladder. Tape 15 Oct - 24 Dec with the live ranking: +$28.2 a day on $10.2 (t 4.2) against +$20.9 on $27.3 with 5 500 places; real books of last winter +243 % against +66 %, per
     1 000 bids a day +$83 against +$50. Limits in dollars unchanged ($40 at once, -$15), one sweep can add $30. Review at 20 closed purchases: >= +50 % -> bigger, below zero -> the ladder again. The other columns (days to
